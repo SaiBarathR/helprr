@@ -31,8 +31,12 @@ ENV DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1
 
 # Debian's own security fixes, newer than the Node base image (image-scan fails on any
 # fixable high or critical one). A blanket upgrade, unlike the app image's targeted apk
-# one: Debian stable updates bring only point and security fixes.
-RUN apt-get update \
+# one: Debian stable updates bring only point and security fixes. The line's text is
+# its cache key, so a cached layer kept old packages after Debian fixed them (2026-12:
+# zlib, zstd and PAM on the arm64 build): raise DEBIAN_FIXES to refresh it.
+ARG DEBIAN_FIXES=2026-12-02
+RUN : "Debian fixes as of ${DEBIAN_FIXES}" \
+    && apt-get update \
     && apt-get upgrade -y --no-install-recommends \
     && apt-get install -y --no-install-recommends ca-certificates curl gnupg unzip \
     && curl -fsSL https://repo.jellyfin.org/jellyfin_team.gpg.key | gpg --dearmor -o /usr/share/keyrings/jellyfin.gpg \
