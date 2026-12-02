@@ -103,7 +103,7 @@ export const EVENT_META: Record<NotificationEventType, NotificationEventMeta> = 
   healthRestored: {
     type: 'healthRestored', group: 'sonarrRadarr',
     label: 'Health Restored',
-    description: 'When a service\'s health issues have cleared',
+    description: 'When a service\'s health issues have cleared (where Health Warning is on too)',
     iconName: 'Check', colorClass: 'bg-green-500/10 text-green-500',
   },
   serviceDown: {
@@ -433,6 +433,19 @@ const DEFAULT_OFF_EVENT_TYPES: ReadonlySet<string> = new Set<NotificationEventTy
 
 export function eventEnabledByDefault(eventType: string): boolean {
   return !DEFAULT_OFF_EVENT_TYPES.has(eventType);
+}
+
+/**
+ * The event another one goes only with, on the same device or channel: "Health
+ * Restored" reaches only where "Health Warning" is on too, so nobody is told a
+ * problem cleared that they were never warned about.
+ */
+const EVENT_GOES_WITH: Partial<Record<string, NotificationEventType>> = {
+  healthRestored: 'healthWarning',
+};
+
+export function eventGoesWith(eventType: string): NotificationEventType | undefined {
+  return EVENT_GOES_WITH[eventType];
 }
 
 export function isKnownEventType(value: string): value is NotificationEventType {

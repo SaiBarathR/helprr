@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Health Restored reaches only devices and channels that also have Health Warning
+  on.** A device that turned Health Warning off was still told a problem had cleared,
+  one it was never warned about.
+
 ## [1.19.0] - 2026-12-02
 
 A large release that closes most of the gaps between Helprr and the Sonarr, Radarr,

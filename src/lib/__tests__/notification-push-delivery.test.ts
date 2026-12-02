@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   createHistory: vi.fn(async () => ({ id: 'h1' })),
   updateHistory: vi.fn(async () => ({})),
   findUsers: vi.fn(async () => [] as unknown[]),
+  findChannels: vi.fn(async () => [] as unknown[]),
 }));
 
 vi.mock('web-push', () => ({
@@ -30,6 +31,7 @@ vi.mock('@/lib/db', () => ({
     },
     notificationHistory: { create: mocks.createHistory, update: mocks.updateHistory },
     user: { findMany: mocks.findUsers },
+    notificationChannel: { findMany: mocks.findChannels },
   },
 }));
 vi.mock('@/lib/vapid', () => ({
@@ -205,6 +207,30 @@ describe('events that start off', () => {
     ]);
     await notifyEvent({ eventType, title: 'Torrent Stalled', body: 'A', metadata: { source: 'qbittorrent', hash: 'abc' } });
     expect(sentTo()).toEqual([`${subscription.endpoint}-on`]);
+  });
+
+  it('sends "Health Restored" only where "Health Warning" is on too, on devices and channels', async () => {
+    mocks.findMany.mockResolvedValueOnce([
+      device('unset', []),
+      device('both', [{ eventType: 'healthWarning', enabled: true }, { eventType: 'healthRestored', enabled: true }]),
+      // Turned Warning off later: it was never told of the problem.
+      device('warning-off', [{ eventType: 'healthWarning', enabled: false }, { eventType: 'healthRestored', enabled: true }]),
+      device('restored-off', [{ eventType: 'healthWarning', enabled: true }, { eventType: 'healthRestored', enabled: false }]),
+    ]);
+    await notifyEvent({ eventType: 'healthRestored', title: 'Sonarr Health Restored', body: 'All health checks pass again', metadata: { source: 'sonarr', instanceId: 's1' } });
+    expect(sentTo()).toEqual([`${subscription.endpoint}-unset`, `${subscription.endpoint}-both`]);
+    expect(mocks.findChannels).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ events: { hasEvery: ['healthRestored', 'healthWarning'] } }),
+    }));
+
+    // Other events still need only their own choice.
+    mocks.sendNotification.mockClear();
+    mocks.findMany.mockResolvedValueOnce([device('warning-off', [{ eventType: 'healthWarning', enabled: false }])]);
+    await notifyEvent({ eventType: 'grabbed', title: 'Grabbed', body: 'Body' });
+    expect(sentTo()).toEqual([`${subscription.endpoint}-warning-off`]);
+    expect(mocks.findChannels).toHaveBeenLastCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ events: { has: 'grabbed' } }),
+    }));
   });
 
   it('sends a test push during quiet hours, and holds other events then', async () => {
