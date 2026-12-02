@@ -60,7 +60,11 @@ ENV CHECKPOINT_DISABLE=1
 # Targeted rather than a blanket `apk upgrade`, to keep the published image's
 # package set predictable. Node links its own bundled OpenSSL, so this changes
 # only what the OS-package scanner reads and cannot affect the runtime.
-RUN apk upgrade --no-cache libcrypto3 libssl3
+# Minimums, not a bare upgrade: a cached layer kept 3.5.9 (and BusyBox
+# 1.37.0-r31) after the mirror had the 2026-12 fixes (CVE-2026-107494,
+# CVE-2026-124709, CVE-2026-140044); raise them with the next such fix.
+RUN apk add --no-cache 'libcrypto3>=3.5.10-r0' 'libssl3>=3.5.10-r0' \
+    'busybox>=1.37.0-r32' 'busybox-binsh>=1.37.0-r32' 'ssl_client>=1.37.0-r32'
 
 # pg_dump and pg_restore for in-app database backups (Settings → Backup & Restore).
 # The major version matches the bundled database (postgres:16-alpine in the Compose
