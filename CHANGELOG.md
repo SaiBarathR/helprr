@@ -43,6 +43,7 @@ back up first, as for any upgrade.
   are kept on the device, so after an admin searched Torrents for a magnet a member
   signing in on the same phone was offered it, trackers included. Every sign-in now
   starts with an empty search history.
+- The image takes Alpine's fixed OpenSSL (3.5.10) and BusyBox (1.37.0-r32).
 
 ### Added
 
