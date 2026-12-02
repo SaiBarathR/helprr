@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.19.0] - 2026-12-02
+
+A large release that closes most of the gaps between Helprr and the Sonarr, Radarr,
+Lidarr, Prowlarr and qBittorrent web interfaces, adds more than one qBittorrent, and
+fixes two older leaks of private data. Four database migrations (48–51) run on start;
+back up first, as for any upgrade.
+
 ### Security
 
 - **Private-tracker passkeys no longer reach users who aren't admins.** A torrent's
@@ -27,8 +34,47 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   view torrents could read your home connection's address. Helprr now sends only the
   speeds, totals, limits, DHT nodes and connection status those screens show, to admins
   too, since no screen shows the address.
+- **Turning on a Radarr collection's monitoring needs the Add movies permission too.**
+  Radarr adds a monitored collection's missing movies (and may search for them) on its
+  next refresh, so a member who could only change monitoring could add movies.
+- **Prowlarr's stats no longer show members the addresses that queried Prowlarr** (the
+  apps' local or public IP addresses). Admins still see them.
+- **Recent searches no longer carry over to the next account on a shared device.** They
+  are kept on the device, so after an admin searched Torrents for a magnet a member
+  signing in on the same phone was offered it, trackers included. Every sign-in now
+  starts with an empty search history.
 
 ### Added
+
+**Sonarr, Radarr and Lidarr**
+
+- Health on Settings → Service status for every instance, with a **Health Restored** push
+  when the problems clear (it follows each device's Health Warning choice).
+- **Library filters** by tag, quality profile, root folder, genre and Cutoff Unmet, with
+  saved filters; a read-only **quality profile** sheet.
+- A title's **history**, where you can mark a grab as failed and blocklist it; alternative
+  titles, extra files and a movie file's edition; custom format chips on releases.
+- **Edit** really moves files when the folder or root folder changes (after a
+  confirmation), and you can edit the folder name; Sonarr monitoring through the season
+  pass; Search for cutoff unmet on add; per-collection options.
+- **Delete** can add an import-list exclusion.
+- **Activity:** show unmonitored Wanted items, and grab several pending releases at once.
+- **Admins:** RSS Sync, Refresh all and Refresh collections; on Service status each app's
+  version and update, its scheduled tasks with Run now, recent warnings and errors, and
+  **Restart, Shut down and Backups** (download, restore and delete, each asking for your
+  password).
+
+**Prowlarr**
+
+- Search by type and ID, pick indexers and categories, richer result rows, and choose the
+  download client for a grab; members can be given search only.
+- **Send to Sonarr or Radarr:** send a search result to a title, checked first, so the
+  app tracks, imports and cleans it up.
+- Indexers: search, sort, filter, select several, proxies and Re-check health; History by
+  indexer with Auth/Info filters; stats filters; app sync level and tags, and add a Helprr
+  Sonarr/Radarr/Lidarr connection as a Prowlarr app.
+
+**qBittorrent**
 
 - **Add, edit and remove a torrent's trackers.** Manage Trackers, next to the Trackers
   heading in a torrent's details, lists its trackers with Edit and Remove in each row's
@@ -55,6 +101,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Share magnets and .torrent files to Helprr on Android.** Sharing a magnet link, a
   link to a .torrent file, or a .torrent file to the installed app opens Torrents → Add
   with it filled in, for users who may add torrents.
+- **More than one qBittorrent:** add a second one under Settings → Instances, pick it on
+  Torrents, and pushes and links name it; totals add up and the cleaners work per
+  instance.
+- Share limits per torrent and in bulk; free disk space and all-time stats; filters by
+  category, tag, tracker and more states; bulk recheck, reannounce and category.
+- Categories (create, edit, remove) and tags, with tag chips, optional table columns and a
+  Tags screen.
+- A peers page (list and add; banning for admins) and more torrent details.
+- **Errored and Stalled torrent** pushes (stall time under the switch), qBittorrent's log,
+  and queueing and seeding limits.
+- Export a torrent's .torrent file (admins); admins may add .torrent links from addresses
+  on your own network.
+- Torrents refresh with qBittorrent's incremental sync instead of the whole list.
+
+**Notifications and Calendar**
+
+- New pushes, all off until you turn them on: **Upgraded** (separate from Imported; your
+  Imported choice is copied to it), Title Added, Title Deleted, File Deleted, Files
+  Renamed, App Update (admins), Torrent Errored and Torrent Stalled.
+- Settings → Appearance → Calendar → **Monitored only** sets where the Calendar page
+  starts on all your devices, and each iCal link's own Monitored only switch now works.
+- Each bandwidth schedule rule chooses whether it sets the global limits or whichever
+  limits are active.
+
+### Changed
+
+- **The Calendar page now shows unmonitored items too by default.** Before, it only ever
+  showed monitored ones. Turn Settings → Appearance → Calendar → Monitored only on to go
+  back to that. Your existing iCal links keep serving monitored items only.
+- On phones, typing in a page's field hides the bottom tab bar and keeps the field and its
+  Save button above the keyboard; the keyboard's Go saves an Edit page (a file move still
+  asks first). Tag pickers open as a bottom sheet on phones.
+- Turning on Torrent Stalled can send one grouped push for torrents that have already
+  been stalled longer than the stall time.
 
 ### Fixed
 
@@ -73,6 +153,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   removing a public torrent's tracker no longer warns about passkeys; Escape closes a
   tracker's edit; the alternative speed button tells screen readers whether it is on;
   users who can't act on several torrents at once no longer get checkboxes.
+- Helprr no longer signs in to qBittorrent every few seconds (its log filled with "WebAPI
+  login success"); each instance keeps one session.
+- No early "Download Started" for a release a delay profile holds; readable time left on
+  pending releases.
+- A new instance's first grab or import is pushed.
+- Saving a .torrent, a backup or a log to Files on an iPhone saves one file, not two.
+- A Prowlarr download link is fetched at Prowlarr's configured address, so Send to
+  Sonarr/Radarr works behind a proxy that changes the host or scheme Prowlarr reports.
+- Speed limits of 1–1023 B/s are refused instead of becoming unlimited.
+- Lidarr's "Monitor New Albums" shows its "Newly released only" choice instead of an
+  empty field.
+- Many smaller fixes from testing on phones, tablets and the iOS Simulator.
 
 ## [1.18.1] - 2026-11-24
 
