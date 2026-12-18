@@ -19,6 +19,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   marks a show with an announced, unaired season as not fully available, and Helprr
   announced every old request for that show again when it came back.
 
+### Security
+
+- DOMPurify, which cleans HTML from the connected apps before Helprr shows it, is
+  updated to 3.5.1 for a high-severity cross-site scripting fix (CVE-2026-144292).
+- The image takes Alpine's fixed BusyBox (1.37.0-r33 or newer, CVE-2026-38754).
+
 ## [1.19.0] - 2026-12-02
 
 A large release that closes most of the gaps between Helprr and the Sonarr, Radarr,
