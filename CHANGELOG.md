@@ -13,6 +13,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   on.** A device that turned Health Warning off was still told a problem had cleared,
   one it was never warned about.
 
+### Fixed
+
+- **"Request Available" is sent once per request.** Seerr's nightly Sonarr Scan briefly
+  marks a show with an announced, unaired season as not fully available, and Helprr
+  announced every old request for that show again when it came back.
+
 ### Security
 
 - DOMPurify, which cleans HTML from the connected apps before Helprr shows it, is
