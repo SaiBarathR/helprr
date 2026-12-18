@@ -39,6 +39,20 @@ describe('Docker publish security gate', () => {
     expect(scanBlock).not.toContain('continue-on-error');
   });
 
+  it('accepts a scan finding only through .trivyignore, and every entry expires', () => {
+    expect(workflow).toContain('trivyignores: .trivyignore');
+    const ci = readFileSync(path.join(process.cwd(), '.github/workflows/ci.yml'), 'utf8');
+    expect(ci.match(/trivyignores: \.trivyignore/g)).toHaveLength(2);
+
+    const entries = readFileSync(path.join(process.cwd(), '.trivyignore'), 'utf8')
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line && !line.startsWith('#'));
+    for (const entry of entries) {
+      expect(entry).toMatch(/^CVE-\d{4}-\d+ exp:\d{4}-\d{2}-\d{2}$/);
+    }
+  });
+
   it('keeps package managers out of the final runtime image', () => {
     const dockerfile = readFileSync(path.join(process.cwd(), 'Dockerfile'), 'utf8');
     const entrypoint = readFileSync(path.join(process.cwd(), 'docker-entrypoint.sh'), 'utf8');

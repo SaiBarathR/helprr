@@ -64,8 +64,16 @@ ENV CHECKPOINT_DISABLE=1
 # 1.37.0-r31) after the mirror had the 2026-12 fixes (CVE-2026-107494,
 # CVE-2026-124709, CVE-2026-140044); raise them with the next such fix
 # (BusyBox 1.37.0-r33: CVE-2026-38754).
-RUN apk add --no-cache 'libcrypto3>=3.5.10-r0' 'libssl3>=3.5.10-r0' \
-    'busybox>=1.37.0-r33' 'busybox-binsh>=1.37.0-r33' 'ssl_client>=1.37.0-r33'
+# Alpine has not built BusyBox r33 for aarch64 yet (its v3.24 index still ends at
+# r32), so arm64 keeps r32 and .trivyignore accepts CVE-2026-38754 until a dated
+# expiry. Raise arm64 to r33 and drop that entry once the aarch64 index has it.
+ARG TARGETARCH
+RUN case "$TARGETARCH" in \
+      arm64) busybox_min=1.37.0-r32 ;; \
+      *) busybox_min=1.37.0-r33 ;; \
+    esac \
+    && apk add --no-cache 'libcrypto3>=3.5.10-r0' 'libssl3>=3.5.10-r0' \
+      "busybox>=$busybox_min" "busybox-binsh>=$busybox_min" "ssl_client>=$busybox_min"
 
 # pg_dump and pg_restore for in-app database backups (Settings → Backup & Restore).
 # The major version matches the bundled database (postgres:16-alpine in the Compose
