@@ -1,0 +1,10 @@
+# Accepted image-scan findings, each with an expiry date. Trivy fails the scan again
+# once a date passes, so every entry is re-decided rather than kept by accident.
+#
+# CVE-2026-38754 (BusyBox, heap overflow in the shell's ifsbreakup()): Alpine v3.24
+# has the fix (1.37.0-r33) for x86_64 only; the aarch64 index still ends at r32.
+# The amd64 image installs r33 or newer (Dockerfile). BusyBox's shell runs only the
+# image's own entrypoint scripts, never user input. Accepted by the owner on
+# 2026-12-18 so arm64 builds can publish; remove it, and raise the arm64 minimum in
+# the Dockerfile, once the aarch64 index has r33.
+CVE-2026-38754 exp:2027-01-08

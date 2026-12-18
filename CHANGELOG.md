@@ -17,7 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - DOMPurify, which cleans HTML from the connected apps before Helprr shows it, is
   updated to 3.5.1 for a high-severity cross-site scripting fix (CVE-2026-144292).
-- The image takes Alpine's fixed BusyBox (1.37.0-r33 or newer, CVE-2026-38754).
+- The amd64 image takes Alpine's fixed BusyBox (1.37.0-r33 or newer, CVE-2026-38754).
+  Alpine has not built that fix for arm64 yet, so the arm64 image keeps 1.37.0-r32
+  until it does; its shell runs only the image's own start scripts.
 
 ## [1.19.0] - 2026-12-02
 
