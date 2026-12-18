@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.19.1] - 2026-12-18
+
+A patch release: "Request Available" is no longer repeated for old requests, Health
+Restored follows Health Warning, and two security updates. There is no database change
+and no change to the Compose file or environment variables.
+
 ### Changed
 
 - **Health Restored reaches only devices and channels that also have Health Warning
