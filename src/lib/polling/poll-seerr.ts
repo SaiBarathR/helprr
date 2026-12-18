@@ -40,7 +40,11 @@ export async function pollSeerr() {
 
   const requests = listing.results;
 
-  type Snapshot = { id: number; reqStatus: number; mediaStatus: number };
+  // `availableSeen` stays true once a request's media has been AVAILABLE, so a
+  // later dip and return (Seerr's daily Sonarr Scan marks a show with an
+  // announced, unaired season as not fully available until its next Jellyfin
+  // sync) does not announce the same request again.
+  type Snapshot = { id: number; reqStatus: number; mediaStatus: number; availableSeen?: true };
   const prevSnapshots: Snapshot[] = Array.isArray(state.lastQueueIds)
     ? (state.lastQueueIds as unknown as Snapshot[]).filter(
         (s) =>
@@ -57,6 +61,10 @@ export async function pollSeerr() {
   // in prevMap whose id is <= lastMaxId is an old request that slid into our
   // top-50 window because a newer one was deleted — not a creation.
   const lastMaxId = prevSnapshots.reduce((m, s) => (s.id > m ? s.id : m), 0);
+  // Snapshots written before `availableSeen` existed count as seen when they
+  // were already AVAILABLE.
+  const wasAvailable = (s: Snapshot | undefined) =>
+    !!s && (s.availableSeen === true || s.mediaStatus === SEERR_MEDIA_STATUS.AVAILABLE);
 
   logger.debug('Seerr requests polled', {
     requestCount: requests.length,
@@ -119,9 +127,9 @@ export async function pollSeerr() {
         reqStatus === SEERR_REQUEST_STATUS.FAILED);
     const willBecomeAvailable =
       !!prev &&
-      prev.mediaStatus !== mediaStatus &&
       mediaStatus === SEERR_MEDIA_STATUS.AVAILABLE &&
-      prev.mediaStatus < SEERR_MEDIA_STATUS.AVAILABLE;
+      prev.mediaStatus < SEERR_MEDIA_STATUS.AVAILABLE &&
+      !wasAvailable(prev);
 
     let detail = null;
     if ((willCreate || willStatusChange || willBecomeAvailable) && tmdbId) {
@@ -196,11 +204,7 @@ export async function pollSeerr() {
       }
     }
 
-    if (
-      prev.mediaStatus !== mediaStatus &&
-      mediaStatus === SEERR_MEDIA_STATUS.AVAILABLE &&
-      prev.mediaStatus < SEERR_MEDIA_STATUS.AVAILABLE
-    ) {
+    if (willBecomeAvailable) {
       await notifyAndLog({
         eventType: 'requestAvailable',
         title: 'Request Available',
@@ -213,11 +217,16 @@ export async function pollSeerr() {
     }
   }
 
-  const nextSnapshots: Snapshot[] = requests.map((r) => ({
-    id: r.id,
-    reqStatus: Number(r.status),
-    mediaStatus: Number(r.media?.status ?? 0),
-  }));
+  const nextSnapshots: Snapshot[] = requests.map((r) => {
+    const mediaStatus = Number(r.media?.status ?? 0);
+    const availableSeen = mediaStatus === SEERR_MEDIA_STATUS.AVAILABLE || wasAvailable(prevMap.get(r.id));
+    return {
+      id: r.id,
+      reqStatus: Number(r.status),
+      mediaStatus,
+      ...(availableSeen ? { availableSeen: true as const } : {}),
+    };
+  });
 
   await prisma.pollingState.update({
     where: { serviceConnectionId: connection.id },

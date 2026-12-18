@@ -982,7 +982,8 @@
       {
        "id": 23,
        "reqStatus": 2,
-       "mediaStatus": 5
+       "mediaStatus": 5,
+       "availableSeen": true
       },
       {
        "id": 30,
@@ -1866,7 +1867,8 @@
       {
        "id": 23,
        "reqStatus": 2,
-       "mediaStatus": 5
+       "mediaStatus": 5,
+       "availableSeen": true
       },
       {
        "id": 30,

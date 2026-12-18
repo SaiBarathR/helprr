@@ -423,6 +423,38 @@ describe('pollers on fixed fixtures (golden)', () => {
     expectGolden('pollSeerr', await run('pollSeerr'));
   });
 
+  it('pollSeerr: a request whose media dips below AVAILABLE and returns is announced only once', async () => {
+    // Seerr's daily Sonarr Scan marks a show with an announced, unaired season as
+    // not fully available; its next Jellyfin sync marks it AVAILABLE again.
+    seerrFixture();
+    const tvRequest = (mediaStatus: number) => ({
+      id: 40, status: 5, type: 'tv', media: { status: mediaStatus, tmdbId: 1040 }, requestedBy: { id: 7, displayName: 'Ana' },
+    });
+    let mediaStatus = 3;
+    (mocks.seerr as { listRequests: unknown }).listRequests = vi.fn(async () => ({ results: [tvRequest(mediaStatus)] }));
+    const writtenSnapshot = () => {
+      const update = mocks.out.map((o) => (o as { 'pollingState.update'?: { data: { lastQueueIds: unknown } } })['pollingState.update']).filter(Boolean).at(-1);
+      mocks.states.set('se1', { serviceConnectionId: 'se1', lastQueueIds: update!.data.lastQueueIds });
+      return update!.data.lastQueueIds;
+    };
+    const availableNotices = () => notified(mocks.out).filter((n) => n.eventType === 'requestAvailable');
+
+    // Already available before this change: the old snapshot has no availableSeen flag.
+    mocks.states.set('se1', { serviceConnectionId: 'se1', lastQueueIds: [{ id: 40, reqStatus: 5, mediaStatus: 5 }] });
+    await run('pollSeerr');
+    expect(writtenSnapshot()).toEqual([{ id: 40, reqStatus: 5, mediaStatus: 3, availableSeen: true }]);
+
+    mediaStatus = 5;
+    await run('pollSeerr');
+    expect(availableNotices()).toEqual([]);
+    expect(writtenSnapshot()).toEqual([{ id: 40, reqStatus: 5, mediaStatus: 5, availableSeen: true }]);
+
+    // A request that was never available is still announced when it becomes available.
+    mocks.states.set('se1', { serviceConnectionId: 'se1', lastQueueIds: [{ id: 40, reqStatus: 2, mediaStatus: 3 }] });
+    await run('pollSeerr');
+    expect(availableNotices()).toHaveLength(1);
+  });
+
   it('pollServiceReachability: down, restored, unchanged and first-seen services', async () => {
     mocks.serviceConnections = [
       { id: 'c1', type: 'SONARR', label: 'main' }, { id: 'c2', type: 'RADARR', label: 'main' },
