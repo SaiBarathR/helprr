@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { QBittorrentClient } from '@/lib/qbittorrent-client';
-import { createSharedFilesCheck } from './shared-files';
+import { createSharedFilesCheck, torrentsLosingFiles } from './shared-files';
 import type { CleanupTorrent } from './types';
 
 const torrent = (hash: string, content_path: string, extra: Partial<CleanupTorrent> = {}) =>
@@ -56,5 +56,25 @@ describe('createSharedFilesCheck', () => {
     const here = torrent('here', '/data/Movie');
     const { sharedWith } = check([here, torrent('there', '/data/Movie', { qbitInstanceId: 'q2' })], {});
     await expect(sharedWith(here)).resolves.toBeNull();
+  });
+});
+
+describe('torrentsLosingFiles', () => {
+  const listed = [torrent('a', '/data/Movie'), torrent('b', '/data/Movie'), torrent('c', '/data/Movie/movie.mkv'), torrent('d', '/data/Other')];
+  const client = {
+    getTorrents: async () => listed,
+    getTorrentFiles: async (hash: string) => (hash === 'd' ? [{ name: 'Other/x.mkv' }] : [{ name: 'Movie/movie.mkv' }]),
+  } as unknown as QBittorrentClient;
+
+  it('names every other torrent once, and none that is deleted too', async () => {
+    await expect(torrentsLosingFiles(client, ['A'])).resolves.toEqual({ names: ['b', 'c'], found: ['a'] });
+    await expect(torrentsLosingFiles(client, ['a', 'b'])).resolves.toEqual({ names: ['c'], found: ['a', 'b'] });
+    await expect(torrentsLosingFiles(client, ['a', 'b', 'c', 'd'])).resolves.toEqual({ names: [], found: ['a', 'b', 'c', 'd'] });
+    await expect(torrentsLosingFiles(client, ['gone'])).resolves.toEqual({ names: [], found: [] });
+  });
+
+  it('does not answer when qBittorrent cannot', async () => {
+    const broken = { ...client, getTorrentFiles: async () => { throw new Error('offline'); } } as unknown as QBittorrentClient;
+    await expect(torrentsLosingFiles(broken, ['a'])).rejects.toThrow('offline');
   });
 });

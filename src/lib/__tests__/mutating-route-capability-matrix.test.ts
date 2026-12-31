@@ -376,6 +376,8 @@ const POLICY_GROUPS: Record<string, readonly string[]> = {
   ],
   'cap:torrents.add': ['POST /api/qbittorrent'],
   'cap:torrents.bandwidth': ['POST /api/qbittorrent/transfer/limits'],
+  // With torrents.view: it names other torrents.
+  'cap:torrents.delete': ['POST /api/qbittorrent/shared-files'],
   'cap:torrents.manage': [
     'POST /api/qbittorrent/[hash]/files/priority',
     'POST /api/qbittorrent/[hash]/files/rename',
@@ -659,7 +661,7 @@ describe('mutating API route capability matrix', () => {
   const assignments = policyAssignments();
 
   it('explicitly assigns every mutating handler exactly once', () => {
-    expect(handlers.size).toBe(302);
+    expect(handlers.size).toBe(303);
     expect([...assignments.keys()].sort()).toEqual([...handlers.keys()].sort());
   });
 

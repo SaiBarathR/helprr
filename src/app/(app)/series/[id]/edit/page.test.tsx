@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('next/navigation', () => ({
   useParams: () => ({ id: '7' }),
   useSearchParams: () => new URLSearchParams('instance=son-2'),
+  usePathname: () => '/page',
 }));
 const router = vi.hoisted(() => ({ push: vi.fn(), back: vi.fn(), replace: vi.fn() }));
 // The real goBackOr, which goes Back only when this tab has an earlier in-app page.

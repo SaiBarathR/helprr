@@ -58,11 +58,11 @@ function queue(overrides: Partial<QueueItem> = {}): QueueItem {
 }
 
 function setTorrents(torrents: QBittorrentTorrent[]) {
-  mocks.getQBittorrentClient.mockResolvedValue({ getTorrents: vi.fn().mockResolvedValue(torrents), getTorrentTrackers: vi.fn().mockResolvedValue([]) });
+  mocks.getQBittorrentClient.mockResolvedValue({ getTorrents: vi.fn().mockResolvedValue(torrents), getTransferInfo: async () => ({ connection_status: 'connected' }), getTorrentTrackers: vi.fn().mockResolvedValue([]) });
 }
 
 function setTorrentsWithTrackerFailure(torrents: QBittorrentTorrent[]) {
-  mocks.getQBittorrentClient.mockResolvedValue({ getTorrents: vi.fn().mockResolvedValue(torrents), getTorrentTrackers: vi.fn().mockRejectedValue(new Error('tracker offline')) });
+  mocks.getQBittorrentClient.mockResolvedValue({ getTorrents: vi.fn().mockResolvedValue(torrents), getTransferInfo: async () => ({ connection_status: 'connected' }), getTorrentTrackers: vi.fn().mockRejectedValue(new Error('tracker offline')) });
 }
 
 function setSonarrQueue(items: QueueItem[] | Error) {
@@ -105,6 +105,48 @@ describe('queue cleaner cycle', () => {
     expect(mocks.getSonarrClient).not.toHaveBeenCalled();
     expect(mocks.historyCreate).not.toHaveBeenCalled();
     expect(mocks.auditCreate).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['is disconnected', async () => ({ connection_status: 'disconnected' })],
+    ['cannot say', async () => { throw new Error('offline'); }],
+  ])('gives no strikes and removes nothing while qBittorrent %s, and leaves its strikes alone', async (_, getTransferInfo) => {
+    const deleteTorrent = vi.fn();
+    mocks.getQBittorrentClient.mockResolvedValue({
+      getTorrents: vi.fn().mockResolvedValue([torrent(), torrent({ hash: 'DEF456', state: 'metaDL' })]), getTorrentTrackers: vi.fn().mockResolvedValue([]), getTransferInfo, deleteTorrent,
+    });
+    mocks.configFindUnique.mockResolvedValue({ ...baseConfig, downloadingMetadataMaxStrikes: 3 });
+    mocks.stallFindMany.mockResolvedValue([stall()]); mocks.slowFindMany.mockResolvedValue([slow()]);
+    mocks.strikeFindMany.mockResolvedValue([strikeRecord('stall', 'stall-a')]);
+    const warning = expect.stringContaining('qBittorrent has no network connection');
+    expect(await run()).toMatchObject({ decisions: [], pendingStrikes: [], warnings: [warning] });
+    const auto = await runQueueCleanerCycle({ dryRun: false, triggeredBy: 'auto', actor: scheduler });
+    expect(auto).toMatchObject({ decisions: [], pendingStrikes: [], warnings: [warning] });
+    expect(deleteTorrent).not.toHaveBeenCalled();
+    // Only the prune of torrents no longer listed; this one still is.
+    for (const [{ where }] of mocks.strikeDeleteMany.mock.calls) expect(JSON.stringify(where)).not.toMatch(/"hash":"abc123"/);
+  });
+
+  it.each([['stays connected', 'connected', 1], ['loses its connection before the removal', 'disconnected', 0]])('when qBittorrent %s, removes accordingly', async (_, later, removals) => {
+    const deleteTorrent = vi.fn();
+    const getTransferInfo = vi.fn().mockResolvedValueOnce({ connection_status: 'connected' }).mockResolvedValue({ connection_status: later });
+    mocks.getQBittorrentClient.mockResolvedValue({
+      getTorrents: vi.fn().mockResolvedValue([torrent()]), getTorrentTrackers: vi.fn().mockResolvedValue([]), getTransferInfo, deleteTorrent,
+    });
+    mocks.stallFindMany.mockResolvedValue([stall()]);
+    // The cycle's third strike, stored by the time the removal is checked again.
+    mocks.strikeFindMany.mockResolvedValueOnce([strikeRecord('stall', 'stall-a')]).mockResolvedValue([strikeRecord('stall', 'stall-a', 3)]);
+    const result = await runQueueCleanerCycle({ dryRun: false, triggeredBy: 'auto', actor: scheduler });
+    expect(result.decisions).toHaveLength(1);
+    expect(deleteTorrent).toHaveBeenCalledTimes(removals);
+  });
+
+  it('strikes as usual while qBittorrent is only firewalled', async () => {
+    mocks.getQBittorrentClient.mockResolvedValue({
+      getTorrents: vi.fn().mockResolvedValue([torrent()]), getTorrentTrackers: vi.fn().mockResolvedValue([]), getTransferInfo: async () => ({ connection_status: 'firewalled' }),
+    });
+    mocks.stallFindMany.mockResolvedValue([stall()]);
+    expect(await run()).toMatchObject({ pendingStrikes: [{ count: 1 }], warnings: [] });
   });
 
   it('short-circuits disabled and unavailable qBittorrent cycles', async () => {
@@ -239,17 +281,19 @@ describe('queue cleaner cycle', () => {
     });
 
     /** A real run over one magnet; `reads` answers each look at the torrent in turn, the last one from then on. */
-    async function realRun(reads: Array<Partial<QBittorrentTorrent>>) {
+    async function realRun(reads: Array<Partial<QBittorrentTorrent>>, connections = ['connected']) {
       setConfig(true);
       let deleted = false;
       const deleteTorrent = vi.fn(async () => { deleted = true; });
       const left = [...reads];
+      const states = [...connections];
+      const getTransferInfo = async () => ({ connection_status: states.length > 1 ? states.shift() : states[0] });
       const getTorrents = vi.fn(async () => (deleted ? [] : [magnet(left.length > 1 ? left.shift() : left[0])]));
       // This cycle's strike is on record by the check before removal.
       mocks.strikeFindMany.mockImplementation(async () => [strikeRecord('downloadingMetadata', null, getTorrents.mock.calls.length > 1 ? 3 : 2)]);
-      mocks.getQBittorrentClient.mockResolvedValue({ getTorrents, getTorrentTrackers: vi.fn().mockResolvedValue([]), deleteTorrent });
+      mocks.getQBittorrentClient.mockResolvedValue({ getTorrents, getTransferInfo, getTorrentTrackers: vi.fn().mockResolvedValue([]), deleteTorrent });
       const result = await runQueueCleanerCycle({ dryRun: false, triggeredBy: 'auto', actor: scheduler });
-      return { deleteTorrent, outcome: result.outcomes[0] };
+      return { deleteTorrent, outcome: result.outcomes[0], result };
     }
 
     it('removes the magnet in a real run', async () => {
@@ -265,6 +309,26 @@ describe('queue cleaner cycle', () => {
         expect(deleteTorrent).not.toHaveBeenCalled();
         expect(outcome).toMatchObject({ status: 'stale', message: 'Skipped: the torrent changed right before its removal' });
       }
+    });
+
+    it('leaves every magnet alone while qBittorrent is disconnected: no strike, no decision', async () => {
+      metadataStrike(); setConfig(true);
+      const getTorrentFiles = vi.fn();
+      mocks.getQBittorrentClient.mockResolvedValue({
+        getTorrents: vi.fn().mockResolvedValue([magnet()]), getTransferInfo: async () => ({ connection_status: 'disconnected' }),
+        getTorrentTrackers: vi.fn().mockResolvedValue([]), getTorrentFiles,
+      });
+      expect(await run()).toMatchObject({ decisions: [], pendingStrikes: [], warnings: [expect.stringContaining('no network connection')] });
+      expect(getTorrentFiles).not.toHaveBeenCalled();
+      const { deleteTorrent, result } = await realRun([{}], ['disconnected']);
+      expect(result).toMatchObject({ decisions: [], pendingStrikes: [] });
+      expect(deleteTorrent).not.toHaveBeenCalled();
+    });
+
+    it('leaves it when qBittorrent loses its connection before the removal', async () => {
+      const { deleteTorrent, outcome } = await realRun([{}], ['connected', 'disconnected']);
+      expect(deleteTorrent).not.toHaveBeenCalled();
+      expect(outcome).toMatchObject({ status: 'stale', message: 'qBittorrent has no network connection, or could not say' });
     });
 
     it('deletes nothing when the setting was turned off after the preview', async () => {
@@ -286,7 +350,7 @@ describe('queue cleaner cycle', () => {
         if (args[4]) return lists[0].filter((one) => one.hash === args[4] && one.hash !== deleted);
         return lists.length > 1 ? lists.shift()! : lists[0];
       });
-      mocks.getQBittorrentClient.mockResolvedValue({ getTorrents, getTorrentTrackers: vi.fn().mockResolvedValue([]), getTorrentFiles, deleteTorrent });
+      mocks.getQBittorrentClient.mockResolvedValue({ getTorrents, getTransferInfo: async () => ({ connection_status: 'connected' }), getTorrentTrackers: vi.fn().mockResolvedValue([]), getTorrentFiles, deleteTorrent });
       return { deleteTorrent };
     }
     const unreadable = vi.fn(async () => { throw new Error('offline'); });
@@ -470,7 +534,7 @@ describe('queue cleaner cycle', () => {
     mocks.getSonarrClient.mockResolvedValue({ deleteQueueItem, getQueue: vi.fn().mockResolvedValue({ records: [], totalRecords: 0 }) });
     mocks.getQBittorrentClient.mockResolvedValue({
       getTorrents: vi.fn(async (...args: unknown[]) => [torrent({ added_on: args[4] ? 9000 : 5000 })]),
-      getTorrentTrackers: vi.fn().mockResolvedValue([]),
+      getTransferInfo: async () => ({ connection_status: 'connected' }), getTorrentTrackers: vi.fn().mockResolvedValue([]),
     });
     const result = await runQueueCleanerCycle({ dryRun: false, triggeredBy: 'manual', actor: owner, expectedBinding: preview.binding, previewId: 'preview-1' });
 

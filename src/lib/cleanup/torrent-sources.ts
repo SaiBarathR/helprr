@@ -15,6 +15,8 @@ export type CleanupTorrentSource =
     /** The names of the torrents left out for being in more than one qBittorrent, one per hash. */
     duplicateNames: string[];
     clients: Map<string, QBittorrentClient>;
+    /** Each instance's name, by id. */
+    labels: Map<string, string>;
   }
   | { ok: false; reason: 'unavailable' | 'listing' };
 
@@ -59,7 +61,25 @@ export async function listCleanupTorrents(): Promise<CleanupTorrentSource> {
     listedHashes: [...instancesByHash.keys()],
     duplicateNames: [...duplicated].map((hash) => nameByHash.get(hash) ?? hash),
     clients: new Map(instances.map(({ connection, client }) => [connection.id, client])),
+    labels: new Map(instances.map(({ connection }) => [connection.id, connection.label])),
   };
+}
+
+/**
+ * The qBittorrents with no network connection (its VPN is down, say): their downloads stall
+ * through no fault of their own. One that can't say counts too, as what follows is a removal.
+ */
+export async function disconnectedInstances(clients: Map<string, QBittorrentClient>): Promise<Set<string>> {
+  const down = await Promise.all([...clients].map(async ([id, client]) => {
+    const connected = await client.getTransferInfo().then((info) => info.connection_status !== 'disconnected', () => false);
+    return connected ? [] : [id];
+  }));
+  return new Set(down.flat());
+}
+
+/** The warning a queue cycle gives for each of them. */
+export function disconnectedWarning(label: string): string {
+  return `${label} has no network connection, or could not say. Its downloads got no strikes and none were removed; strikes they already had stay.`;
 }
 
 /** batchFetchTrackerDomains, each torrent asked of its own qBittorrent. */

@@ -42,6 +42,7 @@ import { isAlbumNotReleased } from '@/lib/release-state';
 import type { LidarrAlbum, LidarrTrack, LidarrTrackFile } from '@/types';
 import { isProtectedApiImageSrc } from '@/lib/image';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { usePinInstance } from '@/lib/hooks/use-pin-instance';
 import { useExternalUrlResolver } from '@/lib/hooks/use-external-urls';
 import { formatBytes } from '@/lib/format';
 import { arrInteractiveSearchHref } from '@/lib/arr-edit-href';
@@ -100,6 +101,7 @@ export default function AlbumDetailPage() {
     enabled: Number.isFinite(albumId),
   });
   const album = albumQuery.data?.album ?? null;
+  usePinInstance(instance, album?.instanceId, (id) => ['lidarr', 'album', id ?? 'default', albumId]);
   const tracks = useMemo(() => albumQuery.data?.tracks ?? [], [albumQuery.data]);
   const trackFiles = useMemo(() => albumQuery.data?.trackFiles ?? [], [albumQuery.data]);
   const loading = albumQuery.isLoading;
@@ -197,7 +199,7 @@ export default function AlbumDetailPage() {
     setActionLoading('delete-album');
     try {
       const res = await arrMutationFetch(
-        instance,
+        instance ?? album.instanceId,
         `/api/lidarr/album/${album.id}?deleteFiles=${deleteAlbumFiles}`,
         { method: 'DELETE' },
       );
@@ -217,7 +219,7 @@ export default function AlbumDetailPage() {
     if (!album || !deleteTrack) return;
     setActionLoading(`delete-track-${deleteTrack.track.id}`);
     try {
-      const res = await arrMutationFetch(instance, '/api/lidarr/trackfile', {
+      const res = await arrMutationFetch(instance ?? album.instanceId, '/api/lidarr/trackfile', {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

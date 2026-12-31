@@ -479,6 +479,17 @@ describe('series detail page (characterization)', () => {
     });
   });
 
+  it('opened without an instance, deletes from the one that answered it', async () => {
+    mocks.search = '';
+    mocks.routes['GET /api/sonarr/7'] = () => Response.json({ ...standardSeries(), instanceId: 'son-1' });
+    const user = renderPage();
+    await screen.findAllByRole('heading', { level: 1, name: 'Severance' });
+    await user.click(menu().getByRole('menuitem', { name: 'Delete' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete Series' }));
+    await waitFor(() => expect(mocks.push).toHaveBeenCalledWith('/series'));
+    expect(mocks.sent.at(-1)?.path).toBe('/api/sonarr/7?deleteFiles=false&addImportListExclusion=false&instanceId=son-1');
+  });
+
   it('adds an import-list exclusion only when asked', async () => {
     const user = renderPage();
     await screen.findAllByRole('heading', { level: 1, name: 'Severance' });

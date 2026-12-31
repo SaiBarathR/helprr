@@ -55,11 +55,15 @@ history for 90 days:
   it is left out. Needs `twitch.manage` or `youtube.manage`.
 - **Activity queue removal** — optionally removes the download (and its data)
   from the download client.
-- **Torrent deletion** — optionally deletes the torrent's data from disk.
+- **Torrent deletion** — optionally deletes the torrent's data from disk. When
+  other torrents in the same qBittorrent use the same files (a cross-seed), the
+  confirmation names them first: they lose the files too. Deleting stays your
+  choice.
 - **Manual import** — moves or copies files into your library folders.
 - **Linked downloads** (sent to Sonarr/Radarr from Add Torrent) — cancelling
   one can remove it from Sonarr/Radarr's queue with the torrent and its data
-  (`torrents.delete`), and remove the title it added (`movies.delete` /
+  (`torrents.delete`), with the same warning about other torrents that use the
+  files, and remove the title it added (`movies.delete` /
   `series.delete`), only while that title has no files. Choosing files before
   download imports them by copying (hardlinks when possible), so the torrent
   keeps seeding, and Helprr submits only the chosen files. An import that

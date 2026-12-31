@@ -122,6 +122,11 @@ page/query state -> dialog/helper -> Helprr API request -> route validation
 Falling back silently to a default instance is unsafe when the caller selected a
 different one.
 
+Item ids are only unique within an instance. A movie, series, artist or album page
+opened without `?instance=` gets the default's item; the answer names its instance and
+`usePinInstance` puts it into the address, so what the page does next stays on it when
+the default changes.
+
 ## Startup and Background Services
 
 `src/instrumentation.ts` is the Node startup coordinator. Before background work
@@ -1053,6 +1058,12 @@ unless one's rule keeps files: then they stay for all. An Arr deletes the files 
 removes a torrent, also for a blocklisted item with its client's Remove Failed on, so
 Helprr removes the torrent first and asks the Arr only once it is gone. A torrent whose
 files can't be compared is skipped with a warning.
+
+While a qBittorrent reports `connection_status: disconnected`, or can't say, the Queue
+Cleaner skips its torrents: no new strikes of any kind and no removals, a warning, and the
+strikes they had stay. qBittorrent says so only when it listens on no address, such as a VPN
+interface that went away. During an outage behind the router it still says `firewalled` or
+`connected`, so that one isn't caught.
 
 Cleanup evaluation fails closed on missing upstream data: a torrent whose
 tracker lookup failed is skipped whenever the ignore list or a tracker-scoped
@@ -2099,7 +2110,9 @@ The section below describes the engine through Twitch. YouTube differs as follow
 Twitch's cleanup only runs when a person presses Run. YouTube's `sweepWatchedVideos` runs
 hourly, so its safety rules are strict. Change them only with care.
 
-- Only the watched rule runs automatically, so an unwatched video can never clear itself.
+- The watched rule is YouTube's only cleanup rule, so an unwatched video can never clear
+  itself. Keep the latest and Delete after are Twitch's: the YouTube rules pages don't offer
+  them, and values stored earlier stay but are ignored.
 - A watch from before the file was saved does not count (`watchedSinceSaved`, Twitch's cleanup
   too): Jellyfin gives a deleted video that is downloaded again its old item id and date.
   Downloading over a saved copy counts as saving it anew (`publish()` moves `createdAt`).

@@ -45,6 +45,15 @@ describe('PolicyEditor', () => {
     expect(onChange).toHaveBeenLastCalledWith({});
   });
 
+  it('offers only the watched rule on YouTube, and keeps the values stored for the other two', async () => {
+    const onChange = vi.fn();
+    render(<PolicyEditor variant="youtube" value={{ keepLatest: 4, deleteAfterDays: 9 }} footer="Footer" onChange={onChange} />);
+    expect(screen.queryByRole('spinbutton', { name: 'Keep the latest' })).toBeNull();
+    expect(screen.queryByRole('spinbutton', { name: 'Delete after' })).toBeNull();
+    await userEvent.type(screen.getByRole('spinbutton', { name: 'Delete once watched, after' }), '5');
+    expect(onChange).toHaveBeenLastCalledWith({ keepLatest: 4, deleteAfterDays: 9, deleteAfterWatchedDays: 5 });
+  });
+
   it('keeps the comma while typing a list of words', async () => {
     const onChange = vi.fn();
     render(<Harness onChange={onChange} />);

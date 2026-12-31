@@ -67,7 +67,7 @@ function qbitWithTorrent() {
   const state = { removed: false };
   mocks.getQBittorrentClient.mockResolvedValue({
     getTorrents: vi.fn(async () => (state.removed ? [] : [torrent()])),
-    getTorrentTrackers: vi.fn().mockResolvedValue([]),
+    getTransferInfo: async () => ({ connection_status: 'connected' }), getTorrentTrackers: vi.fn().mockResolvedValue([]),
   });
   return state;
 }
@@ -225,7 +225,7 @@ describe('queue cleaner with Lidarr', () => {
     const deleteTorrent = vi.fn();
     mocks.getQBittorrentClient.mockResolvedValue({
       getTorrents: vi.fn(async () => [torrent()]),
-      getTorrentTrackers: vi.fn().mockResolvedValue([]),
+      getTransferInfo: async () => ({ connection_status: 'connected' }), getTorrentTrackers: vi.fn().mockResolvedValue([]),
       deleteTorrent,
     });
     mocks.configFindUnique.mockResolvedValue({ ...baseConfig, includeLidarr: false });

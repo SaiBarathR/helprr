@@ -151,22 +151,27 @@ export function PolicyEditor({ value, inherited, footer, onChange, variant = 'tw
 
       <GroupedSection title="Clean up">
         {KEEP_SWITCHES.map(switchRow)}
-        <NumberRow
-          label="Keep the latest"
-          unit="videos"
-          min={0}
-          placeholder={String(baseline.keepLatest ?? builtIn.keepLatest ?? 'All')}
-          value={value.keepLatest ?? ''}
-          onChange={(event) => setField('keepLatest', toNumber(event.target.value))}
-        />
-        <NumberRow
-          label="Delete after"
-          unit="days"
-          min={0}
-          placeholder={String(baseline.deleteAfterDays ?? builtIn.deleteAfterDays ?? 'Never')}
-          value={value.deleteAfterDays ?? ''}
-          onChange={(event) => setField('deleteAfterDays', toNumber(event.target.value))}
-        />
+        {/* YouTube's cleanup runs the watched rule only. */}
+        {!isYoutube && (
+          <>
+            <NumberRow
+              label="Keep the latest"
+              unit="videos"
+              min={0}
+              placeholder={String(baseline.keepLatest ?? builtIn.keepLatest ?? 'All')}
+              value={value.keepLatest ?? ''}
+              onChange={(event) => setField('keepLatest', toNumber(event.target.value))}
+            />
+            <NumberRow
+              label="Delete after"
+              unit="days"
+              min={0}
+              placeholder={String(baseline.deleteAfterDays ?? builtIn.deleteAfterDays ?? 'Never')}
+              value={value.deleteAfterDays ?? ''}
+              onChange={(event) => setField('deleteAfterDays', toNumber(event.target.value))}
+            />
+          </>
+        )}
         <NumberRow
           label="Delete once watched, after"
           unit="days"

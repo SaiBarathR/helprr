@@ -3,6 +3,8 @@ import type { DiscoverLibraryStatus } from './discover';
 
 // Radarr Types
 export interface RadarrMovie {
+  /** Set by Helprr, not the app: the instance this came from. */
+  instanceId?: string;
   id: number;
   title: string;
   sortTitle: string;

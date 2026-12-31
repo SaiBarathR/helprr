@@ -1,0 +1,61 @@
+// @vitest-environment jsdom
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+const mocks = vi.hoisted(() => ({ canDelete: true }));
+vi.mock('@/components/permission-provider', () => ({ useCan: () => mocks.canDelete }));
+
+import { CancelManualDownloadDialog } from '../cancel-manual-download-dialog';
+import type { ManualDownloadView } from '../manual-download-status';
+
+const download = {
+  id: 'd1', service: 'RADARR', mode: 'ARR', infoHash: 'A'.repeat(40), arrItemTitle: 'Film', instanceLabel: 'Radarr', releaseTitle: 'Film.2024',
+  downloadClientName: 'qBittorrent', createdArrItem: false, arrItemId: 1,
+} as unknown as ManualDownloadView;
+const open = (onConfirm = vi.fn()) => render(
+  <QueryClientProvider client={new QueryClient()}>
+    <CancelManualDownloadDialog open onOpenChange={() => {}} download={download} busy={false} onConfirm={onConfirm} />
+  </QueryClientProvider>,
+);
+afterEach(() => { mocks.canDelete = true; vi.unstubAllGlobals(); });
+
+describe('CancelManualDownloadDialog', () => {
+  it('warns about torrents using the same files, only while the data is to be deleted', async () => {
+    const fetchMock = vi.fn(async (url: string) => { void url; return Response.json({ names: ['Film, other tracker'], complete: true }); });
+    vi.stubGlobal('fetch', fetchMock);
+    const onConfirm = vi.fn();
+    open(onConfirm);
+    expect((await screen.findByRole('alert')).textContent).toContain('Film, other tracker');
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/qbittorrent/shared-files?instanceId=all');
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel download' }));
+    expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({ removeFromClient: true }));
+    await userEvent.click(screen.getByRole('checkbox', { name: /Delete the torrent and its data/ }));
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+  });
+
+  it('says it could not check when no known qBittorrent has the torrent', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ names: [], complete: false })));
+    open();
+    expect((await screen.findByText(/couldn.t check whether other torrents/))).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Cancel download' }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('does not wait for a slow check once the data is to be kept', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})));
+    open();
+    const cancel = screen.getByRole('button', { name: 'Cancel download' }) as HTMLButtonElement;
+    expect(cancel.disabled).toBe(true);
+    await userEvent.click(screen.getByRole('checkbox', { name: /Delete the torrent and its data/ }));
+    expect(cancel.disabled).toBe(false);
+  });
+
+  it('asks nothing when this person may not delete torrents', () => {
+    mocks.canDelete = false;
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    open();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});

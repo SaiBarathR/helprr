@@ -23,6 +23,7 @@ import { Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/query-keys';
+import { usePinInstance } from '@/lib/hooks/use-pin-instance';
 import { invalidateMovies } from '@/lib/query-invalidation';
 import { useQualityProfiles, useRootFolders } from '@/lib/hooks/use-reference-data';
 import { useCan } from '@/components/permission-provider';
@@ -43,6 +44,7 @@ export default function MovieEditPage() {
     enabled: Number.isFinite(movieId),
   });
   const movie = movieQuery.data ?? null;
+  usePinInstance(instance, movie?.instanceId, (id) => queryKeys.detail('radarr', movieId, id));
   const loading = movieQuery.isLoading;
 
   const { data: qualityProfiles = [] } = useQualityProfiles('radarr', instance);

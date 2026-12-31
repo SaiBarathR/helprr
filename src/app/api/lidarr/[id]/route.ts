@@ -59,10 +59,12 @@ async function getHandler(
     const { id } = await params;
     const parsed = parsePositiveId(id);
     if ('error' in parsed) return parsed.error;
-    const instanceId = request.nextUrl.searchParams.get('instanceId') ?? undefined;
+    const { id: instanceId } = await resolveConnection('LIDARR', request.nextUrl.searchParams.get('instanceId'));
     const client = await getLidarrClient(instanceId);
     const artist = await client.getArtistById(parsed.value);
-    return NextResponse.json(artist);
+    // Named so a page opened without an instance acts on the one that answered it, also
+    // after the default changed: ids are only unique within an instance.
+    return NextResponse.json({ ...artist, instanceId });
   } catch (error) {
     return upstreamErrorResponse(error, 'Failed to fetch artist');
   }
@@ -88,9 +90,10 @@ async function putHandler(
       return NextResponse.json({ error: 'Path id and body id must match' }, { status: 400 });
     }
     // Forward the validated path id, never the body's own spelling of it.
-    let update = { ...body, id: pathId };
+    let update = { ...body, id: pathId, instanceId: undefined };
     const moveFiles = new URL(request.url).searchParams.get('moveFiles') === 'true';
-    const instanceId = request.nextUrl.searchParams.get('instanceId') ?? undefined;
+    // A page opened without an instance sends back the one GET named.
+    const { id: instanceId } = await resolveConnection('LIDARR', request.nextUrl.searchParams.get('instanceId') ?? (typeof body.instanceId === 'string' ? body.instanceId : null));
     const client = await getLidarrClient(instanceId);
 
     // Admins edit freely; members are diffed against the live artist and 403'd for
@@ -138,9 +141,7 @@ async function putHandler(
       ? await runWithOperationAudit({
           user: auth.user,
           service: 'LIDARR',
-          // The resolved connection, so a request that names no instance still records
-          // which instance's files were moved.
-          instanceId: (await resolveConnection('LIDARR', instanceId)).id,
+          instanceId,
           operation: 'MOVE_MEDIA',
           targetType: 'artist',
           targetId: pathId,
@@ -156,7 +157,7 @@ async function putHandler(
         }, save)
       : await save();
     await invalidateTaggedLibrary('lidarr', instanceId);
-    return NextResponse.json(result);
+    return NextResponse.json({ ...result, instanceId });
   } catch (error) {
     return upstreamErrorResponse(error, 'Failed to update artist');
   }

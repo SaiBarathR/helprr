@@ -220,10 +220,10 @@ export function useSeriesActions({
     if (!series) return;
     setDeleting(true);
     try {
-      const res = await arrMutationFetch(instance, `/api/sonarr/${series.id}?deleteFiles=${deleteFiles}&addImportListExclusion=${addExclusion}`, { method: 'DELETE' });
+      const res = await arrMutationFetch(instance ?? series.instanceId, `/api/sonarr/${series.id}?deleteFiles=${deleteFiles}&addImportListExclusion=${addExclusion}`, { method: 'DELETE' });
       if (!res.ok) throw new Error(`Delete failed (${res.status})`);
       invalidateSeries(queryClient);
-      invalidateAfterLibraryRemove(queryClient, 'sonarr', [{ id: series.id, instanceId: instance }]);
+      invalidateAfterLibraryRemove(queryClient, 'sonarr', [{ id: series.id, instanceId: instance ?? series.instanceId }]);
       removeOnUnmount(
         queryKeys.detail('sonarr', series.id, instance),
         queryKeys.episodes(series.id, instance),

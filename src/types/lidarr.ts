@@ -31,6 +31,8 @@ export interface LidarrLink {
 }
 
 export interface LidarrArtist {
+  /** Set by Helprr, not the app: the instance this came from. */
+  instanceId?: string;
   id: number;
   artistName: string;
   foreignArtistId: string; // MusicBrainz artist ID
@@ -105,6 +107,8 @@ export interface LidarrRelease {
 }
 
 export interface LidarrAlbum {
+  /** Set by Helprr, not the app: the instance this came from. */
+  instanceId?: string;
   id: number;
   title: string;
   disambiguation: string;

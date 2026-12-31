@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('next/navigation', () => ({
   useParams: () => ({ id: '9' }),
   useSearchParams: () => new URLSearchParams(mocks.search),
+  usePathname: () => '/page',
 }));
 vi.mock('@/components/layout/navigation-provider', () => ({ useAppRouter: () => ({ push: mocks.push, back: vi.fn() }) }));
 vi.mock('@/components/permission-provider', () => ({ useCan: (cap: string) => cap !== 'activity.manage' || mocks.canManageActivity }));

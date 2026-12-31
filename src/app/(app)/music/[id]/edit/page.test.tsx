@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('next/navigation', () => ({
   useParams: () => ({ id: '7' }),
   useSearchParams: () => new URLSearchParams('instance=inst-2'),
+  usePathname: () => '/page',
 }));
 vi.mock('@/components/layout/navigation-provider', () => ({ useAppRouter: () => ({ push: vi.fn(), back: vi.fn() }) }));
 vi.mock('@/components/permission-provider', () => ({ useCan: () => true }));

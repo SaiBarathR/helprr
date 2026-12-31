@@ -1,9 +1,10 @@
 'use client';
 
-import type { Dispatch, SetStateAction } from 'react';
+import { useMemo, type Dispatch, type SetStateAction } from 'react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerDescription, DrawerFooter, DrawerClose } from '@/components/ui/drawer';
+import { SharedFilesWarning, useSharedFiles } from '@/components/torrents/shared-files-warning';
 import { Loader2 } from 'lucide-react';
 
 export interface DeleteDrawerState {
@@ -19,12 +20,17 @@ export function TorrentDeleteDrawer({
   setDeleteDrawer,
   handleDelete,
   deleting,
+  instanceId,
 }: {
   deleteDrawer: DeleteDrawerState;
   setDeleteDrawer: Dispatch<SetStateAction<DeleteDrawerState>>;
   handleDelete: () => void;
   deleting: boolean;
+  instanceId: string | undefined;
 }) {
+  // One hash, or several joined with '|'.
+  const hashes = useMemo(() => deleteDrawer.hash.split('|').filter(Boolean), [deleteDrawer.hash]);
+  const shared = useSharedFiles(hashes, instanceId, deleteDrawer.open && deleteDrawer.deleteFiles && !deleting);
   return (
     <Drawer open={deleteDrawer.open} onOpenChange={(open) => !open && setDeleteDrawer({ ...deleteDrawer, open: false })}>
       <DrawerContent size="content">
@@ -48,10 +54,11 @@ export function TorrentDeleteDrawer({
               Warning: This will permanently delete the downloaded files from disk.
             </p>
           )}
+          {deleteDrawer.deleteFiles && <SharedFilesWarning shared={shared} />}
         </div>
 
         <DrawerFooter>
-          <Button variant="destructive" onClick={handleDelete} disabled={deleting} className="w-full">
+          <Button variant="destructive" onClick={handleDelete} disabled={deleting || shared.checking} className="w-full">
             {deleting ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />

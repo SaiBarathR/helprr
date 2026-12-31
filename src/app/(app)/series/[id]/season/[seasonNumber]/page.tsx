@@ -28,6 +28,7 @@ import type { SonarrSeries, SonarrEpisode, DiscoverSeasonDetailResponse } from '
 import { toCachedImageSrc } from '@/lib/image';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/query-keys';
+import { usePinInstance } from '@/lib/hooks/use-pin-instance';
 import { invalidateSeries } from '@/lib/query-invalidation';
 import { arrMutationFetch, ensureArray, jsonFetcher } from '@/lib/query-fetch';
 import { handleAuthError } from '@/lib/query-client';
@@ -77,6 +78,7 @@ export default function SeasonDetailPage() {
     enabled: Number.isFinite(seriesId) && Number.isFinite(seasonNumber),
   });
   const series = seriesQuery.data ?? null;
+  usePinInstance(instance, series?.instanceId, (id) => queryKeys.detail('sonarr', seriesId, id));
   const allEpisodesQuery = useQuery({
     queryKey: queryKeys.episodes(seriesId, instance),
     queryFn: jsonFetcher<SonarrEpisode[]>(`/api/sonarr/${seriesId}/episodes`, instance),

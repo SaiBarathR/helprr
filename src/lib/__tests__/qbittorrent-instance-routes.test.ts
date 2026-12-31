@@ -24,7 +24,7 @@ vi.mock('@/lib/auth', async () => {
   const gated = async () => (mocks.denied
     ? { ok: false, response: NextResponse.json({ error: 'Forbidden' }, { status: 403 }) }
     : ok());
-  return { requireUser: vi.fn(ok), requireUserCapability: vi.fn(gated), requireAdmin: vi.fn(gated), requireAuth: vi.fn(async () => null) };
+  return { requireUser: vi.fn(ok), requireUserCapability: vi.fn(gated), requireUserAllCapabilities: vi.fn(gated), requireAdmin: vi.fn(gated), requireAuth: vi.fn(async () => null) };
 });
 vi.mock('@/lib/permissions', () => ({ can: () => !mocks.denied }));
 const listConnections = vi.hoisted(() => vi.fn(async (type: string) => (type === 'QBITTORRENT' ? mocks.instances : [])));
@@ -57,6 +57,7 @@ import * as limits from '@/app/api/qbittorrent/transfer/limits/route';
 import * as stats from '@/app/api/qbittorrent/transfer/stats/route';
 import * as options from '@/app/api/qbittorrent/options/route';
 import * as queueSeeding from '@/app/api/qbittorrent/queue-seeding/route';
+import * as sharedFiles from '@/app/api/qbittorrent/shared-files/route';
 import * as log from '@/app/api/qbittorrent/log/route';
 
 type Handler = (request: NextRequest, context: { params: Promise<{ hash: string }> }) => Promise<Response>;
@@ -92,6 +93,7 @@ const ROUTES: Array<[string, Handler, string, string, unknown?]> = [
   ['GET options', options.GET as Handler, 'GET', '/api/qbittorrent/options'],
   ['GET queue-seeding', queueSeeding.GET as Handler, 'GET', '/api/qbittorrent/queue-seeding'],
   ['PATCH queue-seeding', queueSeeding.PATCH as Handler, 'PATCH', '/api/qbittorrent/queue-seeding', { max_active_downloads: 3 }],
+  ['POST shared-files', sharedFiles.POST as Handler, 'POST', '/api/qbittorrent/shared-files', { hashes: [HASH] }],
   ['GET log', log.GET as Handler, 'GET', '/api/qbittorrent/log'],
 ];
 

@@ -129,7 +129,7 @@ Off by default. In **Settings → YouTube**, choose whose watching counts and tu
 **Clear watched videos**. A video is then deleted 3 days after that person watches it.
 You can change the days globally or per channel.
 
-- Only the watched rule runs by itself. An unwatched video never clears.
+- Watching is the only thing that clears a video. An unwatched video never clears.
 - A video you download again stays until it is watched again, even if Jellyfin still shows it
   as watched.
 - **Keep forever** always wins, and the Library shows **Clears 4 Nov** so it is never a

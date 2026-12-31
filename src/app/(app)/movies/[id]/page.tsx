@@ -59,6 +59,7 @@ import { isProtectedApiImageSrc, toCachedImageSrc } from '@/lib/image';
 import { crewRolePriority } from '@/lib/crew-priority';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/query-keys';
+import { usePinInstance } from '@/lib/hooks/use-pin-instance';
 import { invalidateAfterLibraryRemove, invalidateMovies, patchLibraryMonitored } from '@/lib/query-invalidation';
 import { useQualityProfiles, useTags } from '@/lib/hooks/use-reference-data';
 import { useRemoveQueriesOnUnmount } from '@/lib/hooks/use-remove-queries-on-unmount';
@@ -120,6 +121,7 @@ export default function MovieDetailPage() {
     enabled: Number.isFinite(movieId),
   });
   const movie = movieQuery.data ?? null;
+  usePinInstance(instance, movie?.instanceId, (id) => queryKeys.detail('radarr', movieId, id));
   const loading = movieQuery.isLoading;
   const [deleting, setDeleting] = useState(false);
   const [showDelete, setShowDelete] = useState(false);
@@ -317,10 +319,10 @@ export default function MovieDetailPage() {
     if (!movie) return;
     setDeleting(true);
     try {
-      const res = await arrMutationFetch(instance, `/api/radarr/${movie.id}?deleteFiles=${deleteFiles}&addImportListExclusion=${addExclusion}`, { method: 'DELETE' });
+      const res = await arrMutationFetch(instance ?? movie.instanceId, `/api/radarr/${movie.id}?deleteFiles=${deleteFiles}&addImportListExclusion=${addExclusion}`, { method: 'DELETE' });
       if (!res.ok) throw new Error(`Delete failed (${res.status})`);
       invalidateMovies(queryClient);
-      invalidateAfterLibraryRemove(queryClient, 'radarr', [{ id: movie.id, instanceId: instance }]);
+      invalidateAfterLibraryRemove(queryClient, 'radarr', [{ id: movie.id, instanceId: instance ?? movie.instanceId }]);
       removeOnUnmount(queryKeys.detail('radarr', movie.id, instance));
       toast.success('Movie deleted');
       router.push('/movies');

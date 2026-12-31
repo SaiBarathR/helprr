@@ -29,6 +29,7 @@ import { useQualityProfiles } from '@/lib/hooks/use-reference-data';
 import type { ExtraFileResource, HistoryItem, MovieFileResource, RadarrMovie } from '@/types';
 import { useQuery } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/query-keys';
+import { usePinInstance } from '@/lib/hooks/use-pin-instance';
 import { ApiError, arrMutationFetch } from '@/lib/query-fetch';
 import { QuickContextMenu, type ContextAction } from '@/components/ui/quick-context-menu';
 import { toast } from 'sonner';
@@ -156,6 +157,7 @@ export default function MovieFilesPage() {
     enabled: Number.isFinite(movieId),
   });
   const movie = movieQuery.data ?? null;
+  usePinInstance(instance, movie?.instanceId, (id) => queryKeys.detail('radarr', movieId, id));
   const loading = movieQuery.isLoading;
 
   const historyQuery = useQuery({

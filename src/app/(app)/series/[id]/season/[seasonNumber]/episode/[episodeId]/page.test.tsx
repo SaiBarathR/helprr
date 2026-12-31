@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('next/navigation', () => ({
   useParams: () => ({ id: '7', seasonNumber: '4', episodeId: '101' }),
   useSearchParams: () => new URLSearchParams('instance=son-1'),
+  usePathname: () => '/page',
 }));
 vi.mock('@/components/layout/navigation-provider', () => ({
   useAppRouter: () => ({ push: mocks.push, replace: vi.fn(), back: vi.fn() }),

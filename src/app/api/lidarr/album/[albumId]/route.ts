@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getLidarrClient } from '@/lib/service-helpers';
+import { resolveConnection } from '@/lib/arr-instances';
 import { requireUserCapability } from '@/lib/auth';
 import { withApiLogging } from '@/lib/api-logger';
 import { upstreamErrorResponse } from '@/lib/api-error';
@@ -38,10 +39,12 @@ async function getHandler(
     if (!Number.isInteger(id) || id <= 0) {
       return NextResponse.json({ error: 'Invalid album id' }, { status: 400 });
     }
-    const instanceId = request.nextUrl.searchParams.get('instanceId') ?? undefined;
+    const { id: instanceId } = await resolveConnection('LIDARR', request.nextUrl.searchParams.get('instanceId'));
     const client = await getLidarrClient(instanceId);
     const album = await client.getAlbumById(id);
-    return NextResponse.json(album);
+    // Named so a page opened without an instance acts on the one that answered it, also
+    // after the default changed: ids are only unique within an instance.
+    return NextResponse.json({ ...album, instanceId });
   } catch (error) {
     return upstreamErrorResponse(error, 'Failed to fetch album');
   }
@@ -68,10 +71,11 @@ async function putHandler(
     if ('id' in body && Number((body as { id?: unknown }).id) !== pathId) {
       return NextResponse.json({ error: 'Path id and body id must match' }, { status: 400 });
     }
-    const instanceId = request.nextUrl.searchParams.get('instanceId') ?? undefined;
+    // A page opened without an instance sends back the one GET named.
+    const { id: instanceId } = await resolveConnection('LIDARR', request.nextUrl.searchParams.get('instanceId') ?? (typeof body.instanceId === 'string' ? body.instanceId : null));
     const client = await getLidarrClient(instanceId);
     const result = await client.updateAlbum(withMonitoring(await client.getAlbumById(pathId), body));
-    return NextResponse.json(result);
+    return NextResponse.json({ ...result, instanceId });
   } catch (error) {
     return upstreamErrorResponse(error, 'Failed to update album');
   }

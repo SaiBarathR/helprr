@@ -791,6 +791,7 @@ function TorrentsView({ qbit }: { qbit: ReturnType<typeof useQbitInstance> }) {
         setDeleteDrawer={setDeleteDrawer}
         handleDelete={handleDelete}
         deleting={deleting}
+        instanceId={instanceId}
       />
 
       {/* Category Picker Drawer */}

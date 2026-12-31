@@ -6,6 +6,7 @@ vi.mock('@/lib/auth', () => ({ requireUserCapability: async () => ({ ok: true, u
 vi.mock('@/lib/api-logger', () => ({ withApiLogging: (handler: unknown) => handler }));
 vi.mock('@/lib/file-audit', () => ({ runWithOperationAudit: vi.fn() }));
 vi.mock('@/lib/cache/tagged-library', () => ({ invalidateTaggedLibrary: vi.fn() }));
+vi.mock('@/lib/arr-instances', () => ({ resolveConnection: async (_type: string, id?: string | null) => ({ id: id || 'lid-1' }) }));
 vi.mock('@/lib/service-helpers', () => ({ getLidarrClient: async () => mocks }));
 
 import { PUT } from './route';

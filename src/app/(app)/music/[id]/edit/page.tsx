@@ -24,6 +24,7 @@ import { Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/query-keys';
+import { usePinInstance } from '@/lib/hooks/use-pin-instance';
 import { invalidateMusic } from '@/lib/query-invalidation';
 import {
   useQualityProfiles,
@@ -48,6 +49,7 @@ export default function ArtistEditPage() {
     enabled: Number.isFinite(artistId),
   });
   const artist = artistQuery.data ?? null;
+  usePinInstance(instance, artist?.instanceId, (id) => queryKeys.detail('lidarr', artistId, id));
   const loading = artistQuery.isLoading;
 
   const { data: qualityProfiles = [] } = useQualityProfiles('lidarr', instance);
