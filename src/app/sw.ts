@@ -20,7 +20,7 @@ import { cacheBrowseSnapshot, READONLY_API_NETWORK_FIRST, SNAPSHOT_REVALIDATE, s
 import { cacheShellResponse, hasMatchingShellNonce, matchingShellResponse } from '@/lib/shell-cache';
 import { isImageResponseCacheable } from '@/lib/image-response-cache-policy';
 import { NOTIFICATION_SUBSCRIPTIONS_CHANGED } from '@/lib/notification-subscriptions';
-import { withPushLock } from '@/lib/push-lock';
+import { pushFetch, withPushLock } from '@/lib/push-lock';
 import { createUserCacheFence } from '@/lib/sw-user-cache-fence';
 import { rejectionLogLevel } from '@/lib/sw-rejection-log-level';
 import { CACHE_PAGE_MESSAGE_TYPE, isCacheablePagePath, pageAssetPaths, pageWarmupRequest } from '@/lib/page-warmup';
@@ -443,7 +443,7 @@ self.addEventListener('push', (event) => {
 // fetch), so rotation keeps working after the server's key pair changes.
 async function fetchVapidPublicKey(): Promise<string | null> {
   try {
-    const res = await fetch('/api/push/public-key', { credentials: 'same-origin' });
+    const res = await pushFetch('/api/push/public-key', { credentials: 'same-origin' });
     if (!res.ok) return null;
     const data = await res.json();
     return data.publicKey ?? null;
@@ -480,7 +480,7 @@ async function rotateSubscription(event: {
     }
     const json = sub.toJSON();
     if (!json.keys?.p256dh || !json.keys?.auth) return;
-    const res = await fetch('/api/push/subscribe', {
+    const res = await pushFetch('/api/push/subscribe', {
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },

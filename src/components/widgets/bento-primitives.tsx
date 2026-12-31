@@ -326,7 +326,8 @@ export function Poster({
           style={{
             position: 'absolute',
             top: 5,
-            right: 5,
+            // The rating has the right corner, and nothing shows both a rating and a badge.
+            ...(rating != null && rating !== '' ? { left: 5 } : { right: 5 }),
             width: 16,
             height: 16,
             borderRadius: '50%',

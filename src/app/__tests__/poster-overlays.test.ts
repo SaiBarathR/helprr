@@ -38,7 +38,7 @@ describe('poster overlays', () => {
   // was 2.8:1 on black and 1.4:1 against the unplayed track), with black on it.
   // Not under Liquid Glass or the Cinematic skin, which keep their own accent.
   it('give the dark surfaces of a light palette the accent as picked', () => {
-    const rule = decls("html[data-scheme='light']:not([data-glass]):not([data-watch-skin='cinematic']:has(.hpr-watch)) .hpr-on-dark");
+    const rule = decls("html[data-scheme='light']:not([data-glass]):not([data-watch-skin='cinematic'][data-mark-watch]) .hpr-on-dark");
     for (const prop of ['--hpr-amber', '--hpr-seek', '--primary', '--ring']) expect(rule[prop], prop).toBe('var(--hpr-accent-on-dark)');
     expect(rule['--hpr-ink']).toBe('#000000');
     expect(rule['--primary-foreground']).toBe('#000000');

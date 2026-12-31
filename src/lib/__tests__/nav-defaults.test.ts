@@ -223,7 +223,7 @@ describe('top nav drop below the iOS blur', () => {
   it('needs the iOS app stamp, the nav at the top, and no cinematic skin', () => {
     expect(selector).toContain('[data-ios-app]');
     expect(selector).toContain(':not([data-nav-position="bottom"])');
-    expect(selector).toContain(":not([data-watch-skin='cinematic']:has(.hpr-watch))");
+    expect(selector).toContain(":not([data-watch-skin='cinematic'][data-mark-watch])");
   });
 
   it('moves the bar, the header offset sticky toolbars use, and nothing when unset', () => {
@@ -262,7 +262,7 @@ describe('page-loading overlay under the top bar', () => {
     const media = css.slice(css.lastIndexOf('@media', at), at);
     expect(media).toContain('(max-width: 767.98px)');
     expect(media).toContain(':not([data-nav-position="bottom"])');
-    expect(media).toContain(":not([data-watch-skin='cinematic']:has(.hpr-watch))");
+    expect(media).toContain(":not([data-watch-skin='cinematic'][data-mark-watch])");
   });
 });
 

@@ -2,6 +2,7 @@ import axios from 'axios';
 import { prisma } from '@/lib/db';
 import { logger } from '@/lib/logger';
 import { refuseRedirectToAnotherHost } from '@/lib/redirect-guard';
+import { platformManagerIds } from '@/lib/archive/managers';
 import { notifyAndLog } from '@/lib/polling/shared';
 import { decryptTwitchToken } from '@/lib/twitch/token-cipher';
 
@@ -45,6 +46,7 @@ export async function checkStoredBrowserToken(
       title: 'Twitch browser token stopped working',
       body: 'Sub-only VODs and 1440p need a new token in Settings → Twitch.',
       url: '/settings/twitch',
+      userIds: await platformManagerIds('twitch.manage'),
       dedupeKey: `twitch-token-invalid-${now.toISOString().slice(0, 10)}`,
       metadata: { source: 'twitch', id: 'browser-token', redirect: '/settings/twitch' },
     }, { service: 'twitch', instanceId: 'browser-token', reason: 'token-invalid' });

@@ -10,6 +10,7 @@ import Link from '@/components/ui/app-link';
 import { useParams } from 'next/navigation';
 import { sanitizeHtml } from '@/lib/sanitize-html';
 import { PageHeader } from '@/components/layout/page-header';
+import { ErrorState } from '@/components/ui/error-state';
 import { PageSpinner } from '@/components/ui/page-spinner';
 import { Badge } from '@/components/ui/badge';
 import { Heart, Loader2, Star, ChevronDown } from 'lucide-react';
@@ -49,6 +50,7 @@ function useStaffPages<T>(id: string, type: string, sort: string, first: T[] | u
     media: query.data?.pages.flatMap((page) => page.edges) ?? [],
     pageInfo: query.data?.pages.at(-1)?.pageInfo ?? null,
     loadingMore: query.isFetching,
+    moreFailed: query.isFetchNextPageError,
     fetchMore: query.fetchNextPage,
   };
 }
@@ -88,13 +90,13 @@ export default function StaffDetailPage() {
   const loading = detailQuery.isLoading;
   const error = detailQuery.error;
 
-  const { media: animeMedia, pageInfo: animePageInfo, loadingMore: animeLoadingMore, fetchMore: fetchMoreAnime } = useStaffPages(
+  const { media: animeMedia, pageInfo: animePageInfo, loadingMore: animeLoadingMore, moreFailed: animeMoreFailed, fetchMore: fetchMoreAnime } = useStaffPages(
     id, 'ANIME', animeSort, detail?.animeMedia, detail?.animePageInfo,
   );
-  const { media: mangaMedia, pageInfo: mangaPageInfo, loadingMore: mangaLoadingMore, fetchMore: fetchMoreManga } = useStaffPages(
+  const { media: mangaMedia, pageInfo: mangaPageInfo, loadingMore: mangaLoadingMore, moreFailed: mangaMoreFailed, fetchMore: fetchMoreManga } = useStaffPages(
     id, 'MANGA', mangaSort, detail?.mangaMedia, detail?.mangaPageInfo,
   );
-  const { media: vaMedia, pageInfo: vaPageInfo, loadingMore: vaLoadingMore, fetchMore: fetchMoreVa } = useStaffPages(
+  const { media: vaMedia, pageInfo: vaPageInfo, loadingMore: vaLoadingMore, moreFailed: vaMoreFailed, fetchMore: fetchMoreVa } = useStaffPages(
     id, 'VOICE_ACTING', vaSort, detail?.voiceActingMedia, detail?.voiceActingPageInfo,
   );
 
@@ -103,7 +105,7 @@ export default function StaffDetailPage() {
     if (!animeSentinelRef.current) return;
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries[0]?.isIntersecting && animePageInfo?.hasNextPage && !animeLoadingMore) {
+        if (entries[0]?.isIntersecting && animePageInfo?.hasNextPage && !animeLoadingMore && !animeMoreFailed) {
           fetchMoreAnime();
         }
       },
@@ -111,14 +113,14 @@ export default function StaffDetailPage() {
     );
     observer.observe(animeSentinelRef.current);
     return () => observer.disconnect();
-  }, [animePageInfo, animeLoadingMore, fetchMoreAnime]);
+  }, [animePageInfo, animeLoadingMore, animeMoreFailed, fetchMoreAnime]);
 
   // Manga infinite scroll
   useEffect(() => {
     if (!mangaSentinelRef.current) return;
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries[0]?.isIntersecting && mangaPageInfo?.hasNextPage && !mangaLoadingMore) {
+        if (entries[0]?.isIntersecting && mangaPageInfo?.hasNextPage && !mangaLoadingMore && !mangaMoreFailed) {
           fetchMoreManga();
         }
       },
@@ -126,14 +128,14 @@ export default function StaffDetailPage() {
     );
     observer.observe(mangaSentinelRef.current);
     return () => observer.disconnect();
-  }, [mangaPageInfo, mangaLoadingMore, fetchMoreManga]);
+  }, [mangaPageInfo, mangaLoadingMore, mangaMoreFailed, fetchMoreManga]);
 
   // Voice acting infinite scroll
   useEffect(() => {
     if (!vaSentinelRef.current) return;
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries[0]?.isIntersecting && vaPageInfo?.hasNextPage && !vaLoadingMore) {
+        if (entries[0]?.isIntersecting && vaPageInfo?.hasNextPage && !vaLoadingMore && !vaMoreFailed) {
           fetchMoreVa();
         }
       },
@@ -141,7 +143,7 @@ export default function StaffDetailPage() {
     );
     observer.observe(vaSentinelRef.current);
     return () => observer.disconnect();
-  }, [vaPageInfo, vaLoadingMore, fetchMoreVa]);
+  }, [vaPageInfo, vaLoadingMore, vaMoreFailed, fetchMoreVa]);
 
   if (loading && !detail) {
     return <><PageHeader title="Staff" /><PageSpinner /></>;
@@ -287,6 +289,8 @@ export default function StaffDetailPage() {
             onSortOpenChange={setVaSortOpen}
             sentinelRef={vaSentinelRef}
             loadingMore={vaLoadingMore}
+            moreFailed={vaMoreFailed}
+            onRetryMore={() => void fetchMoreVa()}
             linkPrefix="/anime"
           />
         </div>
@@ -304,6 +308,8 @@ export default function StaffDetailPage() {
             onSortOpenChange={setAnimeSortOpen}
             sentinelRef={animeSentinelRef}
             loadingMore={animeLoadingMore}
+            moreFailed={animeMoreFailed}
+            onRetryMore={() => void fetchMoreAnime()}
             linkPrefix="/anime"
           />
         </div>
@@ -321,6 +327,8 @@ export default function StaffDetailPage() {
             onSortOpenChange={setMangaSortOpen}
             sentinelRef={mangaSentinelRef}
             loadingMore={mangaLoadingMore}
+            moreFailed={mangaMoreFailed}
+            onRetryMore={() => void fetchMoreManga()}
             linkPrefix="/anime/manga"
           />
         </div>
@@ -343,6 +351,8 @@ function StaffMediaSection({
   onSortOpenChange,
   sentinelRef,
   loadingMore,
+  moreFailed,
+  onRetryMore,
   linkPrefix,
 }: {
   title: string;
@@ -353,6 +363,8 @@ function StaffMediaSection({
   onSortOpenChange: (v: boolean) => void;
   sentinelRef: React.RefObject<HTMLDivElement | null>;
   loadingMore: boolean;
+  moreFailed: boolean;
+  onRetryMore: () => void;
   linkPrefix: string;
 }) {
   // Group media by id, combine roles
@@ -448,6 +460,9 @@ function StaffMediaSection({
         <div className="flex justify-center py-4">
           <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
         </div>
+      )}
+      {moreFailed && (
+        <ErrorState message="Couldn't load more titles." onRetry={onRetryMore} retrying={loadingMore} compact />
       )}
     </div>
   );

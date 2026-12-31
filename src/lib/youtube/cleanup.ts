@@ -4,6 +4,7 @@ import { enqueueFileDelete, retentionReason, watchedSinceSaved } from '@/lib/arc
 import { prisma } from '@/lib/db';
 import { JellyfinClient } from '@/lib/jellyfin-client';
 import { logger } from '@/lib/logger';
+import { platformManagerIds } from '@/lib/archive/managers';
 import { errorMessage, notifyAndLog } from '@/lib/polling/shared';
 import { getConnectionHeaders } from '@/lib/service-connection-secrets';
 import { buildJellyfinConnectionFingerprint } from '@/lib/service-helpers';
@@ -63,6 +64,7 @@ async function pause(status: string, now: Date): Promise<void> {
     title: 'YouTube cleanup paused',
     body: status,
     url: '/settings/youtube',
+    userIds: await platformManagerIds('youtube.manage'),
     dedupeKey: `youtube-cleanup-paused-${now.toISOString().slice(0, 10)}`,
     metadata: { source: 'youtube', id: 'cleanup', redirect: '/settings/youtube' },
   }, { service: 'youtube', instanceId: 'cleanup', reason: 'cleanup-paused' });

@@ -124,7 +124,8 @@ describe('Notification history against a server', () => {
   const titles = () => screen.queryAllByTestId('row').map((r) => r.querySelector('button span.block')!.textContent);
   const rowMenu = (title: string) => within(screen.getByText(title).closest('[data-testid="row"]') as HTMLElement);
   const deleteRow = (title: string) => userEvent.setup().click(rowMenu(title).getByRole('button', { name: 'Delete' }));
-  const loadMore = async () => userEvent.setup().click(screen.getByRole('button', { name: 'Load more' }));
+  // By text: working out the role and name of every button on the page took most of the test's time.
+  const loadMore = async () => userEvent.setup().click(screen.getByText('Load more', { selector: 'button' }));
   const lastToast = () => vi.mocked(toast).mock.calls.at(-1)![1] as unknown as { action: { onClick: () => void }; onAutoClose: () => void };
 
   beforeEach(() => {
@@ -176,7 +177,7 @@ describe('Notification history against a server', () => {
     await waitFor(() => expect(titles()).toHaveLength(60));
     await loadMore();
     await waitFor(() => expect(titles()).toEqual(rows.map((r) => r.title)));
-    expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
+    expect(screen.queryByText('Load more')).toBeNull();
   });
 
   it('shows each row once when new ones arrived before Load more', async () => {

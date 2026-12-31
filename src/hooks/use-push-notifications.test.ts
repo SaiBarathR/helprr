@@ -689,4 +689,28 @@ describe('VAPID key rotation recovery', () => {
     });
     expect(subscribeBrowser).toHaveBeenCalledTimes(1);
   });
+
+  it('gives up on a server that never answers, and lets the worker have its turn', async () => {
+    let held = false;
+    vi.stubGlobal('navigator', Object.assign(Object.create(navigator), {
+      locks: { request: async (_name: string, task: () => Promise<unknown>) => { held = true; try { return await task(); } finally { held = false; } } },
+    }));
+    const limits: AbortController[] = [];
+    vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => { limits.push(new AbortController()); return limits.at(-1)!.signal; });
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/api/push/public-key') return Response.json({ publicKey: 'AQID' });
+      return new Promise((_resolve, reject) => init?.signal?.addEventListener('abort', () => reject(init.signal!.reason)));
+    }));
+    let result!: Promise<{ success: boolean; error?: string }>;
+    await act(async () => {
+      result = latest.subscribe();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(held).toBe(true);
+    await act(async () => {
+      limits.at(-1)!.abort(Object.assign(new Error('signal timed out'), { name: 'TimeoutError' }));
+      expect(await result).toEqual({ success: false, error: 'The server took too long to answer. Try again.' });
+    });
+    expect(held).toBe(false);
+  });
 });

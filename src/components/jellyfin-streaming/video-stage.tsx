@@ -700,7 +700,6 @@ export function VideoStage({ mediaContainer }: { mediaContainer: HTMLDivElement 
         aria-label={expanded ? 'Video player' : undefined}
         tabIndex={-1}
         data-closing={sheet.exiting || undefined}
-        data-mini-player={mini || undefined}
         inert={sheet.exiting}
         onAnimationEnd={(event) => {
           if (event.target === event.currentTarget && event.animationName === 'watch-player-out') {
@@ -718,6 +717,7 @@ export function VideoStage({ mediaContainer }: { mediaContainer: HTMLDivElement 
           sheet.present && 'hpr-watch-player-enter fixed inset-0 z-[80]',
         )}
       >
+        {mini && <root-mark name="mini-player" />}
         <div
           // touch-manipulation: no double-tap zoom eating the double-tap skip.
           className={cn('relative h-full w-full touch-manipulation', (mini || expanded) && 'cursor-pointer')}
