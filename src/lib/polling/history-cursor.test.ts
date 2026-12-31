@@ -54,3 +54,20 @@ describe('history cursor at the first look', () => {
     expect(again.newRecords).toEqual([]);
   });
 });
+
+describe('history pages that move while they are read', () => {
+  it('pushes a record once when a new one shifts it onto the next page too', async () => {
+    const cursor = { lastHistoryDate: new Date('2026-11-20T10:00:00Z'), lastHistoryId: 1, lastHistorySeenIds: [1] };
+    const at = (id: number) => ({ id, date: new Date(Date.parse('2026-11-20T10:00:00Z') + (id - 1) * 1000).toISOString() });
+    const history = Array.from({ length: 60 }, (_, i) => at(60 - i));
+    const shifting = {
+      getHistory: async (page: number, size: number) => {
+        // The app records one more between the two reads.
+        const now = page === 1 ? history : [at(61), ...history];
+        return { records: now.slice((page - 1) * size, page * size) };
+      },
+    };
+    const { newRecords } = await fetchNewHistoryPages(shifting, cursor);
+    expect(newRecords.map((r) => r.id).sort((a, b) => b - a)).toEqual(Array.from({ length: 59 }, (_, i) => 60 - i));
+  });
+});
