@@ -57,6 +57,8 @@ export interface TrackedPlayback {
   deviceName: string;
   itemId: string;
   mediaSourceId?: string;
+  /** A channel's stream, whose tuner only a Stopped report naming it frees. */
+  liveStreamId?: string;
   playSessionId: string;
   positionTicks: number;
   /** Epoch ms of the last report the client sent for this session. */
@@ -119,6 +121,7 @@ export function notePlaybackReport(report: {
   deviceName?: string;
   itemId: string;
   mediaSourceId?: string;
+  liveStreamId?: string;
   playSessionId?: string;
   positionTicks?: number;
 }): void {
@@ -143,10 +146,17 @@ export function notePlaybackReport(report: {
     deviceName: report.deviceName ?? 'Helprr',
     itemId: report.itemId,
     mediaSourceId: report.mediaSourceId,
+    liveStreamId: report.liveStreamId,
     playSessionId: report.playSessionId,
     positionTicks: report.positionTicks ?? 0,
     lastReportAt: Date.now(),
   });
+}
+
+/** The player had this session's channel closed, so ending it must not close it again. */
+export function noteLiveStreamClosed(playSessionId: string): void {
+  const tracked = state.sessions.get(playSessionId);
+  if (tracked) tracked.liveStreamId = undefined;
 }
 
 /**
@@ -171,6 +181,7 @@ async function endSession(session: TrackedPlayback, reason: string): Promise<voi
     deviceName: session.deviceName,
     itemId: session.itemId,
     mediaSourceId: session.mediaSourceId,
+    liveStreamId: session.liveStreamId,
     playSessionId: session.playSessionId,
     positionTicks: session.positionTicks,
     isPaused: true,

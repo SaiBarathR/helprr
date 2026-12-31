@@ -4,6 +4,7 @@ import { requireUserCapability } from '@/lib/auth';
 import { withApiLogging } from '@/lib/api-logger';
 import { jellyfinConnectGateResponse, upstreamErrorResponse } from '@/lib/api-error';
 import { buildHelprrStreamInfo } from '@/lib/jellyfin-playback/stream-info';
+import { openStream } from '@/lib/jellyfin-playback/open-stream';
 import { itemAccess } from '@/lib/jellyfin-playback/item-access';
 import { remoteBitrateCap } from '@/lib/jellyfin-playback/remote-limit';
 import { getClientIp } from '@/lib/login-rate-limit';
@@ -93,10 +94,19 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
     if (playbackRequest.liveStreamId && !(await liveStreamBelongsTo(auth.user.id, playbackRequest.liveStreamId, itemId))) {
       return NextResponse.json({ error: 'Not found' }, { status: 404 });
     }
-    const [item, playback] = await Promise.all([
+    const [itemResult, opened] = await Promise.allSettled([
       client.getItem(itemId),
-      client.getPlaybackInfo(playbackRequest),
+      openStream(client, playbackRequest),
     ]);
+    if (opened.status === 'rejected') throw opened.reason;
+    const { playback, discard } = opened.value;
+    // The viewer left while the channel was opening: nobody is there to close it.
+    if (itemResult.status === 'rejected' || request.signal.aborted) {
+      await discard();
+      if (itemResult.status === 'rejected') throw itemResult.reason;
+      return NextResponse.json({ error: 'Failed to start playback' }, { status: 499 });
+    }
+    const item = itemResult.value;
     const stream = buildHelprrStreamInfo({
       item,
       playback,
@@ -104,6 +114,7 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
       startTimeTicks,
     });
     if ('error' in stream) {
+      await discard();
       return NextResponse.json({ error: PLAYBACK_ERRORS[stream.error] ?? 'Jellyfin cannot play this title right now.' }, { status: 409 });
     }
     if (stream.liveStreamId) await bindLiveStream(auth.user.id, stream.liveStreamId, itemId);

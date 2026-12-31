@@ -77,6 +77,7 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
       deviceName: payload.deviceName,
       itemId: payload.itemId,
       mediaSourceId: payload.mediaSourceId,
+      liveStreamId: payload.liveStreamId,
       playSessionId: payload.playSessionId,
       positionTicks: payload.positionTicks,
     });

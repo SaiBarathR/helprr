@@ -5,6 +5,7 @@ vi.mock('@/lib/service-helpers', () => ({ getJellyfinPlaybackContext: vi.fn() })
 
 import {
   SILENCE_MS,
+  noteLiveStreamClosed,
   notePlaybackReport,
   reapDeviceSessions,
   selectSilentSessions,
@@ -139,5 +140,33 @@ describe('reapDeviceSessions', () => {
 
     expect(await reapDeviceSessions(REPORT.deviceId, REPORT.userId)).toBe(1);
     expect(trackedSessionCount()).toBe(0);
+  });
+});
+
+describe('an abandoned channel', () => {
+  const reportPlayback = vi.fn();
+  const abandon = async (closedByPlayer: boolean) => {
+    vi.useFakeTimers();
+    try {
+      const { prisma } = await import('@/lib/db');
+      const { getJellyfinPlaybackContext } = await import('@/lib/service-helpers');
+      vi.mocked(prisma.user.findUnique).mockResolvedValueOnce({ id: 'user-1' } as never);
+      vi.mocked(getJellyfinPlaybackContext).mockResolvedValueOnce({ client: { reportPlayback, stopActiveEncodings: vi.fn() } } as never);
+      notePlaybackReport({ ...REPORT, liveStreamId: 'tuner' });
+      if (closedByPlayer) noteLiveStreamClosed(REPORT.playSessionId);
+      vi.advanceTimersByTime(SILENCE_MS);
+      await reapDeviceSessions(REPORT.deviceId, REPORT.userId);
+      return reportPlayback.mock.lastCall?.[0];
+    } finally {
+      vi.useRealTimers();
+    }
+  };
+
+  it('is ended by its stream id, without which Jellyfin keeps the tuner', async () => {
+    expect(await abandon(false)).toMatchObject({ event: 'stopped', liveStreamId: 'tuner' });
+  });
+
+  it('is not closed a second time when the player already did', async () => {
+    expect((await abandon(true)).liveStreamId).toBeUndefined();
   });
 });

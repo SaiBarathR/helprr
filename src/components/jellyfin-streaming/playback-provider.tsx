@@ -223,6 +223,23 @@ async function fetchStream(itemId: string, options: PlayOptions): Promise<Helprr
   return res.json() as Promise<HelprrStreamInfo>;
 }
 
+/**
+ * A channel's stream holds a tuner until Jellyfin is told to close it: by a
+ * Stopped report that names it, or by the encoder release when there is no
+ * such report. Never both: two viewers of one channel share a stream, and a
+ * second close would end the other one's. Undefined once it has been given out.
+ */
+const closedLiveStreams = new WeakSet<HelprrStreamInfo>();
+function liveStreamToClose(stream: HelprrStreamInfo): string | undefined {
+  if (closedLiveStreams.has(stream)) return undefined;
+  closedLiveStreams.add(stream);
+  return stream.liveStreamId;
+}
+function reportedLiveStream(event: 'playing' | 'progress' | 'stopped', stream: HelprrStreamInfo): string | undefined {
+  if (event === 'stopped') return liveStreamToClose(stream);
+  return closedLiveStreams.has(stream) ? undefined : stream.liveStreamId;
+}
+
 function reportBody(event: 'playing' | 'progress' | 'stopped', stream: HelprrStreamInfo, extra: Record<string, unknown>) {
   return JSON.stringify({
     event,
@@ -232,7 +249,7 @@ function reportBody(event: 'playing' | 'progress' | 'stopped', stream: HelprrStr
     mediaSourceId: stream.mediaSource.Id,
     playSessionId: stream.playSessionId,
     playMethod: stream.playMethod,
-    liveStreamId: stream.liveStreamId,
+    liveStreamId: reportedLiveStream(event, stream),
     canSeek: true,
     ...extra,
   });
@@ -294,7 +311,7 @@ async function report(event: 'playing' | 'progress' | 'stopped', stream: HelprrS
       mediaSourceId: stream.mediaSource.Id,
       playSessionId: stream.playSessionId,
       playMethod: stream.playMethod,
-      liveStreamId: stream.liveStreamId,
+      liveStreamId: reportedLiveStream(event, stream),
       canSeek: true,
       repeatMode: extra.repeatMode,
       ...extra,
@@ -302,15 +319,16 @@ async function report(event: 'playing' | 'progress' | 'stopped', stream: HelprrS
   }).then((res) => res.arrayBuffer()).catch(() => undefined);
 }
 
-async function stopEncodings(playSessionId: string, signal?: AbortSignal) {
-  if (!playSessionId) return;
+async function stopEncodings(stream: HelprrStreamInfo, signal?: AbortSignal) {
   await fetch('/api/jellyfin/stream/stop-encodings', {
     signal,
     keepalive: true,
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      playSessionId,
+      playSessionId: stream.playSessionId,
+      itemId: stream.item.Id,
+      liveStreamId: liveStreamToClose(stream),
       deviceId: getJellyfinPlaybackDeviceId(),
       deviceName: getJellyfinPlaybackDeviceName(),
     }),
@@ -1126,10 +1144,10 @@ export function JellyfinPlaybackProvider({ children }: { children: ReactNode }) 
    * Retry can fail the same way again. Each asked once.
    */
   const releasedRef = useRef(new Set<string>());
-  const releaseEncodings = useCallback((playSessionId: string | undefined, signal?: AbortSignal) => {
-    if (!playSessionId || releasedRef.current.has(playSessionId)) return Promise.resolve();
-    releasedRef.current.add(playSessionId);
-    return stopEncodings(playSessionId, signal);
+  const releaseEncodings = useCallback((stream: HelprrStreamInfo | null | undefined, signal?: AbortSignal) => {
+    if (!stream?.playSessionId || releasedRef.current.has(stream.playSessionId)) return Promise.resolve();
+    releasedRef.current.add(stream.playSessionId);
+    return stopEncodings(stream, signal);
   }, []);
   const [effectiveMaxBitrate, setEffectiveMaxBitrate] = useState(effectiveBitrate(0));
   useEffect(() => {
@@ -1451,7 +1469,7 @@ export function JellyfinPlaybackProvider({ children }: { children: ReactNode }) 
         await report('stopped', announced, stoppedReport, AbortSignal.timeout(10_000));
         void getQueryClient().invalidateQueries({ queryKey: ['jellyfin', 'catalog'] });
       }
-      await releaseEncodings(failed?.playSessionId, AbortSignal.timeout(10_000));
+      await releaseEncodings(failed, AbortSignal.timeout(10_000));
     })();
     setStatus('error');
     const connected = await fetch('/api/account/jellyfin/link')
@@ -1648,7 +1666,8 @@ export function JellyfinPlaybackProvider({ children }: { children: ReactNode }) 
      * away rather than a rarity, so it is released here, once the replacement
      * has actually been granted.
      */
-    const outgoingSession = streamRef.current?.playSessionId;
+    const outgoingStream = streamRef.current;
+    const outgoingSession = outgoingStream?.playSessionId;
     const outgoingWasAudio = streamRef.current?.item.MediaType === 'Audio';
     // Track/quality/seek recovery may already have released this session.
     // Carry that fact through this attempt instead of posting cleanup twice.
@@ -1707,7 +1726,7 @@ export function JellyfinPlaybackProvider({ children }: { children: ReactNode }) 
         // was just granted. Hand it back rather than leaving it to time out.
         // The outgoing one is left to whatever superseded this — Stop or a
         // newer start — which releases it itself.
-        void releaseEncodings(nextStream.playSessionId);
+        void releaseEncodings(nextStream);
         return;
       }
       // Another item replaces the one playing (Next, Previous, a queue pick).
@@ -1727,7 +1746,7 @@ export function JellyfinPlaybackProvider({ children }: { children: ReactNode }) 
           await report('stopped', outgoing, outgoingReport, AbortSignal.timeout(10_000));
           void getQueryClient().invalidateQueries({ queryKey: ['jellyfin', 'catalog'] });
         }
-        if (releaseOutgoing && outgoingSession) await releaseEncodings(outgoingSession);
+        if (releaseOutgoing) await releaseEncodings(outgoingStream);
       })();
       // A restart of the title on screen at the same moment (a track or
       // quality change) keeps its picture up until the new stream has one. A
@@ -1836,7 +1855,10 @@ export function JellyfinPlaybackProvider({ children }: { children: ReactNode }) 
       // would fail the same way, after another full wait, so say so now.
       const unreachable = cause instanceof StreamUnreachableError
         || (unreachableRef.current && (mediaRef.current?.readyState ?? 0) === HTMLMediaElement.HAVE_NOTHING);
-      const canRetryDirect = !connectRequired && !unreachable && options.enableDirectPlay !== false;
+      // A channel Jellyfin would not open: asking again asks the same tuner, and
+      // Jellyfin opens one channel at a time, so everyone else waits for it too.
+      const tunerFailed = nextItem.Type === 'TvChannel' && !attempt.attached;
+      const canRetryDirect = !connectRequired && !unreachable && !tunerFailed && options.enableDirectPlay !== false;
       if (canRetryDirect) {
         attempt.attached = false;
         clearTimers();
@@ -1847,7 +1869,7 @@ export function JellyfinPlaybackProvider({ children }: { children: ReactNode }) 
         // an orphaned transcode for the lifetime of its idle timeout.
         const failedSession = failing?.playSessionId;
         try {
-          await releaseEncodings(failedSession, AbortSignal.timeout(10_000));
+          await releaseEncodings(failing, AbortSignal.timeout(10_000));
           if (superseded()) return;
           await startItem(nextItem, {
             ...request,
@@ -1882,14 +1904,14 @@ export function JellyfinPlaybackProvider({ children }: { children: ReactNode }) 
       destroyPlayers();
       mediaRef.current?.removeAttribute('src');
       mediaRef.current?.load();
-      const failedSession = streamRef.current?.playSessionId;
+      const failedStream = streamRef.current;
       // Report before cleanup, as Stop does.
       void (async () => {
         if (announced && stoppedReport) {
           await report('stopped', announced, stoppedReport, AbortSignal.timeout(10_000));
           void getQueryClient().invalidateQueries({ queryKey: ['jellyfin', 'catalog'] });
         }
-        if (failedSession) await releaseEncodings(failedSession, AbortSignal.timeout(10_000));
+        await releaseEncodings(failedStream, AbortSignal.timeout(10_000));
       })();
       // Nothing was granted for this item, so the stream still on the player is
       // the one it was meant to replace, torn down just above. Left there, its
@@ -2016,7 +2038,7 @@ export function JellyfinPlaybackProvider({ children }: { children: ReactNode }) 
         if (outgoing && stoppedReport) {
           await report('stopped', outgoing, stoppedReport, AbortSignal.timeout(10_000));
           void getQueryClient().invalidateQueries({ queryKey: ['jellyfin', 'catalog'] });
-          await releaseEncodings(outgoing.playSessionId, AbortSignal.timeout(10_000));
+          await releaseEncodings(outgoing, AbortSignal.timeout(10_000));
         }
       })();
       setStatus('error');
@@ -2139,13 +2161,15 @@ export function JellyfinPlaybackProvider({ children }: { children: ReactNode }) 
       // after it finishes so detail expansions cannot overwrite fresh UserData
       // with their old resume point. Keep this off the local Stop critical path.
       void getQueryClient().invalidateQueries({ queryKey: ['jellyfin', 'catalog'] });
-      await releaseEncodings(current.playSessionId, AbortSignal.timeout(10_000));
+      await releaseEncodings(current, AbortSignal.timeout(10_000));
     }
   }, [cancelPendingSkip, destroyPlayers, maxBitrate, muted, playbackRate, releaseEncodings, setPositionSeconds, volume]);
 
   // Play on a stream that has loaded nothing: fail it if it is still loading
   // nothing after PLAY_LOAD_LIMIT_MS. `playing` and a pause clear it.
-  const armPlayDeadline = useCallback(() => {
+  // `stalledLive`: the same for a broadcast that played and then ran dry, but not
+  // while it is this device that is offline, which hls.js recovers from.
+  const armPlayDeadline = useCallback((stalledLive = false) => {
     clearPlayDeadline(playDeadlineRef);
     const el = mediaRef.current;
     const session = streamRef.current?.playSessionId;
@@ -2158,14 +2182,21 @@ export function JellyfinPlaybackProvider({ children }: { children: ReactNode }) 
     // A newer title picked meanwhile owns the player while its stream is still
     // being prepared (streamRef is still this one): failing then would cancel it.
     const token = startTokenRef.current;
-    playDeadlineRef.current = setTimeout(() => {
+    const check = () => {
       playDeadlineRef.current = null;
       const media = mediaRef.current;
       if (media && !media.paused && media.readyState < 3
         && startTokenRef.current === token && streamRef.current?.playSessionId === session) {
-        void failPlayback('Playback did not start. Try again or choose another quality.');
+        if (stalledLive && unreachableRef.current) {
+          playDeadlineRef.current = setTimeout(check, PLAY_LOAD_LIMIT_MS);
+          return;
+        }
+        void failPlayback(stalledLive
+          ? 'This channel stopped sending. Try again or pick another one.'
+          : 'Playback did not start. Try again or choose another quality.');
       }
-    }, PLAY_LOAD_LIMIT_MS);
+    };
+    playDeadlineRef.current = setTimeout(check, PLAY_LOAD_LIMIT_MS);
   }, [failPlayback]);
   const armPlayDeadlineRef = useRef(armPlayDeadline);
   useEffect(() => { armPlayDeadlineRef.current = armPlayDeadline; }, [armPlayDeadline]);
@@ -2235,7 +2266,7 @@ export function JellyfinPlaybackProvider({ children }: { children: ReactNode }) 
       void (async () => {
         const stillCurrent = reserveStart(startTokenRef);
         clearTimers();
-        await releaseEncodings(current.playSessionId);
+        await releaseEncodings(current);
         // Dragged again while the stop was in flight: the later seek wins.
         if (!stillCurrent()) return;
         const nextItem = queueRef.current[indexRef.current];
@@ -2301,7 +2332,7 @@ export function JellyfinPlaybackProvider({ children }: { children: ReactNode }) 
     if (ended && endedReport) {
       // Retired, so whatever ends this restart does not report the play again
       // or release its session, which is done here, after the report as in Stop.
-      void report('stopped', ended, endedReport, AbortSignal.timeout(10_000)).then(() => releaseEncodings(ended.playSessionId));
+      void report('stopped', ended, endedReport, AbortSignal.timeout(10_000)).then(() => releaseEncodings(ended));
     }
     const released = endedReport ? ended?.playSessionId : undefined;
     if (repeat === 'RepeatOne') {
@@ -2392,7 +2423,7 @@ export function JellyfinPlaybackProvider({ children }: { children: ReactNode }) 
     const wasPaused = pausedIntentRef.current;
     const stillCurrent = reserveStart(startTokenRef);
     clearTimers();
-    await releaseEncodings(current.playSessionId);
+    await releaseEncodings(current);
     // A newer change was made while the stop was in flight, so that one owns
     // the player; finishing this chain would apply a selection the viewer has
     // already moved on from.
@@ -2543,7 +2574,11 @@ export function JellyfinPlaybackProvider({ children }: { children: ReactNode }) 
     const clearStall = () => { clearTimeout(stallTimer); stallTimer = undefined; };
     const onWaiting = () => {
       if (!isCurrent() || stallTimer || el.paused || !reachedStartRef.current) return;
-      const session = streamRef.current?.playSessionId;
+      const current = streamRef.current;
+      // A broadcast that ends or drops out leaves Jellyfin's playlist open with
+      // nothing added to it, so neither the element nor hls.js ever fails.
+      if (current && isLiveStream(current.item, current)) armPlayDeadlineRef.current(true);
+      const session = current?.playSessionId;
       stallTimer = setTimeout(() => {
         stallTimer = undefined;
         if (isCurrent() && !el.paused && el.readyState < 3 && streamRef.current?.playSessionId === session) bandwidthRef.current.stalled();
@@ -2576,7 +2611,7 @@ export function JellyfinPlaybackProvider({ children }: { children: ReactNode }) 
       }
       if (current.playMethod === 'DirectPlay' || current.playMethod === 'DirectStream') {
         retryingRef.current = current;
-        void releaseEncodings(current.playSessionId);
+        void releaseEncodings(current);
         void startItem(nextItem, {
           startTimeTicks: positionToReport(el, current, reachedStartRef.current),
           audioStreamIndex: audioIndexRef.current,
