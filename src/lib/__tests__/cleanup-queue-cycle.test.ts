@@ -276,6 +276,61 @@ describe('queue cleaner cycle', () => {
     });
   });
 
+  describe('files another torrent uses too', () => {
+    const at = (hash: string, overrides: Partial<QBittorrentTorrent> = {}) => torrent({ hash, name: hash, save_path: '/dl', content_path: '/dl/show', ...overrides } as Partial<QBittorrentTorrent>);
+    /** `lists` answers each full list in turn, the last one from then on. */
+    function setQbit(lists: QBittorrentTorrent[][], getTorrentFiles = vi.fn(async () => [{ name: 'show/a.mkv' }])) {
+      let deleted = '';
+      const deleteTorrent = vi.fn(async (hash: string, files: boolean) => { void files; deleted = hash; });
+      const getTorrents = vi.fn(async (...args: unknown[]) => {
+        if (args[4]) return lists[0].filter((one) => one.hash === args[4] && one.hash !== deleted);
+        return lists.length > 1 ? lists.shift()! : lists[0];
+      });
+      mocks.getQBittorrentClient.mockResolvedValue({ getTorrents, getTorrentTrackers: vi.fn().mockResolvedValue([]), getTorrentFiles, deleteTorrent });
+      return { deleteTorrent };
+    }
+    const unreadable = vi.fn(async () => { throw new Error('offline'); });
+
+    it('stay, and the decision says so', async () => {
+      mocks.stallFindMany.mockResolvedValue([stall()]); mocks.strikeFindMany.mockResolvedValue([strikeRecord('stall', 'stall-a')]);
+      setQbit([[at('ABC123'), at('OTHER', { state: 'uploading' })]]);
+      expect((await run()).decisions).toMatchObject([{ sharedWith: 'OTHER', reason: expect.stringContaining('files stay') }]);
+    });
+
+    it('stay when the other torrent turned up after the decision', async () => {
+      mocks.stallFindMany.mockResolvedValue([stall()]);
+      let looks = 0;
+      mocks.strikeFindMany.mockImplementation(async () => [strikeRecord('stall', 'stall-a', looks++ === 0 ? 2 : 3)]);
+      const { deleteTorrent } = setQbit([[at('ABC123')], [at('ABC123'), at('OTHER', { state: 'uploading' })]]);
+      const result = await runQueueCleanerCycle({ dryRun: false, triggeredBy: 'auto', actor: scheduler });
+      expect(result.outcomes[0]).toMatchObject({ status: 'succeeded', filesDeleted: false });
+      expect(deleteTorrent.mock.calls).toEqual([['ABC123', false]]);
+    });
+
+    it('are asked about for a magnet of unknown privacy only when the setting lets it go', async () => {
+      mocks.strikeFindMany.mockResolvedValue([strikeRecord('downloadingMetadata', null)]);
+      const magnet = at('ABC123', { state: 'metaDL', private: null, content_path: '' } as unknown as Partial<QBittorrentTorrent>);
+      for (const removeUnknownPrivacyMetadata of [false, true]) {
+        mocks.configFindUnique.mockResolvedValue({ ...baseConfig, downloadingMetadataMaxStrikes: 3, removeUnknownPrivacyMetadata });
+        setQbit([[magnet, at('OTHER', { state: 'uploading' })]], unreadable);
+        const result = await run();
+        expect(result.decisions).toHaveLength(removeUnknownPrivacyMetadata ? 0 : 1);
+        expect(result.warnings.some((warning) => warning.includes('could not say'))).toBe(removeUnknownPrivacyMetadata);
+      }
+    });
+
+    it('never belong to a magnet: qBittorrent lists no files for it', async () => {
+      mocks.strikeFindMany.mockResolvedValue([strikeRecord('downloadingMetadata', null)]);
+      mocks.configFindUnique.mockResolvedValue({ ...baseConfig, downloadingMetadataMaxStrikes: 3, removeUnknownPrivacyMetadata: true });
+      const magnet = at('ABC123', { state: 'metaDL', private: null, content_path: '' } as unknown as Partial<QBittorrentTorrent>);
+      setQbit([[magnet, at('OTHER', { state: 'uploading' })]], vi.fn(async () => []));
+      const { decisions, warnings } = await run();
+      expect(decisions).toHaveLength(1);
+      expect(decisions[0].sharedWith).toBeUndefined();
+      expect(warnings).toEqual([]);
+    });
+  });
+
   it('treats forced metadata downloads like regular metadata downloads', async () => {
     mocks.configFindUnique.mockResolvedValue({ ...baseConfig, downloadingMetadataMaxStrikes: 3 });
     mocks.strikeFindMany.mockResolvedValue([strikeRecord('downloadingMetadata', null)]);

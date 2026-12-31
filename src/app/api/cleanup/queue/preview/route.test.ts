@@ -78,8 +78,8 @@ describe('queue cleaner preview', () => {
     expect(shown.private).toBe(isPrivate ?? null);
   });
 
-  it.each(cases)('agrees with the run when another torrent uses the files: private $isPrivate, deletePrivate $deletePrivate, changeCategory $changeCategory, linked $linked', async ({ isPrivate, deletePrivate, changeCategory, linked }) => {
-    const d = { ...decision(isPrivate, { deletePrivate, changeCategory }, linked), sharedWith: 'Other' };
+  it.each(cases)('agrees with the run when another torrent uses the files: private $isPrivate, deletePrivate $deletePrivate, changeCategory $changeCategory, linked $linked, deleteUnknownPrivacy $deleteUnknownPrivacy', async ({ isPrivate, deletePrivate, changeCategory, linked, deleteUnknownPrivacy }) => {
+    const d = { ...decision(isPrivate, { deletePrivate, changeCategory, deleteUnknownPrivacy }, linked), sharedWith: 'Other' };
     const shown = await preview(d);
     expect(shown.action).toBe(await run(d));
     expect(shown.filesShared).toBe(true);

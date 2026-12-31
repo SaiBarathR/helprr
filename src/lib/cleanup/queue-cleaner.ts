@@ -1439,16 +1439,17 @@ export async function executeQueueCleanerRemoval(
   if (links.length > 0 && !torrentStays) {
     for (const link of links) {
       // The first call was just checked above; it may have taken long. An app isn't asked at
-      // all then: with "Remove Failed" on it deletes what it blocklists, whatever it is told.
+      // all then: with "Remove Failed" on it may delete what it blocklists, whatever it is told.
       if (onlyBySetting && !keepFiles && link !== links[0] && !removedFromClientObserved
         && (await lookBeforeUnknownDelete(d.torrent)) === 'changed') {
+        const after = await inspectQueueLink(link);
         targets.push({
           target: link.source,
           instanceId: link.instanceId,
           queueItemId: link.queueItem.id,
           attempted: false,
           before: 'present',
-          after: 'present',
+          after: after.state,
           errorMessage: 'Not asked: the torrent has its metadata now, is private, or could not be checked',
         });
         continue;
