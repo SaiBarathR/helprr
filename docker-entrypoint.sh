@@ -61,7 +61,12 @@ fi
 # migration cannot be applied. Databases created before the migration-based
 # workflow must be baselined once:
 #   ./node_modules/.bin/prisma migrate resolve --applied 0001_init
-./node_modules/.bin/prisma migrate deploy
+# After a migration that was cut off (a kill, a full disk) Prisma refuses every later
+# start, and Docker restarts the container in a loop: say what to do about it.
+if ! ./node_modules/.bin/prisma migrate deploy; then
+  echo 'Helprr: the database could not be updated, so Helprr did not start (see the message above). If it stays that way: https://saibarathr.github.io/helprr/maintain/update/#if-an-update-is-cut-off' >&2
+  exit 1
+fi
 
 # exec replaces this shell so node runs as PID 1 and receives SIGTERM directly
 # (a plain `sh -c "... && node"` keeps sh as PID 1, which does not forward

@@ -26,9 +26,17 @@ chmod 700 scripts/setup-env.sh scripts/backup.sh scripts/update.sh
 
 `update.sh` first runs `backup.sh` and stops if the backup or its validation fails,
 so nothing is pulled or restarted without a validated backup. It then pulls the image
-and replaces only the Helprr app container, waits up to five minutes for it to report
-healthy, and checks `/api/ready` from inside the container. The dump path it prints is
-the restore point if you need to roll back. `--keep N` is passed to `backup.sh`.
+and replaces the Helprr app container, waits up to five minutes for it to report
+healthy, and checks `/api/ready` from inside the container. With the Twitch or YouTube
+worker turned on, the worker follows; a download it was running starts again on the new
+one. The dump path it prints is the restore point if you need to roll back. `--keep N` is
+passed to `backup.sh`.
+
+The old and the new image are on the disk together during an update: have about 3 GB
+free where Docker keeps its images, or 5 GB with the worker (`docker system df` shows what
+they use). Old Helprr images stay until you remove them:
+`docker image ls ghcr.io/saibarathr/helprr` lists them, and `docker image rm` with a name
+and tag from that list removes one.
 
 Releases with backups made in Helprr add a `helprr-backups` volume to
 `docker-compose.yml`; downloading the release's file as above adds it. With an older
@@ -41,10 +49,18 @@ The same steps by hand:
 ```bash
 ./scripts/backup.sh
 docker compose pull helprr
+docker compose run --rm --no-deps helprr-init
 docker compose up -d --no-build --no-deps helprr
 docker compose ps helprr
 curl -fsS http://localhost:3050/api/health
 curl -fsS http://localhost:3050/api/ready
+```
+
+Then, with the Twitch or YouTube worker turned on:
+
+```bash
+docker compose pull helprr-twitch-worker
+docker compose up -d --no-build --no-deps helprr-twitch-worker
 ```
 
 The backup helper keeps Helprr online while `pg_dump` takes a consistent snapshot,
@@ -83,8 +99,26 @@ docker compose up -d
 
 To stay on an exact version instead of a channel, set `HELPRR_VERSION` in
 `.env` (for example `HELPRR_VERSION=1.0.0`) and re-run `./scripts/update.sh` (or the
-two Docker commands) to move between versions. Downgrading across releases is not supported once a
+Docker commands above) to move between versions. Downgrading across releases is not supported once a
 newer version has applied its migrations — restore the matching backup instead.
+
+## If an update is cut off
+
+**The image could not be pulled** (no such version, no network, or a full disk).
+`update.sh` stops, and the Helprr you had keeps running. Check `HELPRR_VERSION` in
+`.env`, or free some space, and run `./scripts/update.sh` again.
+
+**The update stopped before it said "Helprr is healthy and ready"**, for example because
+the connection to the server dropped. Run `./scripts/update.sh` again.
+
+**Helprr restarts again and again, and `docker compose logs helprr` shows `P3009` or
+"failed migrations in the target database".** The database was being changed for the new
+release when the container was killed or the server lost power. Starting it again does not
+help. Put back the backup `update.sh` made just before, the newest one in
+`backups/stable/` from before the problem, with
+[Restore over an existing install](/helprr/maintain/backup/#restore-over-an-existing-install).
+Leave `HELPRR_VERSION` at the new version to finish the update (Helprr makes the database
+changes again as it starts), or set it back to the old one to undo it.
 
 ## Update notices and support bundles
 
