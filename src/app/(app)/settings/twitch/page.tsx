@@ -7,7 +7,7 @@ import { toast } from 'sonner';
 import Link from '@/components/ui/app-link';
 import { GroupedSection } from '@/components/settings/grouped-section';
 import { JellyfinLibrarySection } from '@/components/creators/jellyfin-library-section';
-import { changedNumber, NumberRow, ROW_INPUT, SwitchRow } from '@/components/creators/setting-rows';
+import { changedNumber, NumberRow, ROW_INPUT, SwitchRow, VersionRow } from '@/components/creators/setting-rows';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Input } from '@/components/ui/input';
@@ -70,24 +70,6 @@ function TimeRow({ label, defaultValue, onCommit }: { label: string; defaultValu
         defaultValue={defaultValue}
         onBlur={(event) => onCommit(event.target.value)}
         className={cn(ROW_INPUT, 'text-muted-foreground [color-scheme:dark] light:[color-scheme:light]')}
-      />
-    </label>
-  );
-}
-
-function VersionRow({ label, defaultValue, onCommit }: { label: string; defaultValue?: string; onCommit: (value: string) => void }) {
-  return (
-    <label className="grouped-row cursor-text gap-3">
-      <span className="shrink-0 text-sm">{label}</span>
-      <input
-        aria-label={`${label} version`}
-        placeholder="Not pinned"
-        autoCapitalize="none"
-        autoCorrect="off"
-        spellCheck={false}
-        defaultValue={defaultValue}
-        onBlur={(event) => onCommit(event.target.value)}
-        className={cn(ROW_INPUT, 'w-36 text-muted-foreground')}
       />
     </label>
   );

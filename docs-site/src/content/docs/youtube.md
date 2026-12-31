@@ -95,6 +95,34 @@ still follow, Helprr says so. An admin sees how many and can **Turn off auto-dow
 right there; for a playlist, the notice links to the download rules of its channels.
 Admins see **Followed by N people** on a channel or playlist page.
 
+## What counts as new
+
+The number on **YouTube** in the menu, the feed's **New** filter and the "N new" on each
+channel always agree. The number does not go into the badge on **More**. A video counts when
+it came out in the last 90 days, arrived after you started following, and you have not seen
+it.
+
+- **The bell** on a channel or playlist covers both notifications and the new count. With it
+  off, its videos stay in the feed but do not count. A video still counts if another channel
+  or playlist you follow brings it in with its bell on. Turn it back on, and the ones you
+  have not seen count again.
+- **Seen** means you opened it, marked it, or scrolled past it in the feed after it was on
+  screen for about a second. A video also counts as seen once you watched it in Jellyfin
+  with your linked account (checked every few minutes), once it is downloaded, and once its
+  file was deleted.
+- In the **New** filter, a video you scroll past stays where it is until you refresh.
+- **Mark all as seen** is in the feed's toolbar for everything you follow, and in the menu
+  at the top of a channel's page for that channel alone. It also covers videos that are not
+  on screen.
+- **Mark unseen** makes a video new again, and it stays new, also when it is downloaded or
+  watched, until you open it, mark it seen or watch it in Jellyfin again. Scrolling past it
+  changes nothing.
+- The **Library** shows only what you opened or marked as seen, not every downloaded video.
+
+Under **Settings → Appearance → New videos** you can turn the numbers off, or let downloaded
+videos count until you see them. Both are saved to your account, and everything here is only
+yours: nobody else's count changes.
+
 ## Watch and clear
 
 Off by default. In **Settings → YouTube**, choose whose watching counts and turn on
@@ -152,9 +180,20 @@ notification asks for a new export, because repeated failed logins could harm it
 | Not in Jellyfin | Jellyfin has not scanned the file yet | Wait a minute. A new library gets a full scan by itself |
 | Age-restricted | The video needs the spare account | Add one, as above, then retry |
 | Blocked, or too many requests | YouTube is limiting this server | Nothing. Downloads retry slowly, by the hour |
-| YouTube downloads are paused | Several downloads failed the same way, so YouTube probably changed something | Helprr tries a new yt-dlp by itself. Twitch is not affected |
+| YouTube downloads are paused | Several downloads failed the same way, so YouTube probably changed something | Helprr tries a new yt-dlp by itself, unless you pinned a version. Twitch is not affected |
 | Quota is used up | The daily API limit was reached | It resets at midnight Pacific time. Polling slows at 80% and stops at 95% |
 | Cleanup paused | Over the limit, or Jellyfin could not be read | Read the reason in Settings, check your rules, then turn it on again |
+
+### Go back to an older yt-dlp
+
+If downloads broke after a yt-dlp update, go to **Settings → YouTube → Tool version** and
+type the version that worked, such as `2026.12.12`. Helprr installs it once no download is
+running. If it cannot, it keeps the version it has and says so there.
+
+A pinned version stays until you clear the field. Until then the **Update** button and
+automatic updates do not change YouTube's yt-dlp. When you clear it, Helprr keeps the
+version if it is newer than the one it was tested with, and moves to the tested one if it is
+older. Twitch has its own yt-dlp and its own pin.
 
 YouTube can change how downloads work at any time, and that can break them until yt-dlp
 catches up. Downloading from YouTube is against its terms, and doing so is your choice.

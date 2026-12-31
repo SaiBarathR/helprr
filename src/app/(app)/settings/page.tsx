@@ -174,7 +174,7 @@ export default function SettingsIndexPage() {
     {
       group: 'you',
       show: true,
-      keywords: ['theme', 'dark mode', 'light mode', 'accent', 'color', 'font', 'nav', 'navigation', 'tabs', 'tab bar', 'bottom bar', 'sidebar', 'menu', 'carousels', 'discover', 'calendar', 'watch', 'cinematic', 'touch', 'haptics', 'vibration', 'install', 'home screen', 'pwa', 'shortcuts'],
+      keywords: ['theme', 'dark mode', 'light mode', 'accent', 'color', 'font', 'nav', 'navigation', 'tabs', 'tab bar', 'bottom bar', 'sidebar', 'menu', 'carousels', 'discover', 'calendar', 'watch', 'cinematic', 'touch', 'haptics', 'vibration', 'install', 'home screen', 'pwa', 'shortcuts', ...(me?.twitchConfigured || me?.youtubeConfigured ? ['new videos', 'badge', 'counts', 'twitch', 'youtube'] : [])],
       row: { href: '/settings/appearance', icon: Palette, iconBg: 'bg-fuchsia-500/10', iconColor: 'text-fuchsia-400', label: 'Appearance & Layout', subtitle: 'Theme, navigation, carousels, install' },
     },
     {

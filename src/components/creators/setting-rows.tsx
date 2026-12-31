@@ -60,3 +60,22 @@ export function TextRow({ label, ...input }: ComponentProps<'input'> & { label: 
     </label>
   );
 }
+
+/** A tool version to hold on to. Empty means not pinned. */
+export function VersionRow({ label, defaultValue, onCommit }: { label: string; defaultValue?: string; onCommit: (value: string) => void }) {
+  return (
+    <label className="grouped-row cursor-text gap-3">
+      <span className="shrink-0 text-sm">{label}</span>
+      <input
+        aria-label={`${label} version`}
+        placeholder="Not pinned"
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
+        defaultValue={defaultValue}
+        onBlur={(event) => onCommit(event.target.value)}
+        className={cn(ROW_INPUT, 'w-36 text-muted-foreground')}
+      />
+    </label>
+  );
+}

@@ -3,6 +3,7 @@
 import Link from '@/components/ui/app-link';
 import { ChevronLeft } from 'lucide-react';
 import { NavOrderSettings } from '@/components/settings/nav-order-settings';
+import { NewVideoCountSettings } from '@/components/settings/new-video-count-settings';
 import { AnimeCarouselSettings } from '@/components/settings/anime-carousel-settings';
 import { InstallAppSection } from '@/components/settings/install-app-section';
 import { GroupedSection } from '@/components/settings/grouped-section';
@@ -175,6 +176,7 @@ export default function AppearanceSettingsPage() {
       <CalendarBackdropSection />
 
       <NavOrderSettings />
+      <NewVideoCountSettings />
       <AnimeCarouselSettings />
 
       <GroupedSection title="Discover" footer="Synced across devices">

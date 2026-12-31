@@ -6,7 +6,9 @@ import Link from '@/components/ui/app-link';
 import { Skeleton } from '@/components/ui/skeleton';
 import { CreatorAvatar } from './creator-avatar';
 import { useCreatorPlatform } from './platform';
+import type { ScrollTracker } from './scroll-tracker';
 import type { CreatorVideoItem } from './types';
+import { ScrolledVideo } from './use-seen-on-scroll';
 import type { VideoActions } from './use-video-actions';
 import type { useVideoSelection } from './use-video-selection';
 import { CreatorVideoCard } from './video-card';
@@ -40,10 +42,11 @@ const CARD = 'w-[160px] sm:w-[200px] lg:w-[220px]';
 const THUMB_HEIGHT = 'h-[90px] sm:h-[112px] lg:h-[124px]';
 
 /** One row per creator, newest first, each swiping through its newest videos. */
-export function FeedGroups({ groups, actions, selection }: {
+export function FeedGroups({ groups, actions, selection, tracker }: {
   groups: FeedGroup[];
   actions: VideoActions;
   selection: ReturnType<typeof useVideoSelection>;
+  tracker: ScrollTracker;
 }) {
   const platform = useCreatorPlatform();
   return (
@@ -69,7 +72,7 @@ export function FeedGroups({ groups, actions, selection }: {
                 vertically by a few pixels and swallow the page's scroll. */}
             <div className={RAIL}>
               {videos.map((video) => (
-                <div key={video.id} className={`${CARD} shrink-0 snap-start`}>
+                <ScrolledVideo key={video.id} video={video} tracker={tracker} className={`${CARD} shrink-0 snap-start`}>
                   <CreatorVideoCard
                     video={video}
                     layout="grid"
@@ -78,7 +81,7 @@ export function FeedGroups({ groups, actions, selection }: {
                     selection={selection.selectionFor(video)}
                     onSelect={selection.startWith(video)}
                   />
-                </div>
+                </ScrolledVideo>
               ))}
               <Link
                 href={href}

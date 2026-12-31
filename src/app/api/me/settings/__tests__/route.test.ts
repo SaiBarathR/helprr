@@ -14,7 +14,7 @@ vi.mock('@/lib/app-settings', () => ({ getOrCreateAppSettings: async () => ({ ti
 
 import { GET, PATCH } from '@/app/api/me/settings/route';
 
-const STORED = { quietHoursEnabled: false, quietHoursStart: null, quietHoursEnd: null, timeFormat: null, dateFormat: null, watchingEpisodeDays: 14, calendarMonitoredOnly: false, timeZone: null };
+const STORED = { quietHoursEnabled: false, quietHoursStart: null, quietHoursEnd: null, timeFormat: null, dateFormat: null, watchingEpisodeDays: 14, calendarMonitoredOnly: false, showNewVideoCounts: true, downloadedCountsAsSeen: true, timeZone: null };
 
 function patch(body: unknown) {
   return PATCH(new NextRequest('http://localhost/api/me/settings', {
@@ -41,6 +41,8 @@ describe('/api/me/settings date and time format', () => {
       dateFormat: 'auto',
       watchingEpisodeDays: 14,
       calendarMonitoredOnly: false,
+      showNewVideoCounts: true,
+      downloadedCountsAsSeen: true,
       jellyfinLinked: false,
       timeZone: null,
       serverTimeZone: 'Europe/London',
@@ -99,6 +101,20 @@ describe('/api/me/settings date and time format', () => {
     for (const calendarMonitoredOnly of ['true', 1, null]) {
       expect((await patch({ calendarMonitoredOnly })).status).toBe(400);
     }
+    expect(mocks.upsert).not.toHaveBeenCalled();
+  });
+
+  it.each(['showNewVideoCounts', 'downloadedCountsAsSeen'])('saves %s for the signed-in user only, and takes only a boolean', async (key) => {
+    mocks.upsert.mockResolvedValue({ ...STORED, [key]: false });
+    const res = await patch({ [key]: false });
+    expect(mocks.upsert).toHaveBeenCalledWith(expect.objectContaining({
+      where: { userId: 'user-1' },
+      update: { [key]: false },
+      create: { userId: 'user-1', [key]: false },
+    }));
+    expect(await res.json()).toMatchObject({ [key]: false });
+    mocks.upsert.mockClear();
+    expect((await patch({ [key]: 'no' })).status).toBe(400);
     expect(mocks.upsert).not.toHaveBeenCalled();
   });
 

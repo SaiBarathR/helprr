@@ -9,6 +9,7 @@ import { FadeInImage } from '@/components/media/fade-in-image';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { QuickContextMenu, type ContextActionGroup } from '@/components/ui/quick-context-menu';
 import { SwipeRow } from '@/components/ui/swipe-row';
+import { bellLabel } from '@/components/creators/bell';
 import { showUnfollowNotice, type UnfollowResult } from '@/components/creators/unfollow-notice';
 import { toCachedImageSrc } from '@/lib/image';
 
@@ -28,7 +29,7 @@ function PlaylistRow({ subscription, onToggleNotify, onUnfollow }: {
   const { notifyNewVideos, playlist } = subscription;
   const thumbnail = toCachedImageSrc(playlist.thumbnailUrl, undefined, { width: 160 });
   const NotifyIcon = notifyNewVideos ? BellOff : Bell;
-  const notifyLabel = notifyNewVideos ? 'Turn off notifications' : 'Turn on notifications';
+  const notifyLabel = bellLabel(notifyNewVideos);
   const href = `/youtube/playlists/${playlist.id}`;
   const groups: ContextActionGroup[] = [
     { id: 'open', actions: [{ id: 'open', label: 'View playlist', icon: <Info className="h-4 w-4" />, href }] },
@@ -103,9 +104,9 @@ export function PlaylistsSection() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ notifyNewVideos }),
       });
-      if (!res.ok) throw new Error('Could not change notifications');
+      if (!res.ok) throw new Error('Could not change the bell');
     },
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: QUERY_KEY }),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['youtube'] }),
     onError: (error) => toast.error(error.message),
   });
   const unfollow = useMutation({

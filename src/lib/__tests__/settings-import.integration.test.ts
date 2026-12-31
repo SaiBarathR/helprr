@@ -364,6 +364,7 @@ describe.skipIf(!url)('settings import against PostgreSQL', () => {
         cookies: 'enc:v1:cookie-secret', autoCleanupEnabled: true, cleanupJellyfinUserId: 'jf-viewer', cleanupConnectionId: 'conn-1',
       },
     });
+    await prisma.archiveSettings.create({ data: { id: 'singleton', pinnedTools: { ytdlp: '2026.10.21', ytdlpYoutube: '2026.10.26' } } });
     const channel = await prisma.creator.create({
       data: { platform: 'YOUTUBE', externalId: CHANNEL, login: 'somebody', folderName: 'somebody-aaaaaa', displayName: 'Somebody', baselinedAt: new Date() },
     });
@@ -389,6 +390,8 @@ describe.skipIf(!url)('settings import against PostgreSQL', () => {
 
     expect(outcome.applied).toMatchObject({ youtubeSubscriptions: 1, youtubePlaylists: 1 });
     expect(outcome.skipped).toEqual([]);
+    // Only YouTube's own pin travels in this section.
+    expect((await prisma.archiveSettings.findUniqueOrThrow({ where: { id: 'singleton' } })).pinnedTools).toEqual({ ytdlpYoutube: '2026.10.26' });
     expect(await prisma.youtubeSettings.findUniqueOrThrow({ where: { id: 'singleton' } })).toMatchObject({
       autoDownloadEnabled: true, defaultPolicy: { quality: '1080p' }, typePolicies: { SHORT: { autoDownload: false } },
       jellyfinLibraryPath: '/media/youtube', pollVideosSecs: 1800,
@@ -484,6 +487,30 @@ describe.skipIf(!url)('settings import against PostgreSQL', () => {
     // That id names the library at the old path.
     await runImport.applySettingsImport({ youtube: { settings: { jellyfinLibraryPath: '/media/other' } } } as never, IMPORTER_ID);
     expect(await settings()).toMatchObject({ jellyfinLibraryPath: '/media/other', jellyfinLibraryItemId: null });
+  });
+
+  it("imports each platform's pinned tools without touching the other's", async () => {
+    const { POST: exportSettings } = await import('@/app/api/settings/export/route');
+    const { NextRequest } = await import('next/server');
+    await prisma.archiveSettings.create({ data: { id: 'singleton', pinnedTools: { td: '1.56.4', ytdlpYoutube: '2026.10.26' } } });
+    const pins = async () => (await prisma.archiveSettings.findUniqueOrThrow({ where: { id: 'singleton' } })).pinnedTools;
+    const exported = await (await exportSettings(new NextRequest('http://localhost/api/settings/export', {
+      method: 'POST', body: JSON.stringify({ twitch: true }), headers: { 'content-type': 'application/json' },
+    }))).json();
+    expect(exported.twitch.settings.pinnedTools).toEqual({ td: '1.56.4' });
+
+    await runImport.applySettingsImport({ twitch: { settings: { pinnedTools: { ytdlp: '2026.10.21', ytdlpYoutube: '1' } } } } as never, IMPORTER_ID);
+    expect(await pins()).toEqual({ ytdlp: '2026.10.21', ytdlpYoutube: '2026.10.26' });
+
+    const youtube = (settings: unknown) => runImport.applySettingsImport({ youtube: { settings } } as never, IMPORTER_ID);
+    // An older file says nothing about the pin, and a bad version is not taken over.
+    await youtube({});
+    await youtube({ pinnedYtdlp: '../x' });
+    expect(await pins()).toEqual({ ytdlp: '2026.10.21', ytdlpYoutube: '2026.10.26' });
+    await youtube({ pinnedYtdlp: '2026.12.12' });
+    expect(await pins()).toEqual({ ytdlp: '2026.10.21', ytdlpYoutube: '2026.12.12' });
+    await youtube({ pinnedYtdlp: null });
+    expect(await pins()).toEqual({ ytdlp: '2026.10.21' });
   });
 
   it('leaves YouTube alone when an older export without the section is imported', async () => {
@@ -891,6 +918,22 @@ describe.skipIf(!url)('settings import against PostgreSQL', () => {
     doc.users.accounts[0].settings = base as never;
     await runImport.applySettingsImport(doc as never, IMPORTER_ID);
     expect(await monitoredOnly()).toBe(false);
+  });
+
+  it("restores a user's new video count settings, on for older exports", async () => {
+    const doc = fullDocument();
+    const base = {
+      timeZone: null, upcomingNotifyMode: null, activityDigestMode: null,
+      quietHoursEnabled: false, quietHoursStart: null, quietHoursEnd: null,
+    };
+    const saved = () => prisma.userSettings.findUnique({ where: { userId: 'member-1' }, select: { showNewVideoCounts: true, downloadedCountsAsSeen: true } });
+    doc.users.accounts[0].settings = { ...base, showNewVideoCounts: false, downloadedCountsAsSeen: false } as never;
+    await runImport.applySettingsImport(doc as never, IMPORTER_ID);
+    expect(await saved()).toEqual({ showNewVideoCounts: false, downloadedCountsAsSeen: false });
+
+    doc.users.accounts[0].settings = base as never;
+    await runImport.applySettingsImport(doc as never, IMPORTER_ID);
+    expect(await saved()).toEqual({ showNewVideoCounts: true, downloadedCountsAsSeen: true });
   });
 
   it("leaves an existing user's taste profile to be rebuilt, since their links may have changed", async () => {

@@ -4,6 +4,7 @@
 import type { Prisma } from '@prisma/client';
 import type { ExportedTwitch } from '@/lib/settings-export';
 import { layerMap, sanitizeLayer } from '@/lib/archive/policy';
+import { saveTwitchPins, twitchPins } from '@/lib/archive/tool-pins';
 import { parseTwitchLogin } from '@/lib/twitch/streamers';
 import { TWITCH } from '@/lib/twitch/platform';
 import { decryptTwitchToken } from '@/lib/twitch/token-cipher';
@@ -41,8 +42,6 @@ export async function applyTwitchInTxn(
       pollLiveSecs: clamp(s.pollLiveSecs, 30, 3600, 60),
       pollVideosSecs: clamp(s.pollVideosSecs, 60, 86_400, 300),
       reencodePreset: REENCODE_PRESETS.has(String(s.reencodePreset)) ? String(s.reencodePreset) : 'faster',
-      pinnedTools: json(Object.fromEntries(Object.entries((s.pinnedTools ?? {}) as Record<string, unknown>)
-        .filter(([tool, version]) => ['ytdlp', 'td'].includes(tool) && typeof version === 'string' && /^[A-Za-z0-9.-]{1,32}$/.test(version)))),
     };
     const current = await tx.archiveSettings.findUnique({ where: { id: 'singleton' }, select: { jellyfinLibraryPath: true } });
     // The library id belongs to the old path; linking the library again finds the new one.
@@ -52,6 +51,7 @@ export async function applyTwitchInTxn(
       update: { ...settings, ...libraryItem },
       create: { id: 'singleton', ...settings },
     });
+    await saveTwitchPins(tx, twitchPins(s.pinnedTools));
   }
 
   // Only the encrypted form, and only one this install can read: another Helprr's

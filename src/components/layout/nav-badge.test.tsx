@@ -11,8 +11,8 @@ describe('navBadgeName', () => {
     expect(navBadgeName('Activity', { total: 3, attention: 0 }, 'activity')).toBe('Activity, 3 in queue');
     expect(navBadgeName('Torrents', { total: 2, attention: 0 }, 'downloads')).toBe('Torrents, 2 items');
     expect(navBadgeName('Requests', { total: 1, attention: 1 }, 'requests')).toBe('Requests, 1 item');
-    expect(navBadgeName('Twitch', { total: 5, attention: 0 }, 'twitch')).toBe('Twitch, 5 items');
-    expect(navBadgeName('YouTube', { total: 7, attention: 0 }, 'youtube')).toBe('YouTube, 7 items');
+    expect(navBadgeName('Twitch', { total: 5, attention: 0 }, 'twitch')).toBe('Twitch, 5 new videos');
+    expect(navBadgeName('YouTube', { total: 7, attention: 0 }, 'youtube')).toBe('YouTube, 7 new videos');
   });
 
   it('caps the count as the badge shows it', () => {

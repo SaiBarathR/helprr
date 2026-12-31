@@ -27,16 +27,19 @@ vi.mock('@/lib/auth', () => ({
 }));
 vi.mock('@/lib/security-audit', () => ({ recordSettingsUpdated: mocks.audit }));
 vi.mock('@/lib/api-logger', () => ({ withApiLogging: (handler: unknown) => handler }));
-vi.mock('@/lib/db', () => ({
-  prisma: {
+vi.mock('@/lib/db', () => {
+  const prisma = {
     appSettings: { upsert: mocks.appSettingsUpsert },
     youtubeSettings: { update: mocks.youtubeUpdate },
     archiveSettings: { update: mocks.archiveUpdate },
     archiveJob: { findMany: vi.fn(async () => []) },
     creator: { findUnique: mocks.creatorFind },
     creatorPolicy: { upsert: mocks.policyUpsert },
-  },
-}));
+    $executeRaw: vi.fn(),
+    $transaction: (run: (tx: unknown) => unknown) => run(prisma),
+  };
+  return { prisma };
+});
 vi.mock('@/lib/youtube/settings', () => ({
   getYoutubeSettings: vi.fn(async () => ({ autoDownloadEnabled: true, pollVideosSecs: 900, defaultPolicy: {}, typePolicies: {} })),
 }));
@@ -87,6 +90,8 @@ describe('settings saves are audited with the keys only', () => {
     ['Discover layout', discoverLayout.PUT, null, ['discoverLayout']],
     ['YouTube settings', youtubeSettings.PUT, { autoDownloadEnabled: false, pollVideosSecs: 1800 }, ['autoDownloadEnabled', 'pollVideosSecs']],
     ['Twitch settings', twitchSettings.PUT, { maxConcurrentDownloads: 2, reencodeEnabled: true }, ['reencodeEnabled', 'maxConcurrentDownloads']],
+    ['YouTube settings', youtubeSettings.PUT, { pinnedYtdlp: '2026.12.12' }, ['pinnedYtdlp']],
+    ['Twitch settings', twitchSettings.PUT, { pinnedTools: { td: '1.56.4' } }, ['pinnedTools']],
     ['Twitch retention', twitchPolicies.PUT, { defaultPolicy: {}, typePolicies: {} }, ['defaultPolicy', 'typePolicies']],
     ['YouTube retention', youtubePolicies.PUT, { defaultPolicy: {}, typePolicies: {} }, ['defaultPolicy', 'typePolicies']],
     ['YouTube auto-cleanup', youtubeCleanup.PUT, { enabled: false }, ['autoCleanupEnabled', 'cleanupStatus']],

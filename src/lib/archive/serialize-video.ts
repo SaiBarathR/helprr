@@ -1,4 +1,5 @@
 import type { Prisma } from '@prisma/client';
+import type { ViewerFlags } from './feed';
 
 // The only video shape that leaves the server: never a file path.
 export const VIDEO_SELECT = {
@@ -27,11 +28,12 @@ export const VIDEO_SELECT = {
 
 export type VideoRow = Prisma.CreatorVideoGetPayload<{ select: typeof VIDEO_SELECT }>;
 
-export function serializeVideoRow<T extends VideoRow>(video: T, seenAt?: Date | null) {
+export function serializeVideoRow<T extends VideoRow>(video: T, viewer: Partial<ViewerFlags> = {}) {
   const { mediaFiles, jobs, ...rest } = video;
   return {
     ...rest,
-    seen: Boolean(seenAt),
+    seen: false,
+    ...viewer,
     downloaded: mediaFiles.length > 0,
     fileId: mediaFiles[0]?.id ?? null,
     jellyfinItemId: mediaFiles.find((file) => file.jellyfinItemId)?.jellyfinItemId ?? null,

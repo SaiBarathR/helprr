@@ -31,6 +31,7 @@ import { pollProwlarr as pollProwlarrPoller } from '@/lib/polling/poll-prowlarr'
 import { pollServiceReachability as pollServiceReachabilityPoller } from '@/lib/polling/service-reachability';
 import { pollTwitch } from '@/lib/polling/poll-twitch';
 import { pollYoutube } from '@/lib/polling/poll-youtube';
+import { markVideosWatchedInJellyfin } from '@/lib/archive/jellyfin-watched';
 import { checkDiskSpace as checkDiskSpacePoller } from '@/lib/polling/disk-space-alerts';
 import { checkUpcoming as checkUpcomingPoller } from '@/lib/polling/upcoming';
 import { checkActivityDigest as checkActivityDigestPoller } from '@/lib/polling/activity-digest';
@@ -329,6 +330,7 @@ export class PollingService {
         sourceTask('pollManualDownloads', () => this.pollManualDownloads()),
         sourceTask('pollTwitch', () => pollTwitch()),
         sourceTask('pollYoutube', () => pollYoutube()),
+        sourceTask('checkWatchedVideos', () => markVideosWatchedInJellyfin()),
         sourceTask('pollServiceReachability', () => this.pollServiceReachability(context)),
         sourceTask('checkDiskSpace', () => this.checkDiskSpace(context)),
         sourceTask('snapshotDiskUsage', async () => {

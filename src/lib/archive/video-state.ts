@@ -10,6 +10,7 @@ import { getJellyfinUserContext, isJellyfinUnavailable } from '@/lib/service-hel
 import { decideForYoutubeVideo, POLICY_VIDEO } from '@/lib/youtube/policy';
 import { getYoutubeSettings } from '@/lib/youtube/settings';
 import { libraryHiddenFrom } from './library-access';
+import { loadSeenVideos } from './feed';
 import { decideForVideo } from './policy-store';
 import { loadPlayedDates } from './retention';
 
@@ -67,13 +68,13 @@ export async function videoStatesResponse(request: NextRequest, user: User, plat
     select: {
       ...POLICY_VIDEO,
       mediaFiles: { select: { jellyfinItemId: true, keepForever: true } },
-      userStates: { where: { userId: user.id }, select: { seenAt: true } },
     },
   });
   const itemIds = videos.flatMap((video) => video.mediaFiles.flatMap((file) => file.jellyfinItemId ?? []));
-  const [played, hidden, cleanup] = await Promise.all([
+  const [played, hidden, seen, cleanup] = await Promise.all([
     loadPlayedDates(user, itemIds),
     itemIds.length > 0 && libraryHiddenFrom(user, platform),
+    loadSeenVideos(user.id, videos.map((video) => video.id)),
     searchParams.get('cleanup') === '1' && itemIds.length > 0 && watchingCountsForCleanup(user, platform),
   ]);
 
@@ -86,12 +87,12 @@ export async function videoStatesResponse(request: NextRequest, user: User, plat
     rules.set(key, rule);
     return rule;
   };
-  const states = await Promise.all(videos.map(async ({ mediaFiles, userStates, ...video }): Promise<[string, VideoState]> => {
+  const states = await Promise.all(videos.map(async ({ mediaFiles, ...video }): Promise<[string, VideoState]> => {
     const inJellyfin = mediaFiles.filter((file) => file.jellyfinItemId);
     const clearable = cleanup && inJellyfin.some((file) => !file.keepForever);
     const days = clearable ? (await ruleFor(video)).policy.deleteAfterWatchedDays : null;
     return [video.id, {
-      seen: Boolean(userStates[0]?.seenAt),
+      seen: seen.has(video.id),
       watched: inJellyfin.length > 0 && inJellyfin.every((file) => played.has(file.jellyfinItemId!)),
       ...(hidden && inJellyfin.length > 0 && { hiddenInJellyfin: true as const }),
       ...(days !== null && { clearsAfterDays: days }),
@@ -133,18 +134,25 @@ async function setPlayed(client: JellyfinClient, itemsByVideo: Map<string, strin
   return done;
 }
 
-async function setSeen(userId: string, videoIds: string[], value: boolean): Promise<void> {
+/** Unseen gets a row too: without one, a file that was saved or deleted would make the video seen again. */
+async function setSeen(userId: string, videoIds: string[], value: boolean, scrolled: boolean): Promise<void> {
   if (videoIds.length === 0) return;
-  const now = new Date();
+  const seenAt = value ? new Date() : null;
+  const add = prisma.creatorVideoState.createMany({
+    data: videoIds.map((videoId) => ({ userId, videoId, seenAt })),
+    skipDuplicates: true,
+  });
+  // Scrolling past a video never undoes "Mark unseen".
+  if (scrolled) {
+    await add;
+    return;
+  }
   await prisma.$transaction([
     prisma.creatorVideoState.updateMany({
       where: { userId, videoId: { in: videoIds }, ...(value && { seenAt: null }) },
-      data: { seenAt: value ? now : null },
+      data: { seenAt },
     }),
-    ...(value ? [prisma.creatorVideoState.createMany({
-      data: videoIds.map((videoId) => ({ userId, videoId, seenAt: now })),
-      skipDuplicates: true,
-    })] : []),
+    add,
   ]);
 }
 
@@ -152,9 +160,10 @@ async function setSeen(userId: string, videoIds: string[], value: boolean): Prom
  * POST { value, watched, seen }: marks or unmarks each video. `watched` sets the played state in
  * this user's Jellyfin and seen in Helprr; `seen` sets Helprr alone. Jellyfin goes first, and a
  * video it refuses is left as it was, so nothing says watched that Jellyfin does not.
+ * `scrolled`: these were scrolled past in the feed, not marked by hand.
  */
 export async function markVideosResponse(request: NextRequest, user: User, platform: ArchivePlatform): Promise<NextResponse> {
-  const body = await request.json().catch(() => null) as { value?: unknown; watched?: unknown; seen?: unknown } | null;
+  const body = await request.json().catch(() => null) as { value?: unknown; watched?: unknown; seen?: unknown; scrolled?: unknown } | null;
   const watched = uniqueIds(body?.watched ?? []);
   const seen = uniqueIds(body?.seen ?? [])?.filter((id) => !watched?.includes(id));
   const value = body?.value;
@@ -192,7 +201,7 @@ export async function markVideosResponse(request: NextRequest, user: User, platf
   const toSave = [...played, ...seen.filter((id) => itemsOf.has(id))];
   let saved = new Set<string>();
   try {
-    await setSeen(user.id, toSave, value);
+    await setSeen(user.id, toSave, value, value && body?.scrolled === true);
     saved = new Set(toSave);
     // The date shown for automatic cleanup came from that watch, and no sweep clears it while cleanup is off.
     if (!value && played.size > 0 && platform === 'YOUTUBE' && await isYoutubeCleanupViewer(user)) {

@@ -1,31 +1,13 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { requireUserCapability } from '@/lib/auth';
 import { withApiLogging } from '@/lib/api-logger';
-import { prisma } from '@/lib/db';
-import { buildFeedWhere } from '@/lib/archive/feed';
+import { markAllSeenResponse } from '@/lib/archive/mark-all-seen';
 import { TWITCH } from '@/lib/twitch/platform';
 
-/** Marks everything currently under New as seen. */
-async function postHandler(): Promise<NextResponse> {
+async function postHandler(request: NextRequest): Promise<NextResponse> {
   const auth = await requireUserCapability('twitch.view');
   if (!auth.ok) return auth.response;
-
-  const userId = auth.user.id;
-  const now = new Date();
-  const where = await buildFeedWhere(TWITCH, userId, new URLSearchParams({ segment: 'new' }), now);
-  const videos = await prisma.creatorVideo.findMany({ where, select: { id: true } });
-
-  await prisma.$transaction([
-    prisma.creatorVideoState.updateMany({
-      where: { userId, videoId: { in: videos.map((video) => video.id) } },
-      data: { seenAt: now },
-    }),
-    prisma.creatorVideoState.createMany({
-      data: videos.map((video) => ({ userId, videoId: video.id, seenAt: now })),
-      skipDuplicates: true,
-    }),
-  ]);
-  return NextResponse.json({ marked: videos.length });
+  return markAllSeenResponse(request, auth.user.id, TWITCH);
 }
 
 export const POST = withApiLogging(postHandler, 'api/twitch/feed/seen');

@@ -2,7 +2,7 @@
 
 import { use } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bell, BellOff, ExternalLink, ListChecks, Loader2, MoreHorizontal, Trash2 } from 'lucide-react';
+import { ExternalLink, ListChecks, Loader2, MoreHorizontal, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { PageHeader } from '@/components/layout/page-header';
 import { Button } from '@/components/ui/button';
@@ -10,6 +10,7 @@ import { ErrorState } from '@/components/ui/error-state';
 import { PullToRefresh } from '@/components/ui/pull-to-refresh';
 import type { ContextActionGroup } from '@/components/ui/quick-context-menu';
 import { ActionsMenu } from '@/components/creators/actions-menu';
+import { BellSwitch } from '@/components/creators/bell';
 import { ClampedText } from '@/components/creators/clamped-text';
 import { followedBy, showUnfollowNotice, type UnfollowResult } from '@/components/creators/unfollow-notice';
 import type { CreatorVideoPage } from '@/components/creators/types';
@@ -71,9 +72,15 @@ export default function YoutubePlaylistPage({ params }: { params: Promise<{ id: 
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ notifyNewVideos }),
       });
-      if (!res.ok) throw new Error('Could not change notifications');
+      if (!res.ok) throw new Error('Could not change the bell');
     },
-    onSuccess: () => void refresh(),
+    // The bell answers the tap; a failure puts it back.
+    onMutate: (notifyNewVideos) => {
+      queryClient.setQueryData<Playlist>(['youtube', 'playlist', id], (data) => data?.subscription
+        ? { ...data, subscription: { ...data.subscription, notifyNewVideos } }
+        : data);
+    },
+    onSettled: () => void refresh(),
     onError: (error) => toast.error(error.message),
   });
   const unfollow = useMutation({
@@ -127,17 +134,6 @@ export default function YoutubePlaylistPage({ params }: { params: Promise<{ id: 
             <button type="button" aria-label={selection.active ? 'Exit selection' : 'Select videos'} aria-pressed={selection.active} onClick={selection.toggleMode} className={HEADER_BUTTON}>
               <ListChecks className="h-5 w-5" />
             </button>
-            {playlist?.subscription && (
-              <button
-                type="button"
-                aria-label={playlist.subscription.notifyNewVideos ? 'Turn off notifications' : 'Turn on notifications'}
-                aria-pressed={playlist.subscription.notifyNewVideos}
-                onClick={() => toggleNotify.mutate(!playlist.subscription!.notifyNewVideos)}
-                className={HEADER_BUTTON}
-              >
-                {playlist.subscription.notifyNewVideos ? <Bell className="h-5 w-5" /> : <BellOff className="h-5 w-5 text-muted-foreground" />}
-              </button>
-            )}
             <ActionsMenu label={`${playlist?.title ?? 'Playlist'} actions`} groups={menu} className={HEADER_BUTTON} icon={<MoreHorizontal className="h-5 w-5" />} />
           </>
         )}
@@ -155,6 +151,9 @@ export default function YoutubePlaylistPage({ params }: { params: Promise<{ id: 
               ].filter(Boolean).join(' · ')}
             </p>
           </div>
+        )}
+        {playlist?.subscription && (
+          <BellSwitch on={playlist.subscription.notifyNewVideos} onChange={(on) => toggleNotify.mutate(on)} />
         )}
         {playlist?.description && <ClampedText text={playlist.description} />}
 
