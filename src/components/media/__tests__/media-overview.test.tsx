@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 
 vi.mock('@/components/jellyfin/watch-status-provider', () => ({ hasWatchLookupIdentity: () => false, useWatchLookup: () => () => undefined }));
+vi.mock('@/components/ui/app-link', () => ({ default: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
 
 import { MediaOverviewItem } from '@/components/media/media-overview';
 
