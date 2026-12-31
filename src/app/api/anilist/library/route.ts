@@ -59,7 +59,8 @@ async function getHandler(request: NextRequest): Promise<NextResponse> {
     if (error instanceof AniListReauthRequiredError) {
       return NextResponse.json(
         { error: 'AniList re-authentication required', requiresReauth: true },
-        { status: 401 }
+        // Not 401: that is Helprr's own session ending, and AniList's token is what was refused.
+        { status: 409 }
       );
     }
     const rateLimited = anilistRateLimitResponse(error);

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
+import { sessionEndedResponse } from '@/lib/server/session-ended-response';
 import { can, type PermissionUser } from '@/lib/permissions';
 import type { Capability } from '@/lib/capabilities';
 import { folderNameError, lastPathSegment, parentPath } from '@/lib/paths';
@@ -255,7 +256,7 @@ export async function guardLibraryEdit(
   if (!diff.tags && !diff.path && !diff.monitoring && !diff.other) return null;
 
   const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!user) return sessionEndedResponse();
   if (user.role === 'admin') return null;
 
   // Protected settings have no capability — only an admin may change them.
@@ -295,7 +296,7 @@ export async function guardBulkEdit(
   if (!intent.monitoring && !intent.tags && !intent.path && !intent.other) return null;
 
   const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!user) return sessionEndedResponse();
   if (user.role === 'admin') return null;
 
   if (intent.other) {
