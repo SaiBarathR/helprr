@@ -105,10 +105,15 @@ export function useSeriesActions({
 
   // Monitor writes for this series run one at a time, so an Undo tapped while
   // another write is still in flight runs after it and its intent wins.
-  function setMonitored(fallback: SonarrSeries, monitored: boolean) {
-    const run = monitorQueue.current.then(() => putMonitored(fallback, monitored));
+  // Each sends the whole series, so two at once would undo each other.
+  function queueMonitorWrite(write: () => Promise<void>) {
+    const run = monitorQueue.current.then(write);
     monitorQueue.current = run;
     return run;
+  }
+
+  function setMonitored(fallback: SonarrSeries, monitored: boolean) {
+    return queueMonitorWrite(() => putMonitored(fallback, monitored));
   }
 
   async function putMonitored(fallback: SonarrSeries, monitored: boolean) {
@@ -138,15 +143,19 @@ export function useSeriesActions({
   }
 
   async function handleToggleSeasonMonitor(seasonNumber: number, monitored: boolean) {
-    if (!series) return;
+    if (series) await queueMonitorWrite(() => putSeasonMonitored(series, seasonNumber, monitored));
+  }
+
+  async function putSeasonMonitored(fallback: SonarrSeries, seasonNumber: number, monitored: boolean) {
+    const base = queryClient.getQueryData<SonarrSeries | null>(queryKeys.detail('sonarr', seriesId, instance)) ?? fallback;
     try {
       const updatedSeries = {
-        ...series,
-        seasons: series.seasons.map((s) =>
+        ...base,
+        seasons: base.seasons.map((s) =>
           s.seasonNumber === seasonNumber ? { ...s, monitored } : s
         ),
       };
-      const res = await arrMutationFetch(instance, `/api/sonarr/${series.id}`, {
+      const res = await arrMutationFetch(instance, `/api/sonarr/${base.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(updatedSeries),
@@ -158,7 +167,7 @@ export function useSeriesActions({
         // series-level `monitored` shown in the list.
         queryClient.setQueryData(queryKeys.detail('sonarr', seriesId, instance), updated);
         toast.success(`Season ${seasonNumber} ${monitored ? 'monitored' : 'unmonitored'}`);
-      }
+      } else toast.error('Failed to update season');
     } catch (e) { handleAuthError(e); toast.error('Failed to update season'); }
   }
 

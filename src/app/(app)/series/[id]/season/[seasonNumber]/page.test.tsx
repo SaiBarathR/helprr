@@ -183,6 +183,25 @@ describe('season page episode search buttons', () => {
     expect(mocks.toast.success).not.toHaveBeenCalled();
   });
 
+  it('does not say the season is unmonitored when Sonarr refused that half', async () => {
+    mocks.caps = new Set(['series.editMonitoring', 'series.delete']);
+    const base = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (url, init) => {
+      if (init?.method !== 'PUT') return base(url, init);
+      return String(url).startsWith('/api/sonarr/7') ? new Response('{}', { status: 502 }) : Response.json({});
+    });
+    await renderPage();
+    const byText = (text: string) => [...document.querySelectorAll<HTMLElement>('button, [role="menuitem"]')].find((b) => b.textContent?.trim() === text);
+    const facts = [...document.querySelectorAll('span')].find((span) => span.textContent === '|')!.parentElement!;
+    await act(async () => { facts.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 20, clientY: 20 })); });
+    await waitFor(() => expect(byText('Unmonitor Season…')).toBeDefined());
+    await act(async () => byText('Unmonitor Season…')!.click());
+    await waitFor(() => expect(byText('Unmonitor Season')).toBeDefined());
+    await act(async () => byText('Unmonitor Season')!.click());
+    await waitFor(() => expect(mocks.toast.error).toHaveBeenCalledWith('Its episodes are unmonitored, but the season still is not. Try again.'));
+    expect(mocks.toast.success).not.toHaveBeenCalled();
+  });
+
   it('hides the buttons from users who cannot manage downloads', async () => {
     mocks.caps = new Set(['series.editMonitoring']);
     await renderPage();
