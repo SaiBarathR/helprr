@@ -33,6 +33,12 @@ describe('RunPreviewDialog (queue)', () => {
     expect((screen.getByRole('button', { name: 'Nothing to remove' }) as HTMLButtonElement).disabled).toBe(true);
   });
 
+  it('does not say nothing matches when an app could not be reached', () => {
+    render(<RunPreviewDialog cleaner="queue" title="Preview" open onOpenChange={() => {}} loading={false} decisions={[]} warnings={['1 torrent skipped']} onConfirm={vi.fn()} confirming={false} />);
+    expect(screen.getByText('Nothing would be removed right now.')).toBeTruthy();
+    expect(screen.queryByText(/Nothing matches removal thresholds/)).toBeNull();
+  });
+
   it('says a linked torrent of unknown privacy only leaves the app queue', () => {
     show(decision('Linked', { private: null, action: 'removeFromQueue', linkedArrSource: 'sonarr', linkedArrTitle: 'Show' }));
     expect(row('Linked').getByText('leaves queue')).toBeTruthy();
