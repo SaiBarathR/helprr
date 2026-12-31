@@ -68,6 +68,7 @@ export function projectTorrentForSummary(torrent: QBittorrentTorrentInfo | QBitt
     seeding_time_limit: torrent.seeding_time_limit,
     inactive_seeding_time_limit: torrent.inactive_seeding_time_limit,
     private: torrent.private,
+    share_limit_action: torrent.share_limit_action,
     tracker_host: 'tracker' in torrent ? trackerHost(torrent.tracker) : torrent.tracker_host ?? '',
   };
 }
@@ -138,11 +139,16 @@ export const STALLED_STATES = new Set(['stalledDL', 'stalledUP']);
 export const CHECKING_STATES = new Set(['checkingDL', 'checkingUP', 'checkingResumeData']);
 export const MOVING_STATES = new Set(['moving']);
 export const ERRORED_STATES = new Set(['error', 'missingFiles']);
-// Always active; stalledDL only while it uploads (TorrentImpl::isActive).
+// Up to 5.1: always active; stalledDL only while it uploads (TorrentImpl::isActive).
 export const ACTIVE_STATES = new Set(['downloading', 'metaDL', 'forcedMetaDL', 'forcedDL', 'uploading', 'forcedUP', 'moving']);
 
-/** qBittorrent's Active: transferring, fetching metadata, forced or moving. Inactive is everything else. */
-export function torrentIsActive(torrent: Pick<QBittorrentTorrent, 'state' | 'upspeed'>): boolean {
+/**
+ * qBittorrent's Active, as the version connected means it. From 5.2, whose rows
+ * carry share_limit_action, only a torrent transferring now; before that also
+ * one fetching metadata, forced or moving. Inactive is everything else.
+ */
+export function torrentIsActive(torrent: Pick<QBittorrentTorrent, 'state' | 'dlspeed' | 'upspeed' | 'share_limit_action'>): boolean {
+  if (torrent.share_limit_action !== undefined) return torrent.dlspeed > 0 || torrent.upspeed > 0;
   return ACTIVE_STATES.has(torrent.state) || (torrent.state === 'stalledDL' && torrent.upspeed > 0);
 }
 

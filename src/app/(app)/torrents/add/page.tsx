@@ -4,6 +4,7 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'rea
 import { useSearchParams } from 'next/navigation';
 import { useIsMutating, useMutation, useQuery } from '@tanstack/react-query';
 import { ApiError, jsonFetcher, withInstanceQuery } from '@/lib/query-fetch';
+import { queryKeys } from '@/lib/query-keys';
 import { useAppRouter as useRouter } from '@/components/layout/navigation-provider';
 import { toast } from 'sonner';
 import {
@@ -35,6 +36,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { formatBytes } from '@/lib/format';
+import { isQueryOffline } from '@/lib/network-error';
 import { useCan } from '@/components/permission-provider';
 import type { AddTorrentOptions, ContentLayout, TorrentFile } from '@/lib/qbittorrent-client';
 import { FolderPickerButton } from '../_components/folder-picker';
@@ -215,13 +217,28 @@ function AddTorrentPageContent() {
   const canManageActivity = useCan('activity.manage');
   const canLink = canAddTorrents && canManageActivity && (canAddMovies || canAddSeries);
   // "Send again" for a library this user may not add to starts a fresh form instead.
-  const [prefill] = useState(() => {
+  const [linkedPrefill] = useState(() => {
     const link = canLink ? linkPrefill(searchParams) : null;
     return link && (link.service === 'RADARR' ? canAddMovies : canAddSeries) ? link : null;
   });
   // A Sonarr/Radarr check or send, or a qBittorrent add, on its way ends on its own page: no switching meanwhile.
   const arrBusy = useIsMutating({ mutationKey: MANUAL_DOWNLOAD_MUTATION_KEY }) > 0;
-  const [destination, setDestination] = useState<'arr' | 'client'>(canLink ? 'arr' : 'client');
+  // The apps this user may send to that are connected; null while that isn't known.
+  const arrInstances = useQuery({
+    queryKey: queryKeys.arrInstances(),
+    queryFn: jsonFetcher<Array<{ id: string; type: string; label: string; isDefault: boolean }>>('/api/instances'),
+    enabled: canLink,
+  });
+  const connected = Array.isArray(arrInstances.data) ? arrInstances.data : null;
+  const arrConnected = connected?.some(({ type }) => type === 'RADARR' || type === 'SONARR');
+  const arrServices = connected
+    ? (['RADARR', 'SONARR'] as const).filter((service) => (
+        (service === 'RADARR' ? canAddMovies : canAddSeries) && connected.some(({ type }) => type === service)
+      ))
+    : null;
+  const prefill = linkedPrefill && (!arrServices || arrServices.includes(linkedPrefill.service)) ? linkedPrefill : null;
+  const [pickedDestination, setDestination] = useState<'arr' | 'client' | null>(null);
+  const destination = pickedDestination ?? (canLink && arrServices?.length !== 0 ? 'arr' : 'client');
   // The advanced fallback: the Sonarr/Radarr choices, kept while the files are chosen.
   const [fallback, setFallback] = useState<FallbackDraft | null>(null);
 
@@ -602,9 +619,20 @@ function AddTorrentPageContent() {
         )}
 
         {/* Kept mounted while hidden: a look at the other option keeps the title, the check and a sent request's id. */}
-        {canLink && (
+        {canLink && destination === 'arr' && arrServices?.length === 0 && (
+          <p className="text-sm text-muted-foreground">
+            {arrConnected ? "You can't add to the app that is connected." : 'Neither Sonarr nor Radarr is connected.'}
+          </p>
+        )}
+        {canLink && destination === 'arr' && arrInstances.isPending && (
+          <p className="text-sm text-muted-foreground" role="status">
+            {isQueryOffline(arrInstances) ? "You're offline" : 'Loading Sonarr and Radarr…'}
+          </p>
+        )}
+        {canLink && !arrInstances.isPending && arrServices?.length !== 0 && (
           <div hidden={destination !== 'arr'}>
             <ManualDownloadForm
+              defaultService={arrServices?.length === 1 ? arrServices[0] : undefined}
               release={addMode === 'magnet' ? { kind: 'magnet', magnet: arrMagnet } : { kind: 'file', file: arrFile }}
               suggestedName={arrMagnet ? magnetDisplayName(arrMagnet) ?? '' : ''}
               prefill={prefill}

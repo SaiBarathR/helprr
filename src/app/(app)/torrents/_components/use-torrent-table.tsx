@@ -13,7 +13,8 @@ import type { TorrentsTableColumn } from '@/lib/store';
 import { formatBytes, formatEta, formatSpeed, formatTorrentSize } from './torrent-list';
 import { TorrentRowActions, TorrentTagChips, getStateBadge, torrentContextActionGroups } from './torrent-row';
 import { parseTorrentTags } from './torrent-tags';
-import { formatShareLimit } from './share-limits-section';
+import { shareLimitSource, type LimitCategories } from './category-share-limits';
+import { formatShareLimit, type ShareLimitField } from './share-limits-section';
 
 const dash = <span className="text-xs text-muted-foreground">&mdash;</span>;
 
@@ -26,11 +27,12 @@ function dateCell(seconds: number | undefined) {
 
 /**
  * A torrent's limit as its drawer and settings name it ("Global (Unlimited)",
- * "2"): its own setting, with the limit in force while it uses the global one.
+ * "2"): its own setting, with the limit in force while it has none.
  */
-function limitCell(kind: 'ratio' | 'time', own: number | undefined, effective: number | undefined) {
+function limitCell(kind: 'ratio' | 'time', torrent: QBittorrentTorrent, field: ShareLimitField, effective: number | undefined, categories: LimitCategories | undefined) {
+  const own = torrent[field];
   if (own === undefined && effective === undefined) return dash;
-  const text = formatShareLimit(kind, own ?? -2, effective);
+  const text = formatShareLimit(kind, own ?? -2, effective, shareLimitSource(torrent, field, categories));
   return <span className="block truncate text-xs text-muted-foreground" title={text}>{text}</span>;
 }
 
@@ -73,6 +75,7 @@ export function useTorrentTable({
   canDeleteTorrents,
   canSelect,
   visibleColumns,
+  limitCategories,
 }: {
   allSelected: boolean;
   selectAll: () => void;
@@ -89,6 +92,8 @@ export function useTorrentTable({
   canSelect: boolean;
   /** The picker's choice; Name, the checkbox and the actions always show. */
   visibleColumns: readonly TorrentsTableColumn[];
+  /** For whose limit a torrent without its own follows. */
+  limitCategories: LimitCategories | undefined;
 }) {
   const tableColumns = useMemo((): DataTableColumn<QBittorrentTorrent>[] => ([
     {
@@ -322,14 +327,14 @@ export function useTorrentTable({
       label: 'Ratio limit',
       width: 140,
       align: 'right',
-      cell: (t) => limitCell('ratio', t.ratio_limit, t.max_ratio),
+      cell: (t) => limitCell('ratio', t, 'ratio_limit', t.max_ratio, limitCategories),
     },
     {
       id: 'seeding_time_limit',
       label: 'Seeding limit',
       width: 140,
       align: 'right',
-      cell: (t) => limitCell('time', t.seeding_time_limit, t.max_seeding_time),
+      cell: (t) => limitCell('time', t, 'seeding_time_limit', t.max_seeding_time, limitCategories),
     },
     {
       id: 'actions',
@@ -351,7 +356,7 @@ export function useTorrentTable({
     if (column.id === 'select') return canSelect;
     if (column.id === 'name' || column.id === 'actions') return true;
     return visibleColumns.includes(column.id as TorrentsTableColumn);
-  }), [allSelected, selectAll, selectedTorrents, toggleSelect, fetchDetail, torrentAction, openDeleteDrawer, openCategoryDrawer, openRename, canSelect, visibleColumns]);
+  }), [allSelected, selectAll, selectedTorrents, toggleSelect, fetchDetail, torrentAction, openDeleteDrawer, openCategoryDrawer, openRename, canSelect, visibleColumns, limitCategories]);
 
   const wrapTableRow = useCallback((torrent: QBittorrentTorrent, tr: ReactElement) => (
     <QuickContextMenu

@@ -32,6 +32,7 @@ import {
   matchesTorrentFacets,
   matchesTorrentFilter,
   torrentActionMessage,
+  torrentBulkWords,
   torrentFacetOptions,
   type TorrentFacetFilters,
 } from './_components/torrent-list';
@@ -48,6 +49,8 @@ import { PageTitle } from '@/components/layout/page-title';
 import { withInstanceQuery } from '@/lib/query-fetch';
 import { qbitInstanceKey, useQbitInstance } from './_components/use-qbit-instance';
 import { QbitGone } from './_components/qbit-gone';
+import { mayHaveCategoryLimits } from './_components/category-share-limits';
+import { useLimitCategories } from './_components/use-categories';
 
 
 type CategoryList = Record<string, { name: string; savePath: string }>;
@@ -176,6 +179,7 @@ function TorrentsView({ qbit }: { qbit: ReturnType<typeof useQbitInstance> }) {
     refreshing,
     refresh,
     error,
+    outOfDate,
     offline,
   } = useTorrentsSummary(filter, hasHydrated, chosenInstanceId);
   // Actions go to the qBittorrent the list was read from: with none chosen,
@@ -295,7 +299,8 @@ function TorrentsView({ qbit }: { qbit: ReturnType<typeof useQbitInstance> }) {
       }
       if (!opts?.silent) {
         if (alreadyGone) toast.info(hashes.size === 1 ? 'It was already gone from qBittorrent' : 'They were already gone from qBittorrent');
-        else toast.success(torrentActionMessage(action, 'single'));
+        else if (hashes.size > 1) reportBulkTorrent(torrentBulkWords(action), hashes.size, 0);
+        else toast.success(torrentActionMessage(action));
       }
       setTimeout(() => {
         void refetchSummary();
@@ -332,13 +337,13 @@ function TorrentsView({ qbit }: { qbit: ReturnType<typeof useQbitInstance> }) {
     if (list.length === 0) return false;
     const count = list.length;
     const hashes = list.join('|');
-    const verb = torrentActionMessage(action, 'bulk');
+    const words = torrentBulkWords(action);
     const ok = (await torrentAction(hashes, action, extra, { silent: true })) !== false;
     if (ok) {
-      reportBulkTorrent(verb, count, 0);
+      reportBulkTorrent(words, count, 0);
       setSelectedTorrents(new Set());
     } else {
-      reportBulkTorrent(verb, 0, count);
+      reportBulkTorrent(words, 0, count);
     }
     return ok;
   }, [selectedTorrents, torrentAction]);
@@ -429,10 +434,10 @@ function TorrentsView({ qbit }: { qbit: ReturnType<typeof useQbitInstance> }) {
     setSpeedLimitTargets(torrents
       .filter((t) => selectedTorrents.has(t.hash))
       .map(({
-        hash, name, dl_limit, up_limit, ratio_limit, seeding_time_limit, inactive_seeding_time_limit,
+        hash, name, category, share_limit_action, dl_limit, up_limit, ratio_limit, seeding_time_limit, inactive_seeding_time_limit,
         max_ratio, max_seeding_time, max_inactive_seeding_time,
       }) => ({
-        hash, name, dl_limit, up_limit, ratio_limit, seeding_time_limit, inactive_seeding_time_limit,
+        hash, name, category, share_limit_action, dl_limit, up_limit, ratio_limit, seeding_time_limit, inactive_seeding_time_limit,
         max_ratio, max_seeding_time, max_inactive_seeding_time,
       })));
     router.push('/torrents/speed-limits');
@@ -576,6 +581,11 @@ function TorrentsView({ qbit }: { qbit: ReturnType<typeof useQbitInstance> }) {
 
   const allSelected = selectedTorrents.size === filteredTorrents.length && filteredTorrents.length > 0;
 
+  // Read only while a limit is on screen.
+  const showsShareLimits = detailHash !== null
+    || (isTableView && (tableColumnChoice.includes('ratio_limit') || tableColumnChoice.includes('seeding_time_limit')));
+  const limitCategories = useLimitCategories(showsShareLimits && torrents.some(mayHaveCategoryLimits));
+
   const { tableColumns, wrapTableRow } = useTorrentTable({
     allSelected,
     selectAll,
@@ -590,6 +600,7 @@ function TorrentsView({ qbit }: { qbit: ReturnType<typeof useQbitInstance> }) {
     canDeleteTorrents,
     canSelect: canSelectTorrents,
     visibleColumns: tableColumnChoice,
+    limitCategories,
   });
 
   return (
@@ -638,11 +649,21 @@ function TorrentsView({ qbit }: { qbit: ReturnType<typeof useQbitInstance> }) {
         />
       )}
 
-      {/* A failed background poll shouldn't blank a still-populated list; show a
-          small inline banner instead and keep the last-good torrents rendered. */}
-      {error && torrents.length > 0 && (
-        <div className="mb-2 rounded-lg bg-destructive/10 px-3 py-2 text-center text-xs text-red-400 light:text-red-800">
-          {error}
+      {/* A failed or unanswered background poll shouldn't blank a still-populated
+          list; say it is out of date and keep the last-good torrents rendered. */}
+      {outOfDate && torrents.length > 0 && (
+        <div className="mb-2 flex items-center justify-center gap-2 rounded-lg bg-destructive/10 px-3 py-2 text-center text-xs text-red-400 light:text-red-800">
+          <span>{offline ? error : "Couldn't refresh the torrents. Showing the last loaded list."}</span>
+          {!offline && (
+            <Button
+              variant="link"
+              size="sm"
+              className="h-auto p-0 text-xs text-red-400 light:text-red-800"
+              onClick={() => void refetchSummary()}
+            >
+              Retry
+            </Button>
+          )}
         </div>
       )}
 
@@ -757,6 +778,7 @@ function TorrentsView({ qbit }: { qbit: ReturnType<typeof useQbitInstance> }) {
         detailLoading={detailLoading}
         detailData={detailData}
         detailTorrent={detailTorrent}
+        limitCategories={limitCategories}
         canBandwidthTorrents={canBandwidthTorrents}
         canManageTorrents={canManageTorrents}
         instanceId={instanceId}
