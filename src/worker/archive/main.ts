@@ -19,6 +19,7 @@ import { DiskGuardError, runDownload, WaitForRecordingError } from './pipeline';
 import { deleteExpiredOriginals, probeGpu, runReencode } from './reencode';
 import { assertSeparateRoots, isMountedFolder } from './library-paths';
 import { DeferJobError, JobCancelledError, LeaseLostError } from './process';
+import { noteAccount, readAccountFailure } from './youtube-account';
 import { activeVersion, ensureTools, latestVersion, setSmokeVideo, TWITCH_TOOLS, updateTools, YOUTUBE_TOOLS, type ToolName } from './tools';
 import { TWITCH } from '@/lib/twitch/platform';
 import { withoutSignedLinks } from '@/lib/archive/redact-links';
@@ -210,7 +211,7 @@ async function runJob(job: ArchiveJob): Promise<void> {
     }, adapter);
     await finishJob(job, { state: 'DONE', stage: 'done', progress: 1, speedBps: null, etaSeconds: null, finishedAt: new Date(), lastError: null, errorClass: null });
     await noteExtractorResult(job.platform, false);
-    if (job.platform === 'YOUTUBE' && session?.cookiesFile) await noteAccount(true);
+    if (job.platform === 'YOUTUBE' && session?.cookiesFile) await noteAccount(prisma, 'works');
     log('info', 'Job finished', { jobId: job.id });
   } catch (error) {
     await rm(path.join(libraryFor(job.platform).staging, stagingName), { recursive: true, force: true }).catch(() => undefined);
@@ -240,15 +241,16 @@ async function runJob(job: ArchiveJob): Promise<void> {
     } else {
       const message = error instanceof Error ? error.message : String(error);
       let errorClass = classifyJobError(message, job.platform);
-      // YouTube can ask for an age check on a video its API did not flag. With the account
-      // in use, the same answer means the account itself no longer works.
-      if (errorClass === 'ageRestricted' && job.videoId) {
+      let toolsFailed = errorClass === 'extractor';
+      if (job.platform === 'YOUTUBE' && session?.cookiesFile) {
+        ({ errorClass, toolsFailed } = readAccountFailure(error));
+        await noteAccount(prisma, errorClass === 'cookiesExpired' ? 'expired' : 'unclear');
+      } else if (errorClass === 'ageRestricted' && job.videoId) {
+        // YouTube can ask for an age check on a video its API did not flag.
         await prisma.creatorVideo.update({ where: { id: job.videoId }, data: { ageRestricted: true } });
-        if (session?.cookiesFile) errorClass = 'cookiesExpired';
       }
-      if (errorClass === 'cookiesExpired') await noteAccount(false);
       const next = nextStepAfterFailure(errorClass, job.attempts);
-      if (job.kind === 'DOWNLOAD') await noteExtractorResult(job.platform, errorClass === 'extractor');
+      if (job.kind === 'DOWNLOAD') await noteExtractorResult(job.platform, toolsFailed);
       await finishJob(job, {
         state: next.state,
         errorClass,
@@ -307,10 +309,6 @@ async function readyPlatforms(settings: { toolsPausedAt: Date | null } | null): 
 async function claimNetworkJob(held: boolean, ready: ArchivePlatform[]): Promise<ArchiveJob | null> {
   const job = held ? null : await claimJob(prisma, workerId, NETWORK_KINDS, ready);
   return job ?? claimJob(prisma, workerId, FILE_KINDS, PLATFORMS);
-}
-
-async function noteAccount(works: boolean): Promise<void> {
-  await prisma.youtubeSettings.updateMany({ data: { cookiesValid: works, cookiesCheckedAt: new Date() } });
 }
 
 async function networkLane(): Promise<void> {

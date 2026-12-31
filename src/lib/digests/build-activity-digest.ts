@@ -60,14 +60,6 @@ function getSource(row: { metadata: unknown }): string | null {
   return typeof value === 'string' ? value : null;
 }
 
-/**
- * A Lidarr row names albums and artists: only people who may see the music
- * library get a digest that includes it.
- */
-export function isLidarrRow(row: { metadata: unknown }): boolean {
-  return getSource(row) === 'lidarr';
-}
-
 // A grouped notification row stands in for groupCount underlying events, so it
 // counts as its true total in the digest tallies (not as a single row).
 function getGroupCount(row: { metadata: unknown }): number {

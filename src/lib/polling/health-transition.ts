@@ -8,6 +8,15 @@ import { instanceTitle, notifyAndLog } from './shared';
 /** The stored hash of an empty health list: every poller hashes JSON.stringify of a list. */
 export const EMPTY_HEALTH_HASH = crypto.createHash('md5').update('[]').digest('hex');
 
+// Marks a stored hash whose list was only recorded at the first poll: nobody was
+// warned about it, so nobody is told when it clears.
+const UNWARNED = 'unwarned:';
+
+/** A stored hash without that mark, to compare with a poll's own. */
+export function unmarkedHealthHash(stored: string | null): string | null {
+  return stored?.startsWith(UNWARNED) ? stored.slice(UNWARNED.length) : stored;
+}
+
 // How long health must stay clear before "Health Restored". Until then the
 // stored hash keeps the list with issues, so a check that clears and comes
 // back inside it (a download client or indexer blip) sends nothing at all,
@@ -33,8 +42,9 @@ export interface HealthDecision {
 /**
  * The first poll of an instance only records a baseline. A changed, non-empty
  * list is a warning, as before. An empty list after one with issues is a
- * restore once it has lasted HEALTH_CLEAR_HOLD_MS; a caller that could not
- * record the restore keeps the old hash and the next cycle tries again.
+ * restore once it has lasted HEALTH_CLEAR_HOLD_MS, or only recorded when those
+ * issues were the baseline; a caller that could not record the restore keeps
+ * the old hash and the next cycle tries again.
  */
 export function healthTransition(
   id: string,
@@ -43,9 +53,15 @@ export function healthTransition(
   issueCount: number,
   now = Date.now(),
 ): HealthDecision {
-  if (issueCount > 0 || !lastHash || lastHash === EMPTY_HEALTH_HASH) {
+  if (issueCount > 0) {
     clearSince.delete(id);
-    return { notify: lastHash && hash !== lastHash && issueCount > 0 ? 'warning' : null, save: hash };
+    if (!lastHash) return { notify: null, save: UNWARNED + hash };
+    if (hash === unmarkedHealthHash(lastHash)) return { notify: null, save: lastHash };
+    return { notify: 'warning', save: hash };
+  }
+  if (!lastHash || lastHash === EMPTY_HEALTH_HASH) {
+    clearSince.delete(id);
+    return { notify: null, save: hash };
   }
   const since = clearSince.get(id) ?? now;
   if (now - since < HEALTH_CLEAR_HOLD_MS) {
@@ -55,6 +71,7 @@ export function healthTransition(
   // Left set until the empty hash is stored (the next cycle clears it), so a
   // restore that could not be recorded is retried without a new wait.
   clearSince.set(id, since);
+  if (lastHash.startsWith(UNWARNED)) return { notify: null, save: hash };
   return { notify: 'restored', save: hash, clearSince: since };
 }
 

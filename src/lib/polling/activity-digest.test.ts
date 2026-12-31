@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-// The activity digest names albums and counts Lidarr's events. Someone without
-// music.view gets a digest built without Lidarr's rows; the full one is marked
-// so only those who may see the music library receive it.
+// The activity digest names shows, films and albums and counts their apps'
+// events. Someone who may not see one of those libraries gets a digest built
+// without its rows; the full one is marked with every app it names, so only
+// those who may see them all receive it.
 
 const mocks = vi.hoisted(() => ({
   rows: [] as unknown[],
@@ -54,12 +55,12 @@ beforeEach(() => {
 });
 
 describe('activity digest and the music library', () => {
-  it('sends one unmarked digest to everyone when nothing came from Lidarr', async () => {
-    mocks.rows = SONARR_ROWS;
+  it('sends one unmarked digest to everyone when nothing came from Sonarr, Radarr or Lidarr', async () => {
+    mocks.rows = [row('torrentCompleted', 'C', 'qbittorrent')];
     await checkActivityDigest(context);
     expect(mocks.sent).toHaveLength(1);
     expect(mocks.sent[0].userIds).toBeUndefined();
-    expect(mocks.sent[0].metadata).not.toHaveProperty('includesLidarr');
+    expect(mocks.sent[0].metadata).not.toHaveProperty('includesSources');
     expect(mocks.findUsers).not.toHaveBeenCalled();
   });
 
@@ -72,13 +73,13 @@ describe('activity digest and the music library', () => {
 
     expect(full.dedupeKey).toBe('activity-digest-daily-2026-11-13');
     expect(full.userIds).toBeUndefined();
-    expect(full.metadata).toMatchObject({ includesLidarr: true, sourceCounts: { lidarr: 4, sonarr: 1, radarr: 1 } });
+    expect(full.metadata).toMatchObject({ includesSources: ['sonarr', 'radarr', 'lidarr'], sourceCounts: { lidarr: 4, sonarr: 1, radarr: 1 } });
     expect(full.body).toContain('Mock Artist - Secret Album');
     expect(full.body).toContain('4 Lidarr');
 
     expect(withoutMusic.dedupeKey).toBe('activity-digest-daily-2026-11-13-without-music');
     expect(withoutMusic.userIds).toEqual(['no-music']);
-    expect(withoutMusic.metadata).not.toHaveProperty('includesLidarr');
+    expect(withoutMusic.metadata).toMatchObject({ audience: 'without-music', includesSources: ['sonarr', 'radarr'] });
     expect(withoutMusic.metadata).toMatchObject({ eventCount: 2, sourceCounts: { sonarr: 1, radarr: 1 } });
     expect(withoutMusic.body).not.toMatch(/Mock Artist|Lidarr|lidarr/);
     expect(withoutMusic.body).toBe('1 import · 1 download started. Severance S02E01. via 1 Sonarr, 1 Radarr');
@@ -101,6 +102,34 @@ describe('activity digest and the music library', () => {
     mocks.rows = [...LIDARR_ROWS, ...SONARR_ROWS];
     mocks.sentKeys.add('activity-digest-daily-2026-11-13-without-music');
     await checkActivityDigest(context);
+    expect(mocks.sent.map((e) => e.dedupeKey)).toEqual(['activity-digest-daily-2026-11-13']);
+  });
+
+  it('sends each group of people the digest without the libraries they may not see', async () => {
+    const without = (id: string, ...caps: string[]) => ({ id, role: 'member', template: 'member', permissions: Object.fromEntries(caps.map((cap) => [cap, false])) });
+    mocks.rows = [...LIDARR_ROWS, ...SONARR_ROWS, row('torrentCompleted', 'C', 'qbittorrent')];
+    mocks.users = [
+      { id: 'admin', role: 'admin', template: 'admin', permissions: { 'movies.view': false } },
+      { id: 'member', role: 'member', template: 'member', permissions: {} },
+      without('no-films-1', 'movies.view'),
+      without('no-films-2', 'movies.view'),
+      without('no-series-music', 'series.view', 'music.view'),
+      without('none', 'series.view', 'movies.view', 'music.view'),
+    ];
+    await checkActivityDigest(context);
+
+    const key = 'activity-digest-daily-2026-11-13';
+    expect(mocks.sent.map((e) => [e.dedupeKey, e.userIds, e.metadata?.sourceCounts])).toEqual([
+      [`${key}-without-movies`, ['no-films-1', 'no-films-2'], { sonarr: 1, lidarr: 4, qbittorrent: 1 }],
+      [`${key}-without-series-music`, ['no-series-music'], { radarr: 1, qbittorrent: 1 }],
+      [`${key}-without-series-movies-music`, ['none'], { qbittorrent: 1 }],
+      [key, undefined, { sonarr: 1, radarr: 1, lidarr: 4, qbittorrent: 1 }],
+    ]);
+  });
+
+  it('does not build a separate digest for a library nothing happened in', async () => {
+    mocks.rows = [SONARR_ROWS[0]];
+    await checkActivityDigest(context); // 'no-music' may see everything it names
     expect(mocks.sent.map((e) => e.dedupeKey)).toEqual(['activity-digest-daily-2026-11-13']);
   });
 });

@@ -310,10 +310,11 @@ export class JellyfinClient {
    * can 200 without persisting). userId is passed explicitly because Helprr
    * authenticates with the admin token but acts on the member's account.
    * Marking a Series cascades to its episodes server-side.
+   * Without `playedAt`, Jellyfin keeps the date of an earlier, unfinished play.
    */
-  async markPlayed(itemId: string): Promise<JellyfinUserData> {
+  async markPlayed(itemId: string, playedAt?: Date): Promise<JellyfinUserData> {
     const res = await this.client.post<JellyfinUserData>(`/UserPlayedItems/${itemId}`, null, {
-      params: { userId: this.requireUserId() },
+      params: { userId: this.requireUserId(), ...(playedAt && { datePlayed: playedAt.toISOString() }) },
     });
     return res.data;
   }

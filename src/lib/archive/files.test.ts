@@ -4,14 +4,14 @@ const mocks = vi.hoisted(() => {
   const tx = {
     $executeRaw: vi.fn(),
     archiveMediaFile: { findUnique: vi.fn() },
-    archiveJob: { findFirst: vi.fn(), create: vi.fn(), update: vi.fn() },
+    archiveJob: { findFirst: vi.fn(), findMany: vi.fn(), create: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
   };
   return { tx, findMany: vi.fn(), aggregate: vi.fn(), $transaction: vi.fn(async (work: (client: typeof tx) => unknown) => work(tx)) };
 });
 
 vi.mock('@/lib/db', () => ({ prisma: { $transaction: mocks.$transaction, archiveMediaFile: { findMany: mocks.findMany, aggregate: mocks.aggregate } } }));
 
-import { buildFileWhere, listFiles, requestOriginalJob, requestReencode, serializeFile, typicalSavingPercent, type FileRow } from './files';
+import { buildFileWhere, listFiles, requestFileDelete, requestOriginalJob, requestReencode, serializeFile, typicalSavingPercent, type FileRow } from './files';
 import { REENCODE_NOW_PRIORITY } from './reencode-window';
 
 const actor = { id: 'u', username: 'sai' };
@@ -185,5 +185,53 @@ describe('requestOriginalJob', () => {
     tx.archiveJob.findFirst.mockResolvedValueOnce({ id: 'j' });
     expect(await requestOriginalJob('f', 'DELETE_ORIGINAL', actor, 'TWITCH')).toBe('busy');
     expect(tx.archiveJob.create).not.toHaveBeenCalled();
+  });
+});
+
+describe('requestFileDelete', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    tx.archiveMediaFile.findUnique.mockResolvedValue({ videoId: 'v' });
+    tx.archiveJob.findFirst.mockResolvedValue(null);
+    tx.archiveJob.findMany.mockResolvedValue([]);
+  });
+
+  it('queues the delete under the file lock, for this platform only', async () => {
+    expect(await requestFileDelete('f', actor, 'TWITCH')).toBe('queued');
+    expect(tx.$executeRaw.mock.invocationCallOrder[0]).toBeLessThan(tx.archiveMediaFile.findUnique.mock.invocationCallOrder[0]);
+    expect(tx.archiveMediaFile.findUnique.mock.calls[0][0].where).toEqual({ id: 'f', platform: 'TWITCH' });
+    expect(tx.archiveJob.create.mock.calls[0][0].data).toMatchObject({ kind: 'DELETE_FILES', mediaFileId: 'f', videoId: 'v', requestedByUsername: 'sai' });
+  });
+
+  it.each([
+    ['a re-encode has started on the file', () => tx.archiveJob.findMany.mockResolvedValue([{ kind: 'REENCODE', startedAt: new Date() }])],
+    ['its original is being restored', () => tx.archiveJob.findMany.mockResolvedValue([{ kind: 'RESTORE_ORIGINAL', startedAt: null }])],
+    ['the video is being downloaded again', () => tx.archiveJob.findFirst.mockResolvedValue({ id: 'download' })],
+  ])('refuses while %s', async (_name, arrange) => {
+    arrange();
+    expect(await requestFileDelete('f', actor, 'TWITCH')).toBe('busy');
+    expect(tx.archiveJob.create).not.toHaveBeenCalled();
+  });
+
+  // By default every Twitch download waits for the night.
+  it('cancels a re-encode that never started, rather than wait for it', async () => {
+    tx.archiveJob.findMany.mockResolvedValue([{ kind: 'REENCODE', startedAt: null }]);
+    expect(await requestFileDelete('f', actor, 'TWITCH')).toBe('queued');
+    expect(tx.archiveJob.updateMany).toHaveBeenCalledWith({
+      where: expect.objectContaining({ mediaFileId: 'f', kind: 'REENCODE', startedAt: null }),
+      data: expect.objectContaining({ state: 'CANCELLED' }),
+    });
+    expect(tx.archiveJob.create).toHaveBeenCalledOnce();
+  });
+
+  it('does not add a second delete', async () => {
+    tx.archiveJob.findMany.mockResolvedValue([{ kind: 'DELETE_FILES', startedAt: null }]);
+    expect(await requestFileDelete('f', actor, 'TWITCH')).toBe('queued');
+    expect(tx.archiveJob.create).not.toHaveBeenCalled();
+  });
+
+  it('reports a file that is gone', async () => {
+    tx.archiveMediaFile.findUnique.mockResolvedValue(null);
+    expect(await requestFileDelete('f', actor, 'TWITCH')).toBe('missing');
   });
 });

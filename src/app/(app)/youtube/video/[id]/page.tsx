@@ -1,7 +1,7 @@
 'use client';
 
-import { use, useEffect, useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { use, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'next/navigation';
 import { ChevronRight, Download, ExternalLink, Lock, MoreHorizontal, Play } from 'lucide-react';
 import { formatDate, formatDateTime } from '@/lib/date-format';
@@ -21,6 +21,7 @@ import { ClampedText } from '@/components/creators/clamped-text';
 import { CreatorAvatar } from '@/components/creators/creator-avatar';
 import { canChooseDownload, formatDuration, jobBadge, stageLabel, startsLabel, type CreatorVideoItem } from '@/components/creators/types';
 import { useVideoActions } from '@/components/creators/use-video-actions';
+import { useSeenOnOpen } from '@/components/creators/use-video-states';
 import { toCachedImageSrc } from '@/lib/image';
 import { cn } from '@/lib/utils';
 
@@ -48,8 +49,6 @@ function statusOf(video: VideoDetail): { label: string; className: string; varia
 
 export default function YoutubeVideoPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const queryClient = useQueryClient();
-  const actions = useVideoActions();
   const me = useMe();
   // A push lands here with ?download=1, so the sheet is already open.
   const [sheetOpen, setSheetOpen] = useState(useSearchParams().get('download') === '1');
@@ -66,15 +65,8 @@ export default function YoutubeVideoPage({ params }: { params: Promise<{ id: str
   });
   const video = query.data;
 
-  const unseen = video && !video.seen;
-  useEffect(() => {
-    if (!unseen) return;
-    void fetch(`/api/youtube/videos/${id}/state`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ seen: true }),
-    }).then(() => queryClient.invalidateQueries({ queryKey: ['youtube', 'feed'] }));
-  }, [id, unseen, queryClient]);
+  const actions = useVideoActions(video ? [video] : []);
+  useSeenOnOpen('youtube', video);
 
   if (query.isError) {
     return (
