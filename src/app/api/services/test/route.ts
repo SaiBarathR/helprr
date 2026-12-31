@@ -21,7 +21,7 @@ import {
 import type { ServiceType } from '@prisma/client';
 import { withApiLogging } from '@/lib/api-logger';
 import { isRefusedRedirect, REDIRECT_REFUSED_MESSAGE } from '@/lib/redirect-guard';
-import { expectServiceVersion, NotServiceApiError } from '@/lib/service-response';
+import { expectArrVersion, expectServiceVersion, NotServiceApiError, OtherArrAppError } from '@/lib/service-response';
 import { findServiceByType } from '@/lib/settings/service-config';
 import { connectionFailure, currentHintContext } from '@/lib/connection-hints';
 import type { TroubleshootingSection } from '@/lib/docs-links';
@@ -151,7 +151,7 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
       case 'SONARR': {
         const client = new SonarrClient(cleanUrl, resolvedApiKey, customHeaders);
         const status = await client.getSystemStatus();
-        const version = expectServiceVersion(status?.version);
+        const version = expectArrVersion('Sonarr', status);
         await endPollingSkip(type, instanceId, url, resolvedApiKey, customHeaders);
         return NextResponse.json({
           success: true,
@@ -162,7 +162,7 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
       case 'RADARR': {
         const client = new RadarrClient(cleanUrl, resolvedApiKey, customHeaders);
         const status = await client.getSystemStatus();
-        const version = expectServiceVersion(status?.version);
+        const version = expectArrVersion('Radarr', status);
         await endPollingSkip(type, instanceId, url, resolvedApiKey, customHeaders);
         return NextResponse.json({
           success: true,
@@ -173,7 +173,7 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
       case 'LIDARR': {
         const client = new LidarrClient(cleanUrl, resolvedApiKey, customHeaders);
         const status = await client.getSystemStatus();
-        const version = expectServiceVersion(status?.version);
+        const version = expectArrVersion('Lidarr', status);
         await endPollingSkip(type, instanceId, url, resolvedApiKey, customHeaders);
         return NextResponse.json({
           success: true,
@@ -195,7 +195,7 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
         const status = await client.getSystemStatus();
         return NextResponse.json({
           success: true,
-          version: expectServiceVersion(status?.version),
+          version: expectArrVersion('Prowlarr', status),
         });
       }
 
@@ -294,6 +294,15 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
     // `help` names the guides section that explains the failure (src/lib/docs-links.ts).
     if (error instanceof NotServiceApiError) {
       return NextResponse.json({ success: false, error: notServiceApiMessage(attemptedType), help: 'it-answered-but-not-as-that-app' satisfies TroubleshootingSection });
+    }
+
+    if (error instanceof OtherArrAppError) {
+      const label = (attemptedType && findServiceByType(attemptedType)?.label) || 'the service';
+      return NextResponse.json({
+        success: false,
+        error: `This is ${error.appName}, not ${label}. Use ${label}'s own address and API key.`,
+        help: 'it-answered-but-not-as-that-app' satisfies TroubleshootingSection,
+      });
     }
 
     // qBittorrent answers a wrong Web UI password with "Fails." or a 401, and a Host header

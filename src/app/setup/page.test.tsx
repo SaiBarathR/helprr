@@ -72,11 +72,26 @@ describe('/setup', () => {
     expect(mocks.replace).toHaveBeenCalledWith('/');
   });
 
-  it.each([404, 409])('sends the loser of a race (%i) to sign in', async (status) => {
+  it.each([404, 409])('tells the loser of a race (%i) that an admin already exists', async (status) => {
     claim = () => Promise.resolve(Response.json({ error: 'An admin already exists. Sign in instead.' }, { status }));
     await open();
     await submit(PASSWORD);
+    expect(screen.getByRole('alert').textContent).toContain('An admin account already exists.');
+    expect(mocks.replace).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Go to sign in' }));
     expect(mocks.replace).toHaveBeenCalledWith('/login');
+  });
+
+  it('says Helprr could not be reached, not what the browser calls it', async () => {
+    claim = () => Promise.reject(new TypeError('Failed to fetch'));
+    await open();
+    await submit(PASSWORD);
+    expect(screen.getByRole('alert').textContent).toContain("Couldn't reach Helprr.");
+  });
+
+  it('keeps a phone keyboard from capitalising the username, which is case-sensitive', async () => {
+    await open();
+    expect(screen.getByLabelText('Username').getAttribute('autocapitalize')).toBe('none');
   });
 
   it("shows the server's reason", async () => {

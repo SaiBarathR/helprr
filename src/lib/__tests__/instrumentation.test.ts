@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => {
     validateRuntimeConfigOrExit: event('validate'),
     initializeServerLogging: event('logging'),
     configureLogger: event('configure-logger'),
+    restoreResponseLength: event('response-length'),
     getJwtSecret: event('jwt'),
     registerShutdownHandlers: event('shutdown-handlers'),
     initializeImageCacheStorage: vi.fn(async () => {
@@ -39,6 +40,7 @@ vi.mock('@/lib/logger', () => ({
   initializeServerLogging: mocks.initializeServerLogging,
   configureLogger: mocks.configureLogger,
 }));
+vi.mock('@/lib/response-length', () => ({ restoreResponseLength: mocks.restoreResponseLength }));
 vi.mock('@/lib/jwt-secret', () => ({ getJwtSecret: mocks.getJwtSecret }));
 vi.mock('@/lib/shutdown', () => ({ registerShutdownHandlers: mocks.registerShutdownHandlers }));
 vi.mock('@/lib/cache/image-cache-health', () => ({
@@ -103,5 +105,10 @@ describe('server startup ordering', () => {
     }
     expect(mocks.pollingStart).toHaveBeenCalledWith(30_000);
     expect(mocks.startCleanupJobs).toHaveBeenCalledOnce();
+  });
+
+  it('gives route responses their length back, which films need in Safari', async () => {
+    await register();
+    expect(mocks.restoreResponseLength).toHaveBeenCalledOnce();
   });
 });

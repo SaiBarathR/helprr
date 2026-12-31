@@ -52,6 +52,11 @@ database", the update was cut off while it changed the database:
 [If an update is cut off](/helprr/maintain/update/#if-an-update-is-cut-off) says how to
 go on.
 
+If it shows `P1000` or "Authentication failed against database server", the
+`POSTGRES_PASSWORD` in `.env` is not the one the database was made with; changing it
+there does not change the database. Put the old one back, or, if you started without a
+`.env` and added one later, take that line out. Then run `docker compose up -d`.
+
 ## Connecting an app
 
 When **Test** fails, Helprr says why in plain words and links to the matching section
@@ -147,17 +152,19 @@ proxy's address.
 ## Signing in
 
 While no one has signed in, the last lines Helprr logs as it starts
-(`docker compose logs helprr`) say how to sign in:
+(`docker compose logs helprr`) say how to sign in. After a change in `.env`, run
+`docker compose up -d --no-build --no-deps helprr`: `docker compose restart` does not read
+`.env` again.
 
 - **Open it and create your admin account**: there is no account yet, and no
   `APP_PASSWORD`. See [First run](/helprr/first-run/).
 - **No admin can sign in yet: set APP_PASSWORD**: users exist but none is an admin. Set
-  `APP_PASSWORD` in `.env` and restart Helprr.
+  `APP_PASSWORD` in `.env` and run that command.
 - **APP_PASSWORD did not create one**: the warning above it says why, usually a password
-  under 15 characters. Fix it in `.env` and restart.
+  under 15 characters. Fix it in `.env` and run that command.
 - **Forgot the admin password**: set `APP_PASSWORD` to a new one (at least 15
-  characters) and `HELPRR_ADMIN_PASSWORD_RESET=true`, restart, sign in, then remove
-  `HELPRR_ADMIN_PASSWORD_RESET`.
+  characters) and `HELPRR_ADMIN_PASSWORD_RESET=true`, run that command, sign in, then
+  remove `HELPRR_ADMIN_PASSWORD_RESET` and run it again.
 
 ## Interactive search
 
