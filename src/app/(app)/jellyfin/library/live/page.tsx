@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { jsonFetcher } from '@/lib/query-fetch';
 import { queryKeys } from '@/lib/query-keys';
+import { JellyfinLinkPage } from '@/components/jellyfin-streaming/jellyfin-link-prompt';
 import { WatchTopBar } from '@/components/jellyfin-streaming/watch-top-bar';
 import { CatalogRail } from '@/components/jellyfin-streaming/catalog-rail';
 import { useJellyfinPlaybackState } from '@/components/jellyfin-streaming/playback-provider';
@@ -55,18 +56,19 @@ export default function LiveTvPage() {
 
   if (query.isPending && !query.data) return <PageSpinner />;
   if (query.isError) return <ErrorState message="Couldn't load Live TV." onRetry={() => void query.refetch()} />;
+  if (query.data?.linked === false) return <JellyfinLinkPage title="Live TV" />;
 
   const channels = query.data?.channels ?? [];
   const recordings = query.data?.recordings ?? [];
 
   return (
     <div className="hpr-watch-page-enter space-y-6 py-4 pb-28">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="sr-only">Live TV</h1>
-          <p className="text-xs text-muted-foreground">{channels.length} channels</p>
-        </div>
+      <div className="space-y-3">
+        <h1 className="sr-only">Live TV</h1>
         <WatchTopBar />
+        {channels.length > 0 && (
+          <p className="text-xs text-muted-foreground">{channels.length} {channels.length === 1 ? 'channel' : 'channels'}</p>
+        )}
       </div>
       {channels.length === 0 && (
         <p className="text-sm text-muted-foreground">

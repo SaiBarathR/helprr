@@ -13,6 +13,7 @@ import { PullToRefresh } from '@/components/ui/pull-to-refresh';
 import { useRefreshAction } from '@/lib/hooks/use-refresh-action';
 import { PageSpinner } from '@/components/ui/page-spinner';
 import { ErrorState } from '@/components/ui/error-state';
+import { JellyfinLinkPage } from '@/components/jellyfin-streaming/jellyfin-link-prompt';
 import { WatchTopBar } from '@/components/jellyfin-streaming/watch-top-bar';
 import { CatalogPosterCard } from '@/components/jellyfin-streaming/poster-card';
 import { CATALOG_GRID_CLASS, CATALOG_WRAP_CLASS } from '@/components/jellyfin-streaming/card-shared';
@@ -189,6 +190,7 @@ export default function LibraryBrowserPage() {
   if (query.isError) {
     return <ErrorState message="Couldn't load this library." onRetry={() => void query.refetch()} />;
   }
+  if (query.data?.linked === false) return <JellyfinLinkPage title="Library" />;
 
   const first = total === 0 ? 0 : page * PAGE_SIZE + 1;
   const last = Math.min((page + 1) * PAGE_SIZE, total);

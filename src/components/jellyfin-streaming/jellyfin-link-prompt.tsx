@@ -3,6 +3,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { useAppRouter as useRouter } from '@/components/layout/navigation-provider';
+import { WatchTopBar } from '@/components/jellyfin-streaming/watch-top-bar';
 import { JellyfinConnectForm } from '@/components/settings/jellyfin-connect-form';
 
 /**
@@ -36,6 +37,17 @@ export function JellyfinLinkPrompt() {
       <p className="text-center text-xs text-muted-foreground">
         Helprr never stores your Jellyfin password — only the access token the server returns.
       </p>
+    </div>
+  );
+}
+
+/** A whole Watch page for that member: an empty list would say the server has nothing. */
+export function JellyfinLinkPage({ title }: { title: string }) {
+  return (
+    <div className="hpr-watch-page-enter py-4 pb-28">
+      <h1 className="sr-only">{title}</h1>
+      <WatchTopBar />
+      <JellyfinLinkPrompt />
     </div>
   );
 }

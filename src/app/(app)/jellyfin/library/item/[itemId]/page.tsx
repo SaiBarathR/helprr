@@ -15,6 +15,7 @@ import { RateControl, RatingIcon } from '@/components/recommendations/rate-contr
 import { jellyfinTitleItemKey } from '@/lib/recommendations/item-keys';
 import { PageSpinner } from '@/components/ui/page-spinner';
 import { ErrorState } from '@/components/ui/error-state';
+import { useFavoriteToggle } from '@/components/jellyfin-streaming/cinematic/use-favorite-toggle';
 import { WatchTopBar } from '@/components/jellyfin-streaming/watch-top-bar';
 import { JellyfinLinkPrompt } from '@/components/jellyfin-streaming/jellyfin-link-prompt';
 import { CatalogRail } from '@/components/jellyfin-streaming/catalog-rail';
@@ -451,7 +452,7 @@ export default function JellyfinItemPage({ params }: { params: Promise<{ itemId:
                 <Shuffle />
               </Button>
             )}
-            {!stacked && canMark && <FavoriteButton itemId={item.Id} favorite={Boolean(item.UserData?.IsFavorite)} />}
+            {!stacked && canMark && <FavoriteButton key={item.Id} itemId={item.Id} favorite={Boolean(item.UserData?.IsFavorite)} />}
             {!stacked && (
               <RateControl
                 itemKey={jellyfinTitleItemKey(item)}
@@ -472,7 +473,7 @@ export default function JellyfinItemPage({ params }: { params: Promise<{ itemId:
               about what any of them did. */}
           {stacked && (
             <div className="flex w-full items-start gap-8 pt-1">
-              {canMark && <FavoriteButton itemId={item.Id} favorite={Boolean(item.UserData?.IsFavorite)} stacked />}
+              {canMark && <FavoriteButton key={item.Id} itemId={item.Id} favorite={Boolean(item.UserData?.IsFavorite)} stacked />}
               <RateControl
                 itemKey={jellyfinTitleItemKey(item)}
                 title={item.Name}
@@ -854,17 +855,11 @@ async function postUserData(url: string, body: Record<string, unknown>): Promise
   }
 }
 
-function FavoriteButton({ itemId, favorite, stacked = false }: { itemId: string; favorite: boolean; stacked?: boolean }) {
-  const queryClient = useQueryClient();
-  const toggle = async () => {
-    if (!await postUserData('/api/jellyfin/catalog/favorite', { itemId, favorite: !favorite })) {
-      toast.error('Couldn’t update your favorites');
-    }
-    await queryClient.invalidateQueries({ queryKey: ['jellyfin', 'catalog'] });
-  };
+function FavoriteButton({ itemId, favorite: saved, stacked = false }: { itemId: string; favorite: boolean; stacked?: boolean }) {
+  const { isFavorite: favorite, toggle } = useFavoriteToggle(itemId, saved);
   if (stacked) {
     return (
-      <StackedAction label="My List" onClick={() => void toggle()} active={favorite}>
+      <StackedAction label="My List" onClick={toggle} active={favorite}>
         {favorite ? <Check className="size-6" strokeWidth={3} /> : <Plus className="size-6" />}
       </StackedAction>
     );
@@ -876,7 +871,7 @@ function FavoriteButton({ itemId, favorite, stacked = false }: { itemId: string;
       className="rounded-full"
       aria-label={favorite ? 'Remove from favorites' : 'Add to favorites'}
       title={favorite ? 'Favorited' : 'Favorite'}
-      onClick={() => void toggle()}
+      onClick={toggle}
     >
       <Heart className={favorite ? 'fill-current text-[var(--hpr-rose)]' : undefined} />
     </Button>

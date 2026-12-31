@@ -30,6 +30,7 @@ import { formatDuration, JOB_STATE_BADGES, stageLabel, startsLabel } from '@/com
 import { useRouteViewState } from '@/lib/hooks/use-route-view-state';
 import { formatBytes } from '@/lib/format';
 import { toCachedImageSrc } from '@/lib/image';
+import { loadFailure } from '@/lib/network-error';
 import { backoffRefetchInterval } from '@/lib/query-fetch';
 import { cn } from '@/lib/utils';
 import { PageTitle } from '@/components/layout/page-title';
@@ -239,6 +240,7 @@ export function CreatorQueuePage() {
     },
     refetchIntervalInBackground: false,
   });
+  const failure = loadFailure(jobsQuery, "Couldn't load the queue");
   const jobs = jobsQuery.data?.jobs ?? [];
 
   const workerQuery = useQuery({
@@ -371,8 +373,8 @@ export function CreatorQueuePage() {
 
       {jobsQuery.isLoading ? (
         <ListSkeleton count={5} />
-      ) : jobsQuery.isError ? (
-        <ErrorState message="Couldn't load the queue" onRetry={() => void jobsQuery.refetch()} />
+      ) : failure ? (
+        <ErrorState message={failure} onRetry={() => void jobsQuery.refetch()} />
       ) : shown.length === 0 ? (
         <div className="rounded-xl bg-card p-8 text-center text-muted-foreground">
           <p>{section ? 'Nothing here.' : 'The queue is empty.'}</p>

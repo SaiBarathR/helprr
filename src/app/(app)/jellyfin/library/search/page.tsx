@@ -7,6 +7,7 @@ import { jsonFetcher } from '@/lib/query-fetch';
 import { queryKeys } from '@/lib/query-keys';
 import { Search as SearchIcon } from 'lucide-react';
 import { Input } from '@/components/ui/input';
+import { JellyfinLinkPage } from '@/components/jellyfin-streaming/jellyfin-link-prompt';
 import { WatchTopBar } from '@/components/jellyfin-streaming/watch-top-bar';
 import { CatalogPosterCard } from '@/components/jellyfin-streaming/poster-card';
 import { SearchResultRow } from '@/components/jellyfin-streaming/cinematic/search-result-row';
@@ -79,6 +80,8 @@ export default function JellyfinSearchPage() {
   });
 
   const groups = useMemo(() => groupItems(query.data?.items ?? []), [query.data?.items]);
+
+  if (suggestions.data?.linked === false) return <JellyfinLinkPage title="Search" />;
 
   return (
     <div className="hpr-watch-page-enter space-y-4 py-4 pb-28 md:py-6">

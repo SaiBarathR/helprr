@@ -3,7 +3,7 @@
 import { useCreatorPlatform } from '@/components/creators/platform';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowUpDown, ChevronRight, Filter, ListChecks, Loader2, RefreshCw } from 'lucide-react';
+import { ArrowUpDown, ChevronRight, Filter, ListChecks, RefreshCw } from 'lucide-react';
 import Link from '@/components/ui/app-link';
 import { SearchBar } from '@/components/media/search-bar';
 import { ViewSelector } from '@/components/media/view-selector';
@@ -19,6 +19,7 @@ import { PullToRefresh } from '@/components/ui/pull-to-refresh';
 import { FileGroups } from '@/components/creators/file-groups';
 import { DeletedRow, FileRow } from '@/components/creators/file-row';
 import type { DeletedFile, FileGroupPage, LibrarySummary, ArchiveFile } from '@/components/creators/file-types';
+import { LoadMore } from '@/components/creators/load-more';
 import { FilterGroup, type FilterOption } from '@/components/creators/filter-group';
 import { ToolbarButton, toolbarButtonClass, CreatorToolbar } from '@/components/creators/toolbar';
 import { useFileActions } from '@/components/creators/use-file-actions';
@@ -27,6 +28,7 @@ import { useLibraryView } from '@/components/creators/use-feed-view';
 import { formatBytes } from '@/lib/format';
 import { useRestorableInfiniteQuery } from '@/lib/hooks/use-restorable-infinite-query';
 import { useRouteViewState } from '@/lib/hooks/use-route-view-state';
+import { loadFailure } from '@/lib/network-error';
 import { cn } from '@/lib/utils';
 import { PageTitle } from '@/components/layout/page-title';
 
@@ -201,6 +203,7 @@ export function CreatorLibraryPage() {
   const selection = useFileSelection(shown, total, actions);
   // Deleted videos have nothing left to select.
   const selecting = selection.active && !showingDeleted;
+  const failure = loadFailure(active, "Couldn't load the library");
   const empty = showingDeleted ? deletions.length === 0 : shown.length === 0;
 
   return (
@@ -336,8 +339,8 @@ export function CreatorLibraryPage() {
 
       {active.isLoading ? (
         <ListSkeleton count={6} />
-      ) : active.isError ? (
-        <ErrorState message="Couldn't load the library" onRetry={() => void active.refetch()} />
+      ) : failure ? (
+        <ErrorState message={failure} onRetry={() => void active.refetch()} />
       ) : empty ? (
         <div className="rounded-xl bg-card p-8 text-center text-muted-foreground">
           {activeFilters.length > 0 ? (
@@ -389,10 +392,7 @@ export function CreatorLibraryPage() {
       )}
 
       {active.hasNextPage && (
-        <Button variant="ghost" className="w-full" disabled={active.isFetchingNextPage} onClick={() => void active.fetchNextPage()}>
-          {active.isFetchingNextPage && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          Load more
-        </Button>
+        <LoadMore query={active} />
       )}
       {actions.dialogs}
       {selecting && selection.bar}

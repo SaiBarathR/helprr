@@ -24,6 +24,7 @@ import { daysUntil, formatDuration, jobBadge, stageLabel, startsLabel, VIDEO_TYP
 import { useVideoActions } from '@/components/creators/use-video-actions';
 import { useSeenOnOpen } from '@/components/creators/use-video-states';
 import { toCachedImageSrc } from '@/lib/image';
+import { loadFailure } from '@/lib/network-error';
 import { cn } from '@/lib/utils';
 
 type VideoDetail = CreatorVideoItem & {
@@ -100,11 +101,12 @@ export default function TwitchVodPage({ params }: { params: Promise<{ id: string
   const actions = useVideoActions(video ? [video] : []);
   useSeenOnOpen('twitch', video);
 
-  if (query.isError) {
+  const failure = loadFailure(query, "Couldn't load this video");
+  if (failure) {
     return (
       <div className="animate-content-in">
         <PageHeader title="Video" backHref="/twitch" />
-        <ErrorState message="Couldn't load this video" onRetry={() => void query.refetch()} />
+        <ErrorState message={failure} onRetry={() => void query.refetch()} />
       </div>
     );
   }

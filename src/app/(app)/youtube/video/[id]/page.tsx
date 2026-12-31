@@ -23,6 +23,7 @@ import { canChooseDownload, formatDuration, jobBadge, stageLabel, startsLabel, t
 import { useVideoActions } from '@/components/creators/use-video-actions';
 import { useSeenOnOpen } from '@/components/creators/use-video-states';
 import { toCachedImageSrc } from '@/lib/image';
+import { loadFailure } from '@/lib/network-error';
 import { cn } from '@/lib/utils';
 
 type VideoDetail = CreatorVideoItem & { seenRecorded: boolean; liveEndedAt: string | null; ageRestricted: boolean };
@@ -68,11 +69,12 @@ export default function YoutubeVideoPage({ params }: { params: Promise<{ id: str
   const actions = useVideoActions(video ? [video] : []);
   useSeenOnOpen('youtube', video);
 
-  if (query.isError) {
+  const failure = loadFailure(query, "Couldn't load this video");
+  if (failure) {
     return (
       <>
         <PageHeader title="Video" backHref="/youtube" />
-        <ErrorState message="Couldn't load this video" onRetry={() => void query.refetch()} />
+        <ErrorState message={failure} onRetry={() => void query.refetch()} />
       </>
     );
   }

@@ -18,6 +18,9 @@ import { DiscoverWatchProvidersSection } from '@/components/discover/discover-wa
 import { DiscoverExternalLinks } from '@/components/discover/discover-external-links';
 import { DiscoverInfoRows } from '@/components/discover/discover-info-rows';
 import { formatCurrency } from '@/lib/format';
+import { ErrorState } from '@/components/ui/error-state';
+import { loadFailure } from '@/lib/network-error';
+import { isFinalClientError } from '@/lib/query-client';
 import { jsonFetcher } from '@/lib/query-fetch';
 import { queryKeys } from '@/lib/query-keys';
 import { isProtectedApiImageSrc, toCachedImageSrc } from '@/lib/image';
@@ -29,18 +32,15 @@ export default function DiscoverMovieDetailPage() {
   const validId = Number.isFinite(movieId) && movieId > 0;
   const [overviewExpanded, setOverviewExpanded] = useRouteViewState('overviewExpanded', false);
 
-  const {
-    data: movie = null,
-    isLoading,
-    isError,
-  } = useQuery({
+  const detailQuery = useQuery({
     queryKey: queryKeys.discoverDetail('movie', movieId),
     queryFn: jsonFetcher<DiscoverMovieFullDetail>(`/api/discover/movie/${movieId}`),
     enabled: validId,
   });
 
-  const loading = validId && isLoading;
-  const error = !validId ? 'Invalid movie ID' : isError ? 'Failed to load movie' : null;
+  const movie = detailQuery.data ?? null;
+  const loading = validId && detailQuery.isLoading;
+  const error = validId ? loadFailure(detailQuery, 'Failed to load movie') : 'Invalid movie ID';
 
   const infoRows = useMemo(() => {
     if (!movie) return [];
@@ -65,9 +65,11 @@ export default function DiscoverMovieDetailPage() {
     return (
       <>
         <PageHeader title="Movie" />
-        <div className="text-center py-12 text-muted-foreground">
-          {error || 'Movie not found'}
-        </div>
+        <ErrorState
+          message={error || 'Movie not found'}
+          onRetry={validId && !isFinalClientError(detailQuery.error) ? () => void detailQuery.refetch() : undefined}
+          retrying={detailQuery.isFetching}
+        />
       </>
     );
   }
