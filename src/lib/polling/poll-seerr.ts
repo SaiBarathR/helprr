@@ -10,6 +10,11 @@ import { noteJobFailure } from '@/lib/polling-job-report';
 import { writeBadgeSlice } from '@/lib/cache/badge-counts';
 import { notifyAndLog } from './shared';
 
+// The newest requests each poll reads.
+const REQUEST_WINDOW = 50;
+// How many older requests are remembered as already available.
+const OLDER_AVAILABLE_CAP = 500;
+
 export async function pollSeerr() {
   let client;
   try {
@@ -31,7 +36,7 @@ export async function pollSeerr() {
 
   let listing;
   try {
-    listing = await client.listRequests({ take: 50, skip: 0, sort: 'added', sortDirection: 'desc' });
+    listing = await client.listRequests({ take: REQUEST_WINDOW, skip: 0, sort: 'added', sortDirection: 'desc' });
   } catch (error) {
     noteJobFailure(error);
     logger.warn('Seerr request poll failed', error, { scope: 'polling' });
@@ -44,7 +49,9 @@ export async function pollSeerr() {
   // later dip and return (Seerr's daily Sonarr Scan marks a show with an
   // announced, unaired season as not fully available until its next Jellyfin
   // sync) does not announce the same request again.
-  type Snapshot = { id: number; reqStatus: number; mediaStatus: number; availableSeen?: true };
+  // `outsideWindow` marks one kept only for that, after newer requests pushed it
+  // out of the window: if it comes back, it is not announced again either.
+  type Snapshot = { id: number; reqStatus: number; mediaStatus: number; availableSeen?: true; outsideWindow?: true };
   const prevSnapshots: Snapshot[] = Array.isArray(state.lastQueueIds)
     ? (state.lastQueueIds as unknown as Snapshot[]).filter(
         (s) =>
@@ -55,7 +62,7 @@ export async function pollSeerr() {
           typeof (s as Snapshot).mediaStatus === 'number'
       )
     : [];
-  const prevMap = new Map(prevSnapshots.map((s) => [s.id, s]));
+  const prevMap = new Map(prevSnapshots.filter((s) => !s.outsideWindow).map((s) => [s.id, s]));
   const firstRun = prevSnapshots.length === 0;
   // High-water mark: Seerr request IDs are auto-increment, so anything not
   // in prevMap whose id is <= lastMaxId is an old request that slid into our
@@ -65,6 +72,7 @@ export async function pollSeerr() {
   // were already AVAILABLE.
   const wasAvailable = (s: Snapshot | undefined) =>
     !!s && (s.availableSeen === true || s.mediaStatus === SEERR_MEDIA_STATUS.AVAILABLE);
+  const availableBefore = new Set(prevSnapshots.filter(wasAvailable).map((s) => s.id));
 
   logger.debug('Seerr requests polled', {
     requestCount: requests.length,
@@ -219,7 +227,7 @@ export async function pollSeerr() {
 
   const nextSnapshots: Snapshot[] = requests.map((r) => {
     const mediaStatus = Number(r.media?.status ?? 0);
-    const availableSeen = mediaStatus === SEERR_MEDIA_STATUS.AVAILABLE || wasAvailable(prevMap.get(r.id));
+    const availableSeen = mediaStatus === SEERR_MEDIA_STATUS.AVAILABLE || availableBefore.has(r.id);
     return {
       id: r.id,
       reqStatus: Number(r.status),
@@ -227,6 +235,17 @@ export async function pollSeerr() {
       ...(availableSeen ? { availableSeen: true as const } : {}),
     };
   });
+
+  // Only a full window has older requests behind it (the newest ids are read
+  // first); any other request it lacks was deleted.
+  if (requests.length === REQUEST_WINDOW) {
+    const oldestId = Math.min(...requests.map((r) => r.id));
+    const older = prevSnapshots
+      .filter((s) => s.id < oldestId && wasAvailable(s))
+      .sort((a, b) => b.id - a.id)
+      .slice(0, OLDER_AVAILABLE_CAP);
+    nextSnapshots.push(...older.map((s) => ({ ...s, availableSeen: true as const, outsideWindow: true as const })));
+  }
 
   await prisma.pollingState.update({
     where: { serviceConnectionId: connection.id },

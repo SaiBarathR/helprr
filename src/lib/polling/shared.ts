@@ -71,7 +71,8 @@ export function mediaFilterMeta(
   };
 }
 
-export type QueueSnapshot = { id: number; state: string; status: string };
+/** `missingSince` (epoch ms): not in the queue since then, but still remembered (list-gap.ts). */
+export type QueueSnapshot = { id: number; state: string; status: string; missingSince?: number };
 
 export function readQueueSnapshots(raw: unknown): Map<number, QueueSnapshot | 'legacy'> {
   const map = new Map<number, QueueSnapshot | 'legacy'>();
@@ -92,6 +93,7 @@ export function readQueueSnapshots(raw: unknown): Map<number, QueueSnapshot | 'l
           id: e.id,
           state: typeof e.state === 'string' ? e.state : '',
           status: typeof e.status === 'string' ? e.status : '',
+          ...(typeof e.missingSince === 'number' ? { missingSince: e.missingSince } : {}),
         });
       }
     }

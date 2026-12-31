@@ -11,6 +11,7 @@ import { fetchAllQueueRecords } from '@/lib/activity-queue';
 import { getMediaHrefFromIds } from '@/lib/media-href';
 import crypto from 'crypto';
 import { notifyArrHealth } from './health-transition';
+import { withHeldQueueItems } from './list-gap';
 import { importFailureBody, downloadFailureBody, buildTagMap, mediaFilterMeta, readQueueSnapshots, errorMessage, getPollingState, historyCursorFromState, fetchNewHistoryPages, advanceHistoryCursor, notifyAndLog, instanceTitle, type CycleContext, type QueueSnapshot } from './shared';
 
 export async function pollLidarr(context: CycleContext) {
@@ -187,7 +188,7 @@ export async function pollLidarr(context: CycleContext) {
       await prisma.pollingState.update({
         where: { serviceConnectionId: instanceId },
         data: {
-          lastQueueIds: currentSnapshots as unknown as object,
+          lastQueueIds: withHeldQueueItems(currentSnapshots, prevMap) as unknown as object,
           lastHistoryDate: cursor.lastHistoryDate,
           lastHistoryId: cursor.lastHistoryId,
           lastHistorySeenIds: cursor.lastHistorySeenIds,

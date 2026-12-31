@@ -455,6 +455,68 @@ describe('pollers on fixed fixtures (golden)', () => {
     expect(availableNotices()).toHaveLength(1);
   });
 
+  it('pollSeerr: a request that leaves the newest 50 and comes back during a dip is not announced again', async () => {
+    seerrFixture();
+    const request = (id: number, mediaStatus: number, status = 2) => ({
+      id, status, type: 'tv', media: { status: mediaStatus, tmdbId: 1000 + id }, requestedBy: { id: 7, displayName: 'Ana' },
+    });
+    // Request 1 became available; 2 to 50 never did.
+    const older = (first: number, status = 2) => [...Array.from({ length: 49 }, (_, i) => request(50 - i, 3)), request(1, first, status)];
+    mocks.states.set('se1', { serviceConnectionId: 'se1', lastQueueIds: older(5, 1).map((r) => ({
+      id: r.id, reqStatus: r.status, mediaStatus: r.media.status, ...(r.id === 1 ? { availableSeen: true } : {}),
+    })) });
+    const cycle = async (results: unknown[]) => {
+      mocks.out = [];
+      (mocks.seerr as { listRequests: unknown }).listRequests = vi.fn(async () => ({ results }));
+      const out = await run('pollSeerr');
+      const update = out.find((o) => 'pollingState.update' in (o as object)) as { 'pollingState.update': { data: { lastQueueIds: Array<{ id: number }> } } };
+      const saved = update['pollingState.update'].data.lastQueueIds;
+      mocks.states.set('se1', { serviceConnectionId: 'se1', lastQueueIds: saved });
+      return { sent: notified(out).map((n) => n.eventType), saved };
+    };
+
+    // Two newer requests push 1 and 2 out; only what was available is remembered.
+    const pushed = [request(52, 3), request(51, 3), ...older(5).slice(0, 48)];
+    const away = await cycle(pushed);
+    expect(away.sent).toEqual(['requestCreated', 'requestCreated']);
+    expect(away.saved.filter((s) => s.id <= 2).map((s) => s.id)).toEqual([1]);
+    expect((await cycle(pushed)).saved.map((s) => s.id)).toContain(1);
+
+    // They are deleted, so 1 is back, during a dip (and approved meanwhile, which
+    // is not news either); then available again.
+    expect((await cycle(older(3))).sent).toEqual([]);
+    expect((await cycle(older(5))).sent).toEqual([]);
+
+    // One that was never announced still is, once.
+    const second = older(5).map((r) => (r.id === 2 ? request(2, 5) : r));
+    expect((await cycle(second)).sent).toEqual(['requestAvailable']);
+    expect((await cycle(second)).sent).toEqual([]);
+  });
+
+  it('pollSeerr: forgets requests that were deleted, and does not grow without end', async () => {
+    seerrFixture();
+    const request = (id: number, mediaStatus = 5) => ({ id, status: 2, type: 'tv', media: { status: mediaStatus, tmdbId: 1000 + id }, requestedBy: {} });
+    const snapshot = (id: number) => ({ id, reqStatus: 2, mediaStatus: 5, availableSeen: true });
+    const save = async (previous: unknown[], results: unknown[]) => {
+      mocks.out = [];
+      mocks.states.set('se1', { serviceConnectionId: 'se1', lastQueueIds: previous });
+      (mocks.seerr as { listRequests: unknown }).listRequests = vi.fn(async () => ({ results }));
+      const update = (await run('pollSeerr')).find((o) => 'pollingState.update' in (o as object)) as { 'pollingState.update': { data: { lastQueueIds: Array<{ id: number }> } } };
+      return update['pollingState.update'].data.lastQueueIds.map((s) => s.id);
+    };
+
+    // Fewer than 50 requests is all of them: what is not listed was deleted.
+    expect(await save([snapshot(3), snapshot(2), snapshot(1)], [request(3), request(1)])).toEqual([3, 1]);
+    // In a full window, a missing request newer than its oldest was deleted too.
+    const full = Array.from({ length: 51 }, (_, i) => request(2051 - i)).filter((r) => r.id !== 2030);
+    expect(await save([snapshot(2030), snapshot(1500)], full)).toEqual([...full.map((r) => r.id), 1500]);
+    // Of the older ones, the newest are kept.
+    const many = await save(Array.from({ length: 1500 }, (_, i) => snapshot(1500 - i)), full);
+    expect(many.length).toBeLessThanOrEqual(1000);
+    expect(many).toContain(1500);
+    expect(many).not.toContain(1);
+  });
+
   it('pollServiceReachability: down, restored, unchanged and first-seen services', async () => {
     mocks.serviceConnections = [
       { id: 'c1', type: 'SONARR', label: 'main' }, { id: 'c2', type: 'RADARR', label: 'main' },
@@ -745,7 +807,18 @@ describe('pollers on fixed fixtures (golden)', () => {
       });
     };
 
-    await cycle(); // first run: the baseline, with issues
+    // The first run only records; a problem found then is not warned about, so
+    // its all-clear sends nothing either.
+    await cycle();
+    health = [];
+    expect(await cycle()).toEqual([]);
+    vi.setSystemTime(NOW + HEALTH_CLEAR_HOLD_MS);
+    expect(await cycle()).toEqual([]);
+    expect(mocks.states.get('i1')!.lastHealthHash).toBe(EMPTY_HEALTH_HASH);
+
+    vi.setSystemTime(NOW);
+    health = issues;
+    expect(await cycle()).toEqual(['healthWarning']);
     const withIssues = mocks.states.get('i1')!.lastHealthHash;
     health = [];
     expect(await cycle()).toEqual([]);
