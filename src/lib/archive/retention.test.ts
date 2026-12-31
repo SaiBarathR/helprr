@@ -78,7 +78,7 @@ describe('findRetentionCandidates', () => {
   });
 
   it('deletes after watched only with a real, old enough watch date', async () => {
-    mocks.findMany.mockResolvedValue([file('watched'), file('recent'), file('unwatched'), file('unlinked', { jellyfinItemId: null })]);
+    mocks.findMany.mockResolvedValue([file('watched', { createdAt: daysAgo(50) }), file('recent'), file('unwatched'), file('unlinked', { jellyfinItemId: null })]);
     mocks.queryItems.mockResolvedValue({
       Items: [
         { Id: 'item-watched', UserData: { Played: true, LastPlayedDate: daysAgo(40).toISOString() } },
@@ -148,5 +148,9 @@ describe('retentionReason', () => {
 
   it('never counts a video nobody is known to have watched', () => {
     expect(retentionReason({ ...none, deleteAfterWatchedDays: 1 }, saved, now)).toBeNull();
+  });
+
+  it('does not count a watch from before this copy was saved', () => {
+    expect(retentionReason({ ...none, deleteAfterWatchedDays: 1 }, { ...saved, watchedAt: daysAgo(11) }, now)).toBeNull();
   });
 });

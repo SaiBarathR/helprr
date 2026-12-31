@@ -85,7 +85,7 @@ function fakePrisma() {
     $transaction: vi.fn(async (work: (client: typeof tx) => unknown) => work(tx)),
     tx,
     archiveJob: { update: vi.fn().mockResolvedValue({}), updateMany: vi.fn().mockResolvedValue({}), create: vi.fn().mockResolvedValue({}) },
-    archiveMediaFile: { upsert: vi.fn().mockResolvedValue({}), findUniqueOrThrow: vi.fn().mockResolvedValue({ id: 'f1' }) },
+    archiveMediaFile: { upsert: vi.fn().mockResolvedValue({}), findUnique: vi.fn().mockResolvedValue(null), findUniqueOrThrow: vi.fn().mockResolvedValue({ id: 'f1' }) },
     creatorVideo: { update: vi.fn().mockResolvedValue({}) },
   };
 }
@@ -212,6 +212,23 @@ describe('runDownload', () => {
         requestedByUserId: 'u1', requestedByUsername: 'sai',
       },
     });
+  });
+
+  it('keeps Keep forever and every file of a copy it replaces, and forgets its re-encode', async () => {
+    prisma.archiveMediaFile.findUnique.mockResolvedValue({ sidecars: ['gigguk/Season 2026/old.en.vtt'] });
+    await runDownload(context());
+    const { update } = prisma.archiveMediaFile.upsert.mock.calls[0][0];
+    expect(update).not.toHaveProperty('keepForever');
+    expect(update.sidecars).toContain('gigguk/Season 2026/old.en.vtt');
+    expect(update.sidecars).toHaveLength(6);
+    expect(update).toMatchObject({ videoCodec: 'h264', reencodedAt: null, reencodeSkippedAt: null });
+    expect(update).not.toHaveProperty('originalRelativePath');
+    // A watch of the old copy must not clear this one.
+    expect(update.clearsAt).toBeNull();
+    expect(Date.now() - update.createdAt.getTime()).toBeLessThan(60_000);
+
+    await runDownload(context({ options: { ...options, keepForever: true } }));
+    expect(prisma.archiveMediaFile.upsert.mock.calls[1][0].update).toMatchObject({ keepForever: true, clearsAt: null });
   });
 
   it('leaves no staging behind, and checks the lease before touching the library', async () => {

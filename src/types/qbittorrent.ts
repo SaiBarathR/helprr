@@ -59,6 +59,10 @@ export interface QBittorrentTorrent {
  */
 export interface QBittorrentTorrentInfo extends QBittorrentTorrent {
   magnet_uri: string;
+  /** Where its data is: the file, its folder, or the save folder when it has no folder of its own. */
+  content_path?: string;
+  /** Where an unfinished torrent is kept, when that is not the save folder. */
+  download_path?: string;
   /** Current working tracker URL (empty when qBittorrent has none active). */
   tracker?: string;
   /** How its share limits combine ("Default", "MatchAny", "MatchAll"); qBittorrent 5.3 and newer. */

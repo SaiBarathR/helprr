@@ -407,6 +407,30 @@ describe('series detail page (characterization)', () => {
     await waitFor(() => expect(toggle.getAttribute('aria-pressed')).toBe('true'));
   });
 
+  it('keeps the first season when a second is tapped before Sonarr answers', async () => {
+    const user = renderPage();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const put = mocks.routes['PUT /api/sonarr/7'];
+    mocks.routes['PUT /api/sonarr/7'] = (init) => {
+      mocks.routes['PUT /api/sonarr/7'] = put;
+      return gate.then(() => put(init));
+    };
+    await user.click(await screen.findByRole('button', { name: 'Season 2 monitored' }));
+    await user.click(screen.getByRole('button', { name: 'Season 1 monitored' }));
+    act(() => release());
+    await waitFor(() => expect(mocks.toast.success).toHaveBeenCalledWith('Season 1 unmonitored'));
+    const last = mocks.sent.at(-1)!.body as { seasons: Array<{ seasonNumber: number; monitored: boolean }> };
+    expect(last.seasons.map((s) => [s.seasonNumber, s.monitored])).toEqual([[0, false], [1, false], [2, true]]);
+  });
+
+  it('says when Sonarr refuses a season change', async () => {
+    const user = renderPage();
+    mocks.routes['PUT /api/sonarr/7'] = () => new Response('{}', { status: 502 });
+    await user.click(await screen.findByRole('button', { name: 'Season 2 monitored' }));
+    await waitFor(() => expect(mocks.toast.error).toHaveBeenCalledWith('Failed to update season'));
+  });
+
   it('toggles the series and a season monitored, and applies a monitoring option', async () => {
     const user = renderPage();
     await user.click(await screen.findByRole('button', { name: 'Monitored' }));

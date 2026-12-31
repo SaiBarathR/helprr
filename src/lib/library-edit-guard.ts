@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
-import { can } from '@/lib/permissions';
+import { can, type PermissionUser } from '@/lib/permissions';
 import type { Capability } from '@/lib/capabilities';
 import { folderNameError, lastPathSegment, parentPath } from '@/lib/paths';
 
@@ -125,6 +125,18 @@ export function editedPathError(
   if (currentPath && lastPathSegment(currentPath) === folder) return null;
   const nameError = folderNameError(folder, parentPath(newPath));
   return nameError ? `Invalid folder name: ${nameError}` : null;
+}
+
+/**
+ * 400 when a non-admin adds a title with its own `path`. The add pages send a root
+ * folder and the *arr names the folder in it, checking the root folder is one of
+ * its own; with a `path` it checks neither and takes any folder it can write,
+ * which deleting the title with its files would then remove. The *arrs read
+ * JSON names in any letter case, so `Path` counts too.
+ */
+export function guardLibraryAdd(user: PermissionUser, body: unknown): NextResponse | null {
+  if (user.role === 'admin' || !Object.keys(asRecord(body)).some((key) => key.toLowerCase() === 'path')) return null;
+  return NextResponse.json({ error: 'Choose a root folder: a path can’t be set when adding' }, { status: 400 });
 }
 
 function pathChanged(currentPath: string | undefined, body: Record<string, unknown>): boolean {

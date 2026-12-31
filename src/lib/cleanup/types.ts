@@ -1,5 +1,5 @@
 import type { CleanupAction } from '@prisma/client';
-import type { QBittorrentTorrent, QueueItem } from '@/types';
+import type { QBittorrentTorrent, QBittorrentTorrentInfo, QueueItem } from '@/types';
 import type { AuditActor } from '@/lib/file-audit';
 
 export type PrivacyType = 'public' | 'private' | 'both';
@@ -168,7 +168,9 @@ export interface PendingStrike {
  * A torrent as a cleaner sees it: with the qBittorrent instance that lists it,
  * which every re-read, strike clear and removal for it goes to.
  */
-export type CleanupTorrent = QBittorrentTorrent & { qbitInstanceId: string };
+export type CleanupTorrent = QBittorrentTorrent
+  & Pick<QBittorrentTorrentInfo, 'content_path' | 'download_path'>
+  & { qbitInstanceId: string };
 
 export interface QueueDecision {
   torrent: CleanupTorrent;
@@ -182,6 +184,8 @@ export interface QueueDecision {
   // Every instance whose queue holds this hash (cross-seed / HD+4K both grabbed it).
   // Removal acts on all of them; `linked` stays the representative for display.
   linkedAll?: LinkedArr[];
+  /** Another torrent using the same files: they stay on disk. */
+  sharedWith?: string;
   options: {
     changeCategory: boolean;
     deletePrivate: boolean;
@@ -197,6 +201,8 @@ export interface DownloadDecision {
   reason: string;
   seedingHours: number;
   removalKind: 'imported' | 'seeding';
+  /** Another torrent using the same files: they stay on disk. */
+  sharedWith?: string;
 }
 
 export interface QueueEvaluationResult {
@@ -261,6 +267,7 @@ export interface QueueCandidateBinding {
   ruleId: string | null;
   strikeCount: number;
   maxStrikes: number;
+  filesShared: boolean;
   options: QueueDecision['options'];
   links: Array<{
     source: LinkedArr['source'];
@@ -276,6 +283,7 @@ export interface DownloadCandidateBinding {
   ruleId: string;
   removalKind: DownloadDecision['removalKind'];
   deleteSourceFiles: boolean;
+  filesShared: boolean;
 }
 
 export interface LibraryCandidateBinding {

@@ -56,6 +56,18 @@ describe('RunPreviewDialog (queue)', () => {
     expect(screen.queryByText(/will delete private torrents/)).toBeNull();
   });
 
+  it('shows no file deletion for a torrent whose files another torrent uses', () => {
+    const shared = decision('Shared', { private: null, filesShared: true, reason: 'Stalled (files stay: "Other" uses them too)', options: { reSearch: false, deletePrivate: true, changeCategory: false } });
+    show(shared);
+    expect(row('Shared').getByText('remove')).toBeTruthy();
+    expect(row('Shared').queryByText('files')).toBeNull();
+    expect(row('Shared').getByText(/files stay: "Other" uses them too/)).toBeTruthy();
+    expect(screen.queryByText(/also delete the downloaded data/)).toBeNull();
+    // Its own warning, not one that needs the data warning beside it.
+    expect(screen.getByText(/hasn't said whether some of these torrents are private/)).toBeTruthy();
+    expect(queueConfirmation([shared, decision('Linked', { action: 'removeFromQueue' })]).description).toContain('with their data unless another torrent uses it');
+  });
+
   it('asks to confirm only what the run does', () => {
     const remove = decision('Public', {});
     const queueOnly = decision('Linked', { private: null, action: 'removeFromQueue' });

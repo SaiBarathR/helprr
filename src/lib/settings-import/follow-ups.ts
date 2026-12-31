@@ -14,8 +14,7 @@ import { restartDownloadCleaner, restartQueueCleaner } from '@/lib/cleanup/sched
 import { pruneStrikesForMissingRules } from '@/lib/cleanup/strikes';
 import { createResolverContext, resolveAlertOccurrencesResult } from '@/lib/scheduled-alerts/resolver';
 import { upsertOccurrencesForAlert } from '@/lib/scheduled-alerts/delivery';
-import { pinMusicInstance } from '@/lib/scheduled-alerts/helpers';
-import { can } from '@/lib/permissions';
+import { maySeeAlertLibrary, pinMusicInstance } from '@/lib/scheduled-alerts/helpers';
 import { invalidateRecommendations } from '@/lib/recommendations/engine';
 import type { ImportFollowUp, ImportWarning } from './follow-up-tasks';
 
@@ -143,17 +142,16 @@ export async function runImportFollowUps(plan: ImportFollowUpPlan): Promise<Impo
         for (const { user, ...row } of alerts) {
           let alert = row;
           try {
-            // Music alerts: only for an owner who may see music (the background
-            // refresh treats them the same), and tied to the default Lidarr when
-            // the file's instance is not on this install.
-            if (alert.source === 'LIDARR') {
-              if (!can(user, 'music.view')) continue;
-              if (!alert.instanceId) {
-                const { instanceId } = await pinMusicInstance({
-                  source: 'LIDARR', externalId: alert.externalId, mediaType: 'music', title: alert.title,
-                });
-                if (instanceId) alert = await prisma.scheduledAlert.update({ where: { id: alert.id }, data: { instanceId } });
-              }
+            // Only for an owner who may see the library the alert reads; the
+            // background refresh treats them the same.
+            if (!maySeeAlertLibrary(user, alert)) continue;
+            // A music alert is tied to the default Lidarr when the file's
+            // instance is not on this install.
+            if (alert.source === 'LIDARR' && !alert.instanceId) {
+              const { instanceId } = await pinMusicInstance({
+                source: 'LIDARR', externalId: alert.externalId, mediaType: 'music', title: alert.title,
+              });
+              if (instanceId) alert = await prisma.scheduledAlert.update({ where: { id: alert.id }, data: { instanceId } });
             }
             const { candidates, resolved } = await resolveAlertOccurrencesResult(alert, ctx);
             await upsertOccurrencesForAlert(alert, candidates, { resolved });

@@ -15,6 +15,8 @@ history for 90 days:
 - **Cleanup** (queue, download, and seeding rules) — can remove downloads from
   qBittorrent *including their files* when a rule says so. Disabled by
   default; supports dry-run previews, and automatic mode is opt-in per cleaner.
+  Files that another torrent in the same qBittorrent also uses (a cross-seed)
+  stay on disk: only the torrent goes, and the preview and history say so.
   The Queue Cleaner treats a torrent qBittorrent doesn't call public as private
   and leaves it in qBittorrent unless the rule allows deleting private torrents.
   A magnet still waiting for its metadata is one of these, because qBittorrent

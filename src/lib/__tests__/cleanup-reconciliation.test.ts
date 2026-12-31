@@ -218,13 +218,16 @@ describe('cleanup result reconciliation', () => {
     mocks.getSonarrClient.mockResolvedValue({ deleteQueueItem: first, getQueue: vi.fn().mockResolvedValue({ records: [], totalRecords: 0 }) });
     mocks.getRadarrClient.mockResolvedValue({ deleteQueueItem: second, getQueue: vi.fn().mockResolvedValue({ records: [], totalRecords: 0 }) });
     const links = [queueLink('s1', 1), queueLink('r1', 2, 'radarr')];
-    await executeQueueCleanerRemoval({
+    const outcome = await executeQueueCleanerRemoval({
       torrent: { ...torrent(), private: null } as unknown as QueueDecision['torrent'],
       strikeType: 'downloadingMetadata', ruleId: null, ruleName: null, strikeCount: 3, maxStrikes: 3, reason: 'Stuck', linked: links[0], linkedAll: links,
       options: { changeCategory: false, deletePrivate: false, deleteUnknownPrivacy: true, reSearch: false },
     }, auto);
     expect(first).toHaveBeenCalledWith(1, expect.objectContaining({ removeFromClient: true }));
-    expect(second).toHaveBeenCalledWith(2, expect.objectContaining({ removeFromClient: false }));
+    // Not even without "remove from client": an app with Remove Failed on deletes what it blocklists.
+    expect(second).not.toHaveBeenCalled();
+    expect(outcome).toMatchObject({ status: 'partial', filesDeleted: false });
+    expect(outcome.targets).toContainEqual(expect.objectContaining({ target: 'radarr', attempted: false, after: 'present' }));
   });
 
   it('says a skipped torrent of unknown privacy is not known to be private', async () => {
@@ -461,6 +464,78 @@ describe('cleanup result reconciliation', () => {
         data: expect.objectContaining({ outcomeStatus: 'succeeded', actorUsername: 'owner' }),
       }));
       consoleError.mockRestore();
+    });
+  });
+
+  describe('a stalled torrent whose files another torrent uses', () => {
+    const shared = (links: LinkedArr[]): QueueDecision => ({
+      torrent: torrent(), strikeType: 'stall', ruleId: 'stall-1', ruleName: 'Stalled', strikeCount: 3, maxStrikes: 3,
+      reason: 'Stalled for three cycles', linked: links[0] ?? null, linkedAll: links, sharedWith: 'Other torrent',
+      options: { changeCategory: false, deletePrivate: false, reSearch: false },
+    });
+    function setQbit() {
+      let present = true;
+      const deleteTorrent = vi.fn(async () => { present = false; });
+      mocks.getQBittorrentClient.mockResolvedValue({ deleteTorrent, getTorrents: vi.fn(async () => (present ? [torrent()] : [])) });
+      return deleteTorrent;
+    }
+
+    it('is removed without its files', async () => {
+      const deleteTorrent = setQbit();
+      const outcome = await executeQueueCleanerRemoval(shared([]), manual('preview-1'));
+      expect(deleteTorrent).toHaveBeenCalledWith('ABC123', false);
+      expect(outcome).toMatchObject({ status: 'succeeded', action: 'removedFromClient', filesDeleted: false, message: expect.stringContaining('the files stay') });
+      expect(auditRows()).toMatchObject([{ operation: 'DELETE_TORRENT', filesDeleted: false, details: { deleteFiles: false, filesSharedWith: 'Other torrent' } }]);
+    });
+
+    it('is left alone when it was only unlocked by the unknown-privacy setting and turns out private', async () => {
+      const deleteTorrent = vi.fn();
+      const deleteQueueItem = vi.fn();
+      mocks.getQBittorrentClient.mockResolvedValue({ deleteTorrent, getTorrents: vi.fn(async () => [{ hash: 'ABC123', state: 'metaDL', private: true }]) });
+      mocks.getSonarrClient.mockResolvedValue({ deleteQueueItem });
+      for (const links of [[], [queueLink('sonarr-1', 101)]]) {
+        const decision = shared(links);
+        const outcome = await executeQueueCleanerRemoval({
+          ...decision, strikeType: 'downloadingMetadata', torrent: { ...decision.torrent, private: null } as unknown as QueueDecision['torrent'],
+          options: { ...decision.options, deleteUnknownPrivacy: true },
+        }, manual('preview-1'));
+        expect(outcome.status).toBe('stale');
+      }
+      expect(deleteTorrent).not.toHaveBeenCalled();
+      expect(deleteQueueItem).not.toHaveBeenCalled();
+    });
+
+    it('never goes through an Arr\'s "remove from client", which deletes the files', async () => {
+      const deleteTorrent = setQbit();
+      const deleteQueueItem = vi.fn().mockResolvedValue(undefined);
+      mocks.getSonarrClient.mockResolvedValue({ deleteQueueItem, getQueue: vi.fn().mockResolvedValue({ records: [], totalRecords: 0 }) });
+      const outcome = await executeQueueCleanerRemoval(shared([queueLink('sonarr-1', 101)]), manual('preview-1'));
+      expect(deleteQueueItem).toHaveBeenCalledWith(101, { removeFromClient: false, blocklist: false, changeCategory: false });
+      expect(deleteTorrent).toHaveBeenCalledWith('ABC123', false);
+      expect(outcome).toMatchObject({ status: 'succeeded', action: 'removedFromClient', filesDeleted: false });
+      expect(auditRows().map((row) => [row.operation, row.filesDeleted])).toEqual([['DELETE_TORRENT', false], ['REMOVE_QUEUE', false]]);
+      expect(deleteTorrent.mock.invocationCallOrder[0]).toBeLessThan(deleteQueueItem.mock.invocationCallOrder[0]);
+    });
+
+    it('leaves the Arr alone while the torrent is still there, or its "Remove Failed" could take the files', async () => {
+      const deleteQueueItem = vi.fn();
+      mocks.getQBittorrentClient.mockResolvedValue({
+        deleteTorrent: vi.fn().mockRejectedValue(new Error('refused')),
+        getTorrents: vi.fn(async () => [torrent()]),
+      });
+      mocks.getSonarrClient.mockResolvedValue({ deleteQueueItem, getQueue: vi.fn().mockResolvedValue({ records: [{ id: 101 }], totalRecords: 1 }) });
+      const outcome = await executeQueueCleanerRemoval(shared([queueLink('sonarr-1', 101)]), manual('preview-1'));
+      expect(deleteQueueItem).not.toHaveBeenCalled();
+      expect(outcome).toMatchObject({ kind: 'failure', status: 'failed', action: 'failed', filesDeleted: false });
+    });
+
+    it('is removed for a season pack, where the first episode\'s delete takes the others out of the queue', async () => {
+      const deleteTorrent = setQbit();
+      const deleteQueueItem = vi.fn().mockResolvedValueOnce(undefined).mockRejectedValue(new Error('404'));
+      mocks.getSonarrClient.mockResolvedValue({ deleteQueueItem, getQueue: vi.fn().mockResolvedValue({ records: [], totalRecords: 0 }) });
+      const outcome = await executeQueueCleanerRemoval(shared([queueLink('sonarr-1', 101), queueLink('sonarr-1', 102)]), manual('preview-1'));
+      expect(deleteTorrent).toHaveBeenCalledExactlyOnceWith('ABC123', false);
+      expect(outcome).toMatchObject({ status: 'succeeded', action: 'removedFromClient', filesDeleted: false });
     });
   });
 });

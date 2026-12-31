@@ -304,8 +304,10 @@ so it waits until the others are recorded, and an admin's notification list
 same capability when it is refreshed and when it is due: without it the
 reminder is cancelled and the alert stays active. Later release reminders are
 planned again once the owner has it back; a custom-date reminder is checked only
-when due, so one cancelled then is not sent later. TMDB, TVDB and AniList alerts
-need none.
+when due, so one cancelled then is not sent later. Previewing, creating and
+editing such an alert answer with that library's titles and dates, so they are
+refused (403) without it too, and an imported one gets no reminders
+(`maySeeAlertLibrary` is the one rule for all of these). TMDB, TVDB and AniList alerts need none.
 
 Stored service API keys and custom header values never leave the server; the
 settings API returns a mask. A mask sent back means "keep the stored value", and
@@ -313,6 +315,10 @@ is honoured only with the URL that value was stored for. Testing or saving a
 connection under another URL needs the secret typed again, and a URL change drops
 stored headers the request does not carry. Otherwise managing instances would be
 enough to read a key by pointing its connection at another address.
+
+The addresses Helprr reaches the services at are for those who manage the connections
+(`settings.instances`). `GET /api/services/health` tells everyone else that a service is down, without the
+probe's error, which names its host and port.
 
 For the same reason the service clients do not follow a redirect to another
 host. The HTTP library drops `Authorization` and `Cookie` when a redirect leaves
@@ -725,6 +731,8 @@ requests parked for approval:
   stored choice, and a value that repeats the stored choice is checked like it; other
   values are the admin's and go to Seerr unchecked. If Seerr cannot list its options,
   both routes answer 503 and store or send nothing. A request without choices needs no check.
+  A member with `requests.autoApprove` passes the same check before the request goes to
+  Seerr. What an admin requests, or an approver chooses, goes unchecked.
 
 `GET` and `PUT /api/settings` are readable by every user, so they leave out the fields
 that have their own closed route: database backups, low-space alerts (which name mount
@@ -894,7 +902,8 @@ be one of that instance's root folders), moving one title's files from its Edit 
 the details; a member needs the service's `changePath` capability to ask for a move at all,
 even with the path unchanged, and the new path must be a folder directly in one of that
 instance's root folders, as it must for a member's path change. A path change without a move
-is not audited there),
+is not audited there. Adding takes a root folder only: a member who sends a `path` is refused,
+because the *arrs check it against no root folder),
 removing several queue items from Activity's Select mode (`REMOVE_QUEUE`: one
 row per request and instance, the queue ids and removal options in its details;
 the client sends at most 1000 ids per request, one request at a time per
@@ -1023,13 +1032,22 @@ never read, so they cannot abort a cycle, and its torrents are evaluated as
 unlinked (qBittorrent-side rules only; no blocklist, re-search or failed-import
 strikes for that app).
 
+Neither cleaner deletes files that another torrent of the same qBittorrent uses (a
+cross-seed): `src/lib/cleanup/shared-files.ts` compares content paths, then file lists,
+at preview and again right before removal. The torrent goes and its files stay, and the
+reason names the other torrent; when all of them are due, the last one takes the files,
+unless one's rule keeps files: then they stay for all. An Arr deletes the files whenever it
+removes a torrent, also for a blocklisted item with its client's Remove Failed on, so
+Helprr removes the torrent first and asks the Arr only once it is gone. A torrent whose
+files can't be compared is skipped with a warning.
+
 Cleanup evaluation fails closed on missing upstream data: a torrent whose
 tracker lookup failed is skipped whenever the ignore list or a tracker-scoped
 rule is configured; a torrent whose `private` flag is absent (qBittorrent < 5)
 is treated as private for deletion gating and matches only `both`-scoped rules.
 The one exception is opt-in: with `removeUnknownPrivacyMetadata` on, the metadata
 rule may delete a torrent whose privacy is unknown because it has no metadata yet
-(never one known to be private, and no other rule); `mayDeleteTorrent` decides it
+(never one known to be private, and no other rule); `plannedAction` decides it
 for the preview and the run alike, and the audit row keeps the reason. Further:
 seed time uses qBittorrent's `seeding_time`, falling back to wall-clock time
 since completion only when that field is absent;
@@ -2058,6 +2076,9 @@ Twitch's cleanup only runs when a person presses Run. YouTube's `sweepWatchedVid
 hourly, so its safety rules are strict. Change them only with care.
 
 - Only the watched rule runs automatically, so an unwatched video can never clear itself.
+- A watch from before the file was saved does not count (`watchedSinceSaved`, Twitch's cleanup
+  too): Jellyfin gives a deleted video that is downloaded again its old item id and date.
+  Downloading over a saved copy counts as saving it anew (`publish()` moves `createdAt`).
 - It reads as the stored viewer on the stored connection, and checks the connection's
   fingerprint, because editing a connection keeps its id. There is no fallback to another user.
 - Any failed read stops the sweep. It does not use `loadPlayedDates`, which returns nothing on

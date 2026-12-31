@@ -25,7 +25,7 @@ function serializeResult(r: Awaited<ReturnType<typeof runDownloadCleanerCycle>>)
       ratio: d.torrent.ratio,
       progress: d.torrent.progress,
       private: Boolean(d.torrent.private),
-      deleteSourceFiles: d.rule.deleteSourceFiles,
+      deleteSourceFiles: d.rule.deleteSourceFiles && !d.sharedWith,
     })),
   };
 }
