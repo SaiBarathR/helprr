@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { ApiError } from '@/lib/query-fetch';
 import { handleAuthError } from '@/lib/query-client';
@@ -100,10 +100,13 @@ export function PendingApprovalSection({
     }
   }
 
+  const askedForFocusId = useRef<string | null>(null);
   useEffect(() => {
     if (!focusId || handledFocusId === focusId || loading || loadingMore || !hasMore) return;
-    // A page that failed waits for Load more, or it would be asked for without end.
-    if (error) return;
+    // A page that failed waits for Load more or another notification, or it
+    // would be asked for without end.
+    if (error && askedForFocusId.current === focusId) return;
+    askedForFocusId.current = focusId;
     if (!rows.some((r) => r.id === focusId)) loadMore();
   }, [focusId, rows, handledFocusId, loading, loadingMore, error, hasMore, loadMore]);
 

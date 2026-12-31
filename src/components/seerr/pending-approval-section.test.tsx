@@ -60,7 +60,9 @@ const rows = [
 
 function renderSection(onCountChange?: (count: number) => void) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(<QueryClientProvider client={client}><PendingApprovalSection onCountChange={onCountChange} /></QueryClientProvider>);
+  const ui = () => <QueryClientProvider client={client}><PendingApprovalSection onCountChange={onCountChange} /></QueryClientProvider>;
+  const { rerender } = render(ui());
+  return { rerender: () => rerender(ui()) };
 }
 
 const menuItems = async (title: string) => {
@@ -96,6 +98,27 @@ describe('PendingApprovalSection opened from a notification', () => {
 
     failing = false;
     fireEvent.click(screen.getByRole('button', { name: 'Load more (1 of 2)' }));
+    await waitFor(() => expect(mocks.sheet?.pendingId).toBe('p2'));
+  });
+
+  it('looks again for another notification after a page failed', async () => {
+    mocks.me = { role: 'admin', tmdbConfigured: true, capabilities: {} };
+    mocks.sheet = null;
+    mocks.search = 'focus=gone';
+    let failing = true;
+    const fetchMock = vi.fn(async (input: string) => {
+      if (input.includes('skip=0')) return Response.json({ results: rows.slice(0, 1), pageInfo: { results: 2 } });
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      return failing ? new Response(null, { status: 500 }) : Response.json({ results: rows.slice(1), pageInfo: { results: 2 } });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const { rerender } = renderSection();
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    await new Promise((resolve) => setTimeout(resolve, 30));
+
+    failing = false;
+    mocks.search = 'focus=p2';
+    rerender();
     await waitFor(() => expect(mocks.sheet?.pendingId).toBe('p2'));
   });
 });
