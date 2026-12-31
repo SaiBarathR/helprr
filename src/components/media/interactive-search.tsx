@@ -514,7 +514,7 @@ export function InteractiveSearch({
                 {/* Filter dropdowns */}
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <button className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg hover:bg-accent">
+                    <button aria-label="Sort releases" className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg hover:bg-accent">
                       <ArrowUpDown className="h-4 w-4" />
                     </button>
                   </DropdownMenuTrigger>

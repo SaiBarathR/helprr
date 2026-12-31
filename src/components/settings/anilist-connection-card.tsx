@@ -361,7 +361,7 @@ export function AnilistConnectionCard() {
                       onClick={handleDisconnect}
                       disabled={disconnecting}
                     >
-                      {disconnecting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Remove'}
+                      {disconnecting ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-label="Removing" /> : 'Remove'}
                     </Button>
                   )}
                 </div>

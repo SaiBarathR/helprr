@@ -396,6 +396,7 @@ export default function PersonDetailPage() {
               {/* Sort controls */}
               <div className="flex items-center gap-1.5">
                 <button
+                  aria-label={sortDir === 'desc' ? 'Sorted descending, switch to ascending' : 'Sorted ascending, switch to descending'}
                   onClick={() => setSortDir((d) => d === 'desc' ? 'asc' : 'desc')}
                   className="flex items-center justify-center h-7 w-7 rounded-lg bg-accent/50 text-muted-foreground"
                   title={sortDir === 'desc' ? 'Descending' : 'Ascending'}

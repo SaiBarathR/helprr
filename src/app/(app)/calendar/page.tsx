@@ -321,6 +321,7 @@ function CompactFilters({
             size="sm"
             className="relative touch-target lg:hidden h-8 gap-1.5 px-2 sm:px-3"
             title={currentType.label}
+            aria-label={`Type: ${currentType.label}`}
           >
             {CurrentTypeIcon ? (
               <CurrentTypeIcon className="h-3.5 w-3.5 shrink-0" />

@@ -267,7 +267,7 @@ export default function AnimeMappingsPage() {
               onValueChange={(v) => void updateSettings({ animeAutoMapHour: Number.parseInt(v, 10) })}
               disabled={!settings}
             >
-              <SelectTrigger className="h-8 w-32">
+              <SelectTrigger aria-label="Run at" className="h-8 w-32">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -377,6 +377,7 @@ export default function AnimeMappingsPage() {
               </div>
               <div className="flex shrink-0 items-center gap-1.5">
                 <Input
+                  aria-label={field.label}
                   type="number"
                   min={1}
                   max={43200}

@@ -131,7 +131,7 @@ export function IndexerProxiesSection({ canManage }: { canManage: boolean }) {
                     // One test at a time, so the spinner stays on the proxy being tested.
                     disabled={testingId !== null || testingAll}
                   >
-                    {testingId === proxy.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Test'}
+                    {testingId === proxy.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-label="Testing" /> : 'Test'}
                   </Button>
                 )}
               </div>

@@ -134,7 +134,7 @@ describe('Indexers tab search, filters and sort', () => {
     await waitFor(() => expect(rowNames()).toEqual(['Nyaa', 'Private One', 'YTS']));
     expect(screen.getByText('3 indexers')).toBeTruthy();
 
-    await user.type(screen.getByRole('textbox', { name: 'Search indexers' }), 'ny');
+    await user.type(screen.getByRole('combobox', { name: 'Search indexers' }), 'ny');
 
     expect(rowNames()).toEqual(['Nyaa']);
     expect(screen.getByText('1 of 3 indexers')).toBeTruthy();
@@ -244,7 +244,7 @@ describe('Indexers tab Select mode', () => {
     await user.click(screen.getByRole('button', { name: 'Select', pressed: false }));
     await user.click(screen.getByRole('button', { name: 'All' }));
     expect(screen.getByLabelText('3 indexers selected')).toBeTruthy();
-    await user.type(screen.getByRole('textbox', { name: 'Search indexers' }), 'yts');
+    await user.type(screen.getByRole('combobox', { name: 'Search indexers' }), 'yts');
     expect(screen.getByLabelText('1 indexer selected')).toBeTruthy();
 
     await user.click(screen.getByRole('button', { name: 'Disable' }));

@@ -274,7 +274,7 @@ function AddArtistPageContent() {
             wrapperClassName="flex-1"
             className="h-10"
           />
-          <Button type="submit" disabled={searching} className="h-10 w-10 p-0 shrink-0">
+          <Button aria-label="Search" type="submit" disabled={searching} className="h-10 w-10 p-0 shrink-0">
             {searching ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
           </Button>
         </form>
@@ -326,7 +326,7 @@ function AddArtistPageContent() {
                   <div className="grouped-row">
                     <Label className="text-sm shrink-0">Quality Profile</Label>
                     <Select value={profileId} onValueChange={setProfileId}>
-                      <SelectTrigger className="w-auto h-auto border-0 bg-transparent px-2 py-1 gap-1 text-sm text-muted-foreground shadow-none focus:ring-0 [&>svg]:h-3.5 [&>svg]:w-3.5">
+                      <SelectTrigger aria-label="Quality profile" className="w-auto h-auto border-0 bg-transparent px-2 py-1 gap-1 text-sm text-muted-foreground shadow-none focus:ring-0 [&>svg]:h-3.5 [&>svg]:w-3.5">
                         <SelectValue>{profiles.find((p) => String(p.id) === profileId)?.name ?? 'Select'}</SelectValue>
                       </SelectTrigger>
                       <SelectContent>
@@ -340,7 +340,7 @@ function AddArtistPageContent() {
                   <div className="grouped-row">
                     <Label className="text-sm shrink-0">Metadata Profile</Label>
                     <Select value={metadataProfileId} onValueChange={setMetadataProfileId}>
-                      <SelectTrigger className="w-auto h-auto border-0 bg-transparent px-2 py-1 gap-1 text-sm text-muted-foreground shadow-none focus:ring-0 [&>svg]:h-3.5 [&>svg]:w-3.5">
+                      <SelectTrigger aria-label="Metadata profile" className="w-auto h-auto border-0 bg-transparent px-2 py-1 gap-1 text-sm text-muted-foreground shadow-none focus:ring-0 [&>svg]:h-3.5 [&>svg]:w-3.5">
                         <SelectValue>{metadataProfiles.find((p) => String(p.id) === metadataProfileId)?.name ?? 'Select'}</SelectValue>
                       </SelectTrigger>
                       <SelectContent>
@@ -354,7 +354,7 @@ function AddArtistPageContent() {
                   <div className="grouped-row">
                     <Label className="text-sm shrink-0">Root Folder</Label>
                     <Select value={rootFolder} onValueChange={setRootFolder}>
-                      <SelectTrigger className="w-auto h-auto border-0 bg-transparent px-2 py-1 gap-1 text-sm text-muted-foreground shadow-none focus:ring-0 [&>svg]:h-3.5 [&>svg]:w-3.5 max-w-[180px]">
+                      <SelectTrigger aria-label="Root folder" className="w-auto h-auto border-0 bg-transparent px-2 py-1 gap-1 text-sm text-muted-foreground shadow-none focus:ring-0 [&>svg]:h-3.5 [&>svg]:w-3.5 max-w-[180px]">
                         {/* A path has no spaces to wrap at: end it in "…" rather than clip it. */}
                         <SelectValue><span className="truncate">{rootFolder || 'Select folder'}</span></SelectValue>
                       </SelectTrigger>
@@ -369,7 +369,7 @@ function AddArtistPageContent() {
                   <div className="grouped-row">
                     <Label className="text-sm shrink-0">Monitor</Label>
                     <Select value={monitor} onValueChange={setMonitor}>
-                      <SelectTrigger className="w-auto h-auto border-0 bg-transparent px-2 py-1 gap-1 text-sm text-muted-foreground shadow-none focus:ring-0 [&>svg]:h-3.5 [&>svg]:w-3.5">
+                      <SelectTrigger aria-label="Monitor" className="w-auto h-auto border-0 bg-transparent px-2 py-1 gap-1 text-sm text-muted-foreground shadow-none focus:ring-0 [&>svg]:h-3.5 [&>svg]:w-3.5">
                         <SelectValue>{MONITOR_OPTIONS.find((o) => o.value === monitor)?.label ?? monitor}</SelectValue>
                       </SelectTrigger>
                       <SelectContent>
@@ -383,7 +383,7 @@ function AddArtistPageContent() {
                   <div className="grouped-row">
                     <Label className="text-sm shrink-0">Monitor New Albums</Label>
                     <Select value={monitorNewItems} onValueChange={(v) => setMonitorNewItems(v as 'all' | 'none')}>
-                      <SelectTrigger className="w-auto h-auto border-0 bg-transparent px-2 py-1 gap-1 text-sm text-muted-foreground shadow-none focus:ring-0 [&>svg]:h-3.5 [&>svg]:w-3.5">
+                      <SelectTrigger aria-label="Monitor new albums" className="w-auto h-auto border-0 bg-transparent px-2 py-1 gap-1 text-sm text-muted-foreground shadow-none focus:ring-0 [&>svg]:h-3.5 [&>svg]:w-3.5">
                         <SelectValue>{monitorNewItems === 'all' ? 'All' : 'None'}</SelectValue>
                       </SelectTrigger>
                       <SelectContent>

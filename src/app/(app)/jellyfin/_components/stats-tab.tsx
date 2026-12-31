@@ -141,7 +141,7 @@ export function StatsTab() {
               setDays(Number.isNaN(parsed) ? 7 : parsed);
             }}
           >
-            <SelectTrigger className="h-8 text-xs w-full">
+            <SelectTrigger aria-label="Time range" className="h-8 text-xs w-full">
               <SelectValue placeholder="Range" />
             </SelectTrigger>
             <SelectContent>
@@ -156,7 +156,7 @@ export function StatsTab() {
         {users.length > 0 && (
           <div className="flex-1 min-w-0 max-w-xs">
             <Select value={selectedUserId || 'all'} onValueChange={(v) => setSelectedUserId(v === 'all' ? '' : v)}>
-              <SelectTrigger className="h-8 text-xs w-full">
+              <SelectTrigger aria-label="User" className="h-8 text-xs w-full">
                 <SelectValue placeholder="All users" />
               </SelectTrigger>
               <SelectContent>

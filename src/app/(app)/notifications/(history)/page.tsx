@@ -901,7 +901,7 @@ export default function NotificationsPage() {
               disabled={notificationsQuery.isFetchingNextPage}
             >
               {notificationsQuery.isFetchingNextPage ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
+                <Loader2 className="h-4 w-4 animate-spin" aria-label="Loading" />
               ) : (
                 'Load more'
               )}

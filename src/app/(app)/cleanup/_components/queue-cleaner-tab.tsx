@@ -372,7 +372,7 @@ export function QueueCleanerTab({ onDirtyChange }: Props) {
                 value={cfg.autoRunMode}
                 onValueChange={(v) => setCfg({ ...cfg, autoRunMode: v as AutoRunMode })}
               >
-                <SelectTrigger className="w-full sm:w-44 shrink-0"><SelectValue /></SelectTrigger>
+                <SelectTrigger aria-label="Auto-run mode" className="w-full sm:w-44 shrink-0"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="disabled">Off</SelectItem>
                   <SelectItem value="dryRun">Dry-run (log only)</SelectItem>
@@ -388,6 +388,7 @@ export function QueueCleanerTab({ onDirtyChange }: Props) {
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 <Input
+                  aria-label="Run every, in minutes"
                   type="number"
                   min={1}
                   max={10080}
@@ -416,9 +417,10 @@ export function QueueCleanerTab({ onDirtyChange }: Props) {
             </div>
 
             <div className="grouped-row grouped-row-stacked gap-2">
-              <Label>Ignored downloads</Label>
+              <Label htmlFor="queue-ignored-downloads">Ignored downloads</Label>
               <p className="text-xs text-muted-foreground -mt-1">Type and press Enter to add. Matches torrent hash, qBittorrent category, qBittorrent tag, or tracker domain suffix.</p>
               <TokenInput
+                id="queue-ignored-downloads"
                 value={cfg.ignoredDownloads}
                 onChange={(next) => setCfg({ ...cfg, ignoredDownloads: next })}
                 suggestions={ignoreSuggestions}
@@ -434,6 +436,7 @@ export function QueueCleanerTab({ onDirtyChange }: Props) {
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 <Input
+                  aria-label="Stuck on metadata, max strikes"
                   type="number"
                   min={0}
                   className="w-20 sm:w-24"
@@ -600,6 +603,7 @@ function FailedImportSection({ cfg, setCfg }: { cfg: QueueCleanerConfigShape; se
             <p className="text-xs text-muted-foreground mt-0.5">0 = Failed Import handling is off. Minimum is 3 strikes when enabled.</p>
           </div>
           <Input
+            aria-label="Max strikes"
             type="number"
             min={0}
             className="w-24 shrink-0"
@@ -614,7 +618,7 @@ function FailedImportSection({ cfg, setCfg }: { cfg: QueueCleanerConfigShape; se
             <p className="text-xs text-muted-foreground mt-0.5">&quot;Exclude&quot; never strikes if any message matches; &quot;Include&quot; only strikes if at least one message matches.</p>
           </div>
           <Select value={fi.patternMode} onValueChange={(v) => set({ patternMode: v as 'include' | 'exclude' })}>
-            <SelectTrigger className="w-32 sm:w-36 shrink-0"><SelectValue /></SelectTrigger>
+            <SelectTrigger aria-label="Pattern mode" className="w-32 sm:w-36 shrink-0"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="exclude">Exclude</SelectItem>
               <SelectItem value="include">Include</SelectItem>
@@ -623,9 +627,10 @@ function FailedImportSection({ cfg, setCfg }: { cfg: QueueCleanerConfigShape; se
         </div>
 
         <div className="grouped-row grouped-row-stacked gap-2">
-          <Label>Patterns</Label>
+          <Label htmlFor="failed-import-patterns">Patterns</Label>
           <p className="text-xs text-muted-foreground -mt-1">Type and press Enter to add. Substring match against Sonarr/Radarr/Lidarr status messages (case-insensitive); commas are allowed inside a pattern.</p>
           <TokenInput
+            id="failed-import-patterns"
             value={fi.patterns}
             onChange={(next) => set({ patterns: next })}
             splitCommas={false}
@@ -824,6 +829,7 @@ function PercentRange({ min, max, onChange }: { min: number; max: number; onChan
   return (
     <div className="flex items-center gap-2">
       <Input
+        aria-label="Completion range, from percent"
         type="number"
         min={0}
         max={100}
@@ -833,6 +839,7 @@ function PercentRange({ min, max, onChange }: { min: number; max: number; onChan
       />
       <span className="text-xs text-muted-foreground">to</span>
       <Input
+        aria-label="Completion range, to percent"
         type="number"
         min={1}
         max={100}
@@ -848,7 +855,7 @@ function PercentRange({ min, max, onChange }: { min: number; max: number; onChan
 function PrivacySelect({ value, onChange }: { value: 'public' | 'private' | 'both'; onChange: (v: 'public' | 'private' | 'both') => void }) {
   return (
     <Select value={value} onValueChange={(v) => onChange(v as 'public' | 'private' | 'both')}>
-      <SelectTrigger><SelectValue /></SelectTrigger>
+      <SelectTrigger aria-label="Privacy scope"><SelectValue /></SelectTrigger>
       <SelectContent>
         <SelectItem value="public">Public only</SelectItem>
         <SelectItem value="private">Private only</SelectItem>
@@ -900,6 +907,7 @@ function StallRuleFields({ rule, onChange }: { rule: StallRuleShape; onChange: (
         active={isNumericActive(rule.minimumProgressBytes, -1) && rule.minimumProgressBytes !== 0}
       >
         <SizeInput
+          label="Minimum progress to reset"
           bytes={rule.minimumProgressBytes}
           onChange={(b) => onChange({ ...rule, minimumProgressBytes: b })}
           placeholder="(any progress)"
@@ -929,7 +937,7 @@ function StallRuleFields({ rule, onChange }: { rule: StallRuleShape; onChange: (
           value={rule.reSearchOverride === null ? 'inherit' : rule.reSearchOverride ? 'true' : 'false'}
           onValueChange={(v) => onChange({ ...rule, reSearchOverride: v === 'inherit' ? null : v === 'true' })}
         >
-          <SelectTrigger><SelectValue /></SelectTrigger>
+          <SelectTrigger aria-label="Re-search override"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="inherit">Inherit global</SelectItem>
             <SelectItem value="true">Always re-search</SelectItem>
@@ -999,6 +1007,7 @@ function SlowRuleFields({ rule, onChange }: { rule: SlowRuleShape; onChange: (ne
         active={isNumericActive(rule.ignoreAboveSizeBytes, -1) && rule.ignoreAboveSizeBytes !== 0}
       >
         <SizeInput
+          label="Ignore torrents larger than"
           bytes={rule.ignoreAboveSizeBytes}
           onChange={(b) => onChange({ ...rule, ignoreAboveSizeBytes: b })}
           placeholder="(no limit)"
@@ -1038,7 +1047,7 @@ function SlowRuleFields({ rule, onChange }: { rule: SlowRuleShape; onChange: (ne
           value={rule.reSearchOverride === null ? 'inherit' : rule.reSearchOverride ? 'true' : 'false'}
           onValueChange={(v) => onChange({ ...rule, reSearchOverride: v === 'inherit' ? null : v === 'true' })}
         >
-          <SelectTrigger><SelectValue /></SelectTrigger>
+          <SelectTrigger aria-label="Re-search override"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="inherit">Inherit global</SelectItem>
             <SelectItem value="true">Always re-search</SelectItem>

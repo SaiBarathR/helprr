@@ -49,6 +49,7 @@ export function DiscoverResults({
           <User className="h-4 w-4 text-primary shrink-0" />
           <span className="text-sm font-medium flex-1 truncate">Movies with {shownPerson.name}</span>
           <button
+            aria-label={`Stop showing only movies with ${shownPerson.name}`}
             onClick={() => updateView({ person: null })}
             className="shrink-0 h-6 w-6 rounded-full flex items-center justify-center hover:bg-accent"
           >

@@ -227,7 +227,7 @@ export function QualityPicker({ open, defs, loading, initial, description = 'Set
         </DialogHeader>
         <div className="space-y-4">
           <Select value={id} onValueChange={setId}>
-            <SelectTrigger><SelectValue placeholder={loading ? 'Loading…' : 'Quality'} /></SelectTrigger>
+            <SelectTrigger aria-label="Quality"><SelectValue placeholder={loading ? 'Loading…' : 'Quality'} /></SelectTrigger>
             <SelectContent>{defs.map((d) => <SelectItem key={d.id} value={String(d.id)}>{d.quality.name}</SelectItem>)}</SelectContent>
           </Select>
           <label className="flex items-center gap-2 text-sm"><Checkbox checked={proper} onCheckedChange={(v) => setProper(v === true)} /> Proper</label>

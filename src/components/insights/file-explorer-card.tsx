@@ -118,7 +118,7 @@ function FilterSelect({ label, value, options, onChange }: {
 }) {
   return (
     <Select value={value} onValueChange={onChange}>
-      <SelectTrigger className="h-8 w-auto min-w-24 shrink-0 text-xs">
+      <SelectTrigger aria-label={label} className="h-8 w-auto min-w-24 shrink-0 text-xs">
         <SelectValue placeholder={label} />
       </SelectTrigger>
       <SelectContent>
@@ -294,7 +294,7 @@ export function FileExplorerCard({ kind }: { kind: MediaAnalysisKindFilter }) {
           <FilterSelect label="Range" value={dynamicRange} options={data?.options.dynamicRange ?? []} onChange={resetPage(setDynamicRange)} />
           <FilterSelect label="Audio" value={audioCodec} options={data?.options.audioCodec ?? []} onChange={resetPage(setAudioCodec)} />
           <Select value={sort} onValueChange={(v) => resetPage(setSort)(v as SortKey)}>
-            <SelectTrigger className="h-8 w-auto min-w-20 shrink-0 text-xs">
+            <SelectTrigger aria-label="Sort by" className="h-8 w-auto min-w-20 shrink-0 text-xs">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

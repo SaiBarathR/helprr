@@ -312,7 +312,7 @@ function AddMoviePageContent() {
             wrapperClassName="flex-1"
             className="h-10"
           />
-          <Button type="submit" disabled={searching} className="h-10 w-10 p-0 shrink-0">
+          <Button aria-label="Search" type="submit" disabled={searching} className="h-10 w-10 p-0 shrink-0">
             {searching ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
           </Button>
         </form>
@@ -365,7 +365,7 @@ function AddMoviePageContent() {
                   <div className="grouped-row">
                     <Label className="text-sm shrink-0">Quality Profile</Label>
                     <Select value={profileId} onValueChange={setProfileId}>
-                      <SelectTrigger className="w-auto h-auto border-0 bg-transparent px-2 py-1 gap-1 text-sm text-muted-foreground shadow-none focus:ring-0 [&>svg]:h-3.5 [&>svg]:w-3.5">
+                      <SelectTrigger aria-label="Quality profile" className="w-auto h-auto border-0 bg-transparent px-2 py-1 gap-1 text-sm text-muted-foreground shadow-none focus:ring-0 [&>svg]:h-3.5 [&>svg]:w-3.5">
                         <SelectValue>{getProfileLabel(profileId)}</SelectValue>
                       </SelectTrigger>
                       <SelectContent>
@@ -379,7 +379,7 @@ function AddMoviePageContent() {
                   <div className="grouped-row">
                     <Label className="text-sm shrink-0">Root Folder</Label>
                     <Select value={rootFolder} onValueChange={setRootFolder}>
-                      <SelectTrigger className="w-auto h-auto border-0 bg-transparent px-2 py-1 gap-1 text-sm text-muted-foreground shadow-none focus:ring-0 [&>svg]:h-3.5 [&>svg]:w-3.5 max-w-[180px]">
+                      <SelectTrigger aria-label="Root folder" className="w-auto h-auto border-0 bg-transparent px-2 py-1 gap-1 text-sm text-muted-foreground shadow-none focus:ring-0 [&>svg]:h-3.5 [&>svg]:w-3.5 max-w-[180px]">
                         {/* A path has no spaces to wrap at: end it in "…" rather than clip it. */}
                         <SelectValue><span className="truncate">{getRootFolderLabel(rootFolder)}</span></SelectValue>
                       </SelectTrigger>
@@ -394,7 +394,7 @@ function AddMoviePageContent() {
                   <div className="grouped-row">
                     <Label className="text-sm shrink-0">Minimum Availability</Label>
                     <Select value={minAvailability} onValueChange={setMinAvailability}>
-                      <SelectTrigger className="w-auto h-auto border-0 bg-transparent px-2 py-1 gap-1 text-sm text-muted-foreground shadow-none focus:ring-0 [&>svg]:h-3.5 [&>svg]:w-3.5">
+                      <SelectTrigger aria-label="Minimum availability" className="w-auto h-auto border-0 bg-transparent px-2 py-1 gap-1 text-sm text-muted-foreground shadow-none focus:ring-0 [&>svg]:h-3.5 [&>svg]:w-3.5">
                         <SelectValue>{getMinAvailLabel(minAvailability)}</SelectValue>
                       </SelectTrigger>
                       <SelectContent>
@@ -408,7 +408,7 @@ function AddMoviePageContent() {
                   <div className="grouped-row">
                     <Label className="text-sm shrink-0">Monitor</Label>
                     <Select value={monitor} onValueChange={(v) => setMonitor(v as 'movieOnly' | 'movieAndCollection' | 'none')}>
-                      <SelectTrigger className="w-auto h-auto border-0 bg-transparent px-2 py-1 gap-1 text-sm text-muted-foreground shadow-none focus:ring-0 [&>svg]:h-3.5 [&>svg]:w-3.5">
+                      <SelectTrigger aria-label="Monitor" className="w-auto h-auto border-0 bg-transparent px-2 py-1 gap-1 text-sm text-muted-foreground shadow-none focus:ring-0 [&>svg]:h-3.5 [&>svg]:w-3.5">
                         <SelectValue>{getMonitorLabel(monitor)}</SelectValue>
                       </SelectTrigger>
                       <SelectContent>

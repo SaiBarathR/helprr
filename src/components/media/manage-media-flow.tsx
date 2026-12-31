@@ -740,7 +740,7 @@ function ReleaseTypePicker({ open, onClose, onSelect }: { open: boolean; onClose
           <DialogDescription className="sr-only">Set the release type on the selected files.</DialogDescription>
         </DialogHeader>
         <Select value={val} onValueChange={(v) => setVal(v as ReleaseType)}>
-          <SelectTrigger><SelectValue /></SelectTrigger>
+          <SelectTrigger aria-label="Release type"><SelectValue /></SelectTrigger>
           <SelectContent>{RELEASE_TYPES.map((r) => <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>)}</SelectContent>
         </Select>
         <DialogFooter>

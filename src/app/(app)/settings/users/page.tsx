@@ -324,7 +324,7 @@ function ExternalLinkFields({
           value={jellyfinUserId ?? NONE}
           onValueChange={(v) => onJellyfin(v === NONE ? null : v)}
         >
-          <SelectTrigger>
+          <SelectTrigger aria-label="Jellyfin account">
             <SelectValue placeholder="Not linked" />
           </SelectTrigger>
           <SelectContent>
@@ -346,7 +346,7 @@ function ExternalLinkFields({
       <div className="space-y-2">
         <Label>Seerr account</Label>
         <Select value={seerrUserId ?? NONE} onValueChange={(v) => onSeerr(v === NONE ? null : v)}>
-          <SelectTrigger>
+          <SelectTrigger aria-label="Seerr account">
             <SelectValue placeholder="Not linked" />
           </SelectTrigger>
           <SelectContent>
@@ -559,7 +559,7 @@ function CreateUserDialog({
           <div className="space-y-2">
             <Label>Role</Label>
             <Select value={role} onValueChange={(v) => setRole(v as 'admin' | 'member')}>
-              <SelectTrigger>
+              <SelectTrigger aria-label="Role">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -833,7 +833,7 @@ function EditUserDialog({
             <div className="space-y-2">
               <Label>Role</Label>
               <Select value={role} onValueChange={(v) => setRole(v as 'admin' | 'member')}>
-                <SelectTrigger>
+                <SelectTrigger aria-label="Role">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -845,7 +845,7 @@ function EditUserDialog({
             <div className="space-y-2">
               <Label>Status</Label>
               <Select value={status} onValueChange={(v) => setStatus(v as typeof status)}>
-                <SelectTrigger>
+                <SelectTrigger aria-label="Status">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -922,7 +922,7 @@ function EditUserDialog({
               onValueChange={(v) => void applyTemplate(v)}
               disabled={permBusy || isAdmin}
             >
-              <SelectTrigger>
+              <SelectTrigger aria-label="Permissions">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

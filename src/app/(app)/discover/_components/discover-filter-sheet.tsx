@@ -88,6 +88,7 @@ export function DiscoverFilterSheet({
         <div className="space-y-1.5">
           <label className="text-xs text-muted-foreground">Year From</label>
           <Input
+            aria-label="Year from"
             value={draftFilters.yearFrom}
             onChange={(e) => setDraftFilters({ ...draftFilters, yearFrom: e.target.value })}
             placeholder="1995"
@@ -97,6 +98,7 @@ export function DiscoverFilterSheet({
         <div className="space-y-1.5">
           <label className="text-xs text-muted-foreground">Year To</label>
           <Input
+            aria-label="Year to"
             value={draftFilters.yearTo}
             onChange={(e) => setDraftFilters({ ...draftFilters, yearTo: e.target.value })}
             placeholder="2026"
@@ -109,6 +111,7 @@ export function DiscoverFilterSheet({
         <div className="space-y-1.5">
           <label className="text-xs text-muted-foreground">Runtime Min</label>
           <Input
+            aria-label="Minimum runtime, in minutes"
             value={draftFilters.runtimeMin}
             onChange={(e) => setDraftFilters({ ...draftFilters, runtimeMin: e.target.value })}
             placeholder="45"
@@ -118,6 +121,7 @@ export function DiscoverFilterSheet({
         <div className="space-y-1.5">
           <label className="text-xs text-muted-foreground">Runtime Max</label>
           <Input
+            aria-label="Maximum runtime, in minutes"
             value={draftFilters.runtimeMax}
             onChange={(e) => setDraftFilters({ ...draftFilters, runtimeMax: e.target.value })}
             placeholder="180"
@@ -130,6 +134,7 @@ export function DiscoverFilterSheet({
         <div className="space-y-1.5">
           <label className="text-xs text-muted-foreground">Rating Min</label>
           <Input
+            aria-label="Minimum rating"
             value={draftFilters.ratingMin}
             onChange={(e) => setDraftFilters({ ...draftFilters, ratingMin: e.target.value })}
             placeholder="7.5"
@@ -139,6 +144,7 @@ export function DiscoverFilterSheet({
         <div className="space-y-1.5">
           <label className="text-xs text-muted-foreground">Rating Max</label>
           <Input
+            aria-label="Maximum rating"
             value={draftFilters.ratingMax}
             onChange={(e) => setDraftFilters({ ...draftFilters, ratingMax: e.target.value })}
             placeholder="10"
@@ -150,6 +156,7 @@ export function DiscoverFilterSheet({
       <div className="space-y-1.5">
         <label className="text-xs text-muted-foreground">Vote Count Min</label>
         <Input
+          aria-label="Minimum vote count"
           value={draftFilters.voteCountMin}
           onChange={(e) => setDraftFilters({ ...draftFilters, voteCountMin: e.target.value })}
           placeholder="500"

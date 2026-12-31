@@ -454,6 +454,7 @@ function ManualImportContent() {
           rightContent={
             isSonarr && pickerSeriesId ? (
               <Button
+                aria-label="Refresh episodes"
                 variant="ghost"
                 size="icon"
                 className="h-8 w-8"

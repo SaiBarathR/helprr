@@ -169,7 +169,7 @@ export default function ArtistEditPage() {
             <div className="grouped-row">
               <Label className="text-sm shrink-0">Quality Profile</Label>
               <Select value={String(qualityProfileId)} onValueChange={(v) => setQualityProfileId(Number(v))}>
-                <SelectTrigger className="w-[180px] min-w-0 ml-3"><SelectValue placeholder="Select profile" /></SelectTrigger>
+                <SelectTrigger aria-label="Quality profile" className="w-[180px] min-w-0 ml-3"><SelectValue placeholder="Select profile" /></SelectTrigger>
                 <SelectContent>
                   {qualityProfiles.map((qp) => (
                     <SelectItem key={qp.id} value={String(qp.id)}>{qp.name}</SelectItem>
@@ -181,7 +181,7 @@ export default function ArtistEditPage() {
             <div className="grouped-row">
               <Label className="text-sm shrink-0">Metadata Profile</Label>
               <Select value={String(metadataProfileId)} onValueChange={(v) => setMetadataProfileId(Number(v))}>
-                <SelectTrigger className="w-[180px] min-w-0 ml-3"><SelectValue placeholder="Select profile" /></SelectTrigger>
+                <SelectTrigger aria-label="Metadata profile" className="w-[180px] min-w-0 ml-3"><SelectValue placeholder="Select profile" /></SelectTrigger>
                 <SelectContent>
                   {metadataProfiles.map((mp) => (
                     <SelectItem key={mp.id} value={String(mp.id)}>{mp.name}</SelectItem>
@@ -193,7 +193,7 @@ export default function ArtistEditPage() {
             <div className="grouped-row">
               <Label className="text-sm shrink-0">Monitor New Albums</Label>
               <Select value={monitorNewItems} onValueChange={setMonitorNewItems}>
-                <SelectTrigger className="w-[180px] min-w-0 ml-3"><SelectValue placeholder="Select" /></SelectTrigger>
+                <SelectTrigger aria-label="Monitor new albums" className="w-[180px] min-w-0 ml-3"><SelectValue placeholder="Select" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All new albums</SelectItem>
                   {/* Lidarr's third choice (Sonarr has only the two): without it the field showed empty. */}
@@ -207,7 +207,7 @@ export default function ArtistEditPage() {
               <div className="grouped-row">
                 <Label className="text-sm shrink-0">Root Folder</Label>
                 <Select value={rootFolder} onValueChange={setRootFolder}>
-                  <SelectTrigger className="w-[180px] min-w-0 ml-3 sm:w-auto sm:min-w-[180px] sm:max-w-md" title={rootFolder || undefined}><SelectValue placeholder="Select folder">{rootFolder ? <span className="truncate">{rootFolder}</span> : null}</SelectValue></SelectTrigger>
+                  <SelectTrigger aria-label="Root folder" className="w-[180px] min-w-0 ml-3 sm:w-auto sm:min-w-[180px] sm:max-w-md" title={rootFolder || undefined}><SelectValue placeholder="Select folder">{rootFolder ? <span className="truncate">{rootFolder}</span> : null}</SelectValue></SelectTrigger>
                   <SelectContent>
                     {rootFolders.map((rf) => (
                       <SelectItem key={rf.id} value={rf.path}>{rf.path}</SelectItem>

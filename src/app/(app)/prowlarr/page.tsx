@@ -574,7 +574,7 @@ function IndexersTab({ actions, onOpen, toolbar }: {
                         disabled={testingId === indexer.id}
                       >
                         {testingId === indexer.id ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" aria-label="Testing" />
                         ) : (
                           'Test'
                         )}

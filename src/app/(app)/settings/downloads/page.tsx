@@ -273,7 +273,7 @@ export default function DownloadsSettingsPage() {
             Discard
           </Button>
           <Button size="sm" onClick={save} disabled={saving || loading}>
-            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Save'}
+            {saving ? <Loader2 className="h-4 w-4 animate-spin" aria-label="Saving" /> : 'Save'}
           </Button>
         </FloatingActionBar>
       )}
@@ -406,6 +406,7 @@ function RuleCard({ rule, isActive, onChange, onRemove }: RuleCardProps) {
             Download limit (KB/s)
           </Label>
           <Input
+            aria-label="Download limit, in KB per second"
             type="number"
             inputMode="numeric"
             min={0}
@@ -423,6 +424,7 @@ function RuleCard({ rule, isActive, onChange, onRemove }: RuleCardProps) {
             Upload limit (KB/s)
           </Label>
           <Input
+            aria-label="Upload limit, in KB per second"
             type="number"
             inputMode="numeric"
             min={0}

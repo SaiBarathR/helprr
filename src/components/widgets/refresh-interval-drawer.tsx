@@ -157,6 +157,8 @@ export function RefreshIntervalDrawer({
                     </div>
                     <div className="flex items-center gap-2">
                       <Input
+                        aria-label={`Refresh interval for ${def?.name ?? inst.widgetId}, in seconds`}
+                        aria-invalid={!valid}
                         type="number"
                         inputMode="numeric"
                         min={WIDGET_REFRESH_MIN_SECS}
@@ -175,6 +177,7 @@ export function RefreshIntervalDrawer({
                         onClick={() => resetInstance(inst.id)}
                         disabled={current === undefined && draft === ''}
                         title="Reset to default"
+                        aria-label={`Reset ${def?.name ?? inst.widgetId} to default`}
                       >
                         <RotateCcw className="h-3.5 w-3.5" />
                       </Button>

@@ -293,6 +293,7 @@ export function EventTypePrefs({ subscriptionEndpoint }: EventTypePrefsProps) {
                     <div>
                       <label className="text-xs text-muted-foreground">Only these qualities</label>
                       <Input
+                        aria-label="Only these qualities"
                         value={pref?.qualityFilter ?? ''}
                         onChange={(e) => setFilterValue(eventType, 'qualityFilter', e.target.value)}
                         onBlur={() => void persistFilters(eventType)}
@@ -303,6 +304,7 @@ export function EventTypePrefs({ subscriptionEndpoint }: EventTypePrefsProps) {
                     <div>
                       <label className="text-xs text-muted-foreground">Only these tags</label>
                       <Input
+                        aria-label="Only these tags"
                         value={pref?.tagFilter ?? ''}
                         onChange={(e) => setFilterValue(eventType, 'tagFilter', e.target.value)}
                         onBlur={() => void persistFilters(eventType)}
@@ -349,6 +351,7 @@ export function EventTypePrefs({ subscriptionEndpoint }: EventTypePrefsProps) {
                         </div>
                       )}
                       <Input
+                        aria-label="Mute these users"
                         value={pref?.mutedUserFilter ?? ''}
                         onChange={(e) => setFilterValue(eventType, 'mutedUserFilter', e.target.value)}
                         onBlur={() => void persistFilters(eventType)}

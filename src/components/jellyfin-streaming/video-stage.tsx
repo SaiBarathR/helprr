@@ -1198,7 +1198,7 @@ export function VideoStage({ mediaContainer }: { mediaContainer: HTMLDivElement 
 
             {mini && (
               <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-1 bg-black/70 p-1">
-                <Button variant="ghost" size="icon-xs" className="text-white" onClick={(event) => { event.stopPropagation(); playback.togglePause(); }}>
+                <Button aria-label={transportShowsPlay(playback.status) ? 'Play' : 'Pause'} variant="ghost" size="icon-xs" className="text-white" onClick={(event) => { event.stopPropagation(); playback.togglePause(); }}>
                   {transportShowsPlay(playback.status) ? <Play className="fill-current" /> : <Pause className="fill-current" />}
                 </Button>
                 {live ? (
@@ -1208,7 +1208,7 @@ export function VideoStage({ mediaContainer }: { mediaContainer: HTMLDivElement 
                     <div className="h-full rounded bg-[var(--hpr-seek)]" style={{ width: `${progress * 100}%` }} />
                   </div>
                 )}
-                <Button variant="ghost" size="icon-xs" className="text-white" onClick={(event) => { event.stopPropagation(); void playback.stop(); }}>
+                <Button aria-label="Stop playback" variant="ghost" size="icon-xs" className="text-white" onClick={(event) => { event.stopPropagation(); void playback.stop(); }}>
                   <X />
                 </Button>
               </div>

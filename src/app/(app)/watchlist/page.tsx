@@ -1482,9 +1482,10 @@ function ManageTagsDialog({
                       setEdits((prev) => ({ ...prev, [t.id]: { ...draft, color: e.target.value } }))
                     }
                     className="h-9 w-9 rounded border border-border bg-background cursor-pointer"
-                    aria-label="Tag color"
+                    aria-label={`Color of tag ${t.name}`}
                   />
                   <Input
+                    aria-label={`Name of tag ${t.name}`}
                     value={draft.name}
                     onChange={(e) =>
                       setEdits((prev) => ({ ...prev, [t.id]: { ...draft, name: e.target.value } }))
@@ -1495,7 +1496,7 @@ function ManageTagsDialog({
                     {t.count}
                   </span>
                   <Button size="sm" onClick={() => save(t)} disabled={saving === t.id}>
-                    {saving === t.id ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Save'}
+                    {saving === t.id ? <Loader2 className="h-4 w-4 animate-spin" aria-label="Saving" /> : 'Save'}
                   </Button>
                 </div>
               );

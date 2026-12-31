@@ -374,6 +374,7 @@ export default function AnimePage() {
               variant={hasFilters ? 'default' : 'outline'}
               size="sm"
               className="shrink-0 gap-1.5 h-8 text-xs relative"
+              aria-label={activeFilterCount > 0 ? `Filters, ${activeFilterCount} active` : 'Filters'}
               onClick={() => {
                 setDraftFilters(animeFilters);
                 setDraftSort(animeSort);
@@ -535,7 +536,7 @@ export default function AnimePage() {
                     yearMax: '',
                   }))}
                 >
-                  <SelectTrigger className="w-full h-9 mb-2">
+                  <SelectTrigger aria-label="Year" className="w-full h-9 mb-2">
                     <SelectValue placeholder="Any year" />
                   </SelectTrigger>
                   <SelectContent>
@@ -555,7 +556,7 @@ export default function AnimePage() {
                       year: '',
                     }))}
                   >
-                    <SelectTrigger className="w-full h-9">
+                    <SelectTrigger aria-label="From year" className="w-full h-9">
                       <SelectValue placeholder="Min Year" />
                     </SelectTrigger>
                     <SelectContent>
@@ -573,7 +574,7 @@ export default function AnimePage() {
                       year: '',
                     }))}
                   >
-                    <SelectTrigger className="w-full h-9">
+                    <SelectTrigger aria-label="To year" className="w-full h-9">
                       <SelectValue placeholder="Max Year" />
                     </SelectTrigger>
                     <SelectContent>

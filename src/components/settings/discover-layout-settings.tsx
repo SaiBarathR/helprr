@@ -243,6 +243,7 @@ function CustomCarouselEditor({
         <div className="space-y-1.5">
           <Label className="text-xs text-muted-foreground">Carousel Name</Label>
           <Input
+            aria-label="Carousel name"
             value={label}
             onChange={(e) => setLabel(e.target.value)}
             placeholder="e.g. Horror Movies 2020s"
@@ -314,6 +315,7 @@ function CustomCarouselEditor({
           <div className="space-y-1.5">
             <Label className="text-xs text-muted-foreground">Year From</Label>
             <Input
+              aria-label="Year from"
               value={filters.yearFrom ?? ''}
               onChange={(e) => setFilters({ ...filters, yearFrom: e.target.value })}
               placeholder="1995"
@@ -323,6 +325,7 @@ function CustomCarouselEditor({
           <div className="space-y-1.5">
             <Label className="text-xs text-muted-foreground">Year To</Label>
             <Input
+              aria-label="Year to"
               value={filters.yearTo ?? ''}
               onChange={(e) => setFilters({ ...filters, yearTo: e.target.value })}
               placeholder="2026"
@@ -336,6 +339,7 @@ function CustomCarouselEditor({
           <div className="space-y-1.5">
             <Label className="text-xs text-muted-foreground">Runtime Min</Label>
             <Input
+              aria-label="Minimum runtime, in minutes"
               value={filters.runtimeMin ?? ''}
               onChange={(e) => setFilters({ ...filters, runtimeMin: e.target.value })}
               placeholder="45"
@@ -345,6 +349,7 @@ function CustomCarouselEditor({
           <div className="space-y-1.5">
             <Label className="text-xs text-muted-foreground">Runtime Max</Label>
             <Input
+              aria-label="Maximum runtime, in minutes"
               value={filters.runtimeMax ?? ''}
               onChange={(e) => setFilters({ ...filters, runtimeMax: e.target.value })}
               placeholder="180"
@@ -358,6 +363,7 @@ function CustomCarouselEditor({
           <div className="space-y-1.5">
             <Label className="text-xs text-muted-foreground">Rating Min</Label>
             <Input
+              aria-label="Minimum rating"
               value={filters.ratingMin ?? ''}
               onChange={(e) => setFilters({ ...filters, ratingMin: e.target.value })}
               placeholder="7.5"
@@ -367,6 +373,7 @@ function CustomCarouselEditor({
           <div className="space-y-1.5">
             <Label className="text-xs text-muted-foreground">Rating Max</Label>
             <Input
+              aria-label="Maximum rating"
               value={filters.ratingMax ?? ''}
               onChange={(e) => setFilters({ ...filters, ratingMax: e.target.value })}
               placeholder="10"
@@ -379,6 +386,7 @@ function CustomCarouselEditor({
         <div className="space-y-1.5">
           <Label className="text-xs text-muted-foreground">Vote Count Min</Label>
           <Input
+            aria-label="Minimum vote count"
             value={filters.voteCountMin ?? ''}
             onChange={(e) => setFilters({ ...filters, voteCountMin: e.target.value })}
             placeholder="500"

@@ -704,7 +704,7 @@ export function SearchTab() {
           )}
           <div className="flex gap-2 mt-2">
             <Button className="flex-1" onClick={() => confirm && void grab(confirm)} disabled={grabbing}>
-              {grabbing ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Grab'}
+              {grabbing ? <Loader2 className="h-4 w-4 animate-spin" aria-label="Grabbing" /> : 'Grab'}
             </Button>
             <Button variant="outline" className="flex-1" onClick={() => setConfirm(null)}>
               Cancel

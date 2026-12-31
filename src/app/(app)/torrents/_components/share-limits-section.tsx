@@ -243,7 +243,7 @@ export function ShareLimitsSection({
         })}
         <div className="flex gap-2">
           <Button type="submit" size="sm" className="flex-1" disabled={saving}>
-            {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Save'}
+            {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-label="Saving" /> : 'Save'}
           </Button>
           <Button type="button" size="sm" variant="ghost" onClick={() => setDrafts(null)} disabled={saving}>
             Cancel

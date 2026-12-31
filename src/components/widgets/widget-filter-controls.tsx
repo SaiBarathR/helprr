@@ -70,7 +70,7 @@ export function DaysSelect({
 }) {
   return (
     <Select value={String(value)} onValueChange={(v) => onChange(Number.parseInt(v, 10))}>
-      <SelectTrigger className="h-8 text-xs w-full">
+      <SelectTrigger aria-label="Time range" className="h-8 text-xs w-full">
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
@@ -112,7 +112,7 @@ export function UserSelect({
 
   return (
     <Select value={value || 'all'} onValueChange={(v) => onChange(v === 'all' ? '' : v)}>
-      <SelectTrigger className="h-8 text-xs w-full">
+      <SelectTrigger aria-label="User" className="h-8 text-xs w-full">
         <SelectValue placeholder="All users" />
       </SelectTrigger>
       <SelectContent>
@@ -151,7 +151,7 @@ export function TypeSelect({
 
   return (
     <Select value={value || 'all'} onValueChange={(v) => onChange(v === 'all' ? '' : v)}>
-      <SelectTrigger className="h-8 text-xs w-full">
+      <SelectTrigger aria-label="Type" className="h-8 text-xs w-full">
         <SelectValue placeholder="All types" />
       </SelectTrigger>
       <SelectContent>

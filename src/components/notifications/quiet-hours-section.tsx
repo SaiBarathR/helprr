@@ -114,7 +114,7 @@ export function QuietHoursSection() {
             <div className="grouped-row">
               <span className="text-sm">From</span>
               <Select value={String(start)} onValueChange={(v) => void patch({ quietHoursStart: parseInt(v, 10) })}>
-                <SelectTrigger className={TRIGGER_CLASS}>
+                <SelectTrigger aria-label="From" className={TRIGGER_CLASS}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -129,7 +129,7 @@ export function QuietHoursSection() {
             <div className="grouped-row">
               <span className="text-sm">Until</span>
               <Select value={String(end)} onValueChange={(v) => void patch({ quietHoursEnd: parseInt(v, 10) })}>
-                <SelectTrigger className={TRIGGER_CLASS}>
+                <SelectTrigger aria-label="Until" className={TRIGGER_CLASS}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
