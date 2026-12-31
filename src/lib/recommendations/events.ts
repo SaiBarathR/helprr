@@ -4,7 +4,7 @@ import { isItemKey, tmdbItemKey } from './item-keys';
 import { invalidateRecommendations } from './engine';
 import { forgetInProfile, RATING_OF, replaceRating, type ProfileForget } from './ratings';
 import { EVENT_LOOKBACK_DAYS } from './signals';
-import { getRedisClient } from '@/lib/redis';
+import { takeUserQuota, type UserQuota } from '@/lib/user-quota';
 
 // Event ingestion: validated, batched, own-user only (the route passes the
 // authenticated user's id — client-supplied user ids are never accepted).
@@ -40,9 +40,10 @@ export function isValidGenreList(genres: unknown): genres is string[] {
 }
 // Per-user ingestion ceiling: real browsing produces at most a few hundred
 // impressions per window, so anything past this is a runaway client or abuse
-// growing the events table. One indexed count() per batch checks it.
-const RATE_WINDOW_MS = 10 * 60 * 1000;
-const RATE_MAX_EVENTS_PER_WINDOW = 1000;
+// growing the events table.
+// Counted as sent, not as stored: a rating replaces the title's previous one,
+// so stored rows undercount.
+const EVENT_QUOTA: UserQuota = { name: 'recommendations:events', max: 1000, windowMs: 10 * 60 * 1000 };
 
 export interface IncomingEvent {
   itemKey: string;
@@ -130,45 +131,11 @@ export function parseEventsBody(body: unknown): ParseResult {
 export type IngestResult = { ok: true; stored: number } | { ok: false; rateLimited: true };
 
 /**
- * Events submitted in this window, this batch included. Counted as sent, not as
- * stored: a rating replaces the title's previous one, so stored rows undercount.
- * Null without Redis.
- */
-async function countSubmitted(userId: string, count: number): Promise<number | null> {
-  try {
-    const redis = await getRedisClient();
-    const key = `recommendations:events:${userId}:${Math.floor(Date.now() / RATE_WINDOW_MS)}`;
-    // One MULTI, so the key never outlives its window without an expiry.
-    const [total] = await redis.multi().incrBy(key, count).expire(key, Math.ceil((2 * RATE_WINDOW_MS) / 1000)).exec();
-    return Number(total);
-  } catch {
-    return null;
-  }
-}
-
-// Without Redis, submissions are counted in this process (stored rows would
-// undercount for the same reason as above). Windows other than the current one
-// are dropped as they pass.
-const localSubmitted = new Map<string, number>();
-
-function countSubmittedLocally(userId: string, count: number): number {
-  const window = Math.floor(Date.now() / RATE_WINDOW_MS);
-  for (const key of localSubmitted.keys()) {
-    if (!key.endsWith(`:${window}`)) localSubmitted.delete(key);
-  }
-  const key = `${userId}:${window}`;
-  const total = (localSubmitted.get(key) ?? 0) + count;
-  localSubmitted.set(key, total);
-  return total;
-}
-
-/**
  * Take `count` events from this user's quota; false when it is spent. Shared by
  * event ingestion and the Rate control's PUT, which write the same events.
  */
 export async function takeEventQuota(userId: string, count: number): Promise<boolean> {
-  const submitted = (await countSubmitted(userId, count)) ?? countSubmittedLocally(userId, count);
-  return submitted <= RATE_MAX_EVENTS_PER_WINDOW;
+  return takeUserQuota(EVENT_QUOTA, userId, count);
 }
 
 /**

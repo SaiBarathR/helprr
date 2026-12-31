@@ -73,6 +73,7 @@ const POLICY_GROUPS: Readonly<Record<string, readonly string[]>> = {
     'GET /api/radarr/rootfolders',
     'GET /api/search/providers/[provider]',
     'GET /api/search',
+    'GET /api/seerr/service/[service]',
     'GET /api/services/stats',
     'GET /api/sessions',
     'GET /api/sonarr/rootfolders',
@@ -245,9 +246,6 @@ const POLICY_GROUPS: Readonly<Record<string, readonly string[]>> = {
   'cap:requests.approve': [
     'GET /api/seerr/requests/count',
     'GET /api/seerr/users',
-  ],
-  'cap:requests.create': [
-    'GET /api/seerr/service/[service]',
   ],
   'cap:requests.view': [
     'GET /api/seerr/pending-requests',

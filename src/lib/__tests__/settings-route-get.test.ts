@@ -19,6 +19,9 @@ vi.mock('@/lib/app-settings', () => ({
     databaseBackupAlertDays: 7,
     databaseBackupScheduledAt: new Date('2026-11-04T03:00:00.000Z'),
     databaseBackupAlertedAt: null,
+    diskThresholds: [{ diskId: 'd1', label: 'Media', path: '/mnt/media', minFreeGb: 10, enabled: true }],
+    diskAlertState: { d1: { below: true, lastAlertAt: null } },
+    qbtBandwidthSchedule: { enabled: true, rules: [] },
   })),
 }));
 
@@ -29,5 +32,11 @@ describe('GET /api/settings', () => {
     const body = await (await (GET as () => Promise<Response>)()).json();
     expect(body.pollingIntervalSecs).toBe(30);
     expect(Object.keys(body).filter((key) => /databaseBackup/i.test(key))).toEqual([]);
+  });
+
+  it('leaves out the low-space alerts (they name server paths) and the bandwidth schedule, which have their own closed routes', async () => {
+    const text = await (await (GET as () => Promise<Response>)()).text();
+    expect(text).not.toContain('/mnt/media');
+    expect(Object.keys(JSON.parse(text)).filter((key) => /^disk|bandwidth/i.test(key))).toEqual([]);
   });
 });

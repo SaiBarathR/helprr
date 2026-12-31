@@ -31,43 +31,14 @@ import { useDashboardLayout } from './dashboard-layout-context';
 import { CompactRailTile } from './compact-rail-tile';
 import { ReleaseTypeBadge } from '@/components/calendar/release-badges';
 import { formatDate, formatDateTime, formatTime } from '@/lib/date-format';
-import { calendarEventDate, calendarEventDayKey, compareCalendarEvents, isReleaseDayEvent } from '@/lib/release-day';
-
-/** A calendar event with every release type of its film on that day (see mergeFilmReleaseDays). */
-export type UpcomingEvent = CalendarEvent & { releaseTypes?: MovieReleaseType[] };
-
-/**
- * One row per film and day. Radarr gives a film one event per release type,
- * so a physical and a digital release on the same day read as two identical
- * rows; they become one that keeps both types. Expects Calendar's order.
- */
-export function mergeFilmReleaseDays(events: CalendarEvent[]): UpcomingEvent[] {
-  const out: UpcomingEvent[] = [];
-  const byFilmDay = new Map<string, UpcomingEvent>();
-  for (const ev of events) {
-    if (ev.type !== 'movie' || !ev.releaseType || ev.movieId == null) {
-      out.push(ev);
-      continue;
-    }
-    const key = `${ev.instanceId ?? ''}|${ev.movieId}|${calendarEventDayKey(ev)}`;
-    const row = byFilmDay.get(key);
-    if (row) {
-      if (!row.releaseTypes!.includes(ev.releaseType)) row.releaseTypes!.push(ev.releaseType);
-      continue;
-    }
-    const merged: UpcomingEvent = { ...ev, releaseTypes: [ev.releaseType] };
-    byFilmDay.set(key, merged);
-    out.push(merged);
-  }
-  return out;
-}
+import { calendarEventDate, compareCalendarEvents, isReleaseDayEvent, mergeFilmReleaseDays, type FilmDayEvent } from '@/lib/release-day';
 
 // The Today widget's short tags, for the carousel card and the 2×1 tile.
 const RELEASE_TAG: Record<MovieReleaseType, string> = { cinema: 'CIN', physical: 'PHY', digital: 'DIG' };
 // The Today widget's tag colours, for the 2×1 tile's coloured tags.
 const RELEASE_TAG_COLOR: Record<MovieReleaseType, string> = { cinema: HPR.pink, physical: HPR.amber, digital: HPR.cyan };
 
-function withReleaseTags(text: string, ev: UpcomingEvent): string {
+function withReleaseTags(text: string, ev: FilmDayEvent): string {
   return [text, ...(ev.releaseTypes ?? []).map((t) => RELEASE_TAG[t])].filter(Boolean).join(' · ');
 }
 
@@ -165,7 +136,7 @@ export function UpcomingWidget({
   const { ref, width, height } = useElementSize<HTMLDivElement>();
   const { setWidgetLayoutOverride } = useDashboardLayout();
 
-  const fetchUpcoming = useCallback(async (signal?: AbortSignal): Promise<UpcomingEvent[]> => {
+  const fetchUpcoming = useCallback(async (signal?: AbortSignal): Promise<FilmDayEvent[]> => {
     const path = `/api/calendar?days=${days}`;
     // An offline snapshot from the worker shows the shared "saved data" notice, as Calendar does.
     const res = await widgetFetch(path, { signal });
@@ -429,7 +400,7 @@ export function UpcomingWidget({
 // Sized down as the Today widget's rows are, so a half-width phone cell keeps
 // whole words instead of a one-letter title and a subtitle and year wrapped
 // a few letters per line beside the poster.
-function UpcomingRow({ ev }: { ev: UpcomingEvent }) {
+function UpcomingRow({ ev }: { ev: FilmDayEvent }) {
   const poster = getPoster(ev.images, posterHint(ev.type));
   return (
     <div
