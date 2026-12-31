@@ -49,6 +49,8 @@ interface FieldError {
 
 interface Props {
   onDirtyChange?: (dirty: boolean) => void;
+  /** False while another tab is open: the Save bar belongs to the tab on screen. */
+  active?: boolean;
 }
 
 const APP_SWITCHES = [
@@ -57,7 +59,7 @@ const APP_SWITCHES = [
   { key: 'includeLidarr', label: 'Lidarr' },
 ] as const;
 
-export function QueueCleanerTab({ onDirtyChange }: Props) {
+export function QueueCleanerTab({ onDirtyChange, active = true }: Props) {
   const [cfg, setCfg] = useState<QueueCleanerConfigShape | null>(null);
   const [stallRules, setStallRules] = useState<StallRuleShape[]>([]);
   const [slowRules, setSlowRules] = useState<SlowRuleShape[]>([]);
@@ -536,7 +538,7 @@ export function QueueCleanerTab({ onDirtyChange }: Props) {
         )}
 
         {/* ── Save bar ──────────────────────────────────────────────────── */}
-        {isDirty && (
+        {isDirty && active && (
           <FloatingActionBar>
             <span className="min-w-0 flex-1 text-sm text-muted-foreground">Unsaved changes</span>
             <Button variant="ghost" size="sm" onClick={discardChanges} disabled={saving}>Discard</Button>

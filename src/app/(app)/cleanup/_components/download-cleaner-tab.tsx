@@ -47,9 +47,11 @@ interface FieldError {
 
 interface Props {
   onDirtyChange?: (dirty: boolean) => void;
+  /** False while another tab is open: the Save bar belongs to the tab on screen. */
+  active?: boolean;
 }
 
-export function DownloadCleanerTab({ onDirtyChange }: Props) {
+export function DownloadCleanerTab({ onDirtyChange, active = true }: Props) {
   const [cfg, setCfg] = useState<DownloadCleanerConfigShape | null>(null);
   const [rules, setRules] = useState<SeedingRuleShape[]>([]);
   const [saving, setSaving] = useState(false);
@@ -482,7 +484,7 @@ export function DownloadCleanerTab({ onDirtyChange }: Props) {
           </div>
         )}
 
-        {isDirty && (
+        {isDirty && active && (
           <FloatingActionBar>
             <span className="min-w-0 flex-1 text-sm text-muted-foreground">Unsaved changes</span>
             <Button variant="ghost" size="sm" onClick={discardChanges} disabled={saving}>Discard</Button>
