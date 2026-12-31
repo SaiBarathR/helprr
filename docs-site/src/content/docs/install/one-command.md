@@ -43,7 +43,7 @@ they do not protect against a compromised release.
 | --- | --- |
 | `--dir DIR` | Install folder (default `./helprr`) |
 | `--port PORT` | Port to open Helprr on (default 3050) |
-| `--tz ZONE` | IANA timezone, such as `Europe/Berlin` (default: this computer's) |
+| `--tz ZONE` | IANA timezone, such as `Europe/Berlin` (default: this computer's). The installer stops if this computer doesn't know the name |
 | `--version X.Y.Z` | A specific release (default: the latest) |
 | `--no-start` | Set everything up, but do not start Helprr |
 | `--admin-password` | Create the admin from a generated `APP_PASSWORD`, instead of in the browser |

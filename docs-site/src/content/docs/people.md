@@ -129,6 +129,9 @@ itself either, because Helprr re-creates it on every start while `APP_PASSWORD` 
 Admins see one group per person, newest sign-in first, with this device at the top of
 their own list. A sign-in lasts at most 30 days, and ends sooner if the device does not
 use Helprr for 14 days; push notifications keep arriving either way.
+When a sign-in has ended, the next thing you do in Helprr opens the sign-in page, and signing
+in brings you back to the page you were on. If you had typed something, the page stays open
+with a **Sign in** button, so you can copy it first.
 Changing someone's password in **Settings → Users** signs them out everywhere, including
 an admin changing their own. Changing your own password in **Settings → Account** signs
 out your other devices and keeps this one signed in. The

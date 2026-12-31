@@ -70,6 +70,10 @@ not change what is watched, or cannot open that Jellyfin library. Marking a vide
 watched" cleanup rule, from that moment. If that applies to your selection, Helprr says so
 before it marks them.
 
+Jellyfin counts a video under 5 minutes as watched after about 5% of it, so a short video you
+only opened can also show up when you preview that rule under **Settings → Twitch →
+Retention**. Set it to **Keep forever**, or mark it unwatched, to keep it.
+
 If yt-dlp or TwitchDownloader cannot be installed, Twitch keeps using the version it has,
 **Twitch → Queue** names the one that failed, and the worker tries again every half hour.
 YouTube downloads go on either way. To stay on a version, or go back to one, type it under

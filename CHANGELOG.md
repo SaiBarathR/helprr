@@ -39,6 +39,12 @@ take this release's scripts before you update (see **For admins**).
   private. With auto-run on, magnets that already have enough strikes go on the next run.
 - The Torrents page says when its list couldn't be refreshed, with Retry.
 
+**First install**
+
+- **The sign-in page of a new install says why no admin was made** when Helprr refuses
+  `APP_PASSWORD`, for example because it is too short, and what to do.
+- The installer stops at a mistyped timezone and says so.
+
 ### Changed
 
 - **New Twitch and YouTube videos** no longer count in the badge on More; each keeps its
@@ -78,7 +84,8 @@ take this release's scripts before you update (see **For admins**).
   most of all the Jellyfin library.
 - **Alerts about the Twitch token, YouTube cookies and paused YouTube cleanup** go only to
   people who can change those settings.
-- Sign-in limits count checks as they start.
+- Sign-in limits count checks as they start, and invite links are checked first.
+- The support bundle downloads like the other files, with the share sheet on an iPhone.
 - **An action tapped while offline fails at once** with a message. Before, it could wait
   silently and be sent when the connection came back, even a confirmed delete.
 - A change to someone's permissions shows in their open app when they come back to it,
@@ -91,7 +98,8 @@ take this release's scripts before you update (see **For admins**).
 - **A video you downloaded again could be cleared at once**, because Jellyfin still had the
   old copy's watched date. A watch from before the download no longer counts.
 - Downloading over a saved video keeps Keep forever on, and deleting the video later also
-  removes files the new download added beside it.
+  removes files the new download added beside it. A delete that was still waiting no longer
+  removes a copy you downloaded since.
 - **"Your spare account needs signing in"** is no longer sent when a download failed for
   another reason. The setting says "Not confirmed yet" while Helprr can't tell.
 - The worker keeps running through a short database outage, and when a tool can't be
@@ -109,6 +117,16 @@ take this release's scripts before you update (see **For admins**).
 
 **Player and Jellyfin**
 
+- **Live TV frees the tuner when nobody watches any more**, also after changing channels
+  quickly, closing the app or changing the quality. Before, a tuner could stay busy for
+  everyone until Jellyfin restarted.
+- **Live TV shows what is on now and next** for every channel and keeps it current. A
+  channel that stops sending says so, with Retry; one that never starts holds up the others
+  for less time. Live channels no longer offer speed or skip lengths, and long channel names
+  fit on a phone.
+- Synced lyrics stay in view, and lyrics without times no longer mark a line as current.
+- A video you minimize while it loads stays minimized, and Escape closes the music queue.
+- The now-playing bar is readable in the cinematic skin with light Liquid Glass.
 - **Films that Safari can play as they are** could be converted first, because Helprr sent
   the file without its length. On a very fast network, Automatic quality in Safari could
   start at 6 Mbps. Tested with Safari's engine on Linux, not on an iPhone.
@@ -158,6 +176,15 @@ take this release's scripts before you update (see **For admins**).
 
 **Torrents and cleanup**
 
+- **Clearing Max ratio or Max seed time in a seeding rule saved 0**, which means "remove at
+  once". An empty field now goes back to its last number, and `-1` (off) can be typed. If
+  you ever cleared one of these fields, check your rules: see **For admins**.
+- **Cleanup keeps unsaved changes** when you open another of its tabs, and Back or a reload
+  asks first. Its totals include what Library cleanup deleted, a list that couldn't be
+  loaded says so with Retry, and deleting filtered history says how many records go. The
+  "24h" filter is now called Today, which is what it showed.
+- The Download Cleaner's setting to remove imported downloads no longer leaves a second,
+  outdated rule behind.
 - **qBittorrent 5.2 and 5.3 connect again** (#827). They name the session cookie after
   the Web UI port and refuse the old name, so every sign-in looked like a different
   app. Setting share limits, editing a tracker, adding a torrent without a hash check,
@@ -196,7 +223,17 @@ take this release's scripts before you update (see **For admins**).
   loaded, instead of "No matches found".
 - Discover, Anime, For You and the Requests widget no longer ask again and again for a next
   page that failed. They keep what is loaded and offer Retry.
-- Calendar and Insights open without an error when the server's day is not your device's.
+- Global search names the libraries it could not search, and a failed search on the add
+  pages is no longer shown as "No results".
+- **Insights** shows grab-to-import times and failures per indexer again. It counts in your
+  device's days, and its cards say when your apps don't answer instead of showing an empty
+  library.
+- Calendar, Insights and the anime schedule open without an error when the server's day is
+  not your device's. The schedule, the Jellyfin charts and New & Hot follow your date format.
+- A slow or missing poster no longer covers the requests waiting for approval. Approving one
+  twice, or approving and declining it at the same moment, no longer does both.
+- Prowlarr's failed count includes failed sign-ins, and its history repeats no rows.
+- A page that failed to load part of the app reloads itself once instead of staying stuck.
 - The in-library tick no longer covers the rating on dashboard posters.
 - An open page refreshes itself soon after Helprr restarts, and Try again works on Calendar.
 - Approving a 4K request shows the 4K server's options.
@@ -204,8 +241,10 @@ take this release's scripts before you update (see **For admins**).
 
 **Sign-in and connections**
 
-- After a session ends, the next tap opens the sign-in page instead of "Page not found".
-  Users and Torrents go there too, instead of staying on an error.
+- **When your session has ended, any action takes you to sign-in** and back to the page you
+  were on, instead of showing "Page not found", "Unauthorized" or "Failed". If you had typed
+  something, the page stays open so that you can copy it first. A refused AniList connection
+  no longer sends you to sign-in.
 - Phone keyboards no longer capitalise the username, which is case-sensitive.
 - The sign-in, invite and first-admin pages say when Helprr can't be reached. Creating the
   first admin says when an admin already exists.
@@ -223,14 +262,19 @@ VoiceOver on an iPhone.
   behind them.
 - The name of the page you moved to, how many results a search found, and why a sign-in was
   refused are now announced to screen readers.
+- Search boxes show a clear ring when you reach them with the keyboard.
 - Buttons, selects and filters have names, say which row they belong to, and say whether
   they are chosen or open.
 - Faint text is easier to read, mainly in the light themes.
 - Tabs and buttons stay on the screen when the browser's text size is doubled.
-- **Reduce motion** also stops the turning banner and the sliding sheets.
+- **Reduce motion** also stops the turning banner, the sliding sheets, smooth scrolling and
+  the Like animation.
 
 **Settings and access**
 
+- Adding a title to the watchlist twice, or deleting the same rule, layout or connection
+  twice, no longer shows an error although it worked. The limits on calendar links, API
+  tokens, notification channels and dashboard layouts also hold when many are made at once.
 - Members no longer see pages, buttons, settings or a default page they can't use, and
   messages no longer send them to settings they can't open.
 - **Importing another Helprr's settings** keeps a working Twitch token and settings.
@@ -281,6 +325,9 @@ VoiceOver on an iPhone.
   download the image while Helprr is running, and shows the reason.
 - **Have about 3 GB free** where Docker keeps its images, or 5 GB with the Twitch or YouTube
   worker.
+- **Open your seeding rules once** (Cleanup → Download) if you ever cleared **Max ratio** or
+  **Max seed time** there, and look at the numbers: 0 removes torrents at once, `-1` turns
+  the check off. The update does not change numbers that are already saved.
 - **The database changes add four columns** and take a moment. Going back to 1.19.1 means
   restoring the backup made before the update. If the update is cut off and Helprr keeps
   restarting, its log links to

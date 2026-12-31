@@ -130,6 +130,9 @@ Off by default. In **Settings → YouTube**, choose whose watching counts and tu
 You can change the days globally or per channel.
 
 - Watching is the only thing that clears a video. An unwatched video never clears.
+- **A video under 5 minutes counts as watched after about 5% of it**, because Jellyfin does it
+  that way: a 2-minute video after about 6 seconds. So a short video you only opened can be
+  deleted too. Set it to **Keep forever**, or mark it unwatched, to keep it.
 - A video you download again stays until it is watched again, even if Jellyfin still shows it
   as watched.
 - **Keep forever** always wins, and the Library shows **Clears 4 Nov** so it is never a
