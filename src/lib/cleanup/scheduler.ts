@@ -48,6 +48,8 @@ interface JobState {
   timer: NodeJS.Timeout | null;
   intervalMinutes: number;
   inFlight: Promise<unknown> | null;
+  // The slot is held by a preview, which removes nothing.
+  inFlightIsPreview?: boolean;
   autoRunMode: AutoRunMode;
   // Epoch ms of the last tick (or restart). Drives the dashboard countdown.
   // In-memory only; resets across server restarts.
@@ -159,21 +161,29 @@ export async function awaitInFlightDownload(): Promise<void> {
   }
 }
 
-async function runExclusive<T>(kind: 'queue' | 'download', fn: () => Promise<T>): Promise<T> {
+export interface ExclusiveOptions {
+  /** Only looks at what a run would do: a scheduled run waits for it instead of being skipped. */
+  preview?: boolean;
+}
+
+async function settled(run: Promise<unknown>): Promise<void> {
+  try {
+    await run;
+  } catch {
+    /* the slot is still released in the owner's finally */
+  }
+}
+
+async function runExclusive<T>(kind: 'queue' | 'download', fn: () => Promise<T>, preview = false): Promise<T> {
   const job = getState()[kind];
   // Wait/recheck in a loop: two manual callers can arrive while a scheduled
   // cycle is settling. Only the first caller to observe the empty slot claims
   // it; later callers then wait on that new promise.
-  while (job.inFlight) {
-    try {
-      await job.inFlight;
-    } catch {
-      /* the slot is still released in the owner's finally */
-    }
-  }
+  while (job.inFlight) await settled(job.inFlight);
 
   const promise = fn();
   job.inFlight = promise;
+  job.inFlightIsPreview = preview;
   try {
     return await promise;
   } finally {
@@ -182,37 +192,33 @@ async function runExclusive<T>(kind: 'queue' | 'download', fn: () => Promise<T>)
 }
 
 /** Register manual preview/execution in the same slot used by the scheduler. */
-export function runQueueCleanerExclusive<T>(fn: () => Promise<T>): Promise<T> {
-  return runExclusive('queue', fn);
+export function runQueueCleanerExclusive<T>(fn: () => Promise<T>, { preview }: ExclusiveOptions = {}): Promise<T> {
+  return runExclusive('queue', fn, preview);
 }
 
 /** Register manual preview/execution in the same slot used by the scheduler. */
-export function runDownloadCleanerExclusive<T>(fn: () => Promise<T>): Promise<T> {
-  return runExclusive('download', fn);
+export function runDownloadCleanerExclusive<T>(fn: () => Promise<T>, { preview }: ExclusiveOptions = {}): Promise<T> {
+  return runExclusive('download', fn, preview);
+}
+
+async function tick(kind: 'queue' | 'download', run: () => Promise<unknown>): Promise<void> {
+  const job = getState()[kind];
+  if (job.autoRunMode === 'disabled') return; // safety: should not be scheduled, but double-check
+  // Also for a run that waits or is skipped: the timer's next tick is one interval from now.
+  job.lastRunAt = Date.now();
+  const { timer } = job;
+  while (job.inFlight && job.inFlightIsPreview) await settled(job.inFlight);
+  if (job.inFlight) return; // skip overlapping
+  if (job.timer !== timer) return; // stopped or rescheduled while waiting
+  await runExclusive(kind, run);
 }
 
 function tickQueue(): void {
-  const s = getState();
-  if (s.queue.inFlight) return; // skip overlapping
-  if (s.queue.autoRunMode === 'disabled') return; // safety: should not be scheduled, but double-check
-  s.queue.lastRunAt = Date.now();
-  const p = safeRunQueue() as Promise<QueueEvaluationResult | DownloadEvaluationResult | null>;
-  s.queue.inFlight = p;
-  p.finally(() => {
-    s.queue.inFlight = null;
-  });
+  void tick('queue', safeRunQueue);
 }
 
 function tickDownload(): void {
-  const s = getState();
-  if (s.download.inFlight) return;
-  if (s.download.autoRunMode === 'disabled') return;
-  s.download.lastRunAt = Date.now();
-  const p = safeRunDownload() as Promise<QueueEvaluationResult | DownloadEvaluationResult | null>;
-  s.download.inFlight = p;
-  p.finally(() => {
-    s.download.inFlight = null;
-  });
+  void tick('download', safeRunDownload);
 }
 
 export async function restartQueueCleaner(): Promise<void> {

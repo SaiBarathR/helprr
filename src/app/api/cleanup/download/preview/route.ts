@@ -36,7 +36,7 @@ async function postHandler() {
           deleteSourceFiles: decision.rule.deleteSourceFiles && !decision.sharedWith,
         })),
       };
-    });
+    }, { preview: true });
     return NextResponse.json(response);
   } catch {
     return NextResponse.json(

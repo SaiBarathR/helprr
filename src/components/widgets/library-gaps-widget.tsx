@@ -6,6 +6,7 @@ import { ApiError } from '@/lib/query-fetch';
 import { toCachedImageSrc } from '@/lib/image';
 import { formatDistanceToNowShort } from '@/lib/format';
 import type { WidgetProps } from '@/lib/widgets/types';
+import { noGapsAnswered } from '@/lib/library-gaps';
 import type { LibraryGapItem, LibraryGapSectionId, LibraryGapsResponse } from '@/types';
 import { COUNT_META, COUNT_ORDER } from '@/components/insights/library-gaps-card';
 import { InsightsWidgetFrame } from './insights-widget-frame';
@@ -24,7 +25,9 @@ type SectionFilter = 'all' | LibraryGapSectionId;
 async function fetchLibraryGaps(signal?: AbortSignal): Promise<LibraryGapsResponse> {
   const res = await widgetFetch('/api/library-gaps', { signal });
   if (!res.ok) throw new ApiError(res.status, 'Request failed');
-  return res.json();
+  const gaps: LibraryGapsResponse = await res.json();
+  if (noGapsAnswered(gaps)) throw new ApiError(502, 'No app answered');
+  return gaps;
 }
 
 /**

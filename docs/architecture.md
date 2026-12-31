@@ -1103,7 +1103,8 @@ Interactive queue/download cleanup follows a two-stage protocol:
 Scheduled cleanup is a separate trusted background path and must not be forced
 through an interactive token. Scheduler locking prevents overlapping cycles of
 the same cleaner; the queue and download cleaners hold separate slots and can run
-at the same time. Every upstream call carries its own timeout, so a cycle always
+at the same time. A scheduled run waits for a preview that is still being computed and is
+skipped only for another real run. Every upstream call carries its own timeout, so a cycle always
 settles; the watchdog only logs one that runs past five minutes, and that
 cleaner's next cycle stays blocked until it does.
 

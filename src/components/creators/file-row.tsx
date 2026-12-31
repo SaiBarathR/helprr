@@ -16,7 +16,7 @@ import { codecLabel, jobLabel, savedPercent, type DeletedFile, DELETION_CAUSES, 
 import { fileQuality, formatDuration } from './types';
 import { fileTarget } from './use-mark-videos';
 import type { FileActions } from './use-file-actions';
-import type { VideoSelection } from './video-card';
+import { IMAGE_CHIP, type VideoSelection } from './video-card';
 import { useCreatorPlatform } from './platform';
 
 const BADGE = 'shrink-0 px-1.5 py-0 text-[10px]';
@@ -75,6 +75,8 @@ export function FileRow({ file, actions, cleanupDue, showCreator = true, selecti
   const thumbnail = toCachedImageSrc(file.thumbnailUrl, undefined, { width: 320 });
   const meta = [showCreator ? file.creator.displayName : null, formatBytes(file.sizeBytes), fileQuality(file), codecLabel(file.videoCodec)]
     .filter(Boolean).join(' · ');
+  // On the picture: beside the other labels it does not fit a phone's width and makes the row taller.
+  const seen = file.seen && !file.watchedAt && !actions.marks.canWatch(fileTarget(file));
   const body = (
     <>
       <span className="relative block aspect-video w-28 shrink-0 overflow-hidden rounded-lg bg-muted sm:w-36">
@@ -83,15 +85,14 @@ export function FileRow({ file, actions, cleanupDue, showCreator = true, selecti
         ) : (
           <span className="absolute inset-0 flex items-center justify-center text-muted-foreground"><Tv className="h-5 w-5" /></span>
         )}
-        <span className="absolute bottom-1 right-1 rounded bg-black/55 px-1 py-0.5 text-[10px] font-medium leading-none tabular-nums text-white">
-          {formatDuration(file.durationSeconds)}
-        </span>
+        {seen && <span className={cn(IMAGE_CHIP, 'absolute right-1 top-1')}>Seen</span>}
+        <span className={cn(IMAGE_CHIP, 'absolute bottom-1 right-1 tabular-nums')}>{formatDuration(file.durationSeconds)}</span>
       </span>
       <span className="min-w-0 flex-1">
         <span className="line-clamp-2 text-sm font-medium leading-snug">{file.title}</span>
         <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">{meta}</span>
         <span className="mt-1 flex flex-wrap gap-1">
-          <FileBadges file={file} cleanupDue={cleanupDue} showSeen={!actions.marks.canWatch(fileTarget(file))} />
+          <FileBadges file={file} cleanupDue={cleanupDue} />
         </span>
       </span>
     </>

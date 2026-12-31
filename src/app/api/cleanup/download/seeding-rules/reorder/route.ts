@@ -35,9 +35,11 @@ async function postHandler(req: NextRequest) {
     seen.add(id);
   }
 
-  await prisma.$transaction(
-    orderedIds.map((id, idx) => prisma.seedingRule.update({ where: { id }, data: { priority: idx } })),
-  );
+  await prisma.$transaction([
+    // By id, as every other save and a settings import lock them; in the new order two could wait for each other.
+    prisma.$executeRaw`SELECT 1 FROM "SeedingRule" WHERE NOT "isSystem" ORDER BY "id" FOR UPDATE`,
+    ...orderedIds.map((id, idx) => prisma.seedingRule.update({ where: { id }, data: { priority: idx } })),
+  ]);
   return NextResponse.json({ ok: true });
 }
 
