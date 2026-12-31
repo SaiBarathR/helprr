@@ -130,9 +130,10 @@ function FeedCard({ event }: { event: CalendarEvent }) {
   const art = artFor(event);
   // A film's release day is its own, not upstream's UTC midnight (release-day.ts).
   const date = calendarEventDate(event);
+  const q = event.instanceId ? `?instance=${event.instanceId}` : '';
   const href = event.type === 'movie' && event.movieId
-    ? `/movies/${event.movieId}`
-    : event.seriesId ? `/series/${event.seriesId}` : null;
+    ? `/movies/${event.movieId}${q}`
+    : event.seriesId ? `/series/${event.seriesId}${q}` : null;
 
   const body = (
     <>

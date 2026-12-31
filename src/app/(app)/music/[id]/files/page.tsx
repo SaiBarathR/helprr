@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, ensureArray, jsonFetcher, withInstanceQuery } from '@/lib/query-fetch';
 import { queryKeys } from '@/lib/query-keys';
+import { usePinInstance } from '@/lib/hooks/use-pin-instance';
 import { useParams, useSearchParams } from 'next/navigation';
 import { useAppRouter } from '@/components/layout/navigation-provider';
 import { formatDistanceToNow } from 'date-fns';
@@ -116,6 +117,7 @@ export default function ArtistFilesPage() {
   });
 
   const artist = artistQuery.data ?? null;
+  usePinInstance(instance, artist?.instanceId, (id) => queryKeys.detail('lidarr', artistId, id));
   const albums = useMemo(() => albumsQuery.data ?? [], [albumsQuery.data]);
   const files = useMemo(() => filesQuery.data ?? [], [filesQuery.data]);
   const history = historyQuery.data ?? [];
@@ -126,7 +128,7 @@ export default function ArtistFilesPage() {
     mutationFn: async (fileId: number) => {
       // Bulk endpoint with a single id — it validates the file belongs to this
       // artist and writes a file audit record (the old /trackfile/[id] did neither).
-      const res = await fetch(withInstanceQuery('/api/lidarr/trackfile', instance), {
+      const res = await fetch(withInstanceQuery('/api/lidarr/trackfile', instance ?? artist?.instanceId), {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

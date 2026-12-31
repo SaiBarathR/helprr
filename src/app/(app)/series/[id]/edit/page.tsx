@@ -19,6 +19,7 @@ import { Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/query-keys';
+import { usePinInstance } from '@/lib/hooks/use-pin-instance';
 import { invalidateSeries } from '@/lib/query-invalidation';
 import { useQualityProfiles, useRootFolders } from '@/lib/hooks/use-reference-data';
 import { useCan } from '@/components/permission-provider';
@@ -43,6 +44,7 @@ export default function SeriesEditPage() {
     enabled: Number.isFinite(Number(id)),
   });
   const series = seriesQuery.data ?? null;
+  usePinInstance(instance, series?.instanceId, (id) => queryKeys.detail('sonarr', Number(id), id));
   const loading = seriesQuery.isLoading;
   const { data: qualityProfiles = [] } = useQualityProfiles('sonarr', instance);
   // The rootfolders route 403s without add/changePath, so skip the fetch (and

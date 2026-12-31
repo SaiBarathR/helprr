@@ -4,6 +4,8 @@ import type { DiscoverLibraryStatus } from './discover';
 
 // Sonarr Types
 export interface SonarrSeries {
+  /** Set by Helprr, not the app: the instance this came from. */
+  instanceId?: string;
   id: number;
   title: string;
   /** Other and scene names; a season number limits a scene name to that season (-1: all). */

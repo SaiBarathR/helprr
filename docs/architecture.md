@@ -122,6 +122,11 @@ page/query state -> dialog/helper -> Helprr API request -> route validation
 Falling back silently to a default instance is unsafe when the caller selected a
 different one.
 
+Item ids are only unique within an instance. A movie, series, artist or album page
+opened without `?instance=` gets the default's item; the answer names its instance and
+`usePinInstance` puts it into the address, so what the page does next stays on it when
+the default changes.
+
 ## Startup and Background Services
 
 `src/instrumentation.ts` is the Node startup coordinator. Before background work

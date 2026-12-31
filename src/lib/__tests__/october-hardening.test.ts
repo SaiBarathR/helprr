@@ -29,6 +29,9 @@ vi.mock('@/lib/service-helpers', () => ({
   getLidarrClient: vi.fn(async () => mocks.lidarr),
   getProwlarrClient: vi.fn(async () => mocks.prowlarr),
 }));
+vi.mock('@/lib/arr-instances', () => ({
+  resolveConnection: vi.fn(async (type: string, instanceId?: string | null) => ({ id: instanceId || `default-${type}` })),
+}));
 vi.mock('@/lib/file-audit', () => ({
   runWithOperationAudit: vi.fn(async (_input: unknown, operation: () => Promise<unknown>) => operation()),
   snapshotTorrentDeleteTargets: vi.fn(async () => ({ targetTitle: 'T', itemCount: 1, details: {} })),

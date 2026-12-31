@@ -35,6 +35,7 @@ import type { EpisodeWithFile, HistoryItem, SonarrEpisodeFile, SonarrSeries, Dis
 import { toCachedImageSrc } from '@/lib/image';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/query-keys';
+import { usePinInstance } from '@/lib/hooks/use-pin-instance';
 import { arrMutationFetch, ensureArray, jsonFetcher } from '@/lib/query-fetch';
 import { handleAuthError } from '@/lib/query-client';
 import { episodesWithFileKey, patchEpisodesInCache, tvSeasonKey } from '@/lib/series-query-cache';
@@ -207,6 +208,7 @@ export default function EpisodeDetailPage() {
     enabled: Number.isFinite(seriesId) && Number.isFinite(episodeId),
   });
   const series = seriesQuery.data ?? null;
+  usePinInstance(instance, series?.instanceId, (id) => queryKeys.detail('sonarr', seriesId, id));
   const { data: qualityProfiles = [] } = useQualityProfiles('sonarr', instance);
   const episodesQuery = useQuery({
     queryKey: episodesWithFileKey(seriesId, instance),
@@ -300,7 +302,7 @@ export default function EpisodeDetailPage() {
     try {
       // Bulk endpoint with a single id — it validates the file belongs to this
       // series and writes a file audit record (the old /episodefile/[id] did neither).
-      const deleteRes = await arrMutationFetch(instance, '/api/sonarr/episodefile', {
+      const deleteRes = await arrMutationFetch(instance ?? series.instanceId, '/api/sonarr/episodefile', {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

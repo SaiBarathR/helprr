@@ -53,10 +53,12 @@ async function getHandler(
     if (!Number.isInteger(seriesId) || seriesId <= 0) {
       return NextResponse.json({ error: 'Invalid series id' }, { status: 400 });
     }
-    const instanceId = request.nextUrl.searchParams.get('instanceId') ?? undefined;
+    const { id: instanceId } = await resolveConnection('SONARR', request.nextUrl.searchParams.get('instanceId'));
     const client = await getSonarrClient(instanceId);
     const series = await client.getSeriesById(seriesId);
-    return NextResponse.json(series);
+    // Named so a page opened without an instance acts on the one that answered it, also
+    // after the default changed: ids are only unique within an instance.
+    return NextResponse.json({ ...series, instanceId });
   } catch (error) {
     return upstreamErrorResponse(error, 'Failed to fetch series');
   }
@@ -83,9 +85,10 @@ async function putHandler(
       return NextResponse.json({ error: 'Path id and body id must match' }, { status: 400 });
     }
     // Forward the validated path id, never the body's own spelling of it.
-    let update = { ...body, id: pathId };
+    let update = { ...body, id: pathId, instanceId: undefined };
     const moveFiles = new URL(request.url).searchParams.get('moveFiles') === 'true';
-    const instanceId = request.nextUrl.searchParams.get('instanceId') ?? undefined;
+    // A page opened without an instance sends back the one GET named.
+    const { id: instanceId } = await resolveConnection('SONARR', request.nextUrl.searchParams.get('instanceId') ?? (typeof body.instanceId === 'string' ? body.instanceId : null));
     const client = await getSonarrClient(instanceId);
 
     // Admins edit freely; only members are diffed against the live series and 403'd
@@ -135,9 +138,7 @@ async function putHandler(
       ? await runWithOperationAudit({
           user: auth.user,
           service: 'SONARR',
-          // The resolved connection, so a request that names no instance still records
-          // which instance's files were moved.
-          instanceId: (await resolveConnection('SONARR', instanceId)).id,
+          instanceId,
           operation: 'MOVE_MEDIA',
           targetType: 'series',
           targetId: pathId,
@@ -153,7 +154,7 @@ async function putHandler(
         }, save)
       : await save();
     await invalidateTaggedLibrary('sonarr', instanceId);
-    return NextResponse.json(result);
+    return NextResponse.json({ ...result, instanceId });
   } catch (error) {
     return upstreamErrorResponse(error, 'Failed to update series');
   }

@@ -19,6 +19,7 @@ import {
 import type { SonarrSeries, SonarrEpisode, DiscoverTvFullDetail } from '@/types';
 import { useQuery } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/query-keys';
+import { usePinInstance } from '@/lib/hooks/use-pin-instance';
 import { ApiError, ensureArray, jsonFetcher, nullOn404 } from '@/lib/query-fetch';
 import { useQualityProfiles, useRootFolders, useTags } from '@/lib/hooks/use-reference-data';
 import { useExternalUrls, useExternalUrlResolver } from '@/lib/hooks/use-external-urls';
@@ -77,6 +78,7 @@ export default function SeriesDetailPage() {
     enabled: Number.isFinite(seriesId),
   });
   const series = seriesQuery.data ?? null;
+  usePinInstance(instance, series?.instanceId, (id) => queryKeys.detail('sonarr', seriesId, id));
   const episodesQuery = useQuery({
     queryKey: queryKeys.episodes(seriesId, instance),
     queryFn: jsonFetcher<SonarrEpisode[]>(`/api/sonarr/${seriesId}/episodes`, instance),

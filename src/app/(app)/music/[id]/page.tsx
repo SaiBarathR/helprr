@@ -55,6 +55,7 @@ import type { LidarrArtist, LidarrAlbum } from '@/types';
 import { isProtectedApiImageSrc } from '@/lib/image';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/query-keys';
+import { usePinInstance } from '@/lib/hooks/use-pin-instance';
 import { invalidateMusic, patchLibraryMonitored } from '@/lib/query-invalidation';
 import { ApiError, arrMutationFetch, ensureArray, jsonFetcher } from '@/lib/query-fetch';
 import { handleAuthError } from '@/lib/query-client';
@@ -133,6 +134,7 @@ export default function ArtistDetailPage() {
     select: ensureArray,
   });
   const artist = artistQuery.data ?? null;
+  usePinInstance(instance, artist?.instanceId, (id) => queryKeys.detail('lidarr', artistId, id));
   const albums = useMemo(() => albumsQuery.data ?? [], [albumsQuery.data]);
   // Reference data — shared (and deduped) with the list / edit / add pages.
   const { data: qualityProfiles = [] } = useQualityProfiles('lidarr', instance);
@@ -262,7 +264,7 @@ export default function ArtistDetailPage() {
     if (!artist) return;
     setDeleting(true);
     try {
-      const res = await arrMutationFetch(instance, `/api/lidarr/${artist.id}?deleteFiles=${deleteFiles}&addImportListExclusion=${addExclusion}`, { method: 'DELETE' });
+      const res = await arrMutationFetch(instance ?? artist.instanceId, `/api/lidarr/${artist.id}?deleteFiles=${deleteFiles}&addImportListExclusion=${addExclusion}`, { method: 'DELETE' });
       if (res.ok) {
         invalidateMusic(queryClient);
         removeOnUnmount(queryKeys.detail('lidarr', artist.id, instance));
