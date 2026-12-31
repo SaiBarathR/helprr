@@ -63,11 +63,11 @@ export default function MovieEditPage() {
   const [moveFiles, setMoveFiles] = useState(true);
   const [confirmMove, setConfirmMove] = useState(false);
 
-  // Seed the form once the movie loads (and re-seed if the cached movie
-  // changes). Guarded during render.
-  const [seededMovie, setSeededMovie] = useState<RadarrMovie | null>(null);
-  if (movie && movie !== seededMovie) {
-    setSeededMovie(movie);
+  // Seed the form once per movie, so a background refetch (which yields a fresh
+  // `movie` object) can't reset unsaved edits. Guarded during render.
+  const [seededMovieId, setSeededMovieId] = useState<number | null>(null);
+  if (movie && movie.id !== seededMovieId) {
+    setSeededMovieId(movie.id);
     setQualityProfileId(movie.qualityProfileId);
     setMinimumAvailability(movie.minimumAvailability);
     setSelectedTags([...movie.tags]);

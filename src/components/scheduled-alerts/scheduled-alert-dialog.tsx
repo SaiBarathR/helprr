@@ -21,6 +21,7 @@ import { DEFAULT_HORIZON_DAYS, RELEASE_KIND_LABELS, defaultScopeForDraft, releas
 import { cn } from '@/lib/utils';
 import { useCan } from '@/components/permission-provider';
 import { skipAutoFocusOnTouch } from '@/lib/touch-autofocus';
+import { useStableValue } from '@/lib/hooks/use-stable-value';
 
 export type { ScheduledAlertDraft };
 
@@ -61,15 +62,19 @@ const MUSIC_RELEASE_OPTIONS: ReleaseKind[] = ['album'];
 export function ScheduledAlertDialog({
   open,
   onOpenChange,
-  draft,
+  draft: draftProp,
   onSaved,
   alertId,
   initialScheduleMode,
-  initialReleaseTypes,
+  initialReleaseTypes: initialReleaseTypesProp,
   initialOffsetMinutes,
   initialAbsoluteNotifyAt,
   allowTitleEdit = false,
 }: Props) {
+  // Pages build these inline: a page that renders again (a background refresh)
+  // must not fill the open form anew.
+  const draft = useStableValue(draftProp);
+  const initialReleaseTypes = useStableValue(initialReleaseTypesProp);
   const [scheduleMode, setScheduleMode] = useState<'absolute' | 'release_relative'>('release_relative');
   const [releaseTypes, setReleaseTypes] = useState<ReleaseKind[]>(['episode']);
   const [offsetMinutes, setOffsetMinutes] = useState(60);

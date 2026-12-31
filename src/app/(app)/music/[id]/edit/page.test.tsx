@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -25,6 +25,7 @@ vi.mock('@/components/ui/select', () => ({
 }));
 
 import ArtistEditPage from './page';
+import { queryKeys } from '@/lib/query-keys';
 
 const ITEM = { id: 7, artistName: 'Band', qualityProfileId: 4, metadataProfileId: 1, monitorNewItems: 'all', monitored: false, tags: [], path: '/music/Band' };
 const FOLDERS = ['/music', '/music2'];
@@ -52,12 +53,30 @@ afterEach(() => {
 
 function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={client}><ArtistEditPage /></QueryClientProvider>);
+  return { client, ...render(<QueryClientProvider client={client}><ArtistEditPage /></QueryClientProvider>) };
 }
 
 const rootFolderSelect = () =>
   screen.getAllByRole('combobox').find((select) =>
     Array.from((select as HTMLSelectElement).options, (o) => o.value).join() === FOLDERS.join()) as HTMLSelectElement;
+
+describe('a background refresh', () => {
+  it('keeps the unsaved changes', async () => {
+    const { client } = renderPage();
+    await waitFor(() => expect(rootFolderSelect().value).toBe(FOLDERS[0]));
+    fireEvent.change(rootFolderSelect(), { target: { value: FOLDERS[1] } });
+    fireEvent.change(screen.getByLabelText('Folder'), { target: { value: 'Renamed' } });
+
+    const key = queryKeys.detail('lidarr', 7, 'inst-2');
+    // What a refetch brings when something else about the title changed.
+    await act(async () => {
+      client.setQueryData(key, { ...ITEM, statistics: { sizeOnDisk: 5 } });
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(rootFolderSelect().value).toBe(FOLDERS[1]);
+    expect((screen.getByLabelText('Folder') as HTMLInputElement).value).toBe('Renamed');
+  });
+});
 
 describe('edit page root folder', () => {
   it('moves the files to a new root folder only after a confirmation', async () => {

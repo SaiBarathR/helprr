@@ -17,6 +17,7 @@ import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { normalizeTagName } from '@/lib/watchlist-helpers';
 import { skipAutoFocusOnTouch } from '@/lib/touch-autofocus';
+import { useStableValue } from '@/lib/hooks/use-stable-value';
 
 export interface WatchlistDraft {
   source: 'TMDB' | 'TVDB' | 'ANILIST' | 'SONARR' | 'RADARR';
@@ -77,7 +78,11 @@ interface Props {
   onSaved?: () => void;
 }
 
-export function WatchlistAddDialog({ open, onOpenChange, draft, initialTags, onSaved }: Props) {
+export function WatchlistAddDialog({ open, onOpenChange, draft: draftProp, initialTags: initialTagsProp, onSaved }: Props) {
+  // Pages build these inline: a page that renders again (a background refresh)
+  // must not fill the open form anew.
+  const draft = useStableValue(draftProp);
+  const initialTags = useStableValue(initialTagsProp);
   const [title, setTitle] = useState('');
   const [selected, setSelected] = useState<string[]>([]);
   const [tagInput, setTagInput] = useState('');

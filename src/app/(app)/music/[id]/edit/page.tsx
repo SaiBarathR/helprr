@@ -69,11 +69,11 @@ export default function ArtistEditPage() {
   const [moveFiles, setMoveFiles] = useState(true);
   const [confirmMove, setConfirmMove] = useState(false);
 
-  // Seed the form once the artist loads (and re-seed if the cached artist
-  // changes). Guarded during render.
-  const [seededArtist, setSeededArtist] = useState<LidarrArtist | null>(null);
-  if (artist && artist !== seededArtist) {
-    setSeededArtist(artist);
+  // Seed the form once per artist, so a background refetch (which yields a fresh
+  // `artist` object) can't reset unsaved edits. Guarded during render.
+  const [seededArtistId, setSeededArtistId] = useState<number | null>(null);
+  if (artist && artist.id !== seededArtistId) {
+    setSeededArtistId(artist.id);
     setQualityProfileId(artist.qualityProfileId);
     setMetadataProfileId(artist.metadataProfileId);
     setMonitorNewItems(artist.monitorNewItems || 'all');
