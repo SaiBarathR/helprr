@@ -26,6 +26,7 @@ vi.mock('@/components/seerr/seerr-request-modal', () => ({
     return null;
   },
 }));
+// eslint-disable-next-line @next/next/no-img-element
 vi.mock('@/components/media/fade-in-image', () => ({ FadeInImage: () => <img alt="" data-poster="" /> }));
 // The long-press menu renders its actions inline, or nothing when the real
 // menu would not open (fewer than two actions).
