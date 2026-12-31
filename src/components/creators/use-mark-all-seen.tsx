@@ -23,7 +23,8 @@ export function useMarkAllSeen(creator?: { id: string; displayName: string }) {
       return (await res.json()) as { marked: number };
     },
     onSuccess: ({ marked }) => {
-      toast.success(marked === 0 ? 'Nothing left to mark' : `${marked} ${marked === 1 ? 'video' : 'videos'} marked as seen`);
+      // No number: it covers muted and saved videos too, so it is more than the count that goes away.
+      toast.success(marked === 0 ? 'Nothing left to mark' : 'All marked as seen');
       releaseFeed(queryClient, platform.id);
       void queryClient.invalidateQueries({ queryKey: [platform.id] });
     },
@@ -38,7 +39,7 @@ export function useMarkAllSeen(creator?: { id: string; displayName: string }) {
         open={asking}
         onOpenChange={(open) => { if (!open && !mark.isPending) setAsking(false); }}
         title={creator ? `Mark all of ${creator.displayName} as seen?` : 'Mark all as seen?'}
-        description={`Every new video from ${creator ? creator.displayName : everywhere} is marked as seen, also those not shown on this page. Only for you, and nothing is deleted.`}
+        description={`Every new video from ${creator ? creator.displayName : everywhere} is marked as seen, also ${creator ? '' : 'muted ones and '}those not shown on this page. Only for you, and nothing is deleted.`}
         confirmLabel="Mark all as seen"
         busy={mark.isPending}
         onConfirm={() => mark.mutate()}
