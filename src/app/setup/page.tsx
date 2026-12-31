@@ -130,7 +130,7 @@ export default function SetupPage() {
           ) : status === 'taken' ? (
             <div className="space-y-4 text-center">
               <p className="text-sm text-muted-foreground" role="alert">
-                An admin account already exists, so this one was not created. Sign in with it, or ask whoever made it to add you.
+                An admin account already exists. If you have just tried to create it, sign in with that password; otherwise ask whoever made it to add you.
               </p>
               <Button type="button" className="w-full" onClick={() => router.replace('/login')}>
                 Go to sign in

@@ -203,15 +203,17 @@ return {tostring(count), tostring(ttl)}`,
 
 // ─── Checks in progress ───────────────────────────────────────────────────────
 
-const LOGIN_CHECKS_WINDOW_MS = 10_000;
+// Longer than a Jellyfin check may take (15 s), so one still running is counted.
+const LOGIN_CHECKS_WINDOW_MS = 20_000;
 const LOGIN_CHECKS_KEY = 'login:checks:global';
 
 /**
  * Count this password or secret check before it runs, or refuse it. Call last,
  * after the read checks: a failure is only recorded once the check is done, so
  * requests sent together would all pass those. Here, in one step, the checks
- * started in the last ten seconds count next to the recorded failures, so
- * together they stay near the global cap (layer 3). Normal use never comes close.
+ * started in this 20-second window count next to the recorded failures, so
+ * together they stay near the global cap (layer 3): at most twice it, for a burst
+ * across the end of a window. Normal use never comes close.
  *
  * It is the write check too: 503 when Redis refuses writes while it still
  * answers reads (at its memory cap with noeviction). A failure that cannot be
@@ -229,7 +231,7 @@ if started == 1 then
 end
 local failures = tonumber(redis.call('GET', KEYS[2]) or '0')
 if failures + started <= tonumber(ARGV[2]) then
-  return '0'
+  return 'ok'
 end
 if failures >= tonumber(ARGV[2]) then
   return tostring(redis.call('PTTL', KEYS[2]))
@@ -241,7 +243,7 @@ return tostring(redis.call('PTTL', KEYS[1]))`,
       },
     );
     // Anything but a clear "go ahead" refuses the check.
-    if (result === '0') return null;
+    if (result === 'ok') return null;
     const retryMs = Number(result);
     if (!Number.isFinite(retryMs)) throw new Error('Unexpected Redis result for login checks');
     return lockedResponse(retryMs);

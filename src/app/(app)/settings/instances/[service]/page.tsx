@@ -668,6 +668,9 @@ export default function ServiceDetailPage({ params }: { params: Promise<{ servic
               <Input
                 id="conn-username"
                 placeholder="admin"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 className="h-10"

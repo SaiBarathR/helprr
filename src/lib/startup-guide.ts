@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/db';
+import { SIGN_IN_HELP_URL } from '@/lib/docs-links';
 import { BOOTSTRAP_ADMIN_ID } from '@/lib/bootstrap-admin';
 import { verifyPasswordHash } from '@/lib/password';
 import { needsFirstAdmin } from '@/lib/first-admin';
@@ -42,10 +43,10 @@ export function startupGuideLines(input: { port: string; inDocker: boolean; sign
       lines.push('[Helprr] Sign in with your admin account.');
       break;
     case 'app-password-invalid':
-      lines.push('[Helprr] No admin can sign in yet: APP_PASSWORD did not create one (see the warning above). Fix it in your .env file, then run: docker compose up -d (a plain restart does not read it again).');
+      lines.push(`[Helprr] No admin can sign in yet: APP_PASSWORD did not create one (see the warning above). Fix it in your .env file, then recreate the container (a plain restart does not read it again): ${SIGN_IN_HELP_URL}`);
       break;
     case 'no-admin':
-      lines.push('[Helprr] No admin can sign in yet: set APP_PASSWORD in your .env file, then run: docker compose up -d (a plain restart does not read it again).');
+      lines.push(`[Helprr] No admin can sign in yet: set APP_PASSWORD in your .env file, then recreate the container (a plain restart does not read it again): ${SIGN_IN_HELP_URL}`);
       break;
   }
   lines.push('[Helprr] Push notifications on a phone need Helprr on an https:// address. This guide stops after the first sign-in.');
