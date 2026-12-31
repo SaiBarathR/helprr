@@ -18,6 +18,7 @@ vi.mock('@/lib/service-helpers', () => ({
 
 import { GET as library } from './route';
 import { GET as downloads } from '../downloads/route';
+import { GET as pipeline } from '../pipeline/route';
 import { GET as stats } from '../../services/stats/route';
 
 const down = async () => { throw new Error('connect ECONNREFUSED'); };
@@ -46,4 +47,18 @@ it('leaves out only the app that is down', async () => {
   expect(growth.totals).toEqual({ movies: null, series: 1, music: null, total: 1 });
   expect((await (await downloads(request())).json()).totals).toEqual({ grabbed: 1, imported: 0, failed: 0 });
   expect(await (await stats()).json()).toEqual({ totalSeries: 1, activeDownloads: 0 });
+});
+
+it("sorts events into the days of the browser that asks, not the server's", async () => {
+  // 1 December 20:00 in Los Angeles, already 2 December for the server (UTC).
+  mocks.sonarr = [{ ...alive, getSeries: async () => [{ added: '2026-12-02T04:00:00Z' }], getHistory: async () => ({ records: [{ eventType: 'grabbed', date: '2026-12-02T04:00:00Z' }] }) }];
+  const at = (tz: string) => new NextRequest(`http://localhost/api/x?from=2026-12-01&to=2026-12-01${tz}`);
+  const la = '&tz=America%2FLos_Angeles';
+  expect((await (await downloads(at(la))).json()).totals.grabbed).toBe(1);
+  expect((await (await library(at(la))).json()).totals.series).toBe(1);
+  const { hours } = await (await pipeline(at(la))).json();
+  expect(hours[20]).toBe(1);
+  // No zone, or none we know: the server's.
+  expect((await (await downloads(at(''))).json()).totals.grabbed).toBe(0);
+  expect((await (await downloads(at('&tz=Nowhere'))).json()).totals.grabbed).toBe(0);
 });

@@ -3,7 +3,7 @@ import { getSonarrClients, getRadarrClients, getLidarrClients } from '@/lib/serv
 import { requireUserCapability } from '@/lib/auth';
 import { can } from '@/lib/permissions';
 import { getOrCreateAppSettings } from '@/lib/app-settings';
-import { getLocalDateKey } from '@/lib/timezone';
+import { getLocalDateKey, isValidTimeZone } from '@/lib/timezone';
 import {
   categorizeHistoryEvent,
   clampWindowStart,
@@ -126,11 +126,13 @@ async function getHandler(request: NextRequest): Promise<NextResponse> {
   if (!auth.ok) return auth.response;
   const { user } = auth;
 
-  const settings = await getOrCreateAppSettings();
-  const tz = settings.timeZone;
+  const { searchParams } = new URL(request.url);
+  // `from` and `to` are the caller's days, so events are sorted into days in the
+  // caller's zone too: in the app's, today's newest could fall on "tomorrow".
+  const requestedTz = searchParams.get('tz');
+  const tz = isValidTimeZone(requestedTz) ? requestedTz : (await getOrCreateAppSettings()).timeZone;
   const todayKey = getLocalDateKey(new Date(), tz);
 
-  const { searchParams } = new URL(request.url);
   const to = normalizeDateKey(searchParams.get('to')) ?? todayKey;
   let from = normalizeDateKey(searchParams.get('from')) ?? shiftDayKey(to, -29);
   if (from > to) {

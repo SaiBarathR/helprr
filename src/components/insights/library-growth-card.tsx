@@ -13,6 +13,7 @@ import {
 import { HPR } from '@/components/widgets/bento-primitives';
 import { ChartTooltip, fmtNum } from '@/components/widgets/prowlarr-stats-shared';
 import { Panel, PanelLoading, PanelEmpty, PanelFailed, useInsightsResource, shortDate, type InsightsRange } from './insights-shared';
+import { insightsRangeQuery } from '@/lib/insights';
 import type { InsightsLibraryResponse } from '@/types/insights';
 
 const SERIES = [
@@ -84,7 +85,7 @@ export function LibraryGrowthChart({ data }: { data: InsightsLibraryResponse }) 
 
 export function LibraryGrowthCard({ range }: { range: InsightsRange }) {
   const { data, loading, failure } = useInsightsResource<InsightsLibraryResponse>(
-    `/api/insights/library?from=${range.from}&to=${range.to}`
+    `/api/insights/library?${insightsRangeQuery(range.from, range.to)}`
   );
 
   const active = React.useMemo(() => SERIES.filter((s) => data?.series[s.field] != null), [data]);
