@@ -22,9 +22,9 @@ import { useFileSelection } from './use-file-selection';
 const GB = 1024 ** 3;
 const file = (id: string, extra: Partial<ArchiveFile> = {}) => ({
   id, videoId: `v-${id}`, title: id, sizeBytes: GB, keepForever: false, originalKept: false, originalSizeBytes: null,
-  jellyfinItemId: null, seen: false, watchedAt: null, activeJob: null, ...extra,
+  jellyfinItemId: null, hiddenInJellyfin: false, seen: false, watchedAt: null, activeJob: null, ...extra,
 }) as ArchiveFile;
-const job = { id: 'j', kind: 'REENCODE', state: 'QUEUED', stage: null, progress: null, priority: 0 } as ArchiveFile['activeJob'];
+const job = { id: 'j', kind: 'REENCODE', state: 'RUNNING', stage: null, progress: null, priority: 0 } as ArchiveFile['activeJob'];
 const files = [file('a'), file('b', { keepForever: true, originalKept: true, originalSizeBytes: 2 * GB }), file('busy', { activeJob: job })];
 
 function Library({ total }: { total: number }) {

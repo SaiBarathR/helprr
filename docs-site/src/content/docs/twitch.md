@@ -64,8 +64,8 @@ forever, and leaves out any video a job is working on.
 
 **Mark as watched** and **Mark as unwatched** are in the menu of every video that is in your
 Jellyfin, and change it there too. Any other video has **Mark seen** and **Mark unseen**,
-which only change Helprr. So do your videos if your account is not linked to Jellyfin or may
-not change what is watched. Marking a video watched starts the days of the "after it is
+which only change Helprr. You get the same two if your account is not linked to Jellyfin, may
+not change what is watched, or cannot open that Jellyfin library. Marking a video watched starts the days of the "after it is
 watched" cleanup rule, from that moment. If that applies to your selection, Helprr says so
 before it marks them.
 

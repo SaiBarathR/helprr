@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { useMutation, useQueryClient, type InfiniteData, type QueryClient, type QueryKey } from '@tanstack/react-query';
+import { useMutation, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query';
 import { Eye, EyeOff } from 'lucide-react';
 import { toast } from 'sonner';
 import { useMe, hasCapability } from '@/components/permission-provider';
@@ -13,7 +13,7 @@ import { readVideoStates, type VideoStates } from './use-video-states';
 
 const VIDEOS_PER_REQUEST = 100;
 
-/** A video as marking sees it, whichever list it came from. */
+/** A video as marking sees it, whichever list it came from. No Jellyfin item when the viewer cannot open it. */
 export interface MarkTarget {
   id: string;
   jellyfinItemId: string | null;
@@ -23,7 +23,7 @@ export interface MarkTarget {
 
 export const fileTarget = (file: ArchiveFile): MarkTarget => ({
   id: file.videoId,
-  jellyfinItemId: file.jellyfinItemId,
+  jellyfinItemId: file.hiddenInJellyfin ? null : file.jellyfinItemId,
   seen: file.seen,
   watched: file.watchedAt !== null,
 });
@@ -31,9 +31,9 @@ export const fileTarget = (file: ArchiveFile): MarkTarget => ({
 interface MarkRequest {
   value: boolean;
   /** Played state in Jellyfin, and seen in Helprr. */
-  watched: string[];
+  watched: MarkTarget[];
   /** Seen in Helprr alone. */
-  seen: string[];
+  seen: MarkTarget[];
 }
 
 interface MarkResult {
@@ -50,7 +50,7 @@ interface MarkOutcome {
 
 async function sendMarks(platform: CreatorPlatform, { value, watched, seen }: MarkRequest): Promise<MarkOutcome> {
   const outcome: MarkOutcome = { results: [], unsent: null };
-  const all = [...watched.map((id) => ({ id, watched: true })), ...seen.map((id) => ({ id, watched: false }))];
+  const all = [...watched.map(({ id }) => ({ id, watched: true })), ...seen.map(({ id }) => ({ id, watched: false }))];
   for (let start = 0; start < all.length; start += VIDEOS_PER_REQUEST) {
     const part = all.slice(start, start + VIDEOS_PER_REQUEST);
     try {
@@ -150,39 +150,44 @@ export function useMarkVideos() {
   const isMarked = (target: MarkTarget) => (canWatch(target) ? target.watched : target.seen);
 
   const mark = useMutation({
+    mutationKey: [platform.id, 'mark'],
     mutationFn: (request: MarkRequest) => sendMarks(platform, request),
     onMutate: async ({ value, watched, seen }) => {
-      const queries = markedQueries(platform);
-      await Promise.all(queries.map((query) => queryClient.cancelQueries(query)));
-      const before: Array<[QueryKey, unknown]> = queries.flatMap((query) => queryClient.getQueriesData(query));
+      await Promise.all(markedQueries(platform).map((query) => queryClient.cancelQueries(query)));
       patchMarks(queryClient, platform, new Map([
-        ...watched.map((id): [string, Change] => [id, { seen: value, watched: value }]),
-        ...seen.map((id): [string, Change] => [id, { seen: value }]),
+        ...watched.map(({ id }): [string, Change] => [id, { seen: value, watched: value }]),
+        ...seen.map(({ id }): [string, Change] => [id, { seen: value }]),
       ]));
-      return before;
     },
-    onSuccess: (outcome, { value }, before) => {
+    onSuccess: (outcome, { value, watched, seen }) => {
       const { ok, text } = markMessage(outcome, value);
       if (ok) {
         toast.success(text);
         return;
       }
-      // Back to how it was, then only what was really saved.
-      for (const [key, data] of before) queryClient.setQueryData(key, data);
-      patchMarks(queryClient, platform, new Map(outcome.results.map((result): [string, Change] => [result.id, {
-        ...(result.seen && { seen: value }),
-        ...(result.watched && { watched: value }),
-      }])));
+      // Only what was not saved goes back, so anything else changed meanwhile stays.
+      const results = new Map(outcome.results.map((result) => [result.id, result]));
+      patchMarks(queryClient, platform, new Map([
+        ...watched.map((target): [string, Change] => [target.id, {
+          ...(!results.get(target.id)?.watched && { watched: target.watched }),
+          ...(!results.get(target.id)?.seen && { seen: target.seen }),
+        }]),
+        ...seen.filter((target) => !results.get(target.id)?.seen).map((target): [string, Change] => [target.id, { seen: target.seen }]),
+      ]));
       toast.error(text);
     },
-    onSettled: () => void queryClient.invalidateQueries({ queryKey: [platform.id] }),
+    onSettled: (_outcome, _error, { watched }) => {
+      // Read again after the last mark only, or an answer from before a newer one would undo it on screen.
+      if (queryClient.isMutating({ mutationKey: [platform.id, 'mark'] }) <= 1) void queryClient.invalidateQueries({ queryKey: [platform.id] });
+      if (watched.length > 0) void queryClient.invalidateQueries({ queryKey: ['jellyfin'] });
+    },
   });
 
   const start = (targets: MarkTarget[], value: boolean, onStart?: () => void) => {
     mark.mutate({
       value,
-      watched: targets.filter(canWatch).map((target) => target.id),
-      seen: targets.filter((target) => !canWatch(target)).map((target) => target.id),
+      watched: targets.filter(canWatch),
+      seen: targets.filter((target) => !canWatch(target)),
     });
     onStart?.();
   };

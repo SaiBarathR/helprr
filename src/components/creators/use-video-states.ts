@@ -9,6 +9,7 @@ import type { CreatorVideoItem } from './types';
 export interface VideoState {
   seen: boolean;
   watched: boolean;
+  hiddenInJellyfin?: true;
   clearsAfterDays?: number;
 }
 export type VideoStates = Record<string, VideoState>;

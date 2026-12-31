@@ -136,6 +136,8 @@ export function useFileActions() {
   });
 
   const idle = (file: ArchiveFile) => canManage && !file.activeJob;
+  // A re-encode still waiting for the night is cancelled by the delete, so it holds nothing up.
+  const canDelete = (file: ArchiveFile) => idle(file) || (canManage && file.activeJob?.kind === 'REENCODE' && file.activeJob.state === 'QUEUED');
   const canReencode = (file: ArchiveFile) => canManage && !file.reencodedAt && file.videoCodec !== 'hevc'
     && (!file.activeJob || (file.activeJob.kind === 'REENCODE' && file.activeJob.state !== 'RUNNING'));
 
@@ -189,7 +191,7 @@ export function useFileActions() {
     },
     {
       id: 'destructive',
-      actions: idle(file)
+      actions: canDelete(file)
         ? [{ id: 'delete', label: 'Delete video', icon: <Trash2 className="h-4 w-4" />, destructive: true, onSelect: () => setConfirming({ action: 'delete', file }) }]
         : [],
     },
@@ -204,7 +206,7 @@ export function useFileActions() {
           onAction: () => keepForever.mutate({ file, keep: !file.keepForever }),
         }
       : undefined,
-    rightAction: idle(file)
+    rightAction: canDelete(file)
       ? {
           label: 'Delete',
           icon: <Trash2 className="h-4 w-4" />,
@@ -222,6 +224,7 @@ export function useFileActions() {
     marks,
     canReencode,
     idle,
+    canDelete,
     groupsFor,
     swipeFor,
     setKeepForever: (file: ArchiveFile, keep: boolean) => keepForever.mutate({ file, keep }),
@@ -230,7 +233,7 @@ export function useFileActions() {
     ask: (action: Confirming['action'], file: ArchiveFile) => setConfirming({ action, file }),
     /** Asks first, naming the size and anything set to Keep forever. Files with a job on them are left out. */
     deleteMany: (files: ArchiveFile[], onDone: () => void) => {
-      const free = files.filter(idle);
+      const free = files.filter(canDelete);
       if (free.length > 0) setDeleting({ files: free, skipped: files.length - free.length, onDone });
     },
     dialogs: (

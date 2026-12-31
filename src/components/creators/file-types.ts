@@ -29,6 +29,8 @@ export interface ArchiveFile {
   watchedAt: string | null;
   /** Marked seen in Helprr by the viewer. */
   seen: boolean;
+  /** The Jellyfin library is not open to the viewer. */
+  hiddenInJellyfin: boolean;
   chatArchived: boolean;
   reencodedAt: string | null;
   reencodeQuality: number | null;

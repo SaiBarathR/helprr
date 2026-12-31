@@ -9,6 +9,7 @@ import { can } from '@/lib/permissions';
 import { getJellyfinUserContext, isJellyfinUnavailable } from '@/lib/service-helpers';
 import { decideForYoutubeVideo, POLICY_VIDEO } from '@/lib/youtube/policy';
 import { getYoutubeSettings } from '@/lib/youtube/settings';
+import { libraryHiddenFrom } from './library-access';
 import { decideForVideo } from './policy-store';
 import { loadPlayedDates } from './retention';
 
@@ -20,6 +21,8 @@ export interface VideoState {
   seen: boolean;
   /** Played in this user's Jellyfin. False when it is not there, or when Jellyfin cannot say. */
   watched: boolean;
+  /** Its Jellyfin library is not open to this user, so only Helprr's seen can be marked. */
+  hiddenInJellyfin?: true;
   /** Only when asked for: the days after which cleanup may delete it once this user marks it watched. */
   clearsAfterDays?: number;
 }
@@ -65,19 +68,29 @@ export async function videoStatesResponse(request: NextRequest, user: User, plat
     },
   });
   const itemIds = videos.flatMap((video) => video.mediaFiles.flatMap((file) => file.jellyfinItemId ?? []));
-  const [played, cleanup] = await Promise.all([
+  const [played, hidden, cleanup] = await Promise.all([
     loadPlayedDates(user, itemIds),
+    itemIds.length > 0 && libraryHiddenFrom(user, platform),
     searchParams.get('cleanup') === '1' && itemIds.length > 0 && watchingCountsForCleanup(user, platform),
   ]);
 
   const decide = platform === 'YOUTUBE' ? decideForYoutubeVideo : decideForVideo;
+  // Cleanup rules are set by channel and video type, so each pair is worked out once.
+  const rules = new Map<string, ReturnType<typeof decide>>();
+  const ruleFor = (video: Parameters<typeof decide>[0]) => {
+    const key = `${video.creatorId}:${video.type}`;
+    const rule = rules.get(key) ?? decide(video);
+    rules.set(key, rule);
+    return rule;
+  };
   const states = await Promise.all(videos.map(async ({ mediaFiles, userStates, ...video }): Promise<[string, VideoState]> => {
     const inJellyfin = mediaFiles.filter((file) => file.jellyfinItemId);
     const clearable = cleanup && inJellyfin.some((file) => !file.keepForever);
-    const days = clearable ? (await decide(video)).policy.deleteAfterWatchedDays : null;
+    const days = clearable ? (await ruleFor(video)).policy.deleteAfterWatchedDays : null;
     return [video.id, {
       seen: Boolean(userStates[0]?.seenAt),
       watched: inJellyfin.length > 0 && inJellyfin.every((file) => played.has(file.jellyfinItemId!)),
+      ...(hidden && inJellyfin.length > 0 && { hiddenInJellyfin: true as const }),
       ...(days !== null && { clearsAfterDays: days }),
     }];
   }));
@@ -91,12 +104,12 @@ export async function videoStatesResponse(request: NextRequest, user: User, plat
  */
 async function setPlayed(client: JellyfinClient, itemsByVideo: Map<string, string[]>, value: boolean): Promise<Set<string>> {
   const { Items } = await client.queryItems({ Ids: [...itemsByVideo.values()].flat().join(','), Fields: 'UserData', EnableUserData: true });
-  // An item missing from the answer is gone, or is not one this user may see.
+  // An item missing from the answer is gone from Jellyfin.
   const current = new Map((Items ?? []).map((item) => [item.Id, item.UserData]));
   const now = new Date();
   const setOne = async ([videoId, items]: [string, string[]]) => {
     for (const itemId of items) {
-      if (!current.has(itemId)) throw new Error('Not in Jellyfin for this user');
+      if (!current.has(itemId)) throw new Error('Not in Jellyfin any more');
       const data = current.get(itemId);
       if (value && !(data?.Played && data.LastPlayedDate)) {
         // Dated now, or an unfinished play from weeks ago would count and cleanup could delete it at once.
@@ -178,6 +191,10 @@ export async function markVideosResponse(request: NextRequest, user: User, platf
   try {
     await setSeen(user.id, toSave, value);
     saved = new Set(toSave);
+    // The date shown for automatic cleanup came from that watch. The next sweep would only clear it later.
+    if (!value && played.size > 0 && platform === 'YOUTUBE' && await watchingCountsForCleanup(user, platform)) {
+      await prisma.archiveMediaFile.updateMany({ where: { platform, videoId: { in: [...played] } }, data: { clearsAt: null } });
+    }
   } catch (error) {
     logger.error('Could not save what was marked seen', { error: String(error) }, { scope: platform.toLowerCase() });
   }

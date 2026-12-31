@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { ChevronDown, ChevronRight, ChevronUp, Loader2 } from 'lucide-react';
@@ -66,6 +66,11 @@ function FileGroupSection({ group, params, actions, cleanupDue, selection, onOpe
   }, [onOpened, creator.id, opened]);
 
   const [gathering, setGathering] = useState(false);
+  // Leaving selection while a channel loads drops it, or its videos would still be picked next time.
+  const wanted = useRef(false);
+  useEffect(() => {
+    if (!selection.active) wanted.current = false;
+  }, [selection.active]);
   const wholeSelected = files.length >= total && files.every((file) => selection.selectionFor(file)?.selected);
   /** Loads the rest first: selecting a channel means every video in it, not the few on screen. */
   const toggleChannel = async () => {
@@ -77,11 +82,13 @@ function FileGroupSection({ group, params, actions, cleanupDue, selection, onOpe
       selection.setMany(files.map((file) => file.id), true);
       return;
     }
+    wanted.current = true;
     setGathering(true);
     setOpen(true);
     let result = await all.refetch();
     while (!result.isError && result.data && hasMore(result.data.pages.at(-1)!)) result = await all.fetchNextPage();
     setGathering(false);
+    if (!wanted.current) return;
     if (result.isError || !result.data) toast.error(`Couldn't load every video from ${creator.displayName}, so none were selected`);
     else selection.setMany(result.data.pages.flatMap((page) => page.files.map((file) => file.id)), true);
   };

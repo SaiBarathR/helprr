@@ -659,7 +659,7 @@ describe('mutating API route capability matrix', () => {
   const assignments = policyAssignments();
 
   it('explicitly assigns every mutating handler exactly once', () => {
-    expect(handlers.size).toBe(298);
+    expect(handlers.size).toBe(302);
     expect([...assignments.keys()].sort()).toEqual([...handlers.keys()].sort());
   });
 

@@ -16,7 +16,7 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import { toast } from 'sonner';
 import { CreatorPlatformProvider } from './platform';
-import { markMessage, useMarkVideos, type MarkTarget } from './use-mark-videos';
+import { fileTarget, markMessage, useMarkVideos, type MarkTarget } from './use-mark-videos';
 import { useSeenOnOpen } from './use-video-states';
 
 const saved: MarkTarget = { id: 'saved', jellyfinItemId: 'item', seen: false, watched: false };
@@ -58,6 +58,12 @@ describe('what the action is called', () => {
     expect(result.current.actionFor({ ...plain, seen: true }).label).toBe('Mark unseen');
     // Seen in Helprr is not watched in Jellyfin.
     expect(result.current.actionFor({ ...saved, seen: true }).label).toBe('Mark as watched');
+  });
+
+  it('only offers seen for a video the viewer cannot open in Jellyfin', () => {
+    const { result } = setup();
+    const hidden = fileTarget({ ...file('saved'), jellyfinItemId: 'item', hiddenInJellyfin: true });
+    expect(result.current.actionFor(hidden).label).toBe('Mark seen');
   });
 
   it.each([
@@ -109,6 +115,20 @@ describe('marking', () => {
     act(() => result.current.actionFor(saved).onSelect?.());
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('1 could not be changed: Jellyfin account not linked'));
     expect(row('saved')).toMatchObject({ seen: false, watchedAt: null });
+  });
+
+  it('keeps what else changed while a mark was failing', async () => {
+    let refuse: (response: Response) => void = () => undefined;
+    vi.mocked(fetch).mockReturnValueOnce(new Promise((resolve) => { refuse = resolve; }));
+    const { client, row, result } = setup();
+    act(() => result.current.actionFor(saved).onSelect?.());
+    await waitFor(() => expect(row('saved').watchedAt).not.toBeNull());
+    client.setQueryData<{ pages: Array<{ files: ArchiveFile[] }> }>(['twitch', 'files', 'list'], (data) => ({
+      ...data!, pages: [{ files: data!.pages[0].files.map((item) => ({ ...item, keepForever: true })) }],
+    }));
+    refuse(answer({ error: 'No' }, 500));
+    await waitFor(() => expect(row('saved').watchedAt).toBeNull());
+    expect(row('saved').keepForever).toBe(true);
   });
 
   it('sends a hundred at a time, never one request a video', async () => {

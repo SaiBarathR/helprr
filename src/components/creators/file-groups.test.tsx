@@ -35,14 +35,21 @@ const group: FileGroup = {
 const actions = { groupsFor: () => [], swipeFor: () => ({}), marks: { canWatch: () => true } } as unknown as FileActions;
 const idle = { active: false, selectionFor: () => undefined, startWith: () => () => undefined, setMany: vi.fn() } as unknown as FileSelection;
 
+let client: QueryClient;
+const rerendered = (selection: FileSelection) => library([group], selection);
+
 function show(groups: FileGroup[], selection = idle) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(library(groups, selection));
+}
+
+function library(groups: FileGroup[], selection: FileSelection) {
+  return (
     <QueryClientProvider client={client}>
       <CreatorPlatformProvider platform="youtube">
         <FileGroups groups={groups} params="sort=newest" actions={actions} cleanupDue={new Set()} selection={selection} onOpened={onOpened} />
       </CreatorPlatformProvider>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
 }
 
@@ -102,6 +109,19 @@ describe('FileGroups', () => {
       await userEvent.click(screen.getByRole('button', { name: /Select all 5/ }));
       await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Couldn't load every video from Linus Tech Tips, so none were selected"));
       expect(selection.setMany).not.toHaveBeenCalled();
+    });
+
+    it('selects nothing when selecting ended while the channel was loading', async () => {
+      let finish: (response: Response) => void = () => undefined;
+      vi.mocked(fetch).mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+      const selection = selecting();
+      const view = show([group], selection);
+      await userEvent.click(screen.getByRole('button', { name: /Select all 5/ }));
+      view.rerender(rerendered(idle));
+      finish(page(['a', 'b', 'c', 'd', 'e'], 2));
+      await waitFor(() => expect(screen.getByText('Video e')).toBeTruthy());
+      expect(selection.setMany).not.toHaveBeenCalled();
+      expect(idle.setMany).not.toHaveBeenCalled();
     });
 
     it('picks a row instead of opening it, and clears a channel that is all picked', async () => {

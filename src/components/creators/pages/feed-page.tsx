@@ -198,7 +198,7 @@ export function CreatorFeedPage() {
       const res = await fetch(`${platform.api}/feed/seen`, { method: 'POST' });
       if (!res.ok) throw new Error('Could not mark the feed as seen');
     },
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: [platform.id, 'feed'] }),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: [platform.id] }),
     onError: (error) => toast.error(error.message),
   });
   const refresh = () => queryClient.invalidateQueries({ queryKey: [platform.id] });

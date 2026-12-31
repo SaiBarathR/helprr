@@ -1,7 +1,6 @@
-import type { ArchivePlatform } from '@prisma/client';
+import type { ArchivePlatform, User } from '@prisma/client';
 import { prisma } from '@/lib/db';
-import { buildFileWhere, listFiles, loadSeenVideoIds, savedBytes, serializeFile } from './files';
-import { loadPlayedDates } from './retention';
+import { buildFileWhere, listFiles, savedBytes, serializerFor } from './files';
 
 export const FILES_PER_GROUP = 3;
 export const FILE_GROUPS_PER_PAGE = 8;
@@ -26,7 +25,7 @@ const ORDERS: Record<string, (a: Totals, b: Totals) => number> = {
 /** The Library one channel at a time, with the same filters and sort as its plain list. */
 export async function fileGroups(
   platform: ArchivePlatform,
-  user: { id: string; role: string; jellyfinUserId: string | null },
+  user: Pick<User, 'id' | 'role' | 'jellyfinUserId'>,
   params: URLSearchParams,
 ) {
   const page = Math.max(1, Math.floor(Number(params.get('page')) || 1));
@@ -56,16 +55,12 @@ export async function fileGroups(
     entry,
     files: await listFiles({ AND: [where, { video: { creatorId: entry.creatorId } }] }, platform, sort, 0, FILES_PER_GROUP),
   })));
-  const shown = groups.flatMap(({ files }) => files);
-  const [played, seen] = await Promise.all([
-    loadPlayedDates(user, shown.flatMap((file) => file.jellyfinItemId ?? [])),
-    loadSeenVideoIds(user.id, shown.map((file) => file.videoId)),
-  ]);
+  const serialize = await serializerFor(user, groups.flatMap(({ files }) => files), platform);
 
   return {
     // A file can go between the count and the read.
     groups: groups.filter(({ files }) => files.length > 0).map(({ entry, files }) => {
-      const serialized = files.map((file) => serializeFile(file, file.jellyfinItemId ? played.get(file.jellyfinItemId) : undefined, seen.has(file.videoId)));
+      const serialized = files.map(serialize);
       return { creator: serialized[0].creator, total: entry.count, totalBytes: entry.bytes, files: serialized };
     }),
     total: ordered.length,

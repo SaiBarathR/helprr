@@ -146,8 +146,9 @@ describe.skipIf(!url || !url.endsWith('/helprr_migration_test'))('platform isola
 
     const removed = await (await deleteFiles(req('/', { fileIds: [ids.twitch.file, ids.youtube.file] }))).json();
     expect(removed).toEqual({ queued: [ids.twitch.file], busy: [], failed: [ids.youtube.file] });
-    // The first delete is now a job on that file.
-    expect(await (await deleteFiles(req('/', { fileIds: [ids.twitch.file] }))).json()).toMatchObject({ queued: [], busy: [ids.twitch.file] });
+    // Asking again is not a second delete.
+    await deleteFiles(req('/', { fileIds: [ids.twitch.file] }));
+    expect(await db.archiveJob.count({ where: { kind: 'DELETE_FILES', mediaFileId: ids.twitch.file } })).toBe(1);
     expect(await youtubeRows()).toBe(before);
   });
 

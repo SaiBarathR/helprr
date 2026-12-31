@@ -109,8 +109,9 @@ You can change the days globally or per channel.
 - At most 20 files clear in a sweep and 50 in a day. Going over pauses cleanup and sends
   a notification, so a bad rule cannot empty the library.
 - Jellyfin's played flag is the only signal, so jumping to the end counts as watched. So does
-  **Mark as watched** in Helprr, and the days then start from that moment. Marking several
-  videos tells you first if that lets this rule delete any of them.
+  **Mark as watched** on the YouTube pages, and the days then start from that moment. Marking
+  several videos tells you first if that lets this rule delete any of them. Videos marked
+  together also fall due together, and more than 20 at once pauses cleanup as above.
 
 Everything cleared appears in **YouTube → Library → History** with the rule that did it.
 
@@ -123,8 +124,8 @@ leaves out any video a job is working on.
 
 **Mark as watched** and **Mark as unwatched** are in the menu of every video that is in your
 Jellyfin, and change it there too. Any other video has **Mark seen** and **Mark unseen**,
-which only change Helprr. So do your videos if your account is not linked to Jellyfin or may
-not change what is watched.
+which only change Helprr. You get the same two if your account is not linked to Jellyfin, may
+not change what is watched, or cannot open that Jellyfin library.
 
 ## Age-restricted videos
 

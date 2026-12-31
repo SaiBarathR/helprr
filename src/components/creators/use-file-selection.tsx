@@ -16,7 +16,7 @@ export const BAR_ICON_BUTTON = 'flex h-11 min-w-11 shrink-0 items-center justify
 export function useFileSelection(files: ArchiveFile[], total: number, actions: FileActions) {
   const selection = useBulkSelection();
   const selected = files.filter((file) => selection.selectedKeys.has(file.id));
-  const deletable = selected.filter(actions.idle);
+  const deletable = selected.filter(actions.canDelete);
   const allSelected = files.length > 0 && selected.length === files.length;
 
   return {

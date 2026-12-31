@@ -380,7 +380,7 @@ export function CreatorFilePage({ params }: { params: Promise<{ id: string }> })
                 <ExternalLink className="h-4 w-4" />
               </a>
               <ActionRow label={mark.label} icon={mark.icon} onClick={() => mark.onSelect?.()} />
-              {actions.idle(file) && <ActionRow label="Delete video" icon={<Trash2 className="h-4 w-4" />} destructive onClick={() => actions.ask('delete', file)} />}
+              {actions.canDelete(file) && <ActionRow label="Delete video" icon={<Trash2 className="h-4 w-4" />} destructive onClick={() => actions.ask('delete', file)} />}
             </GroupedSection>
           </div>
         </div>

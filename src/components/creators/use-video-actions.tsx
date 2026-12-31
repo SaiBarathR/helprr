@@ -53,7 +53,7 @@ export function useVideoActions(videos: CreatorVideoItem[]) {
   const states = useVideoStates(videos);
   const markTarget = (video: CreatorVideoItem): MarkTarget => ({
     id: video.id,
-    jellyfinItemId: video.jellyfinItemId,
+    jellyfinItemId: states[video.id]?.hiddenInJellyfin ? null : video.jellyfinItemId,
     seen: states[video.id]?.seen ?? video.seen,
     watched: states[video.id]?.watched ?? false,
   });

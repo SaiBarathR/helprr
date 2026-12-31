@@ -25,11 +25,11 @@ vi.mock('@/lib/archive/files', () => ({
   requestOriginalJob: mocks.requestOriginalJob,
   FILE_SELECT: { video: { select: {} } },
   fileTimeline: vi.fn(),
-  serializeFile: vi.fn(),
+  serializerFor: vi.fn(),
   typicalSavingPercent: vi.fn(),
   setKeepForever: mocks.setKeepForever,
 }));
-vi.mock('@/lib/archive/retention', () => ({ enqueueFileDelete: vi.fn(), fileCleanupStatus: vi.fn(), loadPlayedDates: vi.fn() }));
+vi.mock('@/lib/archive/retention', () => ({ enqueueFileDelete: vi.fn(), fileCleanupStatus: vi.fn() }));
 
 import { PATCH } from './[id]/route';
 import { DELETE as deleteOriginal } from './[id]/original/route';

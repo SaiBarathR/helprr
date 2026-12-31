@@ -10,6 +10,8 @@ const mocks = vi.hoisted(() => ({
   can: vi.fn(),
   context: vi.fn(),
   played: vi.fn(),
+  hidden: vi.fn(),
+  updateFiles: vi.fn(),
   decide: vi.fn(),
   youtubeSettings: vi.fn(),
   client: { queryItems: vi.fn(), markPlayed: vi.fn(), markUnplayed: vi.fn() },
@@ -18,6 +20,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/lib/db', () => ({
   prisma: {
     creatorVideo: { findMany: mocks.findVideos },
+    archiveMediaFile: { updateMany: mocks.updateFiles },
     creatorVideoState: { updateMany: mocks.updateStates, createMany: mocks.createStates },
     $transaction: mocks.transaction,
   },
@@ -33,6 +36,7 @@ vi.mock('@/lib/logger', () => ({ logger: { warn: vi.fn(), error: vi.fn() } }));
 vi.mock('@/lib/youtube/policy', () => ({ decideForYoutubeVideo: mocks.decide, POLICY_VIDEO: { id: true } }));
 vi.mock('@/lib/youtube/settings', () => ({ getYoutubeSettings: mocks.youtubeSettings }));
 vi.mock('./policy-store', () => ({ decideForVideo: mocks.decide }));
+vi.mock('./library-access', () => ({ libraryHiddenFrom: mocks.hidden }));
 vi.mock('./retention', () => ({ loadPlayedDates: mocks.played }));
 
 import { markVideosResponse, videoStatesResponse } from './video-state';
@@ -63,6 +67,7 @@ beforeEach(() => {
   mocks.can.mockReturnValue(true);
   mocks.context.mockResolvedValue({ client: mocks.client, connectionFingerprint: 'f', jellyfinUserId: 'viewer' });
   mocks.played.mockResolvedValue(new Map());
+  mocks.hidden.mockResolvedValue(false);
   mocks.decide.mockResolvedValue({ policy: { deleteAfterWatchedDays: 2 } });
 });
 
@@ -97,6 +102,18 @@ describe('marking watched', () => {
     expect(mocks.client.markUnplayed.mock.calls).toEqual([['item-b']]);
   });
 
+  it('drops the date YouTube cleanup showed, only when it came from this viewer', async () => {
+    inLibrary(['a']);
+    inJellyfin({ 'item-a': { Played: true } });
+    mocks.youtubeSettings.mockResolvedValue({ autoCleanupEnabled: true, cleanupJellyfinUserId: 'someone' });
+    await mark({ value: false, watched: ['a'] }, 'YOUTUBE');
+    expect(mocks.updateFiles).not.toHaveBeenCalled();
+
+    mocks.youtubeSettings.mockResolvedValue({ autoCleanupEnabled: true, cleanupJellyfinUserId: 'viewer' });
+    await mark({ value: false, watched: ['a'] }, 'YOUTUBE');
+    expect(mocks.updateFiles).toHaveBeenCalledWith({ where: { platform: 'YOUTUBE', videoId: { in: ['a'] } }, data: { clearsAt: null } });
+  });
+
   it('leaves Helprr alone for a video Jellyfin refused, and still does the rest', async () => {
     inLibrary(['a', 'b']);
     inJellyfin({ 'item-a': { Played: false }, 'item-b': { Played: false } });
@@ -108,7 +125,7 @@ describe('marking watched', () => {
     expect(mocks.createStates.mock.calls[0][0].data.map((row: { videoId: string }) => row.videoId)).toEqual(['b']);
   });
 
-  it('never says watched for a video Jellyfin does not show this user, or that is not in Jellyfin', async () => {
+  it('never says watched for a video that is gone from Jellyfin, or was never there', async () => {
     inLibrary(['hidden'], ['outside']);
     inJellyfin({});
     expect((await mark({ value: true, watched: ['hidden', 'outside'] })).results).toEqual([
@@ -215,6 +232,21 @@ describe('reading states', () => {
     expect(await read('cleanup=1&ids=a,b')).toEqual({
       states: { a: { seen: false, watched: false, clearsAfterDays: 2 }, b: { seen: false, watched: false } },
     });
+  });
+
+  it('says which videos this user cannot open in Jellyfin', async () => {
+    inLibrary(['a'], ['b']);
+    mocks.hidden.mockResolvedValue(true);
+    expect(await read('ids=a,b')).toEqual({ states: { a: { seen: false, watched: false, hiddenInJellyfin: true }, b: { seen: false, watched: false } } });
+  });
+
+  it('works a rule out once for each channel and type, not for every video', async () => {
+    mocks.findVideos.mockResolvedValue([['a', 'one'], ['b', 'one'], ['c', 'two']].map(([id, creatorId]) => (
+      { id, creatorId, type: 'UPLOAD', mediaFiles: [{ jellyfinItemId: `item-${id}`, keepForever: false }], userStates: [] }
+    )));
+    const { states } = await read('cleanup=1&ids=a,b,c');
+    expect(Object.values(states)).toHaveLength(3);
+    expect(mocks.decide).toHaveBeenCalledTimes(2);
   });
 
   it('counts a rule of no days at all', async () => {

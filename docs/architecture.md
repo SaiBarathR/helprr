@@ -2026,8 +2026,10 @@ which the cleanup rules go by. `/api/{twitch,youtube}/videos/state` reads and ma
 
 - The client sends the videos to mark watched and those to mark seen in separate lists. Watched
   also needs `jellyfin.watchedState` and a linked account.
-- Jellyfin goes first. A video it refuses, or does not show this user, is left alone in Helprr
-  too, so nothing says watched that Jellyfin does not. The answer names both halves per video.
+- Jellyfin goes first. A video it refuses is left alone in Helprr too, so nothing says watched
+  that Jellyfin does not. The answer names both halves per video.
+- `libraryHiddenFrom` reads the user's Jellyfin folders, so someone who may not open the library
+  is only offered seen. Listing items by id would not tell: Jellyfin answers for hidden ones too.
 - `markPlayed` sends the date. Without it, Jellyfin keeps the date of an earlier, unfinished
   play, and cleanup could delete the video at once.
 - A video already in the wanted state is skipped: marking it again would move its watched date,

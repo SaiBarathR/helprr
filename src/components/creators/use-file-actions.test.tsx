@@ -107,6 +107,13 @@ describe('useFileActions', () => {
     expect(result.current.swipeFor(busy).rightAction).toBeUndefined();
   });
 
+  it('offers delete while a re-encode only waits for the night, and not once it runs', () => {
+    const { result } = setup();
+    const waiting = { id: 'j', kind: 'REENCODE', state: 'QUEUED', stage: null, progress: null, priority: 0 } as const;
+    expect(ids(result.current.groupsFor({ ...file, activeJob: waiting }))).toContain('delete');
+    expect(ids(result.current.groupsFor({ ...file, activeJob: { ...waiting, state: 'RUNNING' } }))).not.toContain('delete');
+  });
+
   it('answers Keep forever in the list before the server does', async () => {
     const { client, result } = setup();
     client.setQueryData(['twitch', 'files', 'list'], { pages: [{ files: [file] }], pageParams: [1] });
