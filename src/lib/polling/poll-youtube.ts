@@ -55,11 +55,10 @@ export async function pollYoutube(now = new Date()): Promise<void> {
         const { newVideoIds } = await syncChannelVideos(channel, now);
         await notifyNewVideos(channel.id, newVideoIds);
         for (const id of newVideoIds) {
-          await autoEnqueue(id, now);
-          // Last: a sweep that stopped before this finds the video new again, and an alert that
-          // went out is not repeated (its dedupe key). Stamped earlier, its download was never queued.
-          // One by one, so the videos already queued are not downloaded again.
-          await prisma.creatorVideo.updateMany({ where: { id }, data: { notifiedAt: now } });
+          await queueThenSettle(id, async () => {
+            await autoEnqueue(id, now);
+            await prisma.creatorVideo.updateMany({ where: { id }, data: { notifiedAt: now } });
+          });
         }
       } catch (error) {
         // Neither gets better on the next channel, and each try would cost another call.
@@ -84,8 +83,10 @@ export async function pollYoutube(now = new Date()): Promise<void> {
         const { newVideoIds } = await syncPlaylist(list, now);
         await notifyListVideos(list.id, list.title, newVideoIds);
         for (const id of newVideoIds) {
-          await autoEnqueue(id, now, list.id);
-          await settlePlaylistVideo(list.id, id);
+          await queueThenSettle(id, async () => {
+            await autoEnqueue(id, now, list.id);
+            await settlePlaylistVideo(list.id, id);
+          });
         }
       } catch (error) {
         if (error instanceof YoutubeQuotaError || error instanceof YoutubeKeyRejectedError) throw error;
@@ -99,11 +100,23 @@ export async function pollYoutube(now = new Date()): Promise<void> {
   }
 }
 
+// Settled last: a video whose download could not be queued is found new again, and an alert that
+// went out is not repeated (its dedupe key). One by one, so it holds up no other.
+async function queueThenSettle(videoId: string, run: () => Promise<void>): Promise<void> {
+  try {
+    await run();
+  } catch (error) {
+    noteJobFailure(error);
+    logger.warn('YouTube download could not be queued', { videoId, error: errorMessage(error) }, { scope: 'polling' });
+  }
+}
+
 // The same key as a channel alert, so someone following both hears once.
 // Only what a sweep just found, so a deleted video never comes back by itself.
 async function autoEnqueue(videoId: string, now: Date, playlistId?: string): Promise<void> {
-  const video = await prisma.creatorVideo.findUnique({ where: { id: videoId }, select: POLICY_VIDEO });
-  if (!video) return;
+  const video = await prisma.creatorVideo.findUnique({ where: { id: videoId }, select: { ...POLICY_VIDEO, mediaFiles: { select: { id: true }, take: 1 } } });
+  // Someone may have downloaded it while it waited for another try.
+  if (!video || video.mediaFiles.length > 0) return;
   const { policy, trace, autoDownloadReason } = await decideForYoutubeVideo(video, { playlistId });
   if (!policy.autoDownload) return;
   await enqueueDownload({

@@ -68,7 +68,7 @@ describe('polling YouTube', () => {
     mocks.syncList.mockResolvedValue({ newVideoIds: [] });
     mocks.subscribers.mockResolvedValue([{ userId: 'u1' }, { userId: 'u2' }]);
     mocks.videos.mockResolvedValue([{ id: 'v', externalId: 'ext', title: 'A video', type: 'ARCHIVE', creator: { displayName: 'WAN Show' } }]);
-    mocks.video.mockImplementation(async ({ where }: { where: { id: string } }) => where);
+    mocks.video.mockImplementation(async ({ where }: { where: { id: string } }) => ({ ...where, mediaFiles: [] }));
   });
 
   it('does nothing until YouTube is connected', async () => {
@@ -172,14 +172,28 @@ describe('polling YouTube', () => {
     mocks.listSubscribers.mockResolvedValue([]);
     mocks.decide.mockResolvedValue({ policy: { notify: true, autoDownload: true }, trace: {}, autoDownloadReason: 'on' });
     mocks.enqueue.mockImplementation(async ({ videoId }: { videoId: string }) => {
-      if (videoId === 'w' || videoId === 'y') throw new Error("Can't reach database server");
+      if (videoId === 'v' || videoId === 'x') throw new Error("Can't reach database server");
     });
 
     await pollYoutube(NOW);
     mocks.enqueue.mockReset();
 
-    expect(mocks.stamp.mock.calls).toEqual([[{ where: { id: 'v' }, data: { notifiedAt: NOW } }]]);
-    expect(mocks.settleList.mock.calls).toEqual([['l', 'x']]);
+    expect(mocks.stamp.mock.calls).toEqual([[{ where: { id: 'w' }, data: { notifiedAt: NOW } }]]);
+    expect(mocks.settleList.mock.calls).toEqual([['l', 'y']]);
+  });
+
+  it('does not download a new video that already has its file', async () => {
+    mocks.due.mockResolvedValue([]);
+    mocks.lists.mockResolvedValue([{ id: 'l', title: 'Best of' }]);
+    mocks.syncList.mockResolvedValue({ newVideoIds: ['v'] });
+    mocks.listSubscribers.mockResolvedValue([]);
+    mocks.decide.mockResolvedValue({ policy: { notify: true, autoDownload: true }, trace: {}, autoDownloadReason: 'on' });
+    mocks.video.mockResolvedValue({ id: 'v', mediaFiles: [{ id: 'f' }] });
+
+    await pollYoutube(NOW);
+
+    expect(mocks.enqueue).not.toHaveBeenCalled();
+    expect(mocks.settleList).toHaveBeenCalledWith('l', 'v');
   });
 
   it('queues nothing the rules leave alone', async () => {

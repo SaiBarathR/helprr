@@ -77,11 +77,15 @@ export async function pollTwitch(now = new Date()): Promise<void> {
         const { rateLimit, newVideoIds } = await syncStreamerVideos(streamer, now);
         await notifyNewVideos(streamer.id, newVideoIds);
         for (const id of newVideoIds) {
-          await autoEnqueue(id);
-          // Last: a sweep that stopped before this finds the video new again, and an alert that
-          // went out is not repeated (its dedupe key). Stamped earlier, its download was never queued.
-          // One by one, so the videos already queued are not downloaded again.
-          await prisma.creatorVideo.updateMany({ where: { id }, data: { notifiedAt: now } });
+          try {
+            await autoEnqueue(id);
+            // Last: a video whose download could not be queued is found new again, and an alert that
+            // went out is not repeated (its dedupe key). One by one, so it holds up no other.
+            await prisma.creatorVideo.updateMany({ where: { id }, data: { notifiedAt: now } });
+          } catch (error) {
+            noteJobFailure(error);
+            logger.warn('Twitch download could not be queued', { videoId: id, error: errorMessage(error) }, { scope: 'polling' });
+          }
         }
         if (rateLimited(rateLimit)) return;
       } catch (error) {
@@ -171,9 +175,10 @@ async function markJellyfinBusy(
 async function autoEnqueue(videoId: string): Promise<void> {
   const video = await prisma.creatorVideo.findUnique({
     where: { id: videoId },
-    select: { id: true, title: true, type: true, category: true, creatorId: true, durationSeconds: true },
+    select: { id: true, title: true, type: true, category: true, creatorId: true, durationSeconds: true, mediaFiles: { select: { id: true }, take: 1 } },
   });
-  if (!video) return;
+  // Someone may have downloaded it while it waited for another try.
+  if (!video || video.mediaFiles.length > 0) return;
   const { policy, trace, autoDownloadReason } = await decideForVideo(video);
   if (!policy.autoDownload) return;
   const { quality, chat, chapters, reencode, keepForever } = policy;
