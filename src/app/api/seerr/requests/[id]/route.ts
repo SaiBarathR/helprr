@@ -3,7 +3,7 @@ import { getSeerrClient } from '@/lib/service-helpers';
 import { requireUserCapability } from '@/lib/auth';
 import { withApiLogging } from '@/lib/api-logger';
 import { upstreamErrorResponse } from '@/lib/api-error';
-import { ownSeerrRequest } from '@/lib/seerr-own-request';
+import { ownSeerrRequest, seerrRequestFor } from '@/lib/seerr-own-request';
 
 function parseId(raw: string): number | null {
   if (!/^\d+$/.test(raw)) return null;
@@ -112,7 +112,7 @@ async function putHandler(
       tags: parseTags(body.tags),
       userId: typeof body.requestAs === 'number' && body.requestAs > 0 ? body.requestAs : undefined,
     });
-    return NextResponse.json(updated);
+    return NextResponse.json(seerrRequestFor(auth.user, updated));
   } catch (error) {
     return upstreamErrorResponse(error, 'Failed to update request');
   }

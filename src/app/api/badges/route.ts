@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { requireUser } from '@/lib/auth';
 import { can } from '@/lib/permissions';
+import { visibleArrSources } from '@/lib/arr-visibility';
 import { prisma } from '@/lib/db';
 import { readServiceBadgeCounts } from '@/lib/cache/badge-counts';
 import { countNewVideos } from '@/lib/archive/feed';
@@ -21,8 +22,8 @@ async function getHandler(): Promise<NextResponse> {
   const { user } = auth;
 
   const [service, unread, unseenVideos, unseenYoutube] = await Promise.all([
-    // Lidarr's downloads count only for viewers who may see the music library.
-    readServiceBadgeCounts({ includeLidarr: can(user, 'music.view') }),
+    // An app's downloads count only for viewers who may see its library.
+    readServiceBadgeCounts({ arrSources: visibleArrSources(user) }),
     can(user, 'notifications.view')
       ? prisma.notificationHistory.count({
           where: {

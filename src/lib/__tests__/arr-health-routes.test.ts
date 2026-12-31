@@ -43,7 +43,6 @@ const ADMIN = { id: 'admin', role: 'admin', template: 'admin', permissions: {} }
 const HEALTH_MEMBER = { id: 'h', role: 'member', template: 'member', permissions: { 'notify.health': true } };
 // The member template has the library views but not notify.health.
 const MEMBER = { id: 'm', role: 'member', template: 'member', permissions: {} };
-const HEALTH_NO_MUSIC = { id: 'hn', role: 'member', template: 'member', permissions: { 'notify.health': true, 'music.view': false } };
 
 const get = (route: typeof sonarrHealth, service: string, query: string) =>
   route(new NextRequest(`http://localhost/api/${service}/health${query}`));
@@ -130,9 +129,13 @@ describe.each(routes)('GET /api/%s/health', (service, route, type, instanceId) =
   });
 });
 
-it('Lidarr health also needs music.view, like its push', async () => {
-  mocks.user = HEALTH_NO_MUSIC;
-  expect((await get(lidarrHealth, 'lidarr', '?instanceId=lid-1')).status).toBe(403);
-  expect((await get(sonarrHealth, 'sonarr', '?instanceId=son-1')).status).toBe(200);
-  expect(mocks.getClient).toHaveBeenCalledTimes(1);
-});
+it.each([['sonarr', 'series.view'], ['radarr', 'movies.view'], ['lidarr', 'music.view']])(
+  "%s health also needs %s, like its push: a message can name a title",
+  async (hidden, view) => {
+    mocks.user = { id: 'hn', role: 'member', template: 'member', permissions: { 'notify.health': true, [view]: false } };
+    for (const [service, route, , instanceId] of routes) {
+      expect((await get(route, service, `?instanceId=${instanceId}`)).status).toBe(service === hidden ? 403 : 200);
+    }
+    expect(mocks.getClient).toHaveBeenCalledTimes(2);
+  },
+);

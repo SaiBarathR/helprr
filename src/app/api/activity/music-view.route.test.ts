@@ -84,8 +84,8 @@ describe.each([
   it(seesMusic ? 'reads the queue with Lidarr' : 'reads the queue without Lidarr', async () => {
     await getQueue(get('/api/activity/queue?page=1&pageSize=50'));
     await getQueue(get('/api/activity/queue?view=needs-import'));
-    expect(mocks.getQueueCached).toHaveBeenCalledWith(1, 50, { includeLidarr: seesMusic });
-    expect(mocks.getQueueNeedingImportCached).toHaveBeenCalledWith({ includeLidarr: seesMusic });
+    expect(mocks.getQueueCached).toHaveBeenCalledWith(1, 50, { sources: seesMusic ? ['sonarr', 'radarr', 'lidarr'] : ['sonarr', 'radarr'] });
+    expect(mocks.getQueueNeedingImportCached).toHaveBeenCalledWith({ sources: seesMusic ? ['sonarr', 'radarr', 'lidarr'] : ['sonarr', 'radarr'] });
   });
 
   it(seesMusic ? 'lists Lidarr history' : 'lists no Lidarr history, even when asked for it', async () => {

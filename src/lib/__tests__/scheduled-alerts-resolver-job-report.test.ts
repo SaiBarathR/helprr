@@ -10,6 +10,8 @@ import { AxiosError, AxiosHeaders } from 'axios';
 import { jobReports, type JobReport } from '@/lib/polling-job-report';
 import { createResolverContext, resolveAlertOccurrencesResult } from '@/lib/scheduled-alerts/resolver';
 
+const ADMIN = { role: 'admin', template: 'admin', permissions: {} } as const;
+
 // One instance answering is enough to resolve the alert, but the polling job
 // that asked the other one still failed.
 describe('resolving a scheduled alert across instances', () => {
@@ -25,7 +27,7 @@ describe('resolving a scheduled alert across instances', () => {
     } as unknown as ScheduledAlert;
     const report: JobReport = { failure: null, skipped: false };
 
-    const result = await jobReports.run(report, () => resolveAlertOccurrencesResult(alert, createResolverContext()));
+    const result = await jobReports.run(report, () => resolveAlertOccurrencesResult(alert, ADMIN, createResolverContext()));
 
     expect(result).toEqual({ candidates: [], resolved: true });
     expect(report.failure).toBe('Sonarr answered 500');
@@ -41,7 +43,7 @@ describe('resolving a scheduled alert across instances', () => {
   });
   const resolveInJob = async (alert: ScheduledAlert) => {
     const report: JobReport = { failure: null, skipped: false };
-    const result = await jobReports.run(report, () => resolveAlertOccurrencesResult(alert, createResolverContext()));
+    const result = await jobReports.run(report, () => resolveAlertOccurrencesResult(alert, ADMIN, createResolverContext()));
     return { result, report };
   };
 

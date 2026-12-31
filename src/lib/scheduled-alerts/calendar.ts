@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/db';
+import type { PermissionUser } from '@/lib/permissions';
 import type { CalendarEvent } from '@/types';
-import { validateInternalHref } from '@/lib/scheduled-alerts/helpers';
+import { maySeeAlertLibrary, validateInternalHref } from '@/lib/scheduled-alerts/helpers';
 import { isReleaseDayEvent, releaseDayKey } from '@/lib/release-day';
 import { getLocalDateKey } from '@/lib/timezone';
 
@@ -28,15 +29,16 @@ function matchesServiceEvent(service: CalendarEvent, sched: ScheduledCalendarEve
   return true;
 }
 
+/** The user's own reminders, but not one on a library title they may no longer see. */
 export async function fetchScheduledCalendarEvents(args: {
-  userId: string;
+  user: PermissionUser & { id: string };
   start: Date;
   end: Date;
 }): Promise<ScheduledCalendarEvent[]> {
   const occurrences = await prisma.scheduledAlertOccurrence.findMany({
     where: {
       status: { in: ['pending', 'sent'] },
-      alert: { userId: args.userId, status: 'active' },
+      alert: { userId: args.user.id, status: 'active' },
       // A "new album" announcement repeats the album's release reminder.
       NOT: { targetKey: { endsWith: ':announced' } },
       OR: [
@@ -48,7 +50,7 @@ export async function fetchScheduledCalendarEvents(args: {
     orderBy: { notifyAt: 'asc' },
   });
 
-  return occurrences.map((occ) => {
+  return occurrences.filter((occ) => maySeeAlertLibrary(args.user, occ.alert)).map((occ) => {
     const alert = occ.alert;
     const displayDate = occ.releaseAt ?? occ.notifyAt;
     const type =

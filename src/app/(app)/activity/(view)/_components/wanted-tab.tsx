@@ -28,6 +28,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { ApiError, jsonFetcher } from '@/lib/query-fetch';
 import { queryKeys } from '@/lib/query-keys';
 import { useCan } from '@/components/permission-provider';
+import { useVisibleArr } from '@/components/use-visible-arr';
 import { cn } from '@/lib/utils';
 import { TabErrorState, useSourceChipLabel } from './shared';
 import {
@@ -88,6 +89,7 @@ export function WantedTab({ type, filterBy, instanceFilter, showUnmonitored = fa
   const PAGE_SIZE = 20;
   const canManageActivity = useCan('activity.manage');
   const sourceChipLabel = useSourceChipLabel();
+  const visibleArr = useVisibleArr();
   // Keyed per item: overlapping searches on two items must not clear each
   // other's spinner (a single string flag would).
   const [searching, setSearching] = useState<ReadonlySet<string>>(new Set());
@@ -155,7 +157,7 @@ export function WantedTab({ type, filterBy, instanceFilter, showUnmonitored = fa
     queryKey: queryKeys.arrInstances(),
     queryFn: jsonFetcher<Array<{ id: string; label: string; type: string }>>('/api/instances'),
     select: (conns): WantedInstance[] => (Array.isArray(conns) ? conns : []).flatMap((c) =>
-      SOURCE_BY_TYPE[c.type] ? [{ id: c.id, source: SOURCE_BY_TYPE[c.type] }] : []),
+      SOURCE_BY_TYPE[c.type] && visibleArr.has(SOURCE_BY_TYPE[c.type]) ? [{ id: c.id, source: SOURCE_BY_TYPE[c.type] }] : []),
     staleTime: 5 * 60_000,
     enabled: canManageActivity,
   });

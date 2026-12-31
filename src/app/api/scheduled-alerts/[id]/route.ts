@@ -116,7 +116,7 @@ async function patchHandler(
       (field) => JSON.stringify(nextAlert[field]) !== JSON.stringify(existing[field]),
     );
   if (nextScheduleMode === 'release_relative' && (modeChanged || edited)) {
-    const { released, tooSoon } = await resolveAlertOccurrencesResult(nextAlert, undefined, { checkAired: true });
+    const { released, tooSoon } = await resolveAlertOccurrencesResult(nextAlert, auth.user, undefined, { checkAired: true });
     if (released) return NextResponse.json({ error: releasedError(released, tooSoon) }, { status: 400 });
   }
 
@@ -150,7 +150,7 @@ async function patchHandler(
   });
 
   if (alert.scheduleMode === 'release_relative') {
-    const { candidates, resolved, upcomingAlbums } = await resolveAlertOccurrencesResult(alert);
+    const { candidates, resolved, upcomingAlbums } = await resolveAlertOccurrencesResult(alert, auth.user);
     await upsertOccurrencesForAlert(alert, candidates, { resolved });
     if (resolved && upcomingAlbums) await announceNewAlbums(alert, upcomingAlbums);
   }

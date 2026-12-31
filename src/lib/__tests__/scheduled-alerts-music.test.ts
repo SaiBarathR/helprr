@@ -64,6 +64,8 @@ import { POST as createAlert } from '@/app/api/scheduled-alerts/route';
 import { POST as previewAlert } from '@/app/api/scheduled-alerts/preview/route';
 import { PATCH as editAlert } from '@/app/api/scheduled-alerts/[id]/route';
 
+const ADMIN = { role: 'admin', template: 'admin', permissions: {} } as const;
+
 const DAY = 24 * 60 * 60 * 1000;
 const lidarrDate = (offsetDays: number) => `${new Date(Date.now() + offsetDays * DAY).toISOString().slice(0, 10)}T00:00:00Z`;
 const artist = { artistName: 'Massive Attack' };
@@ -122,7 +124,7 @@ describe('resolving music alerts', () => {
   it('reminds about one album on its release day, on its own instance', async () => {
     client.getAlbumById.mockResolvedValue(album(7, lidarrDate(10)));
 
-    const { candidates, resolved } = await resolveAlertOccurrencesResult(alertRow('album', '7'), createResolverContext());
+    const { candidates, resolved } = await resolveAlertOccurrencesResult(alertRow('album', '7'), ADMIN, createResolverContext());
 
     expect(resolved).toBe(true);
     expect(client.getAlbumById).toHaveBeenCalledWith(7);
@@ -143,7 +145,7 @@ describe('resolving music alerts', () => {
       album(5, lidarrDate(400)),
     ]);
 
-    const { candidates, upcomingAlbums } = await resolveAlertOccurrencesResult(alertRow('artist', '9'), createResolverContext());
+    const { candidates, upcomingAlbums } = await resolveAlertOccurrencesResult(alertRow('artist', '9'), ADMIN, createResolverContext());
 
     expect(client.getAlbums).toHaveBeenCalledWith(9);
     expect(candidates.map((c) => c.targetKey)).toEqual(['lidarr:lid-1:2', 'lidarr:lid-1:4']);
@@ -157,10 +159,10 @@ describe('resolving music alerts', () => {
       status: code, statusText: '', headers: {}, config: { headers: new AxiosHeaders() }, data: null,
     });
     client.getAlbumById.mockRejectedValueOnce(status(404));
-    expect(await resolveAlertOccurrencesResult(alertRow('album', '7'), createResolverContext())).toEqual({ candidates: [], resolved: true });
+    expect(await resolveAlertOccurrencesResult(alertRow('album', '7'), ADMIN, createResolverContext())).toEqual({ candidates: [], resolved: true });
 
     client.getAlbumById.mockRejectedValueOnce(status(500));
-    expect(await resolveAlertOccurrencesResult(alertRow('album', '7'), createResolverContext())).toEqual({ candidates: [], resolved: false });
+    expect(await resolveAlertOccurrencesResult(alertRow('album', '7'), ADMIN, createResolverContext())).toEqual({ candidates: [], resolved: false });
   });
 });
 
@@ -194,14 +196,14 @@ describe('an album already out', () => {
 
   it('is flagged by the resolver, while an album ahead and an artist alert are not', async () => {
     client.getAlbumById.mockResolvedValueOnce(album(7, lidarrDate(-130)));
-    expect(await resolveAlertOccurrencesResult(alertRow('album', '7'), createResolverContext()))
+    expect(await resolveAlertOccurrencesResult(alertRow('album', '7'), ADMIN, createResolverContext()))
       .toEqual({ candidates: [], resolved: true, released: 'album' });
 
     client.getAlbumById.mockResolvedValueOnce(album(7, lidarrDate(10)));
-    expect(await resolveAlertOccurrencesResult(alertRow('album', '7'), createResolverContext())).not.toHaveProperty('released');
+    expect(await resolveAlertOccurrencesResult(alertRow('album', '7'), ADMIN, createResolverContext())).not.toHaveProperty('released');
 
     client.getAlbums.mockResolvedValueOnce([album(1, lidarrDate(-30))]);
-    expect(await resolveAlertOccurrencesResult(alertRow('artist', '9'), createResolverContext())).not.toHaveProperty('released');
+    expect(await resolveAlertOccurrencesResult(alertRow('artist', '9'), ADMIN, createResolverContext())).not.toHaveProperty('released');
   });
 
   it('refuses a release reminder with a clear message and saves nothing', async () => {
@@ -257,7 +259,7 @@ describe('an album already out', () => {
   it('is judged on when its reminder would go off: an album out in two days with a week\'s notice is too soon', async () => {
     client.getAlbumById.mockResolvedValue(album(7, lidarrDate(2)));
     const weekBefore = { ...alertRow('album', '7'), offsetMinutes: 10_080 } as ScheduledAlert;
-    expect(await resolveAlertOccurrencesResult(weekBefore, createResolverContext()))
+    expect(await resolveAlertOccurrencesResult(weekBefore, ADMIN, createResolverContext()))
       .toEqual({ candidates: [], resolved: true, released: 'album', tooSoon: true });
 
     mocks.inPost = true;
@@ -266,7 +268,7 @@ describe('an album already out', () => {
     expect((await res.json()).error).toBe('This album comes out sooner than the reminder\'s notice, so it would never go off. Pick a shorter notice or a custom date.');
     expect(mocks.create).not.toHaveBeenCalled();
     // A day's notice still works.
-    expect((await resolveAlertOccurrencesResult({ ...weekBefore, offsetMinutes: 1440 } as ScheduledAlert, createResolverContext())).candidates).toHaveLength(1);
+    expect((await resolveAlertOccurrencesResult({ ...weekBefore, offsetMinutes: 1440 } as ScheduledAlert, ADMIN, createResolverContext())).candidates).toHaveLength(1);
   });
 
   it('refuses an edit that turns its custom reminder into a release reminder', async () => {

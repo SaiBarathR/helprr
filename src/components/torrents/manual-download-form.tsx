@@ -12,6 +12,7 @@ import { Switch } from '@/components/ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { TagSelector } from '@/components/media/tag-selector';
 import { useCan } from '@/components/permission-provider';
+import { useManualDownloadApps } from '@/components/use-visible-arr';
 import { ApiError, jsonFetcher } from '@/lib/query-fetch';
 import { queryKeys } from '@/lib/query-keys';
 import { useQualityProfiles, useRootFolders } from '@/lib/hooks/use-reference-data';
@@ -99,8 +100,7 @@ const APP = { RADARR: 'Radarr', SONARR: 'Sonarr' } as const;
  */
 export function ManualDownloadForm({ release, suggestedName, prefill, onChooseFiles, choosingFiles = false, defaultService, onCancel, sourceHint }: ManualDownloadFormProps) {
   const router = useRouter();
-  const canMovies = useCan('movies.add');
-  const canSeries = useCan('series.add');
+  const { movies: canMovies, series: canSeries } = useManualDownloadApps();
   const canMonitorMovies = useCan('movies.editMonitoring');
   const canMonitorSeries = useCan('series.editMonitoring');
 

@@ -17,6 +17,7 @@ import { toast } from 'sonner';
 import { InstanceFilter, type InstanceOption, withAppName } from '@/components/instance-filter';
 import { ActiveFilterBar, type ActiveFilter } from '@/components/ui/active-filter-bar';
 import { useCan } from '@/components/permission-provider';
+import { useVisibleArr } from '@/components/use-visible-arr';
 import {
   BlocklistDrawer,
   BlocklistRow,
@@ -91,16 +92,16 @@ export default function BlocklistPage() {
   const partial = data?.pages.some((page) => page.partial) ?? false;
   const selectedEntries = entries.filter((entry) => selectedKeys.has(recordKey(entry)));
 
-  // Same instance list (and query key) as the History page's filter; Lidarr only
-  // with music.view, as the server leaves it out otherwise.
-  const canViewMusic = useCan('music.view');
+  // Same instance list (and query key) as the History page's filter: only the
+  // apps whose library the viewer may see, as the server answers.
+  const visibleArr = useVisibleArr();
   const { data: instanceOptions = [], isSuccess: instancesLoaded } = useQuery({
     queryKey: queryKeys.arrInstances(),
     queryFn: jsonFetcher<Array<{ id: string; label: string; type: string }>>('/api/instances'),
     select: (conns): InstanceOption[] =>
       Array.isArray(conns)
         ? conns
-          .filter((c) => c.type !== 'LIDARR' || canViewMusic)
+          .filter((c) => visibleArr.has(c.type.toLowerCase()))
           .map((c) => ({ id: c.id, label: withAppName(c.label, c.type) }))
         : [],
     staleTime: 5 * 60_000,

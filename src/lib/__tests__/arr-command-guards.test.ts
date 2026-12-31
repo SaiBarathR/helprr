@@ -32,6 +32,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/lib/auth', () => ({
   requireUserCapability: mocks.requireUserCapability,
+  requireUserAllCapabilities: mocks.requireUserCapability,
   requireAdmin: mocks.requireAdmin,
 }));
 vi.mock('@/lib/api-logger', () => ({ withApiLogging: (fn: unknown) => fn }));

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireUserCapability } from '@/lib/auth';
-import { can } from '@/lib/permissions';
+import { visibleArrSources } from '@/lib/arr-visibility';
 import { withApiLogging } from '@/lib/api-logger';
 import { upstreamErrorResponse } from '@/lib/api-error';
 import { readJsonBody } from '@/lib/bulk-editor';
@@ -35,8 +35,8 @@ async function getHandler(request: NextRequest): Promise<NextResponse> {
 
   try {
     const { searchParams } = new URL(request.url);
-    // Lidarr's downloads only for viewers who may see the music library.
-    const view = { includeLidarr: can(auth.user, 'music.view') };
+    // Only the apps whose library the viewer may see.
+    const view = { sources: visibleArrSources(auth.user) };
     // The Needs import tab: downloads waiting on a manual import, from the whole queue.
     if (searchParams.get('view') === 'needs-import') {
       return NextResponse.json(await getQueueNeedingImportCached(view), { headers: QUEUE_CACHE_HEADERS });

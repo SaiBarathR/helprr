@@ -485,26 +485,26 @@ const SPECIAL_POLICIES: Record<string, SpecialPolicy> = {
     marker: 'isOwner',
     capabilities: ['requests.approve'],
   },
-  // Every listed capability, plus the chosen service's add capability.
+  // Every listed capability, plus the chosen service's add and view capabilities.
   'POST /api/manual-downloads/preflight': {
     kind: 'service-capabilities',
-    marker: 'SERVICE_ADD_CAPABILITY',
+    marker: 'maySendManualDownload',
     capabilities: ['torrents.add', 'activity.manage'],
   },
   'POST /api/manual-downloads': {
     kind: 'service-capabilities',
-    marker: 'SERVICE_ADD_CAPABILITY',
+    marker: 'maySendManualDownload',
     capabilities: ['torrents.add', 'activity.manage'],
   },
   // The fallback also sets file priorities and starts the torrent.
   'POST /api/manual-downloads/fallback/check': {
     kind: 'service-capabilities',
-    marker: 'SERVICE_ADD_CAPABILITY',
+    marker: 'maySendManualDownload',
     capabilities: ['torrents.add', 'torrents.manage', 'activity.manage'],
   },
   'POST /api/manual-downloads/fallback': {
     kind: 'service-capabilities',
-    marker: 'SERVICE_ADD_CAPABILITY',
+    marker: 'maySendManualDownload',
     capabilities: ['torrents.add', 'torrents.manage', 'activity.manage'],
   },
   // Keep needs view access to the stored title's library type.
@@ -714,12 +714,16 @@ describe('mutating API route capability matrix', () => {
     }
   });
 
-  it('makes the Lidarr command and release routes also need music.view', () => {
-    // Lidarr's searches, grabs and commands act on music: activity.manage alone is not enough.
-    for (const route of ['POST /api/lidarr/command', 'POST /api/lidarr/release']) {
+  it("makes the command and release routes also need the library's view", () => {
+    // Searches, grabs and commands act on a library's titles: activity.manage alone is not enough.
+    for (const [route, view] of [
+      ['POST /api/sonarr/command', 'series.view'], ['POST /api/sonarr/release', 'series.view'],
+      ['POST /api/radarr/command', 'movies.view'], ['POST /api/radarr/release', 'movies.view'],
+      ['POST /api/lidarr/command', 'music.view'], ['POST /api/lidarr/release', 'music.view'],
+    ] as const) {
       const evidence = handlers.get(route)!;
       expect(hasCall(evidence, 'requireUserAllCapabilities', 'activity.manage'), route).toBe(true);
-      expect(hasCall(evidence, 'requireUserAllCapabilities', 'music.view'), `${route} must require music.view`).toBe(true);
+      expect(hasCall(evidence, 'requireUserAllCapabilities', view), `${route} must require ${view}`).toBe(true);
     }
   });
 
@@ -754,7 +758,7 @@ describe('mutating API route capability matrix', () => {
         for (const capability of policy.capabilities) {
           expect(hasCall(evidence, 'requireUserAllCapabilities', capability), `${route} must require ${capability}`).toBe(true);
         }
-        expect(evidence.handlerText).toContain('can(auth.user, SERVICE_ADD_CAPABILITY[');
+        expect(evidence.handlerText).toContain('!maySendManualDownload(auth.user, ');
         expect(SERVICE_ADD_CAPABILITY).toEqual({ RADARR: 'movies.add', SONARR: 'series.add' });
       } else if (policy.kind === 'any-capability') {
         for (const capability of policy.capabilities) {

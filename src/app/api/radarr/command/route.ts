@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getRadarrClient } from '@/lib/service-helpers';
-import { requireUserCapability } from '@/lib/auth';
+import { requireUserAllCapabilities } from '@/lib/auth';
 import { withApiLogging } from '@/lib/api-logger';
 import { upstreamErrorResponse } from '@/lib/api-error';
 import { checkOwnership, coercePositiveInt, coercePositiveIntArray } from '@/lib/manage-files-guard';
@@ -70,7 +70,7 @@ async function searchReleasedMissing(client: RadarrClient, actor: { id: string; 
 }
 
 async function postHandler(request: NextRequest) {
-  const auth = await requireUserCapability('activity.manage');
+  const auth = await requireUserAllCapabilities(['activity.manage', 'movies.view']);
   if (!auth.ok) return auth.response;
 
   try {
