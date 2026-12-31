@@ -87,32 +87,16 @@ export async function reloadWhenServerAnswers(error: unknown): Promise<boolean> 
  * with nothing to press. A shared one: React never starts, so the page is only
  * a picture. The page's own: webpack finds the failed <script>, and waits two
  * minutes for its load or error event, which has already been. So this does
- * what reloadForChunkLoadError does, in the time before the page's load event.
+ * what reloadForChunkLoadError does, once the page's load event comes. It never
+ * comes after a tap on a link or on the browser's Stop, which cancel files too.
  * Files that webpack itself asks for (data-webpack) report their own errors.
  */
 function reloadForFailedPageScript(key: string, windowMs: number) {
+  const started = Date.now();
   let failed = false;
-  const recover = () => {
-    if (failed) return;
-    failed = true;
-    if (!navigator.onLine) return;
-    try {
-      const age = Date.now() - Number(sessionStorage.getItem(key));
-      if (age >= 0 && age < windowMs) return;
-      sessionStorage.setItem(key, String(Date.now()));
-    } catch {
-      return;
-    }
-    const reload = () => location.reload();
-    fetch('/api/health', { cache: 'no-store', signal: AbortSignal.timeout(5_000) }).then((response) => {
-      if (!response.ok) return;
-      if ('caches' in window) caches.delete('pages').then(reload, reload);
-      else reload();
-    }, () => undefined);
-  };
   const isPageScript = (target: EventTarget | null): target is HTMLScriptElement =>
     target instanceof HTMLScriptElement && target.src.includes('/_next/static/') && !target.hasAttribute('data-webpack');
-  const onError = (event: Event) => { if (isPageScript(event.target)) recover(); };
+  const onError = (event: Event) => { if (isPageScript(event.target)) failed = true; };
   window.addEventListener('error', onError, true);
   window.addEventListener('load', () => {
     window.removeEventListener('error', onError, true);
@@ -124,8 +108,25 @@ function reloadForFailedPageScript(key: string, windowMs: number) {
     for (const script of document.querySelectorAll('script[src]')) {
       if (!isPageScript(script)) continue;
       const own = requests.filter((request) => request.name === script.src);
-      if (own.length > 0 && own.every(didFail)) recover();
+      if (own.length > 0 && own.every(didFail)) failed = true;
     }
+    if (!failed || !navigator.onLine) return;
+    try {
+      // From this page's start: a file can take longer than the window to fail.
+      if (Math.abs(started - Number(sessionStorage.getItem(key))) < windowMs) return;
+      sessionStorage.setItem(key, String(Date.now()));
+    } catch {
+      return;
+    }
+    // A link tapped while the server is asked wins over the reload.
+    let leaving = false;
+    window.addEventListener('beforeunload', () => { leaving = true; });
+    const reload = () => { if (!leaving) location.reload(); };
+    fetch('/api/health', { cache: 'no-store', signal: AbortSignal.timeout(5_000) }).then((response) => {
+      if (!response.ok) return;
+      if ('caches' in window) caches.delete('pages').then(reload, reload);
+      else reload();
+    }, () => undefined);
   }, { once: true });
 }
 

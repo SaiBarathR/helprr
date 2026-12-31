@@ -160,26 +160,43 @@ describe('chunk load recovery', () => {
     beforeEach(() => { vi.stubGlobal('performance', { getEntriesByType: () => [] }); });
     const settle = () => vi.advanceTimersByTimeAsync(10);
     const page = () => new Function(PAGE_SCRIPT_RECOVERY)();
-    // Takes the listener away again.
-    afterEach(() => { window.dispatchEvent(new Event('load')); });
+    const loaded = () => { window.dispatchEvent(new Event('load')); };
+    // Takes the listeners away again.
+    afterEach(loaded);
 
     it('reloads once, after the server answers, and not again within the window', async () => {
       page();
       fail({ src: '/_next/static/chunks/main-app-1.js' });
       fail({ src: '/_next/static/chunks/2.js' });
+      loaded();
       await settle();
       expect(fetchHealth).toHaveBeenCalledOnce();
       expect(deleteCache).toHaveBeenCalledWith('pages');
       expect(reload).toHaveBeenCalledOnce();
 
-      // The reloaded page, with the file still missing.
-      window.dispatchEvent(new Event('load'));
+      // The reloaded page, where the file takes longer than the window to fail.
       page();
+      await vi.advanceTimersByTimeAsync(31_000);
       fail({ src: '/_next/static/chunks/main-app-1.js' });
+      loaded();
       await settle();
       expect(reload).toHaveBeenCalledOnce();
       // The error boundary shares the limit.
+      vi.setSystemTime(Date.now() - 31_000);
       expect(reloadForChunkLoadError(chunkError())).toBe(false);
+    });
+
+    it('lets a tapped link or the Stop button win', async () => {
+      page();
+      // Both cancel the files still on their way, and the load event never comes.
+      fail({ src: '/_next/static/chunks/7.js' });
+      await settle();
+      expect(fetchHealth).not.toHaveBeenCalled();
+
+      loaded();
+      window.dispatchEvent(new Event('beforeunload'));
+      await settle();
+      expect(reload).not.toHaveBeenCalled();
     });
 
     it.each([
@@ -204,7 +221,7 @@ describe('chunk load recovery', () => {
       page();
       fail({ src: 'https://elsewhere.example/a.js' });
       fail({ src: '/_next/static/chunks/3.js', 'data-webpack': '_N_E:3' });
-      window.dispatchEvent(new Event('load'));
+      loaded();
       fail({ src: '/_next/static/chunks/4.js' });
       await settle();
       expect(fetchHealth).not.toHaveBeenCalled();
@@ -215,14 +232,15 @@ describe('chunk load recovery', () => {
       const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
       page();
       fail({ src: '/_next/static/chunks/5.js' });
+      loaded();
       await settle();
       expect(fetchHealth).not.toHaveBeenCalled();
 
-      window.dispatchEvent(new Event('load'));
       online.mockReturnValue(true);
       fetchHealth.mockRejectedValue(new TypeError('Failed to fetch'));
       page();
       fail({ src: '/_next/static/chunks/5.js' });
+      loaded();
       await settle();
       expect(fetchHealth).toHaveBeenCalledOnce();
       expect(deleteCache).not.toHaveBeenCalled();
