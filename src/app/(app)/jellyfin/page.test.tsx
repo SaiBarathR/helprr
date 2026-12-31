@@ -14,7 +14,7 @@ const mocks = vi.hoisted(() => ({
   asked: [] as string[],
 }));
 vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams(mocks.search), usePathname: () => '/jellyfin' }));
-vi.mock('@/components/permission-provider', () => ({ useCan: (cap: string) => mocks.caps.has(cap) }));
+vi.mock('@/components/permission-provider', () => ({ useMe: () => null, useCan: (cap: string) => mocks.caps.has(cap) }));
 vi.mock('@/lib/hooks/use-external-urls', () => ({ useExternalUrls: () => ({ JELLYFIN: 'https://jellyfin.example' }) }));
 vi.mock('sonner', () => ({ toast: mocks.toast }));
 vi.mock('@/components/ui/pull-to-refresh', () => ({ PullToRefresh: () => null }));

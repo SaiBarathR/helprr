@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { completeBrowserSignIn, setDeviceCookieFromMatchMedia } from '@/lib/client-sign-in';
+import { requestFailureMessage } from '@/lib/network-error';
 import { countPasswordCodePoints, LOCAL_PASSWORD_MIN_LENGTH } from '@/lib/password-policy';
 
 /**
@@ -18,7 +19,8 @@ export default function SetupPage() {
   const router = useRouter();
   // 'checking' until the server answers; 'unreachable' keeps the person here with a
   // retry, since sending a brand-new install to a sign-in page would be a dead end.
-  const [status, setStatus] = useState<'checking' | 'ready' | 'unreachable'>('checking');
+  // 'taken': the admin was created elsewhere while this form was open.
+  const [status, setStatus] = useState<'checking' | 'ready' | 'unreachable' | 'taken'>('checking');
   const [username, setUsername] = useState('admin');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -81,7 +83,7 @@ export default function SetupPage() {
         return;
       }
       if (res.status === 404 || res.status === 409) {
-        router.replace('/login');
+        setStatus('taken');
         return;
       }
       let message = 'Could not create the admin';
@@ -93,7 +95,7 @@ export default function SetupPage() {
       }
       setError(message);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Something went wrong');
+      setError(requestFailureMessage(err));
     } finally {
       setPending(false);
     }
@@ -125,6 +127,15 @@ export default function SetupPage() {
                 Try again
               </Button>
             </div>
+          ) : status === 'taken' ? (
+            <div className="space-y-4 text-center">
+              <p className="text-sm text-muted-foreground" role="alert">
+                An admin account already exists. If you have just tried to create it, sign in with that password; otherwise ask whoever made it to add you.
+              </p>
+              <Button type="button" className="w-full" onClick={() => router.replace('/login')}>
+                Go to sign in
+              </Button>
+            </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
               <Input
@@ -132,6 +143,9 @@ export default function SetupPage() {
                 aria-label="Username"
                 placeholder="Username"
                 autoComplete="username"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 required

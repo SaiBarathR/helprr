@@ -23,7 +23,9 @@ password.
 `APP_PASSWORD` creates the admin at the first start instead. Its username is `admin`,
 or `HELPRR_ADMIN_USERNAME`. Changing `APP_PASSWORD` later does **not** change the
 password. To reset it, set `APP_PASSWORD` to the new password (at least 15 characters)
-and `HELPRR_ADMIN_PASSWORD_RESET=true`, restart Helprr, then remove the reset line. The
+and `HELPRR_ADMIN_PASSWORD_RESET=true`, start Helprr again with
+`docker compose up -d --no-build --no-deps helprr` (`docker compose restart` does not
+read `.env` again), then remove the reset line and run the same command once more. The
 reset signs the admin out on every device and ends any reset link made for them; it does
 that again at every start until the line is removed.
 

@@ -4,7 +4,7 @@ import { passiveTorrentRefreshIntervalMs } from '@/lib/qbittorrent-summary';
 import { applyTorrentDelta, type TorrentDeltaResponse } from '@/lib/qbittorrent-delta';
 import { useRefreshAction } from '@/lib/hooks/use-refresh-action';
 import { getRefreshIntervalMs } from '@/lib/client-refresh-settings';
-import { backoffRefetchInterval, withInstanceQuery } from '@/lib/query-fetch';
+import { ApiError, backoffRefetchInterval, withInstanceQuery } from '@/lib/query-fetch';
 import { fetchOrOffline, isQueryOffline } from '@/lib/network-error';
 import type { QBittorrentTorrent, QBittorrentSummaryResponse, QBittorrentTransferInfo } from '@/types';
 import type { TorrentsFilterPreference as FilterType } from '@/lib/store';
@@ -44,7 +44,7 @@ export function useTorrentsSummary(filter: FilterType[], hasHydrated: boolean, i
       if (previous) params.set('cursor', previous.cursor);
       const qs = params.toString();
       const res = await fetchOrOffline(withInstanceQuery(`/api/qbittorrent/summary?${qs}`, instanceId), { signal });
-      if (!res.ok) throw new Error('Failed to fetch');
+      if (!res.ok) throw new ApiError(res.status, 'Failed to fetch');
       const data = (await res.json()) as TorrentDeltaResponse & { error?: string };
       if (data.error) throw new Error(data.error);
       signal.throwIfAborted();

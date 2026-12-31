@@ -85,6 +85,18 @@ it('raises the start on a fast link, up to the highest quality offered', async (
   expect(probe.ceilings()).toEqual([120_000_000]);
 });
 
+it('reads a download too quick for the clock as a fast link, not as a failed test', async () => {
+  h = await mountPlayback();
+  const probe = serveProbe(0);
+  // Safari's clock moves in whole milliseconds, so on a fast home network the
+  // first test can start and end on the same reading.
+  vi.spyOn(performance, 'now').mockReturnValue(1_000);
+
+  await h.act(async () => { await h.playback().playItem(ITEM); });
+
+  expect(probe.ceilings()).toEqual([120_000_000]);
+});
+
 it('skips a bigger test that could not finish in time and keeps the smaller one', async () => {
   h = await mountPlayback();
   // 500 kB over 2.4 s: about 1.7 Mbps, at which 1 MB would take longer than a test may.
