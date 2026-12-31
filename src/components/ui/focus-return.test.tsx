@@ -1,0 +1,115 @@
+// @vitest-environment jsdom
+
+import { useState } from 'react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogTitle } from './alert-dialog';
+import { Dialog, DialogContent, DialogTitle } from './dialog';
+import { Drawer, DrawerContent, DrawerTitle } from './drawer';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './dropdown-menu';
+import { Sheet, SheetContent, SheetTitle } from './sheet';
+
+beforeAll(() => {
+  HTMLElement.prototype.setPointerCapture ??= () => {};
+  HTMLElement.prototype.releasePointerCapture ??= () => {};
+  HTMLElement.prototype.hasPointerCapture ??= () => false;
+  HTMLElement.prototype.scrollIntoView ??= () => {};
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
+  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+});
+
+function DrawerPage() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button onClick={() => setOpen(true)}>Filter</button>
+      <button>Behind</button>
+      <Drawer open={open} onOpenChange={setOpen}>
+        <DrawerContent>
+          <DrawerTitle>Filter</DrawerTitle>
+          <button>First</button>
+          <button>Last</button>
+        </DrawerContent>
+      </Drawer>
+    </>
+  );
+}
+
+const LAYERS = {
+  Dialog: (open: boolean, setOpen: (open: boolean) => void) => (
+    <Dialog open={open} onOpenChange={setOpen}><DialogContent aria-describedby={undefined}><DialogTitle>Edit</DialogTitle></DialogContent></Dialog>
+  ),
+  AlertDialog: (open: boolean, setOpen: (open: boolean) => void) => (
+    <AlertDialog open={open} onOpenChange={setOpen}>
+      <AlertDialogContent aria-describedby={undefined}><AlertDialogTitle>Sure?</AlertDialogTitle><AlertDialogCancel>Cancel</AlertDialogCancel></AlertDialogContent>
+    </AlertDialog>
+  ),
+  Sheet: (open: boolean, setOpen: (open: boolean) => void) => (
+    <Sheet open={open} onOpenChange={setOpen}><SheetContent aria-describedby={undefined}><SheetTitle>Details</SheetTitle></SheetContent></Sheet>
+  ),
+};
+
+function CodePage({ layer }: { layer: keyof typeof LAYERS }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button onClick={() => setOpen(true)}>Open</button>
+      <DropdownMenu>
+        <DropdownMenuTrigger>Actions</DropdownMenuTrigger>
+        <DropdownMenuContent><DropdownMenuItem onSelect={() => setOpen(true)}>Edit it</DropdownMenuItem></DropdownMenuContent>
+      </DropdownMenu>
+      {LAYERS[layer](open, setOpen)}
+    </>
+  );
+}
+
+describe('a bottom sheet', () => {
+  it('takes the focus when it opens and keeps Tab inside', async () => {
+    const user = userEvent.setup();
+    render(<DrawerPage />);
+    screen.getByRole('button', { name: 'Filter' }).focus();
+    await user.keyboard('{Enter}');
+    const sheet = await screen.findByRole('dialog', { name: 'Filter' });
+    await waitFor(() => expect(document.activeElement).toBe(sheet));
+    for (const name of ['First', 'Last', 'First']) {
+      await user.tab();
+      expect(document.activeElement?.textContent).toBe(name);
+    }
+  });
+});
+
+describe('focus after a sheet or dialog opened from code closes', () => {
+  it.each(['Dialog', 'AlertDialog', 'Sheet'] as const)('%s: goes back to the button that opened it', async (layer) => {
+    const user = userEvent.setup();
+    render(<CodePage layer={layer} />);
+    screen.getByRole('button', { name: 'Open' }).focus();
+    await user.keyboard('{Enter}');
+    await screen.findByRole(layer === 'AlertDialog' ? 'alertdialog' : 'dialog');
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Open' })));
+  });
+
+  it('goes to the menu button when the row that opened it is gone', async () => {
+    const user = userEvent.setup();
+    render(<CodePage layer="Dialog" />);
+    screen.getByRole('button', { name: 'Actions' }).focus();
+    await user.keyboard('{Enter}');
+    await screen.findByRole('menuitem', { name: 'Edit it' });
+    await user.keyboard('{Enter}');
+    await screen.findByRole('dialog');
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Actions' })));
+  });
+
+  // iOS doesn't focus a button that is tapped, so the press itself has to count.
+  it('goes to a tapped button that never had the focus', async () => {
+    render(<CodePage layer="Dialog" />);
+    const button = screen.getByRole('button', { name: 'Open' });
+    fireEvent.pointerDown(button, { pointerType: 'touch' });
+    fireEvent.click(button);
+    fireEvent.click(await screen.findByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(document.activeElement).toBe(button));
+  });
+});
