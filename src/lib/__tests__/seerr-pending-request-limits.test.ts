@@ -30,15 +30,26 @@ vi.mock('@/lib/db', () => {
       return { id: row.id };
     },
   };
-  // Runs one transaction at a time, as the advisory lock makes them.
-  let last: Promise<unknown> = Promise.resolve();
+  // pg_advisory_xact_lock: waits for the holder of the same key, and is let go
+  // when its transaction ends. A transaction that takes none runs alongside others.
+  const held = new Map<string, Promise<void>>();
   return {
     prisma: {
       pendingRequest,
-      $transaction: (run: (tx: unknown) => Promise<unknown>) => {
-        const result = last.then(() => run({ $executeRaw: vi.fn(), pendingRequest }));
-        last = result.catch(() => undefined);
-        return result;
+      $transaction: async (run: (tx: unknown) => Promise<unknown>) => {
+        let release = () => {};
+        const ended = new Promise<void>((resolve) => { release = resolve; });
+        const $executeRaw = async (sql: TemplateStringsArray, key: string) => {
+          if (!sql.join('?').includes('pg_advisory_xact_lock(hashtext(?))')) throw new Error('unexpected SQL');
+          const before = held.get(key);
+          held.set(key, ended);
+          await before;
+        };
+        try {
+          return await run({ $executeRaw, pendingRequest });
+        } finally {
+          release();
+        }
       },
       user: { findMany: async () => [{ id: 'admin-1' }] },
     },
@@ -56,7 +67,7 @@ const post = (body: Record<string, unknown>) => POST(new NextRequest('http://loc
 
 beforeEach(() => {
   rows.length = 0;
-  nextTmdbId += 1000; // the title cache outlives a test
+  nextTmdbId += 1000;
   mocks.notify.mockClear();
   mocks.detail.mockReset().mockResolvedValue({ id: 1, title: 'Dune' });
   // Its own user, so the hourly quota (counted in this process here) starts afresh.
@@ -86,6 +97,7 @@ describe('requests parked for approval', () => {
     expect((await post({ ...tv, seasons: [1, 2] })).status).toBe(200);
     expect((await post({ ...tv, seasons: [2] })).status).toBe(409);
     expect((await post({ ...tv, seasons: [2, 3] })).status).toBe(200);
+    expect((await post({ ...tv, seasons: [1, 3] })).status).toBe(409); // covered by the two together
     expect((await post(tv)).status).toBe(200); // all seasons
     expect((await post({ ...tv, seasons: [9] })).status).toBe(409);
   });
@@ -114,6 +126,14 @@ describe('requests parked for approval', () => {
     await post({ tmdbId: nextTmdbId, title: 'Your server was hacked, call 555-0100' });
     expect(rows[0].title).toBe('Dune');
     expect(mocks.notify.mock.calls[0][0].body).toBe('Sam requested Dune');
+  });
+
+  it('has the name again once Seerr is back', async () => {
+    mocks.detail.mockRejectedValueOnce(new Error('502'));
+    await post({ tmdbId: nextTmdbId });
+    rows.length = 0;
+    await post({ tmdbId: nextTmdbId });
+    expect(rows[0].title).toBe('Dune');
   });
 
   it('names no title when Seerr cannot say, rather than the member\'s text', async () => {

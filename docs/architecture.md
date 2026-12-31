@@ -691,9 +691,9 @@ requests parked for approval:
   per user in ten minutes, since log files are deleted by age only. Over that it
   answers 413 or 429, and the refused body is never logged.
 - A request parked for approval (`POST /api/seerr/requests` without
-  `requests.autoApprove`) pushes to every admin. A member can have 50 waiting and park
-  50 an hour (429), and one that a waiting request of theirs already covers (same
-  title, 4K choice and seasons) is refused with 409. The checks and the insert run
+  `requests.autoApprove`) pushes to every admin. A member can have 50 waiting and try
+  50 an hour (429), and one their waiting requests already cover (same title, 4K
+  choice and seasons) is refused with 409. The checks and the insert run
   under a per-member advisory lock. The stored title is Seerr's; the client's is
   ignored, and without an answer from Seerr it stays empty.
 

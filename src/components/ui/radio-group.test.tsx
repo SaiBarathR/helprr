@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { useState } from 'react';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { RadioGroup } from './radio-group';
@@ -54,6 +54,16 @@ describe('RadioGroup', () => {
       await user.keyboard(`{${key}}`);
       expect([focused(), checked()], key).toEqual([expected, expected]);
     }
+  });
+
+  it('leaves shortcuts with a modifier to the browser', () => {
+    render(<Picker />);
+    const row = screen.getByRole('radio', { name: 'b' });
+    row.focus();
+    for (const modifier of [{ altKey: true }, { ctrlKey: true }, { metaKey: true }]) {
+      expect(fireEvent.keyDown(row, { key: 'ArrowLeft', ...modifier })).toBe(true); // not prevented
+    }
+    expect([focused(), checked()]).toEqual(['b', 'b']);
   });
 
   it('enters on the first row when nothing is picked, and picks nothing by that', async () => {

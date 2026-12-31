@@ -8,8 +8,9 @@ import { takeUserQuota, type UserQuota } from '@/lib/user-quota';
 
 // The app uploads with keepalive, which browsers cap at 64 KB a request.
 const MAX_BODY_BYTES = 128 * 1024;
-// Log files are deleted by age only, so what one user can add is capped here:
-// about a megabyte every ten minutes, some 1,500 ordinary console lines.
+// Log files are deleted by age only, so what one user can upload is capped:
+// about a megabyte every ten minutes, some 1,500 ordinary console lines. (Each
+// call also writes its own short request line, as every API route does.)
 const LOG_BYTES_QUOTA: UserQuota = { name: 'logs:client', max: 1024 * 1024, windowMs: 10 * 60 * 1000 };
 // What the logger adds to each line (times, zone, level, source).
 const LINE_OVERHEAD_BYTES = 250;

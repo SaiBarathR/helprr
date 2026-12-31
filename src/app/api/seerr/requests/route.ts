@@ -206,20 +206,25 @@ const TITLE_LOOKUP_TIMEOUT_MS = 4_000;
  * read "a movie" or "a series".
  */
 async function requestedTitle(mediaType: 'movie' | 'tv', tmdbId: number): Promise<string | null> {
+  // Not the shared detail cache: it keeps a failure for ten minutes, which would
+  // leave the title nameless after Seerr is back.
   const detail = await answerWithin(TITLE_LOOKUP_TIMEOUT_MS, async () =>
-    getCachedSeerrMediaDetail(await getSeerrClient(), mediaType, tmdbId));
+    (await getSeerrClient()).getMediaDetail(mediaType, tmdbId));
   return detail?.title ?? detail?.name ?? null;
 }
 
 // Every parked request pushes to every admin, so one member can have this many
-// waiting, and can park this many an hour (cancelling one frees its place).
+// waiting, and can try this many an hour (cancelling one frees its place, and a
+// refused try counts too).
 const MAX_PENDING_PER_USER = 50;
 const PARK_QUOTA: UserQuota = { name: 'seerr:pending-requests', max: 50, windowMs: 60 * 60 * 1000 };
 
-/** Whether a waiting request already asks for all of a new one. Null seasons are all of them. */
-function alreadyAsksFor(mediaType: 'movie' | 'tv', waiting: unknown, wanted: number[] | null): boolean {
-  if (mediaType === 'movie' || !Array.isArray(waiting)) return true;
-  return wanted !== null && wanted.every((season) => waiting.includes(season));
+/** Whether a title's waiting requests together already ask for all of a new one. Null seasons are all of them. */
+function alreadyAsked(mediaType: 'movie' | 'tv', waiting: Array<{ seasons: unknown }>, wanted: number[] | null): boolean {
+  if (waiting.length === 0) return false;
+  if (mediaType === 'movie' || waiting.some((row) => !Array.isArray(row.seasons))) return true;
+  const asked = new Set(waiting.flatMap((row) => row.seasons as number[]));
+  return wanted !== null && wanted.every((season) => asked.has(season));
 }
 
 // A request is a taste signal for the person who made it, from any surface:
@@ -324,8 +329,8 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
         where: { userId: auth.user.id },
         select: { mediaType: true, tmdbId: true, is4k: true, seasons: true },
       });
-      if (waiting.some((row) => row.mediaType === mediaType && row.tmdbId === tmdbId && row.is4k === is4k
-        && alreadyAsksFor(mediaType, row.seasons, wantedSeasons))) {
+      const sameTitle = waiting.filter((row) => row.mediaType === mediaType && row.tmdbId === tmdbId && row.is4k === is4k);
+      if (alreadyAsked(mediaType, sameTitle, wantedSeasons)) {
         return { status: 409, error: 'You already requested this. It is waiting for approval.' };
       }
       if (waiting.length >= MAX_PENDING_PER_USER) {

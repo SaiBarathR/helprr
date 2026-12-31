@@ -34,6 +34,8 @@ export function RadioGroup({ label, arrowsPick = true, className, children }: {
     if (!groupRef.current?.contains(document.activeElement)) stopOnPicked();
   });
   const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    // Alt+Left and Cmd+Left are the browser's Back.
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
     const rows = radios();
     const at = rows.indexOf(document.activeElement as HTMLElement);
     if (at < 0) return;

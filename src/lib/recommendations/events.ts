@@ -40,7 +40,7 @@ export function isValidGenreList(genres: unknown): genres is string[] {
 }
 // Per-user ingestion ceiling: real browsing produces at most a few hundred
 // impressions per window, so anything past this is a runaway client or abuse
-// growing the events table. One indexed count() per batch checks it.
+// growing the events table.
 // Counted as sent, not as stored: a rating replaces the title's previous one,
 // so stored rows undercount.
 const EVENT_QUOTA: UserQuota = { name: 'recommendations:events', max: 1000, windowMs: 10 * 60 * 1000 };
