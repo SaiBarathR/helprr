@@ -1164,7 +1164,7 @@ export function VideoStage({ mediaContainer }: { mediaContainer: HTMLDivElement 
                       >
                         <Subtitles />
                       </Button>
-                      <Button variant="ghost" size="icon" className="text-white" onClick={() => playback.setQueueOpen(!playback.queueOpen)} aria-label="Queue">
+                      <Button variant="ghost" size="icon" className="text-white" aria-expanded={playback.queueOpen} onClick={() => playback.setQueueOpen(!playback.queueOpen)} aria-label="Queue">
                         {isVideo ? <ListVideo /> : <ListMusic />}
                       </Button>
                       <Button

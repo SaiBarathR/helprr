@@ -311,6 +311,7 @@ export default function DashboardRefreshSettingsPage() {
               >
                 <button
                   type="button"
+                  aria-expanded={isExpanded}
                   onClick={() =>
                     setExpanded((prev) => ({ ...prev, [layout.id]: !isExpanded }))
                   }

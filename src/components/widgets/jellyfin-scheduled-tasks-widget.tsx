@@ -251,6 +251,7 @@ export function JellyfinScheduledTasksWidget({ refreshInterval, editMode = false
                   <div key={category}>
                     <button
                       type="button"
+                      aria-expanded={isExpanded}
                       onClick={() => setExpandedCategory(isExpanded ? null : category)}
                       className="w-full px-3 py-2.5 flex items-center gap-2.5 hover:bg-muted/30 transition-colors"
                     >

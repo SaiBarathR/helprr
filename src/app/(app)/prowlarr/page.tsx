@@ -777,6 +777,7 @@ function StatsTab() {
         <div className="flex bg-card border border-border rounded-lg p-1 gap-0.5 w-fit">
           {DATE_RANGES.map((r) => (
             <button
+              aria-pressed={dateRange === r.value}
               key={r.value}
               onClick={() => setDateRange(r.value)}
               className={`px-4 py-1.5 rounded-md text-xs font-semibold transition-all ${dateRange === r.value

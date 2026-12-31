@@ -256,6 +256,7 @@ function CustomCarouselEditor({
           <div className="grid grid-cols-3 gap-2">
             {CONTENT_TYPE_OPTIONS.map((opt) => (
               <button
+                aria-pressed={filters.contentType === opt.value}
                 key={opt.value}
                 onClick={() => setFilters({ ...filters, contentType: opt.value })}
                 className={`px-3 py-2 rounded-lg border text-sm ${
@@ -276,6 +277,7 @@ function CustomCarouselEditor({
           <div className="grid grid-cols-2 gap-2">
             {SORT_OPTIONS.map((opt) => (
               <button
+                aria-pressed={filters.sortBy === opt.value}
                 key={opt.value}
                 onClick={() => setFilters({ ...filters, sortBy: opt.value })}
                 className={`px-3 py-2 rounded-lg border text-sm ${
@@ -296,6 +298,7 @@ function CustomCarouselEditor({
           <div className="grid grid-cols-2 gap-2">
             {(['desc', 'asc'] as const).map((dir) => (
               <button
+                aria-pressed={filters.sortOrder === dir}
                 key={dir}
                 onClick={() => setFilters({ ...filters, sortOrder: dir })}
                 className={`px-3 py-2 rounded-lg border text-sm uppercase ${
@@ -429,6 +432,7 @@ function CustomCarouselEditor({
             {RELEASE_STATE_OPTIONS.map((opt) => (
               <button
                 key={opt.value || 'any'}
+                aria-pressed={(filters.releaseState ?? '') === opt.value}
                 onClick={() => setFilters({ ...filters, releaseState: opt.value })}
                 className={`px-3 py-2 rounded-lg border text-sm ${
                   (filters.releaseState ?? '') === opt.value
@@ -452,6 +456,7 @@ function CustomCarouselEditor({
                   const active = filters.genres?.includes(genre.id) ?? false;
                   return (
                     <button
+                      aria-pressed={active}
                       key={`${genre.type}-${genre.id}`}
                       onClick={() => {
                         const set = new Set(filters.genres ?? []);
@@ -482,6 +487,7 @@ function CustomCarouselEditor({
                   const active = filters.providers?.includes(provider.id) ?? false;
                   return (
                     <button
+                      aria-pressed={active}
                       key={`${provider.type}-${provider.id}`}
                       onClick={() => {
                         const set = new Set(filters.providers ?? []);
@@ -512,6 +518,7 @@ function CustomCarouselEditor({
                   const active = filters.networks?.includes(network.id) ?? false;
                   return (
                     <button
+                      aria-pressed={active}
                       key={network.id}
                       onClick={() => {
                         const set = new Set(filters.networks ?? []);

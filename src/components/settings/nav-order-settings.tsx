@@ -235,6 +235,7 @@ export function NavOrderSettings() {
           <div className="flex items-center rounded-lg bg-muted/60 p-0.5">
             {(['top', 'bottom'] as const).map((pos) => (
               <button
+                aria-pressed={navPosition === pos}
                 key={pos}
                 onClick={() => setNavPosition(pos)}
                 className={`relative px-3 py-1 text-xs font-medium rounded-md transition-all capitalize touch-target-y ${

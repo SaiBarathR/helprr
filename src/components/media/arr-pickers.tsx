@@ -87,6 +87,7 @@ export function MediaPicker({
             const isSelected = selectedId === option.id;
             return (
               <button
+                aria-pressed={isSelected}
                 key={option.id}
                 onClick={() => onSelect(option)}
                 disabled={disabled}
@@ -157,7 +158,7 @@ export function EpisodePicker({ episodes, initial, isAnime = false, onCancel, on
             {eps.map((ep) => {
               const on = picked.has(ep.id);
               return (
-                <button key={ep.id} onClick={() => setPicked((p) => { const n = new Set(p); if (n.has(ep.id)) n.delete(ep.id); else n.add(ep.id); return n; })}
+                <button aria-pressed={on} key={ep.id} onClick={() => setPicked((p) => { const n = new Set(p); if (n.has(ep.id)) n.delete(ep.id); else n.add(ep.id); return n; })}
                   className={cn('flex w-full items-center gap-3 px-4 py-3 text-left transition-colors active:bg-muted/60', on ? 'bg-primary/8' : 'hover:bg-muted/40')}>
                   <span aria-hidden className={cn('flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] border', on ? 'border-primary bg-primary text-primary-foreground' : 'border-input')}>
                     {on && <Check className="h-3 w-3" />}

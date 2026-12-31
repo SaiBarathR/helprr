@@ -407,6 +407,7 @@ export default function PersonDetailPage() {
                 </button>
                 <div className="relative">
                   <button
+                    aria-expanded={showSortMenu}
                     onClick={() => setShowSortMenu(!showSortMenu)}
                     className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-accent/50 text-muted-foreground"
                   >
@@ -419,6 +420,7 @@ export default function PersonDetailPage() {
                       <div className="app-glass-overlay absolute right-0 top-full mt-1 z-50 bg-popover border border-border rounded-lg shadow-lg py-1 min-w-[140px]">
                         {SORT_OPTIONS.map((opt) => (
                           <button
+                            aria-pressed={sortKey === opt.key}
                             key={opt.key}
                             onClick={() => { setSortKey(opt.key); setShowSortMenu(false); }}
                             className={`w-full text-left px-3 py-1.5 text-xs font-medium ${
@@ -441,6 +443,7 @@ export default function PersonDetailPage() {
                 if (count === 0) return null;
                 return (
                   <button
+                    aria-pressed={activeDepartment === dept}
                     key={dept}
                     onClick={() => setDepartment(dept)}
                     className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold ${
@@ -458,6 +461,7 @@ export default function PersonDetailPage() {
             <div className="flex items-center gap-2">
               {(['all', 'movie', 'tv'] as const).map((filter) => (
                 <button
+                  aria-pressed={mediaFilter === filter}
                   key={filter}
                   onClick={() => setMediaFilter(filter)}
                   className={`px-3 py-1.5 rounded-full text-xs font-semibold ${

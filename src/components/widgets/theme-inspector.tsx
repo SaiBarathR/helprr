@@ -335,6 +335,7 @@ export function ThemeInspector({ mobile = false }: ThemeInspectorProps) {
             const selected = id === palette;
             return (
               <button
+                aria-pressed={selected}
                 key={id}
                 type="button"
                 onClick={() => setPalette(id)}
@@ -469,6 +470,7 @@ export function ThemeInspector({ mobile = false }: ThemeInspectorProps) {
             const selected = id === gradient;
             return (
               <button
+                aria-pressed={selected}
                 key={id}
                 type="button"
                 onClick={() => setGradient(id)}
@@ -534,6 +536,7 @@ export function ThemeInspector({ mobile = false }: ThemeInspectorProps) {
             const selected = id === font;
             return (
               <button
+                aria-pressed={selected}
                 key={id}
                 type="button"
                 onClick={() => setFont(id)}

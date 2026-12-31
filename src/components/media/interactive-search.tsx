@@ -618,6 +618,7 @@ export function InteractiveSearch({
                 <span className="text-muted-foreground mr-1">Sort:</span>
                 {(['quality', 'size', 'seeders', 'age', ...(hasCfScores ? ['customFormatScore'] as const : [])] as SortKey[]).map((key) => (
                   <Button
+                    aria-pressed={activeSortKey === key}
                     key={key}
                     variant={activeSortKey === key ? 'secondary' : 'ghost'}
                     size="sm"
@@ -797,6 +798,7 @@ export function InteractiveSearch({
               <div className="space-y-1.5">
                 {downloadClients.map((client) => (
                   <button
+                    aria-pressed={selectedClientId === client.id}
                     key={client.id}
                     onClick={() => setSelectedClientId(client.id)}
                     className={`w-full flex items-center justify-between gap-3 rounded-lg border px-3 py-2.5 text-sm transition-colors ${selectedClientId === client.id

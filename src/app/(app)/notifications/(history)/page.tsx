@@ -951,6 +951,7 @@ export default function NotificationsPage() {
                       const selected = filters.eventTypes.includes(type);
                       return (
                         <button
+                          aria-pressed={selected}
                           key={type}
                           type="button"
                           onClick={() => toggleEventType(type)}

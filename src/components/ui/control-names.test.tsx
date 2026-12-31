@@ -26,14 +26,15 @@ function sources(dir: string): string[] {
   });
 }
 
-// A select reads out only its value, and a number box only its number, unless
-// it is told its name: the words beside it in the row are not tied to it.
-it('gives every select and number box a name', { timeout: 20_000 }, () => {
-  const nameless: string[] = [];
-  for (const path of sources('src')) {
+type Element = { tag: string; attributes: Map<string, string>; labelled: boolean; at: string };
+
+/** Every JSX element of the app, with its attributes' source and whether its row's label is tied to it. */
+function elements(): Element[] {
+  return sources('src').flatMap((path) => {
     const text = readFileSync(path, 'utf8');
-    if (!/<SelectTrigger|type="number"/.test(text)) continue;
+    if (!/<SelectTrigger|type="number"|<button|<Button/.test(text)) return [];
     const file = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+    const found: Element[] = [];
     const visit = (node: ts.Node, labelled: boolean) => {
       let inside = labelled;
       if (ts.isJsxElement(node)) {
@@ -42,22 +43,45 @@ it('gives every select and number box a name', { timeout: 20_000 }, () => {
         inside ||= tag === 'label' || (tag === 'FieldRow' && !text.slice(node.pos, node.end).includes('<Select'));
       }
       if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
-        const attributes = new Map(node.attributes.properties.flatMap((attribute) => (
-          ts.isJsxAttribute(attribute)
-            ? [[attribute.name.getText(), attribute.initializer?.getText() ?? ''] as const]
-            : []
-        )));
-        const tag = node.tagName.getText();
-        const isControl = tag === 'SelectTrigger' || (/^input$/i.test(tag) && attributes.get('type') === '"number"');
-        if (isControl && !inside && !['aria-label', 'aria-labelledby', 'id'].some((name) => attributes.has(name))) {
-          nameless.push(`${relative('src', path)}:${file.getLineAndCharacterOfPosition(node.getStart()).line + 1}`);
-        }
+        found.push({
+          tag: node.tagName.getText(),
+          attributes: new Map(node.attributes.properties.flatMap((attribute) => (
+            ts.isJsxAttribute(attribute)
+              ? [[attribute.name.getText(), attribute.initializer?.getText() ?? ''] as const]
+              : []
+          ))),
+          labelled: inside,
+          at: `${relative('src', path)}:${file.getLineAndCharacterOfPosition(node.getStart()).line + 1}`,
+        });
       }
       ts.forEachChild(node, (child) => visit(child, inside));
     };
     visit(file, false);
-  }
-  expect(nameless).toEqual([]);
+    return found;
+  });
+}
+
+// A select reads out only its value, and a number box only its number, unless
+// it is told its name: the words beside it in the row are not tied to it.
+it('gives every select and number box a name', { timeout: 20_000 }, () => {
+  const nameless = elements().filter(({ tag, attributes, labelled }) => (
+    (tag === 'SelectTrigger' || (/^input$/i.test(tag) && attributes.get('type') === '"number"'))
+    && !labelled
+    && !['aria-label', 'aria-labelledby', 'id'].some((name) => attributes.has(name))
+  ));
+  expect(nameless.map(({ at }) => at)).toEqual([]);
+});
+
+// The accent colour alone tells a screen reader nothing.
+it('says which chip or option is chosen, not only by its colour', { timeout: 20_000 }, () => {
+  const silent = elements().filter(({ tag, attributes }) => (
+    /^button$/i.test(tag)
+    // A Filters button lights up while filters are on, and says how many.
+    && !/hasFilter|activeFilters/.test(attributes.get('variant') ?? '')
+    && /\?\s*['"`](bg-primary |border-primary |text-primary bg-primary|default['"] : ['"]outline)/.test(`${attributes.get('className') ?? ''} ${attributes.get('variant') ?? ''}`)
+    && !['aria-label', 'aria-pressed', 'aria-current', 'aria-checked', 'aria-selected'].some((name) => attributes.has(name))
+  ));
+  expect(silent.map(({ at }) => at)).toEqual([]);
 });
 
 it('keeps a name on a button whose word turns into a spinner', () => {

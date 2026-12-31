@@ -532,6 +532,7 @@ function ReSearchedFilter({
           const selected = value === o.value;
           return (
             <button
+              aria-pressed={selected}
               key={String(o.value)}
               type="button"
               onClick={() => onChange(o.value)}
@@ -574,6 +575,7 @@ function FilterChipGroup({
               key={o.value}
               type="button"
               onClick={() => onToggle(o.value)}
+              aria-pressed={selected}
               className={`px-2.5 py-1.5 rounded-full text-xs font-medium border transition-colors min-h-[32px] ${selected
                 ? selectedClass
                 : 'bg-muted/40 text-foreground border-transparent hover:bg-muted'

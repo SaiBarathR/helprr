@@ -234,6 +234,7 @@ export default function AnimeMappingListPage() {
                   item.value === 'ALL' ? counts.total : counts[item.value as SeriesAniListMappingState];
                 return (
                   <button
+                    aria-pressed={filter === item.value}
                     key={item.value}
                     onClick={() => setFilter(item.value)}
                     className={`shrink-0 rounded-full border px-3 py-1 text-xs transition-colors ${filter === item.value

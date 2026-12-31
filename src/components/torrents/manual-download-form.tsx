@@ -285,7 +285,7 @@ export function ManualDownloadForm({ release, suggestedName, prefill, onChooseFi
       {canMovies && canSeries && (
         <div className="flex gap-2" role="group" aria-label="Library">
           {(['RADARR', 'SONARR'] as const).map((value) => (
-            <Button key={value} type="button" size="sm" className="flex-1" variant={service === value ? 'default' : 'outline'} onClick={() => chooseService(value)} disabled={busy}>
+            <Button aria-pressed={service === value} key={value} type="button" size="sm" className="flex-1" variant={service === value ? 'default' : 'outline'} onClick={() => chooseService(value)} disabled={busy}>
               {value === 'RADARR' ? 'Movie (Radarr)' : 'Series (Sonarr)'}
             </Button>
           ))}

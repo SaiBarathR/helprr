@@ -81,6 +81,7 @@ export function YoutubeConnectionCard({ defaultExpanded = false }: { defaultExpa
       <div className="grouped-section-content">
         <button
           type="button"
+          aria-expanded={expanded}
           onClick={() => setExpanded((prev) => !prev)}
           className="grouped-row w-full active:bg-foreground/5 transition-colors"
           style={!expanded ? { borderBottom: 'none' } : undefined}

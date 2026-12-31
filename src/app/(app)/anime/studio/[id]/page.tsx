@@ -160,6 +160,7 @@ export default function StudioDetailPage() {
         <div className="relative" ref={sortDropdownRef}>
           <button
             className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+            aria-expanded={sortOpen}
             onClick={() => setSortOpen(!sortOpen)}
           >
             <span>{SORT_OPTIONS.find((o) => o.value === sort)?.label || 'Sort'}</span>
@@ -169,6 +170,7 @@ export default function StudioDetailPage() {
             <div className="app-glass-overlay absolute right-0 top-full mt-1 bg-popover border border-border rounded-lg shadow-xl z-50 py-1 min-w-[140px]">
               {SORT_OPTIONS.map((opt) => (
                 <button
+                  aria-pressed={sort === opt.value}
                   key={opt.value}
                   className={`w-full text-left px-3 py-1.5 text-sm hover:bg-muted/50 transition-colors cursor-pointer ${sort === opt.value ? 'text-primary font-medium' : 'text-foreground'}`}
                   onClick={() => { setSort(opt.value); setSortOpen(false); }}

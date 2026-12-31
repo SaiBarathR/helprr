@@ -323,6 +323,7 @@ export function DaysPill({
         <div className="flex flex-col">
           {options.map((opt) => (
             <button
+              aria-pressed={opt.value === value}
               key={opt.value}
               type="button"
               onClick={() => {

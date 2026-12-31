@@ -485,6 +485,7 @@ function DirRow({
             <QuickContextMenu label={`Actions for ${node.name}`} groups={groups}>
               <button
                 className="flex items-center gap-1.5 min-w-0 flex-1"
+                aria-expanded={expanded}
                 onClick={() => onToggleDir(node.path)}
               >
                 {expanded ? (

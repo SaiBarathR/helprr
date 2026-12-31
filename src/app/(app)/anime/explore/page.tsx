@@ -392,6 +392,7 @@ export default function AnimePage() {
               const active = animeSort === opt.value;
               return (
                 <Button
+                  aria-pressed={active}
                   key={opt.value}
                   variant={active ? 'default' : 'outline'}
                   size="sm"
@@ -478,6 +479,7 @@ export default function AnimePage() {
                     const active = draftSort === opt.value;
                     return (
                       <Button
+                        aria-pressed={active}
                         key={opt.value}
                         variant={active ? 'default' : 'outline'}
                         size="sm"
@@ -502,6 +504,7 @@ export default function AnimePage() {
                     const active = draftFilters.formats.includes(f.value);
                     return (
                       <Button
+                        aria-pressed={active}
                         key={f.value}
                         variant={active ? 'default' : 'outline'}
                         size="sm"
@@ -597,6 +600,7 @@ export default function AnimePage() {
                     const active = draftFilters.season === s.value;
                     return (
                       <Button
+                        aria-pressed={active}
                         key={s.value}
                         variant={active ? 'default' : 'outline'}
                         size="sm"
@@ -626,6 +630,7 @@ export default function AnimePage() {
                     const label = statusLabel(st);
                     return (
                       <Button
+                        aria-pressed={active}
                         key={st}
                         variant={active ? 'default' : 'outline'}
                         size="sm"
@@ -654,6 +659,7 @@ export default function AnimePage() {
                     const active = draftFilters.genres.includes(genre);
                     return (
                       <Button
+                        aria-pressed={active}
                         key={genre}
                         variant={active ? 'default' : 'outline'}
                         size="sm"
