@@ -110,6 +110,19 @@ describe('a channel that sends nothing', () => {
     expect(h.liveCloses).toEqual(['session-1']);
   });
 
+  it('is opened again by Retry only once the failed stream has been closed', async () => {
+    h = await mountPlayback({ live: true });
+    await h.act(() => h.playback().playItem(CHANNEL));
+    h.holdStopRequests();
+    await h.act(() => { h.element().dispatchEvent(new Event('ended')); });
+    await h.act(() => { h.playback().retry(); });
+    expect(h.requests).toHaveLength(1);
+    await h.act(() => { h.releaseStopReport(); });
+    await h.act(() => { h.releaseEncodingStop(); });
+    expect(h.requests).toHaveLength(2);
+    expect(h.playback().status).toBe('playing');
+  });
+
   it('leaves a film that buffers for a minute alone', async () => {
     h = await mountPlayback();
     await h.act(() => h.playback().playItem(ITEM));

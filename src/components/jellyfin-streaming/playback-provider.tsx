@@ -988,6 +988,8 @@ export function JellyfinPlaybackProvider({ children }: { children: ReactNode }) 
   const playDeadlineRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** The stream a second try as a transcode is replacing. */
   const retryingRef = useRef<HelprrStreamInfo | null>(null);
+  /** The report and release of the stream that failed last, bounded to 20 s. */
+  const failureReleaseRef = useRef<Promise<void>>(Promise.resolve());
   /**
    * Which start attempt is current.
    *
@@ -1470,7 +1472,7 @@ export function JellyfinPlaybackProvider({ children }: { children: ReactNode }) 
     mediaRef.current?.removeAttribute('src');
     mediaRef.current?.load();
     // Report before cleanup, as Stop does.
-    void (async () => {
+    failureReleaseRef.current = (async () => {
       if (announced && stoppedReport) {
         await report('stopped', announced, stoppedReport, AbortSignal.timeout(10_000));
         void getQueryClient().invalidateQueries({ queryKey: ['jellyfin', 'catalog'] });
@@ -1726,6 +1728,9 @@ export function JellyfinPlaybackProvider({ children }: { children: ReactNode }) 
     const attempt = { itemId: nextItem.Id, request, attached: false, token: startTokenRef.current };
     lastRequestRef.current = attempt;
     try {
+      // Retry on a channel whose source died opens a new stream under the old
+      // one's id, which the failed one's close, still on its way, would end.
+      if (nextItem.Type === 'TvChannel') await failureReleaseRef.current;
       const nextStream = await fetchStream(nextItem.Id, request);
       if (superseded()) {
         // This attempt lost the race, so nothing will ever read the session it
