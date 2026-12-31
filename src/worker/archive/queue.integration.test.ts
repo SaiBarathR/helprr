@@ -9,6 +9,7 @@ vi.mock('@/lib/db', () => ({ get prisma() { return prisma; } }));
 import { enqueueDownload, DEFAULT_DOWNLOAD_OPTIONS, DEFAULT_YOUTUBE_OPTIONS, retryJob } from '@/lib/archive/jobs';
 import { REENCODE_NOW_PRIORITY } from '@/lib/archive/reencode-window';
 import { claimJob, LEASE_MS } from './claim';
+import { forgetOldHeartbeats } from './heartbeats';
 
 // Needs a migrated, disposable PostgreSQL; skipped without one.
 describe.skipIf(!url || !url.endsWith('/helprr_migration_test'))('Twitch queue against PostgreSQL', () => {
@@ -166,6 +167,25 @@ describe.skipIf(!url || !url.endsWith('/helprr_migration_test'))('Twitch queue a
       expect(await claimJob(db, 'next', ['FORMATS'], ['YOUTUBE'])).toBeNull();
       expect(await db.archiveJob.count({ where: { id: job.id } })).toBe(0);
     });
+  });
+
+  it('keeps the heartbeats of the last 30 days, and always the newest', async () => {
+    const day = 86_400_000;
+    const seen = (workerId: string, daysAgo: number) => db.archiveWorkerHeartbeat.create({
+      data: { workerId, version: '1', lastSeenAt: new Date(Date.now() - daysAgo * day) },
+    });
+    const left = async () => (await db.archiveWorkerHeartbeat.findMany({ orderBy: { lastSeenAt: 'desc' } })).map((row) => row.workerId);
+    await db.archiveWorkerHeartbeat.deleteMany();
+    await seen('ancient', 90);
+    await seen('stopped', 40);
+    expect(await forgetOldHeartbeats(db)).toBe(1);
+    expect(await left()).toEqual(['stopped']);
+
+    await seen('recent', 29);
+    await seen('live', 0);
+    expect(await forgetOldHeartbeats(db)).toBe(1);
+    expect(await left()).toEqual(['live', 'recent']);
+    await db.archiveWorkerHeartbeat.deleteMany();
   });
 
   it('runs higher priority first and honours runAfter', async () => {

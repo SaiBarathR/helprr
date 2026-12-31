@@ -16,6 +16,7 @@ import { libraryFor, WORKER_VERSION } from './env';
 import { forgetFilesDeletedElsewhere, repairLibraryModes, runDeleteFiles } from './delete-files';
 import { measureParkedOriginals, runDeleteOriginal, runRestoreOriginal } from './original-files';
 import { DiskGuardError, runDownload, WaitForRecordingError } from './pipeline';
+import { forgetOldHeartbeats } from './heartbeats';
 import { deleteExpiredOriginals, probeGpu, runReencode } from './reencode';
 import { assertSeparateRoots, isMountedFolder } from './library-paths';
 import { DeferJobError, JobCancelledError, LeaseLostError } from './process';
@@ -389,6 +390,7 @@ async function housekeeping(): Promise<void> {
     const deleted = await deleteExpiredOriginals(prisma, platform);
     if (deleted > 0) log('info', 'Deleted originals', { platform, deleted });
   }
+  await forgetOldHeartbeats(prisma);
   await cleanStaging();
 }
 
