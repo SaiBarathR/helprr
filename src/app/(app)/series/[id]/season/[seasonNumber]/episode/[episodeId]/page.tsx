@@ -208,7 +208,7 @@ export default function EpisodeDetailPage() {
     enabled: Number.isFinite(seriesId) && Number.isFinite(episodeId),
   });
   const series = seriesQuery.data ?? null;
-  usePinInstance(instance, series?.instanceId, (id) => queryKeys.detail('sonarr', seriesId, id));
+  usePinInstance(instance, series?.instanceId);
   const { data: qualityProfiles = [] } = useQualityProfiles('sonarr', instance);
   const episodesQuery = useQuery({
     queryKey: episodesWithFileKey(seriesId, instance),
@@ -219,12 +219,14 @@ export default function EpisodeDetailPage() {
   const episode = (episodesQuery.data ?? []).find((e) => e.id === episodeId) ?? null;
   const episodeNumber = episode?.episodeNumber;
 
+  const historyInstance = instance ?? series?.instanceId;
   const historyQuery = useQuery({
     // Episode ids are only unique within a Sonarr instance — scope both the
-    // request and the cache key so connected instances don't collide.
-    queryKey: ['activity', 'history', 'episode', instance ?? 'default', episodeId],
-    queryFn: jsonFetcher<{ records?: HistoryItem[] }>(`/api/activity/history?episodeId=${episodeId}&pageSize=50`, instance),
-    enabled: Number.isFinite(episodeId),
+    // request and the cache key so connected instances don't collide. Without one the
+    // route answers for every Sonarr, so it waits for the series to name its own.
+    queryKey: ['activity', 'history', 'episode', historyInstance ?? 'default', episodeId],
+    queryFn: jsonFetcher<{ records?: HistoryItem[] }>(`/api/activity/history?episodeId=${episodeId}&pageSize=50`, historyInstance),
+    enabled: Number.isFinite(episodeId) && !!historyInstance,
     select: (d) => d.records ?? [],
   });
   const history = historyQuery.data ?? [];
@@ -463,11 +465,13 @@ export default function EpisodeDetailPage() {
                   </ResponsiveMenuActionItem>
                 </>
               )}
-              <ResponsiveMenuSeparator />
-              <ResponsiveMenuActionItem onSelect={handleAutomaticSearch} disabled={!!actionLoading}>
-                <Search className="h-4 w-4" />
-                Automatic Search
-              </ResponsiveMenuActionItem>
+              {(canManageActivity || canScheduleAlert) && <ResponsiveMenuSeparator />}
+              {canManageActivity && (
+                <ResponsiveMenuActionItem onSelect={handleAutomaticSearch} disabled={!!actionLoading}>
+                  <Search className="h-4 w-4" />
+                  Automatic Search
+                </ResponsiveMenuActionItem>
+              )}
               {canScheduleAlert && (
                 <ResponsiveMenuActionItem onSelect={() => setShowScheduleAlert(true)}>
                   <Bell className="h-4 w-4" />

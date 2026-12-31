@@ -556,13 +556,20 @@ function TorrentsView({ qbit }: { qbit: ReturnType<typeof useQbitInstance> }) {
     setSearch('');
   };
 
+  // Selected torrents may be hidden by the search or a filter, so Select all is about the
+  // torrents in the list only; what was picked under another filter stays picked.
+  const listedSelected = filteredTorrents.filter((torrent) => selectedTorrents.has(torrent.hash)).length;
+  const allSelected = filteredTorrents.length > 0 && listedSelected === filteredTorrents.length;
   const selectAll = useCallback(() => {
-    if (selectedTorrents.size === filteredTorrents.length) {
-      setSelectedTorrents(new Set());
-      return;
-    }
-    setSelectedTorrents(new Set(filteredTorrents.map((torrent) => torrent.hash)));
-  }, [filteredTorrents, selectedTorrents.size]);
+    setSelectedTorrents((prev) => {
+      const next = new Set(prev);
+      for (const { hash } of filteredTorrents) {
+        if (allSelected) next.delete(hash);
+        else next.add(hash);
+      }
+      return next;
+    });
+  }, [filteredTorrents, allSelected]);
 
   // Shared by the table column headers and the sort dropdown: picking the
   // active key toggles direction; a new key gets its natural default.
@@ -578,8 +585,6 @@ function TorrentsView({ qbit }: { qbit: ReturnType<typeof useQbitInstance> }) {
 
   // Get detail torrent data from the list for session stats
   const detailTorrent = detailHash ? torrentByHash.get(detailHash) : null;
-
-  const allSelected = selectedTorrents.size === filteredTorrents.length && filteredTorrents.length > 0;
 
   // Read only while a limit is on screen.
   const showsShareLimits = detailHash !== null
@@ -637,6 +642,7 @@ function TorrentsView({ qbit }: { qbit: ReturnType<typeof useQbitInstance> }) {
       {canSelectTorrents && selectedTorrents.size > 0 && (
         <TorrentsBulkBar
           selectedTorrents={selectedTorrents}
+          hiddenCount={selectedTorrents.size - listedSelected}
           canManageTorrents={canManageTorrents}
           bulkAction={bulkAction}
           canBandwidthTorrents={canBandwidthTorrents}
@@ -704,7 +710,7 @@ function TorrentsView({ qbit }: { qbit: ReturnType<typeof useQbitInstance> }) {
               <label className="relative flex touch-target" data-context-menu-ignore>
                 <input
                   type="checkbox"
-                  checked={selectedTorrents.size === filteredTorrents.length && filteredTorrents.length > 0}
+                  checked={allSelected}
                   onChange={selectAll}
                   className="rounded border-border"
                   aria-label="Select all"

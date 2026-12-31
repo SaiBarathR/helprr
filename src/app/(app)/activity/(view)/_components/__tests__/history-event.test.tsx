@@ -22,7 +22,7 @@ vi.mock('@/components/ui/drawer', () => {
   return { Drawer: Pass, DrawerContent: Pass, DrawerHeader: Pass, DrawerTitle: Pass };
 });
 
-import { HistoryEventDrawer, type HistoryRecord } from '../history-event';
+import { HistoryEventDrawer, HistoryEventRow, type HistoryRecord } from '../history-event';
 
 const REASON = 'Download failed: the download client reported an unpack error';
 
@@ -203,5 +203,13 @@ describe('history event sheet: mark as failed', () => {
     mocks.canManage = false;
     renderSheet(grabbed());
     expect(screen.queryByRole('button', { name: 'Mark as failed' })).toBeNull();
+  });
+});
+
+describe('history event row', () => {
+  it('shows no empty chip for an import that names no download client', () => {
+    const { container } = render(<HistoryEventRow item={sonarrEvent({ eventType: 'downloadFolderImported', data: { droppedPath: '/downloads/a.mkv', downloadClient: '' } })} onSelect={() => {}} />);
+    expect(screen.getByText('WEBDL-1080p')).toBeTruthy();
+    expect([...container.querySelectorAll('[data-slot="badge"]')].map((badge) => badge.textContent)).toEqual(['IMPORTED', 'WEBDL-1080p', 'sonarr']);
   });
 });

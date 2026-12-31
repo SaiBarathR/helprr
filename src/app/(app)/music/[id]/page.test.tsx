@@ -1,18 +1,18 @@
 // @vitest-environment jsdom
 // The artist badge counts only the albums already out, and keeps that through a
 // failed background refetch rather than fall back to Lidarr's totals.
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ albumsFail: false }));
+const mocks = vi.hoisted(() => ({ albumsFail: false, caps: new Set<string>(), answers: [] as Array<() => void> }));
 vi.mock('next/navigation', () => ({
   useParams: () => ({ id: '2' }),
   useSearchParams: () => new URLSearchParams(),
   usePathname: () => '/music/2',
 }));
 vi.mock('@/components/layout/navigation-provider', () => ({ useAppRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }) }));
-vi.mock('@/components/permission-provider', () => ({ useCan: () => false, useMe: () => ({}) }));
+vi.mock('@/components/permission-provider', () => ({ useCan: (cap: string) => mocks.caps.has(cap), useMe: () => ({}) }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('@/lib/hooks/use-external-urls', () => ({ useExternalUrls: () => ({}), useExternalUrlResolver: () => () => undefined }));
 vi.mock('@/lib/hooks/use-reference-data', () => ({
@@ -35,11 +35,14 @@ let albums: unknown[];
 
 beforeEach(() => {
   mocks.albumsFail = false;
+  mocks.caps = new Set();
+  mocks.answers = [];
   albums = [{ id: 10, artistId: 2, title: 'Debut Ahead', albumType: 'Album', releaseDate: day(30), monitored: true, images: [], secondaryTypes: [], statistics: { trackFileCount: 0, totalTrackCount: 1, sizeOnDisk: 0 } }];
   vi.stubGlobal('fetch', vi.fn(async (input: string) => {
     const url = new URL(String(input), 'http://helprr.test');
     if (url.pathname === '/api/lidarr/2/albums') return mocks.albumsFail ? new Response('down', { status: 503 }) : Response.json(albums);
     if (url.pathname === '/api/lidarr/2') return Response.json(artist);
+    if (url.pathname === '/api/lidarr/album/monitor') return new Promise<Response>((done) => { mocks.answers.push(() => done(Response.json({ success: true }))); });
     return Response.json([]);
   }));
 });
@@ -72,5 +75,22 @@ describe('artist badge', () => {
     albums = [...albums, { id: 7, artistId: 2, title: 'Out', albumType: 'Album', releaseDate: day(-100), monitored: true, images: [], secondaryTypes: [], statistics: { trackFileCount: 0, totalTrackCount: 3, sizeOnDisk: 0 } }];
     renderPage();
     expect(await screen.findByText('Missing tracks')).toBeTruthy();
+  });
+});
+
+describe('album monitoring', () => {
+  it('shows every album tapped in quick succession as Lidarr saved it', async () => {
+    mocks.caps = new Set(['music.editMonitoring']);
+    albums = [1, 2, 3].map((id) => ({ ...(albums[0] as object), id, title: `Album ${id}` }));
+    renderPage();
+    const switches = () => screen.getAllByRole<HTMLButtonElement>('button', { name: /^(Unmonitor|Monitor) album$/ });
+    await waitFor(() => expect(switches()).toHaveLength(3));
+    for (const button of switches()) fireEvent.click(button);
+    // Each one waits for its own answer.
+    expect(switches().map((button) => button.disabled)).toEqual([true, true, true]);
+    await waitFor(() => expect(mocks.answers).toHaveLength(3));
+    for (const answer of mocks.answers) await act(async () => answer());
+    await waitFor(() => expect(switches().map((button) => button.getAttribute('aria-label'))).toEqual(['Monitor album', 'Monitor album', 'Monitor album']));
+    expect(switches().some((button) => button.disabled)).toBe(false);
   });
 });

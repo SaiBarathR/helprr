@@ -8,12 +8,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   canManage: true,
+  denied: '',
   toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() },
   adjustBadge: vi.fn(),
 }));
 vi.mock('@/components/layout/navigation-provider', () => ({ useAppRouter: () => ({ push: vi.fn() }) }));
 vi.mock('@/components/permission-provider', () => ({
-  useCan: (cap: string) => cap !== 'activity.manage' || mocks.canManage,
+  useCan: (cap: string) => cap !== mocks.denied && (cap !== 'activity.manage' || mocks.canManage),
 }));
 vi.mock('@/components/layout/badge-provider', () => ({ useBadgeActions: () => ({ adjustBadge: mocks.adjustBadge }) }));
 vi.mock('@/lib/client-refresh-settings', () => ({ getRefreshIntervalMs: vi.fn().mockResolvedValue(60_000) }));
@@ -47,6 +48,7 @@ const fetchMock = vi.fn(defaultFetch);
 
 beforeEach(() => {
   mocks.canManage = true;
+  mocks.denied = '';
   mocks.toast.success.mockClear();
   mocks.toast.error.mockClear();
   mocks.toast.warning.mockClear();
@@ -240,5 +242,86 @@ describe('Queue tab: instance chips', () => {
     expect(within(card('Movie.Delayed')).getByText('radarr-anime')).toBeTruthy();
     // Its app's name, written as the instance chips write it (not "sonarr").
     expect(within(card('Show.S01E01')).getByText('Sonarr')).toBeTruthy();
+  });
+});
+
+describe('Queue tab: open detail sheet', () => {
+  it('follows the download as the queue refreshes, and stays when it leaves the queue', async () => {
+    let records: object[] = QUEUE;
+    fetchMock.mockImplementation(async () => Response.json({ records, totalRecords: records.length }));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}><QueueTab sortBy="title" sortDirection="asc" filterBy={[]} instanceFilter="all" /></QueryClientProvider>);
+    await userEvent.click(await screen.findByText('Movie.2026'));
+    expect(screen.getByText('50.0%')).toBeTruthy();
+    records = QUEUE.map((item) => (item.id === 4 ? { ...item, sizeleft: 25 } : item));
+    await client.refetchQueries();
+    expect(await screen.findByText('75.0%')).toBeTruthy();
+    records = QUEUE.filter((item) => item.id !== 4);
+    await client.refetchQueries();
+    await waitFor(() => expect(screen.getAllByText('Movie.2026')).toHaveLength(1));
+    expect(screen.getByRole('button', { name: 'Remove' })).toBeTruthy();
+  });
+});
+
+describe('Queue tab: files other torrents use', () => {
+  const hash = (digit: string) => digit.repeat(40);
+  const TORRENTS = [
+    { ...base, id: 1, title: 'Movie.One', source: 'radarr', instanceId: 'rad-1', downloadId: hash('A'), protocol: 'torrent', status: 'downloading' },
+    { ...base, id: 2, title: 'Movie.Two', source: 'radarr', instanceId: 'rad-1', downloadId: hash('B'), protocol: 'torrent', status: 'downloading' },
+    { ...base, id: 3, title: 'Movie.Usenet', source: 'radarr', instanceId: 'rad-1', downloadId: 'SABnzbd_nzo_1', protocol: 'usenet', status: 'downloading' },
+  ];
+  const checks = () => fetchMock.mock.calls.filter(([url]) => url.startsWith('/api/qbittorrent/shared-files'));
+  let answer: () => Response | Promise<Response>;
+  beforeEach(() => {
+    answer = () => Response.json({ names: ['Movie.One.CrossSeed'], complete: true });
+    fetchMock.mockImplementation(async (url: string) => {
+      if (url.startsWith('/api/activity/queue?')) return Response.json({ records: TORRENTS, totalRecords: TORRENTS.length });
+      if (url.startsWith('/api/qbittorrent/shared-files')) return answer();
+      return Response.json({ success: true });
+    });
+  });
+  async function openDialog(title: string) {
+    renderTab();
+    await userEvent.click(await screen.findByText(title));
+    await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
+    return screen.findByRole('dialog');
+  }
+
+  it('names them before a download and its files are removed, and waits for the check', async () => {
+    let done: (response: Response) => void = () => {};
+    answer = () => new Promise<Response>((resolve) => { done = resolve; });
+    const dialog = await openDialog('Movie.One');
+    expect(within(dialog).getByText(/^Checking whether other torrents/)).toBeTruthy();
+    const remove = within(dialog).getByRole('button', { name: 'Remove' }) as HTMLButtonElement;
+    expect(remove.disabled).toBe(true);
+    done(Response.json({ names: ['Movie.One.CrossSeed'], complete: true }));
+    expect(await within(dialog).findByText('Movie.One.CrossSeed')).toBeTruthy();
+    expect(remove.disabled).toBe(false);
+    const [[url, init]] = checks();
+    expect(url).toBe('/api/qbittorrent/shared-files?instanceId=all');
+    expect(JSON.parse(String(init?.body))).toEqual({ hashes: [hash('A')] });
+  });
+
+  it('asks about every torrent of a bulk removal at once', async () => {
+    renderTab();
+    await userEvent.click(await screen.findByRole('button', { name: /Select/ }));
+    for (const { title } of [...TORRENTS].reverse()) await userEvent.click(screen.getByText(title));
+    await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
+    expect(await within(await screen.findByRole('dialog')).findByText('Movie.One.CrossSeed')).toBeTruthy();
+    expect(checks().map(([, init]) => JSON.parse(String(init?.body)))).toEqual([{ hashes: [hash('A'), hash('B')] }]);
+  });
+
+  it('says it could not check, without asking, for a user who may not delete torrents', async () => {
+    mocks.denied = 'torrents.delete';
+    const dialog = await openDialog('Movie.One');
+    expect(within(dialog).getByText(/couldn't check whether other torrents use these files/)).toBeTruthy();
+    expect((within(dialog).getByRole('button', { name: 'Remove' }) as HTMLButtonElement).disabled).toBe(false);
+    expect(checks()).toHaveLength(0);
+  });
+
+  it('stays quiet about a usenet download', async () => {
+    const dialog = await openDialog('Movie.Usenet');
+    expect(within(dialog).queryByText(/other torrents/)).toBeNull();
+    expect(checks()).toHaveLength(0);
   });
 });

@@ -49,7 +49,7 @@ export default function ArtistEditPage() {
     enabled: Number.isFinite(artistId),
   });
   const artist = artistQuery.data ?? null;
-  usePinInstance(instance, artist?.instanceId, (id) => queryKeys.detail('lidarr', artistId, id));
+  usePinInstance(instance, artist?.instanceId);
   const loading = artistQuery.isLoading;
 
   const { data: qualityProfiles = [] } = useQualityProfiles('lidarr', instance);

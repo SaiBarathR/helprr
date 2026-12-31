@@ -44,7 +44,7 @@ export default function MovieEditPage() {
     enabled: Number.isFinite(movieId),
   });
   const movie = movieQuery.data ?? null;
-  usePinInstance(instance, movie?.instanceId, (id) => queryKeys.detail('radarr', movieId, id));
+  usePinInstance(instance, movie?.instanceId);
   const loading = movieQuery.isLoading;
 
   const { data: qualityProfiles = [] } = useQualityProfiles('radarr', instance);
