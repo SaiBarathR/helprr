@@ -11,8 +11,18 @@ import { useBadgeActions } from '@/components/layout/badge-provider';
 export function NewCountRefresher() {
   const queryClient = useQueryClient();
   const { refreshBadges } = useBadgeActions();
-  useEffect(() => queryClient.getMutationCache().subscribe((event) => {
-    if (event.type === 'updated' && event.action.type === 'success') refreshBadges();
-  }), [queryClient, refreshBadges]);
+  useEffect(() => {
+    let left = false;
+    const stop = queryClient.getMutationCache().subscribe((event) => {
+      if (event.type !== 'updated') return;
+      if (event.action.type === 'success') refreshBadges();
+      if (left && queryClient.isMutating() === 0) stop();
+    });
+    return () => {
+      // An action still on its way when the user leaves this section counts too.
+      left = true;
+      if (queryClient.isMutating() === 0) stop();
+    };
+  }, [queryClient, refreshBadges]);
   return null;
 }

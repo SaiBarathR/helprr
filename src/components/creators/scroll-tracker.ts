@@ -20,6 +20,12 @@ function toolbarBottom(): number {
   return toolbar ? toolbar.offsetHeight + (Number.parseFloat(getComputedStyle(toolbar).top) || 0) : 0;
 }
 
+/** How much of the bottom the phone's tab bar covers. It can also sit at the top, or be off (desktop). */
+function tabBarHeight(): number {
+  const bar = document.querySelector('[data-app-bottom-nav]')?.getBoundingClientRect();
+  return bar && bar.height > 0 && bar.top > window.innerHeight / 2 ? Math.max(0, window.innerHeight - bar.top) : 0;
+}
+
 /**
  * Tells when a video was looked at and then scrolled away through the top of the screen.
  *
@@ -63,7 +69,7 @@ export function createScrollTracker(onPassed: (id: string) => void) {
         if (card.visible) startClock(card);
         else clearTimeout(card.timer);
       }
-    }, { rootMargin: `-${Math.round(top)}px 0px 0px 0px`, threshold: [0, VISIBLE_PART] });
+    }, { rootMargin: `-${Math.round(top)}px 0px -${Math.round(tabBarHeight())}px 0px`, threshold: [0, VISIBLE_PART] });
     return observer;
   };
 

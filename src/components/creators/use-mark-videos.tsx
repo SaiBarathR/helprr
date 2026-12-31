@@ -7,7 +7,7 @@ import { toast } from 'sonner';
 import { useMe, hasCapability } from '@/components/permission-provider';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import type { ContextAction } from '@/components/ui/quick-context-menu';
-import { dropFromNew } from './feed-cache';
+import { markedByHand } from './feed-cache';
 import type { ArchiveFile, FileGroupPage } from './file-types';
 import { useCreatorPlatform, type CreatorPlatform } from './platform';
 import { readVideoStates, type VideoStates } from './use-video-states';
@@ -162,7 +162,7 @@ export function useMarkVideos() {
     },
     onSuccess: (outcome, { value, watched, seen }) => {
       const { ok, text } = markMessage(outcome, value);
-      if (value) dropFromNew(queryClient, platform.id, outcome.results.filter((result) => result.seen).map((result) => result.id));
+      markedByHand(queryClient, platform.id, outcome.results.filter((result) => result.seen).map((result) => result.id), value);
       if (ok) {
         toast.success(text);
         return;

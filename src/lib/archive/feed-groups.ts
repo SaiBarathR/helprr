@@ -21,6 +21,7 @@ export async function feedGroups<T>(
   newOnly.set('segment', 'new');
   // Counted as of now, as the badge is, though the list itself may be held still.
   newOnly.delete('asOf');
+  newOnly.delete('without');
   const now = new Date();
   const scope = await loadFeedScope(platform, userId);
   const where = feedWhere(scope, params, now);

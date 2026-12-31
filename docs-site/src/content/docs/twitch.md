@@ -90,6 +90,7 @@ seen it.
 - **Mark unseen** makes a video new again, and it stays new, also when it is downloaded or
   watched, until you open it, mark it seen or watch it in Jellyfin again. Scrolling past it
   changes nothing.
+- The **Library** shows only what you opened or marked as seen, not every downloaded video.
 
 Under **Settings → Appearance → New videos** you can turn the numbers off, or let downloaded
 videos count until you see them. Both are saved to your account, and everything here is only

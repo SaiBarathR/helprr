@@ -43,15 +43,29 @@ export function releaseFeed(queryClient: QueryClient, platform: CreatorPlatform[
   return held;
 }
 
-/** Marked seen by hand: gone from the New list at its next read, and not only when it is let go. */
-export function dropFromNew(queryClient: QueryClient, platform: CreatorPlatform['id'], videoIds: string[]) {
-  queryClient.setQueriesData<FeedData>({ queryKey: feedKey(platform) }, (data) => (isFeed(data)
-    ? { ...data, pages: data.pages.map((page, index) => (index === 0 ? { ...page, without: [...page.without ?? [], ...videoIds].slice(-MAX_WITHOUT) } : page)) }
-    : data));
+/** Marked by hand: a seen one is gone from the New list at its next read, not only when the list is let go. An unseen one is back. */
+export function markedByHand(queryClient: QueryClient, platform: CreatorPlatform['id'], videoIds: string[], seen: boolean) {
+  const ids = new Set(videoIds);
+  queryClient.setQueriesData<FeedData>({ queryKey: feedKey(platform) }, (data) => {
+    if (!isFeed(data) || !data.pages[0]) return data;
+    const [first, ...rest] = data.pages;
+    const without = [...(first.without ?? []).filter((id) => !ids.has(id)), ...(seen ? ids : [])];
+    // Too many to name: the list starts over, and leaves out everything seen.
+    const held: HeldList = without.length > MAX_WITHOUT ? { asOf: undefined, without: undefined } : { without: without.length > 0 ? without : undefined };
+    return { ...data, pages: [{ ...first, ...held }, ...rest] };
+  });
 }
 
 /** Scrolled past: seen from now on, in the rows on screen and in each channel's "N new". */
 export function markScrolled(queryClient: QueryClient, platform: CreatorPlatform['id'], videoIds: string[]) {
+  patchScrolled(queryClient, platform, videoIds);
+  // A page being loaded is added to the list as it was when that began, so what it brings is marked once more.
+  const loading = { queryKey: feedKey(platform), fetchStatus: 'fetching' } as const;
+  if (queryClient.isFetching(loading) === 0) return;
+  void queryClient.refetchQueries(loading, { cancelRefetch: false }).then(() => patchScrolled(queryClient, platform, videoIds));
+}
+
+function patchScrolled(queryClient: QueryClient, platform: CreatorPlatform['id'], videoIds: string[]) {
   const ids = new Set(videoIds);
   const patch = (video: CreatorVideoItem): CreatorVideoItem => (
     ids.has(video.id) ? { ...video, seen: true, isNew: false, unread: false } : video

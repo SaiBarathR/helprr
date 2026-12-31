@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createScrollTracker, READ_AFTER_MS } from './scroll-tracker';
 
 let report: (entries: Array<{ target: Element; isIntersecting: boolean; intersectionRatio: number }>) => void;
+let margin: string;
 const passed = vi.fn();
 let tracker: ReturnType<typeof createScrollTracker>;
 let stop: () => void;
@@ -33,7 +34,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   passed.mockClear();
   vi.stubGlobal('IntersectionObserver', class {
-    constructor(callback: typeof report) { report = callback; }
+    constructor(callback: typeof report, options: { rootMargin: string }) { report = callback; margin = options.rootMargin; }
     observe() {}
     unobserve() {}
   });
@@ -82,6 +83,20 @@ describe('scrolling past a video', () => {
     expect(passed).not.toHaveBeenCalled();
     video.leave(-10);
     expect(passed).toHaveBeenCalledOnce();
+  });
+
+  it('does not take a video behind the tab bar for one on screen', () => {
+    const bar = document.createElement('nav');
+    bar.dataset.appBottomNav = '';
+    let place = { top: window.innerHeight - 80, height: 80 };
+    bar.getBoundingClientRect = () => place as DOMRect;
+    document.body.append(bar);
+    card('a');
+    expect(margin).toBe('-0px 0px -80px 0px');
+    place = { top: 0, height: 80 };
+    tracker = createScrollTracker(passed);
+    card('a');
+    expect(margin).toBe('-0px 0px -0px 0px');
   });
 
   it('ignores the page putting its scroll position back', () => {

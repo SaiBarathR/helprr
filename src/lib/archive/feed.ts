@@ -100,7 +100,10 @@ function notSeen({ userId, downloadedCountsAsSeen }: Pick<FeedScope, 'userId' | 
     userStates: { none: { userId, seenAt: asOf ? { lte: asOf } : { not: null } } },
     OR: [
       { userStates: { some: { userId, seenAt: null } } },
-      { deletedFiles: { none: { kind: 'FILE', ...before } }, ...(downloadedCountsAsSeen && { mediaFiles: { none: before } }) },
+      // With saved ones seen, a deleted file was seen before it went, whenever that was.
+      downloadedCountsAsSeen
+        ? { deletedFiles: { none: { kind: 'FILE' } }, mediaFiles: { none: before } }
+        : { deletedFiles: { none: { kind: 'FILE', ...before } } },
     ],
   };
 }

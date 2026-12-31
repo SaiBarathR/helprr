@@ -32,7 +32,9 @@ const page = (paused?: boolean) => (
 beforeEach(() => {
   vi.useFakeTimers();
   vi.stubGlobal('fetch', fetchMock);
-  fetchMock.mockReset().mockResolvedValue({ ok: true });
+  fetchMock.mockReset().mockImplementation(async (_url, { body }) => (
+    { ok: true, json: async () => ({ results: JSON.parse(body).seen.map((id: string) => ({ id, seen: true })) }) }
+  ));
   mocks.watch.mockClear();
   mocks.refreshBadges.mockClear();
 });
@@ -61,9 +63,12 @@ it('sends the rest as the page is left, in requests the server takes', async () 
   expect(fetchMock.mock.calls.every(([, init]) => init.keepalive)).toBe(true);
 });
 
-it('sends a batch that failed again with the next one', async () => {
+it.each([
+  ['failed', { ok: false }],
+  ['was answered but not saved', { ok: true, json: async () => ({ results: [{ id: 'a', seen: false }] }) }],
+])('sends a batch that %s again with the next one', async (_name, answer) => {
   render(page());
-  fetchMock.mockResolvedValueOnce({ ok: false });
+  fetchMock.mockResolvedValueOnce(answer);
   mocks.passed('a');
   await act(() => vi.advanceTimersByTimeAsync(2000));
   expect(mocks.refreshBadges).not.toHaveBeenCalled();

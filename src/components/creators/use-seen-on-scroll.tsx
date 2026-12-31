@@ -41,7 +41,11 @@ export function useSeenOnScroll(paused: boolean): ScrollTracker {
           keepalive: true,
         });
         if (!res.ok) throw new Error('Not saved');
-        markScrolled(client, platformId, ids);
+        const { results } = await res.json() as { results: Array<{ id: string; seen: boolean }> };
+        const saved = results.filter((result) => result.seen).map((result) => result.id);
+        // They are saved together, so one left out alone is a video that is gone.
+        if (saved.length === 0) throw new Error('Not saved');
+        markScrolled(client, platformId, saved);
         refresh();
       } catch {
         // Nothing the user did by hand, so nothing to tell them. It goes again with the next batch.

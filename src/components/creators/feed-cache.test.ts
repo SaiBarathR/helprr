@@ -1,6 +1,6 @@
-import { QueryClient } from '@tanstack/react-query';
+import { InfiniteQueryObserver, QueryClient } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { dropFromNew, fetchFeedPage, markScrolled, releaseFeed } from './feed-cache';
+import { fetchFeedPage, markedByHand, markScrolled, releaseFeed } from './feed-cache';
 import type { CreatorVideoPage } from './types';
 
 const KEY = ['youtube', 'feed', 'segment=new'];
@@ -34,14 +34,51 @@ describe('the list held as it was loaded', () => {
 
   it('leaves out what was marked by hand, until the list is let go', async () => {
     client.setQueryData(KEY, { pages: [await read(1)], pageParams: [1] });
-    dropFromNew(client, 'youtube', ['a']);
+    markedByHand(client, 'youtube', ['a'], true);
     client.setQueryData(KEY, { pages: [await read(1)], pageParams: [1] });
-    dropFromNew(client, 'youtube', ['b']);
+    markedByHand(client, 'youtube', ['b'], true);
     await read(1);
     expect(asked().without).toBe('a,b');
     releaseFeed(client, 'youtube');
     await read(1);
     expect(asked()).toEqual({ segment: 'new', page: '1' });
+  });
+
+  it('lists a video again that was marked unseen after all', async () => {
+    client.setQueryData(KEY, { pages: [await read(1)], pageParams: [1] });
+    markedByHand(client, 'youtube', ['a', 'b'], true);
+    markedByHand(client, 'youtube', ['a'], false);
+    await read(1);
+    expect(asked().without).toBe('b');
+    markedByHand(client, 'youtube', ['b'], false);
+    await read(1);
+    expect(asked()).toEqual({ segment: 'new', page: '1', asOf: '2026-10-01T00:00:00.000Z' });
+  });
+
+  it('starts the list over when more was marked than an address can name', async () => {
+    client.setQueryData(KEY, { pages: [await read(1)], pageParams: [1] });
+    markedByHand(client, 'youtube', Array.from({ length: 101 }, (_, index) => `v${index}`), true);
+    await read(1);
+    expect(asked()).toEqual({ segment: 'new', page: '1' });
+  });
+
+  it('keeps what was scrolled past while the next page was loading', async () => {
+    const video = (id: string) => ({ id, seen: false, isNew: true, unread: true });
+    let answer: (page: unknown) => void = () => {};
+    const observer = new InfiniteQueryObserver(client, {
+      queryKey: KEY,
+      queryFn: ({ pageParam }) => (pageParam === 1 ? { videos: [video('a')] } : new Promise((resolve) => { answer = resolve; })),
+      initialPageParam: 1,
+      getNextPageParam: (_last, pages) => pages.length + 1,
+    });
+    const stop = observer.subscribe(() => {});
+    await vi.waitFor(() => expect(client.getQueryData(KEY)).toBeDefined());
+    const loading = observer.fetchNextPage();
+    markScrolled(client, 'youtube', ['a']);
+    answer({ videos: [video('b')] });
+    await loading;
+    await vi.waitFor(() => expect(client.getQueryData(KEY)).toMatchObject({ pages: [{ videos: [{ id: 'a', seen: true, isNew: false }] }, { videos: [{ id: 'b', seen: false, isNew: true }] }] }));
+    stop();
   });
 
   it('keeps the rows scrolled past, as seen, and takes them off "N new"', () => {

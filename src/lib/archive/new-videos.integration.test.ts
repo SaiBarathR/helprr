@@ -200,6 +200,18 @@ describe.skipIf(!url || !url.endsWith('/helprr_migration_test'))('which videos c
     expect(await newIds(ME, 'YOUTUBE', { asOf: asOf.toISOString() })).toEqual([second, third].sort());
     expect(await newIds(ME, 'YOUTUBE', { asOf: asOf.toISOString(), without: third })).toEqual([second]);
     await expectNew([]);
+    // Saved before and deleted after: it was seen already, so it does not turn up now.
+    const fourth = await video(channel);
+    await deleted(fourth);
+    expect(await newIds(ME, 'YOUTUBE', { asOf: asOf.toISOString() })).toEqual([second, third].sort());
+    await setSettings({ downloadedCountsAsSeen: false });
+    expect(await newIds(ME, 'YOUTUBE', { asOf: asOf.toISOString() })).toEqual([second, third, fourth].sort());
+    // Marked by hand leaves the list, not the count.
+    await setState(third, null);
+    const held = await feedGroups('YOUTUBE', ME, new URLSearchParams({ segment: 'all', asOf: asOf.toISOString(), without: third }), (row) => row);
+    expect(held.groups[0].newCount).toBe(1);
+    await setSettings({ downloadedCountsAsSeen: true });
+    await setState(third, new Date());
     // Nothing but a moment that has passed is taken.
     for (const value of ['nonsense', new Date(Date.now() + DAY).toISOString()]) expect(await newIds(ME, 'YOUTUBE', { asOf: value })).toEqual([]);
   });
