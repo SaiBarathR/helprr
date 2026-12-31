@@ -360,6 +360,8 @@ export function VideoStage({ mediaContainer }: { mediaContainer: HTMLDivElement 
     if (!expanded) return undefined;
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || keyBelongsElsewhere(event.target)) return;
+      // A browser shortcut (Ctrl+5, Ctrl+F, Alt+Left) is not for the player.
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
       // In a panel's choice list (audio, subtitles, quality, speed) the keys
       // pick an option; only Escape still closes the panel.
       if (event.key !== 'Escape' && event.target instanceof HTMLElement && event.target.closest('[role="radiogroup"]')) return;
