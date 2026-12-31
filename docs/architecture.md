@@ -680,6 +680,27 @@ Responses are `no-store`. The request log never holds the header, and the logger
 redacts `Authorization` by key and any `hlp_…` string. Settings exports never
 include tokens.
 
+### What one member may add
+
+`takeUserQuota` (`src/lib/user-quota.ts`) counts what a signed-in user spends per
+fixed window in Redis, and in the process without it, so unlike the sign-in limits it
+never refuses because Redis is down. It bounds recommendation events, browser logs and
+requests parked for approval:
+
+- `POST /api/logs/client` takes a body of at most 128 KB and about 1 MB of log lines
+  per user in ten minutes, since log files are deleted by age only. Over that it
+  answers 413 or 429, and the refused body is never logged.
+- A request parked for approval (`POST /api/seerr/requests` without
+  `requests.autoApprove`) pushes to every admin. A member can have 50 waiting and park
+  50 an hour (429), and one that a waiting request of theirs already covers (same
+  title, 4K choice and seasons) is refused with 409. The checks and the insert run
+  under a per-member advisory lock. The stored title is Seerr's; the client's is
+  ignored, and without an answer from Seerr it stays empty.
+
+`GET` and `PUT /api/settings` are readable by every user, so they leave out the fields
+that have their own closed route: database backups, low-space alerts (which name mount
+paths) and the bandwidth schedule.
+
 ## Jellyfin Identity and Playback Credentials
 
 Helprr holds two different Jellyfin credentials per member, and the split is

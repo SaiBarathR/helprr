@@ -562,6 +562,12 @@ describe('choosing how user accounts are imported', () => {
     expect(radio("Keep this install's first admin").textContent).toContain('the rest added. This install\'s first admin is never changed');
     expect(warnings()).toEqual([]);
 
+    // The arrow keys move through the choices, and back.
+    radio("Keep this install's first admin").focus();
+    await userEvent.keyboard('{ArrowDown}');
+    expect([...document.querySelectorAll('[role="radio"]')].map((el) => el.getAttribute('aria-checked'))).toEqual(['false', 'true', 'false']);
+    await userEvent.keyboard('{ArrowUp}');
+
     await click('Replace everything');
     await vi.waitFor(() => expect(document.querySelector('input[aria-label="Your current password"]')).not.toBeNull());
     expect(document.body.textContent).toContain("User accounts: Keep this install's first admin");

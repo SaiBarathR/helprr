@@ -71,4 +71,15 @@ describe('IndexerBulkBar', () => {
     expect(handleBulkEdit).toHaveBeenCalledWith(indexers, expect.any(Function), { priority: 26 }, expect.anything());
     expect(screen.queryByRole('button', { name: 'Set priority' })).toBeNull();
   });
+
+  it('picks an app profile with the arrow keys', async () => {
+    const user = userEvent.setup();
+    const { bar, handleBulkEdit } = renderBar();
+    await user.click(bar.getByRole('button', { name: 'App profile' }));
+    (await screen.findByRole('radio', { name: 'Standard' })).focus();
+    await user.keyboard('{ArrowDown}');
+    expect(screen.getByRole('radio', { name: 'Interactive' }).getAttribute('aria-checked')).toBe('true');
+    await user.click(screen.getByRole('button', { name: 'Set app profile' }));
+    expect(handleBulkEdit).toHaveBeenCalledWith(indexers, expect.any(Function), { appProfileId: 2 }, expect.anything());
+  });
 });

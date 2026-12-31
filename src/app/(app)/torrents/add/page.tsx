@@ -25,6 +25,7 @@ import { MANUAL_DOWNLOAD_MUTATION_KEY, ManualDownloadForm, type FallbackDraft, t
 import { FallbackActions, fallbackMutationKey } from '@/components/torrents/fallback-actions';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { RadioGroup } from '@/components/ui/radio-group';
 import { Textarea } from '@/components/ui/textarea';
 import {
   Select,
@@ -581,7 +582,7 @@ function AddTorrentPageContent() {
         )}
 
         {canLink && (
-          <div className="space-y-2" role="radiogroup" aria-label="Where it goes">
+          <RadioGroup label="Where it goes" className="space-y-2">
             <DestinationOption
               selected={destination === 'arr'}
               disabled={arrBusy || adding}
@@ -597,7 +598,7 @@ function AddTorrentPageContent() {
               title="Add to qBittorrent only"
               description="It downloads where you choose, and you can pick which files. Nothing is imported."
             />
-          </div>
+          </RadioGroup>
         )}
 
         {/* Kept mounted while hidden: a look at the other option keeps the title, the check and a sent request's id. */}

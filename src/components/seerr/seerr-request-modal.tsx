@@ -239,7 +239,7 @@ export function SeerrRequestModal({
         res = await fetch('/api/seerr/requests', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ...overrides, tmdbId, title }),
+          body: JSON.stringify({ ...overrides, tmdbId }),
         });
       } else if (mode === 'approve') {
         res = await fetch(`/api/seerr/requests/${requestId}/approve`, {

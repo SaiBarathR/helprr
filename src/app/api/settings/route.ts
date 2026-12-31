@@ -43,13 +43,17 @@ function appSettingsWriteAllowed(user: Parameters<typeof can>[0], body: unknown)
   return keys.length > 0 && keys.every((key) => allowed.some((fields) => fields.has(key)));
 }
 
-// Everyone reads these settings; the database backup time and schedule are for
-// admins (/api/admin/database-backup), so neither GET nor PUT returns them.
-function withoutDatabaseBackup<T extends Record<string, unknown>>(settings: T) {
+// Everyone reads these settings, so neither GET nor PUT returns what has its own,
+// closed route: the database backup time and schedule (/api/admin/database-backup),
+// the low-space alerts, which name the server's mount paths
+// (/api/settings/disk-thresholds), and the bandwidth schedule
+// (/api/qbittorrent/bandwidth-schedule).
+function forEveryone<T extends Record<string, unknown>>(settings: T) {
   const {
     /* eslint-disable @typescript-eslint/no-unused-vars */
     lastDatabaseBackupAt, databaseBackupSchedule, databaseBackupHour, databaseBackupDayOfWeek,
     databaseBackupKeep, databaseBackupAlertDays, databaseBackupScheduledAt, databaseBackupAlertedAt,
+    diskThresholds, diskAlertState, qbtBandwidthSchedule,
     /* eslint-enable @typescript-eslint/no-unused-vars */
     ...rest
   } = settings;
@@ -93,7 +97,7 @@ async function getHandler() {
   if (authError) return authError;
 
   try {
-    const settings = withoutDatabaseBackup(await getOrCreateAppSettings());
+    const settings = forEveryone(await getOrCreateAppSettings());
 
     return NextResponse.json({
       ...settings,
@@ -445,7 +449,7 @@ async function putHandler(request: NextRequest) {
     }
 
     return NextResponse.json({
-      ...withoutDatabaseBackup(settings),
+      ...forEveryone(settings),
       envTimeZone: getEnvTimeZone(),
       cachePurge,
     });
