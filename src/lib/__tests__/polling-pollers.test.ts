@@ -50,7 +50,7 @@ vi.mock('@/lib/db', () => {
     update: vi.fn(async (args: unknown) => { record('pollingState.update', args); return {}; }),
     upsert: vi.fn(async (args: { where: { serviceConnectionId: string }; create: Record<string, unknown> }) => {
       record('pollingState.upsert', args);
-      return mocks.states.get(args.where.serviceConnectionId) ?? { lastQueueIds: [], ...args.create };
+      return mocks.states.get(args.where.serviceConnectionId) ?? { lastQueueIds: null, ...args.create };
     }),
     findMany: vi.fn(async () => [...mocks.states.entries()].map(([serviceConnectionId, s]) => ({ serviceConnectionId, lastReachable: s.lastReachable ?? null }))),
   };
@@ -423,6 +423,20 @@ describe('pollers on fixed fixtures (golden)', () => {
     expectGolden('pollSeerr', await run('pollSeerr'));
   });
 
+  it('pollSeerr: the first request ever made is announced, and requests already there at the first poll are not', async () => {
+    seerrFixture();
+    const request = { id: 1, status: 1, type: 'movie', media: { status: 2, tmdbId: 9 }, requestedBy: { id: 7, displayName: 'Mia' } };
+    const poll = async (lastQueueIds: unknown, results: unknown[]) => {
+      mocks.states.set('se1', { serviceConnectionId: 'se1', lastQueueIds });
+      mocks.out.length = 0;
+      (mocks.seerr as { listRequests: unknown }).listRequests = vi.fn(async () => ({ results }));
+      return notified(await run('pollSeerr')).map((n) => n.eventType);
+    };
+    expect(await poll(null, [request])).toEqual([]);
+    // The poll before found no requests at all.
+    expect(await poll([], [request])).toEqual(['requestCreated']);
+  });
+
   it('pollSeerr: a request whose media dips below AVAILABLE and returns is announced only once', async () => {
     // Seerr's daily Sonarr Scan marks a show with an announced, unaired season as
     // not fully available; its next Jellyfin sync marks it AVAILABLE again.
@@ -559,20 +573,6 @@ describe('pollers on fixed fixtures (golden)', () => {
     expectGolden('checkDiskSpace', await run('checkDiskSpace'));
   });
 
-  it('checkUpcoming: episodes, movie releases and albums inside the before-air window, deduplicated', async () => {
-    upcomingFixture();
-    // Film and album pushes count to the release day's local midnight in the
-    // user's zone: Oct 19 starts at NOW (04:00Z) in New York. Film B was sent
-    // under its zone-less key (the UTC-midnight rule) and is not sent again.
-    mocks.recipients = [{ id: 'u1', timeZone: 'America/New_York' }];
-    expectGolden('checkUpcoming', await run('checkUpcoming'));
-    // Premiere alerts are for monitored items only: the *arrs' calendar default,
-    // never the Calendar page's unmonitored=true.
-    const calendars = [...mocks.sonarr, ...mocks.radarr, ...mocks.lidarr] as Array<{ client: { getCalendar: ReturnType<typeof vi.fn> } }>;
-    for (const { client } of calendars) {
-      expect(client.getCalendar).toHaveBeenCalled();
-      for (const call of client.getCalendar.mock.calls) expect(call).toHaveLength(2);
-    }
   it('checkDiskSpace: a low disk whose app did not answer for one poll is not alerted again', async () => {
     const low = { path: '/mnt/backup', label: 'Backup', freeSpace: 90 * GB, totalSpace: 2000 * GB };
     let state: unknown = { Backup: { below: true, lastAlertAt: '2026-10-19T02:00:00.000Z' } };
@@ -589,6 +589,20 @@ describe('pollers on fixed fixtures (golden)', () => {
     expect(await poll([low])).not.toContain('diskLowSpace');
   });
 
+  it('checkUpcoming: episodes, movie releases and albums inside the before-air window, deduplicated', async () => {
+    upcomingFixture();
+    // Film and album pushes count to the release day's local midnight in the
+    // user's zone: Oct 19 starts at NOW (04:00Z) in New York. Film B was sent
+    // under its zone-less key (the UTC-midnight rule) and is not sent again.
+    mocks.recipients = [{ id: 'u1', timeZone: 'America/New_York' }];
+    expectGolden('checkUpcoming', await run('checkUpcoming'));
+    // Premiere alerts are for monitored items only: the *arrs' calendar default,
+    // never the Calendar page's unmonitored=true.
+    const calendars = [...mocks.sonarr, ...mocks.radarr, ...mocks.lidarr] as Array<{ client: { getCalendar: ReturnType<typeof vi.fn> } }>;
+    for (const { client } of calendars) {
+      expect(client.getCalendar).toHaveBeenCalled();
+      for (const call of client.getCalendar.mock.calls) expect(call).toHaveLength(2);
+    }
   });
 
   it("checkActivityDigest: yesterday's events summarized once the digest hour has passed", async () => {

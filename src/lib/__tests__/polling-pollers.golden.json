@@ -840,8 +840,7 @@
     },
     "update": {},
     "create": {
-     "serviceConnectionId": "se1",
-     "lastQueueIds": []
+     "serviceConnectionId": "se1"
     }
    }
   },
@@ -1831,8 +1830,7 @@
     },
     "update": {},
     "create": {
-     "serviceConnectionId": "se1",
-     "lastQueueIds": []
+     "serviceConnectionId": "se1"
     }
    }
   },
