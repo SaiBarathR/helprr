@@ -18,9 +18,14 @@ export interface RunOptions {
 }
 
 export class ProcessFailedError extends Error {
+  /** All the kept output, for telling failures apart. The message holds only its end. */
+  readonly output: string;
+
   constructor(command: string, code: number | null, output: string) {
     // Redacted before it is cut: a link cut short loses the scheme that marks it as one.
-    super(`${command} exited with ${code ?? 'a signal'}: ${withoutSignedLinks(output).slice(-1000)}`);
+    const redacted = withoutSignedLinks(output);
+    super(`${command} exited with ${code ?? 'a signal'}: ${redacted.slice(-1000)}`);
+    this.output = redacted;
     this.name = 'ProcessFailedError';
   }
 }
