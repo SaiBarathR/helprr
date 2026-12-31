@@ -19,7 +19,7 @@ import { GET } from './route';
 const member = (permissions = {}) => ({ id: 'm1', role: 'member', template: 'member', permissions });
 const read = async (user: Record<string, unknown>) => {
   mocks.user = user;
-  return (await GET(new Request('http://helprr.test/api/services/health') as never, undefined as never)).json();
+  return (await GET()).json();
 };
 
 beforeEach(() => { mocks.cached = null; });
