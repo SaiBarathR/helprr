@@ -19,7 +19,7 @@ import { DiskGuardError, runDownload, WaitForRecordingError } from './pipeline';
 import { deleteExpiredOriginals, probeGpu, runReencode } from './reencode';
 import { assertSeparateRoots, isMountedFolder } from './library-paths';
 import { DeferJobError, JobCancelledError, LeaseLostError } from './process';
-import { noteAccount, readAccountFailure } from './youtube-account';
+import { noteAccount, readAccountFailure, youtubeErrors } from './youtube-account';
 import { activeVersion, ensureTools, latestVersion, setSmokeVideo, TWITCH_TOOLS, updateTools, YOUTUBE_TOOLS, type ToolName } from './tools';
 import { TWITCH } from '@/lib/twitch/platform';
 import { withoutSignedLinks } from '@/lib/archive/redact-links';
@@ -240,7 +240,7 @@ async function runJob(job: ArchiveJob): Promise<void> {
       });
     } else {
       const message = error instanceof Error ? error.message : String(error);
-      let errorClass = classifyJobError(message, job.platform);
+      let errorClass = classifyJobError(job.platform === 'YOUTUBE' ? youtubeErrors(error) : message, job.platform);
       let toolsFailed = errorClass === 'extractor';
       if (job.platform === 'YOUTUBE' && session?.cookiesFile) {
         ({ errorClass, toolsFailed } = readAccountFailure(error));
