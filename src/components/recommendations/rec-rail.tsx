@@ -3,6 +3,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { RecommendationRail } from '@/lib/recommendations/rec-types';
+import { scrollBehavior } from '@/lib/reduced-motion';
 import { RecCard } from './rec-card';
 import type { RecEventTracker } from './use-rec-events';
 
@@ -32,7 +33,7 @@ export function RecRail({ rail, tracker, hiddenKeys, onNotInterested }: RecRailP
   const page = useCallback((direction: 1 | -1) => {
     const node = scroller.current;
     if (!node) return;
-    node.scrollBy({ left: direction * node.clientWidth * 0.9, behavior: 'smooth' });
+    node.scrollBy({ left: direction * node.clientWidth * 0.9, behavior: scrollBehavior() });
   }, []);
 
   if (items.length === 0) return null;

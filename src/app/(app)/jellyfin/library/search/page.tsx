@@ -103,7 +103,7 @@ export default function JellyfinSearchPage() {
             placeholder="Search shows, movies, people…"
             aria-label="Search Jellyfin"
             autoFocus
-            className="h-14 rounded-none border-0 bg-[#2a2a2a] pl-[calc(var(--main-pad-x)+2rem)] text-base text-white placeholder:text-white/60 focus-visible:ring-0"
+            className="h-14 rounded-none border-0 bg-[#2a2a2a] pl-[calc(var(--main-pad-x)+2rem)] text-base text-white placeholder:text-white/60 focus-visible:ring-0 focus-key:ring-2 focus-key:ring-inset focus-key:ring-ring"
           />
         </div>
       ) : (

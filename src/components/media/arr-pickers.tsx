@@ -69,7 +69,7 @@ export function MediaPicker({
           historyKey={historyKey}
           placeholder={`Search ${plural}…`}
           autoFocus
-          className="w-full text-sm bg-muted/40 rounded-lg pl-9 pr-3 py-2.5 h-auto shadow-none border-0 outline-none placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-primary/40 transition-shadow"
+          className="w-full text-sm bg-muted/40 rounded-lg pl-9 pr-3 py-2.5 h-auto shadow-none border-0 outline-none placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-primary/40 focus-key:ring-2 focus-key:ring-ring transition-shadow"
         >
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
         </SearchInput>
@@ -141,7 +141,7 @@ export function EpisodePicker({ episodes, initial, isAnime = false, onCancel, on
         <div className="relative">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <input autoFocus value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter episodes by title or number"
-            className="w-full rounded-lg bg-muted/40 py-2.5 pl-9 pr-3 text-sm outline-none placeholder:text-muted-foreground" />
+            className="w-full rounded-lg bg-muted/40 py-2.5 pl-9 pr-3 text-sm outline-none placeholder:text-muted-foreground focus-key:ring-2 focus-key:ring-ring" />
         </div>
       </div>
       <div className="pb-[calc(env(safe-area-inset-bottom)+1rem)]">
