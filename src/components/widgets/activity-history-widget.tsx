@@ -3,7 +3,7 @@ import { ApiError } from '@/lib/query-fetch';
 
 import { useCallback, useState } from 'react';
 import Link from '@/components/ui/app-link';
-import { Download, Film, Tv, AlertTriangle, Trash2, Info, Import, Clock, History } from 'lucide-react';
+import { Disc3, Download, Film, Tv, AlertTriangle, Trash2, Info, Import, Clock, History } from 'lucide-react';
 import { useWidgetData } from '@/lib/widgets/use-widget-data';
 import { widgetFetch } from '@/lib/widgets/widget-fetch';
 import { useElementSize } from '@/lib/widgets/use-element-size';
@@ -39,9 +39,8 @@ interface HistoryRecord {
   eventType: string;
   date: string;
   sourceTitle?: string;
-  source?: 'sonarr' | 'radarr';
+  source?: 'sonarr' | 'radarr' | 'lidarr';
   instanceId?: string;
-  mediaType?: 'episode' | 'movie';
   seriesId?: number;
   movieId?: number;
   series?: {
@@ -451,7 +450,7 @@ export function ActivityHistoryWidget({
                   </div>
                   <span
                     style={{
-                      color: r.mediaType === 'movie' ? HPR.blue : HPR.purple,
+                      color: r.source === 'radarr' ? HPR.blue : HPR.purple,
                       flexShrink: 0,
                       marginTop: 1,
                       display: 'inline-flex',
@@ -461,7 +460,7 @@ export function ActivityHistoryWidget({
                   >
                     {/* Media-type icon is decoration — hidden on compact cells; the detail button stays. */}
                     <span className="@max-[219px]/cell:hidden">
-                      {r.mediaType === 'movie' ? <Film size={13} /> : <Tv size={13} />}
+                      {r.source === 'radarr' ? <Film size={13} /> : r.source === 'lidarr' ? <Disc3 size={13} /> : <Tv size={13} />}
                     </span>
                     <DetailButton onClick={() => openDetail(r)} />
                   </span>

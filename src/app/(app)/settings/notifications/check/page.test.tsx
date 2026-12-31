@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   push: { isSupported: true, isStandalone: true, isSubscribed: true, loading: false },
   role: 'admin' as 'admin' | 'member',
+  canManage: true,
   serverPush: { publicKey: 'key', configured: true } as { publicKey: string | null; configured?: boolean; missing?: string[] } | undefined,
   serverError: false,
 }));
@@ -18,7 +19,7 @@ vi.mock('@tanstack/react-query', () => ({
   useQuery: () => ({ data: mocks.serverPush, isError: mocks.serverError }),
 }));
 vi.mock('@/hooks/use-push-notifications', () => ({ usePushNotifications: () => mocks.push }));
-vi.mock('@/components/permission-provider', () => ({ useMe: () => ({ role: mocks.role }) }));
+vi.mock('@/components/permission-provider', () => ({ useMe: () => ({ role: mocks.role }), useCan: () => mocks.canManage }));
 vi.mock('@/components/ui/app-link', () => ({
   default: ({ children, ...props }: { children: ReactNode }) => <a {...props}>{children}</a>,
 }));
@@ -41,6 +42,7 @@ const row = (title: string | RegExp) => screen.getByText(title).closest('li')!;
 beforeEach(() => {
   mocks.push = { isSupported: true, isStandalone: true, isSubscribed: true, loading: false };
   mocks.role = 'admin';
+  mocks.canManage = true;
   mocks.serverPush = { publicKey: 'key', configured: true };
   mocks.serverError = false;
   browser();
@@ -53,6 +55,13 @@ describe('Check push setup', () => {
     await waitFor(() => expect(screen.getByText('Push can reach this device.')).toBeTruthy());
     expect(screen.getByText('Service worker running')).toBeTruthy();
     expect(screen.getByRole('button', { name: /Send a test notification/ })).toBeTruthy();
+  });
+
+  it('offers no test to a member the server would refuse', async () => {
+    mocks.canManage = false;
+    render(<PushCheckPage />);
+    await waitFor(() => expect(screen.getByText('Push can reach this device.')).toBeTruthy());
+    expect(screen.queryByRole('button', { name: /Send a test notification/ })).toBeNull();
   });
 
   it('names every problem on an iPhone in Safari over plain HTTP', async () => {

@@ -74,7 +74,7 @@ export function StatsGridWidget({
       label: 'TV',
       value: loading ? '–' : data?.totalSeries ?? '--',
       sub:
-        !loading && data?.jellyfin?.episodeCount !== undefined
+        !loading && data?.jellyfin?.episodeCount !== undefined && hasCapability(me, 'series.view')
           ? `${data.jellyfin.episodeCount.toLocaleString()} eps`
           : undefined,
       color: HPR.purple,

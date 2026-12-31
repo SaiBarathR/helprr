@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from '@/components/ui/app-link';
 import { useAppRouter as useRouter } from '@/components/layout/navigation-provider';
-import { format, subDays } from 'date-fns';
+import { endOfDay, format, subDays } from 'date-fns';
 import { formatDate } from '@/lib/date-format';
 import type { DateRange } from 'react-day-picker';
 import { PageTitle } from '@/components/layout/page-title';
@@ -55,6 +55,7 @@ import {
   CalendarClock,
 } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
+import { create } from 'zustand';
 import { toast } from 'sonner';
 import { useRestorableInfiniteQuery as useInfiniteQuery } from '@/lib/hooks/use-restorable-infinite-query';
 import { keepPreviousData, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
@@ -103,7 +104,25 @@ interface Notification {
   createdAt: string;
 }
 
-type NotificationsPage = { records: Notification[]; totalRecords: number };
+// `removed`: rows of this list dropped on screen since its last page was fetched.
+type NotificationsPage = { records: Notification[]; totalRecords: number; removed?: number };
+
+const PAGE_SIZE = 30;
+const LISTS_KEY = ['notifications', 'list'] as const;
+
+// Rows deleted on screen, from the swipe on: the undo toast may still be up, or
+// a list fetched before the DELETE still on its way. Kept outside the page and
+// the list cache, so neither a refetch nor leaving and returning shows them again.
+const useDeletedIds = create<{ ids: ReadonlySet<string> }>(() => ({ ids: new Set() }));
+
+function setDeletedOnScreen(id: string, deleted: boolean) {
+  useDeletedIds.setState(({ ids }) => {
+    const next = new Set(ids);
+    if (deleted) next.add(id);
+    else next.delete(id);
+    return { ids: next };
+  });
+}
 
 // Apply an updater to every record across all loaded pages of the infinite list.
 function mapNotifications(
@@ -122,14 +141,17 @@ function removeNotification(
   id: string,
 ): InfiniteData<NotificationsPage> | undefined {
   if (!data) return data;
-  let removed = 0;
-  const pages = data.pages.map((pg) => {
-    const records = pg.records.filter((n) => n.id !== id);
-    removed += pg.records.length - records.length;
-    return { ...pg, records };
-  });
-  if (removed === 0) return data;
-  return { ...data, pages: pages.map((pg) => ({ ...pg, totalRecords: Math.max(0, (pg.totalRecords ?? 0) - removed) })) };
+  if (!data.pages.some((pg) => pg.records.some((n) => n.id === id))) return data;
+  return {
+    ...data,
+    pages: data.pages.map((pg, i) => ({
+      ...pg,
+      records: pg.records.filter((n) => n.id !== id),
+      totalRecords: Math.max(0, (pg.totalRecords ?? 0) - 1),
+      // The server's later rows moved up by one; getNextPageParam steps back for it.
+      ...(i === data.pages.length - 1 ? { removed: (pg.removed ?? 0) + 1 } : {}),
+    })),
+  };
 }
 
 function toNumber(value: unknown): number | undefined {
@@ -149,6 +171,15 @@ function parseIsoDate(value: string | null): Date | undefined {
   if (!value) return undefined;
   const d = new Date(`${value}T00:00:00`);
   return Number.isNaN(d.getTime()) ? undefined : d;
+}
+
+// The picked days are this device's days, so the server gets their exact
+// start and end: a bare date would be read in UTC and in the server's zone.
+function setDateParams(params: URLSearchParams, dateFrom: string | null, dateTo: string | null) {
+  const from = parseIsoDate(dateFrom);
+  const to = parseIsoDate(dateTo);
+  if (from) params.set('dateFrom', from.toISOString());
+  if (to) params.set('dateTo', endOfDay(to).toISOString());
 }
 
 const QUICK_RANGES = [
@@ -209,15 +240,14 @@ export default function NotificationsPage() {
   }, [searchInput, setSearch]);
 
   const buildParams = useCallback((p: number) => {
-    const params = new URLSearchParams({ page: String(p), pageSize: '30' });
+    const params = new URLSearchParams({ page: String(p), pageSize: String(PAGE_SIZE) });
     const q = debouncedSearch.trim();
     if (q) params.set('q', q);
     if (filters.eventTypes.length) params.set('eventType', filters.eventTypes.join(','));
     if (filters.readState !== 'all') {
       params.set('read', filters.readState === 'read' ? 'true' : 'false');
     }
-    if (filters.dateFrom) params.set('dateFrom', filters.dateFrom);
-    if (filters.dateTo) params.set('dateTo', filters.dateTo);
+    setDateParams(params, filters.dateFrom, filters.dateTo);
     return params;
   }, [debouncedSearch, filters.eventTypes, filters.readState, filters.dateFrom, filters.dateTo]);
 
@@ -226,8 +256,7 @@ export default function NotificationsPage() {
   const listKey = useMemo(
     () =>
       [
-        'notifications',
-        'list',
+        ...LISTS_KEY,
         {
           q: debouncedSearch.trim(),
           eventTypes: filters.eventTypes,
@@ -247,21 +276,34 @@ export default function NotificationsPage() {
       return (await res.json()) as NotificationsPage;
     },
     initialPageParam: 1,
-    getNextPageParam: (lastPage, allPages) => {
-      const loaded = allPages.reduce((sum, pg) => sum + (pg.records?.length ?? 0), 0);
-      return loaded < (lastPage.totalRecords ?? 0) ? allPages.length + 1 : undefined;
+    // Rows deleted (or read, under Unread) since the last page shift the rest up,
+    // so ask again for the page the first unseen row is on now.
+    getNextPageParam: (lastPage, _allPages, lastPageParam) => {
+      const seen = Math.max(0, lastPageParam * PAGE_SIZE - (lastPage.removed ?? 0));
+      return seen < (lastPage.totalRecords ?? 0) ? Math.floor(seen / PAGE_SIZE) + 1 : undefined;
     },
     enabled: hasHydrated,
     // Keep the current list on screen while a filter/search change refetches,
     // so the page never blanks to a full-screen spinner.
     placeholderData: keepPreviousData,
   });
-  const notifications = useMemo(
-    () => notificationsQuery.data?.pages.flatMap((pg) => pg.records ?? []) ?? [],
-    [notificationsQuery.data],
-  );
+  const deletedIds = useDeletedIds((s) => s.ids);
+  const notifications = useMemo(() => {
+    // New arrivals and re-asked pages repeat rows across pages: show each once.
+    const byId = new Map<string, Notification>();
+    for (const n of notificationsQuery.data?.pages.flatMap((pg) => pg.records ?? []) ?? []) {
+      if (!byId.has(n.id) && !deletedIds.has(n.id)) byId.set(n.id, n);
+    }
+    return [...byId.values()].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+  }, [notificationsQuery.data, deletedIds]);
   const total = notificationsQuery.data?.pages[0]?.totalRecords ?? 0;
-  const loading = !hasHydrated || notificationsQuery.isLoading;
+  // Every loaded row was read (under Unread) or deleted, but the server has more.
+  const { hasNextPage, isFetching, isError, fetchNextPage } = notificationsQuery;
+  const refilling = notifications.length === 0 && hasNextPage && !isError;
+  useEffect(() => {
+    if (refilling && !isFetching) void fetchNextPage();
+  }, [refilling, isFetching, fetchNextPage]);
+  const loading = !hasHydrated || notificationsQuery.isLoading || refilling;
   // Offline, a first load pauses instead of failing, so it has no error; either
   // way an unloaded list must not claim there are no notifications.
   const offline = isQueryOffline(notificationsQuery);
@@ -279,56 +321,104 @@ export default function NotificationsPage() {
     [eventTypesData],
   );
 
+  // The lists under other filters were cached before this change, so they would
+  // come back with the old rows. Only while this page shows its own list: once
+  // it has unmounted, that list is inactive too.
+  const dropOtherLists = useCallback(() => {
+    queryClient.removeQueries({ queryKey: LISTS_KEY, type: 'inactive' });
+  }, [queryClient]);
+
+  // Callers only invoke this for an unread item, so the nav badge drops by 1.
   const markAsRead = useCallback(async (id: string) => {
+    // A list on its way was read before this change and would undo it: stop it,
+    // and load again once the server has the change.
+    const interrupted = queryClient.isFetching({ queryKey: listKey }) > 0;
+    if (interrupted) await queryClient.cancelQueries({ queryKey: listKey });
+    const before = queryClient.getQueryData<InfiniteData<NotificationsPage>>(listKey);
+    const after = queryClient.setQueryData<InfiniteData<NotificationsPage>>(listKey, (old) =>
+      // Under the unread view the row no longer matches the filter — drop it
+      // rather than leaving a now-read row visible until the next refetch.
+      filters.readState === 'unread'
+        ? removeNotification(old, id)
+        : mapNotifications(old, (n) => (n.id === id ? { ...n, read: true } : n)),
+    );
+    adjustBadge('notifications', -1, -1);
+    dropOtherLists();
     try {
       const res = await fetch(`/api/notifications/${id}`, { method: 'PUT' });
-      if (!res.ok) return;
-      queryClient.setQueryData<InfiniteData<NotificationsPage>>(listKey, (old) =>
-        // Under the unread view the row no longer matches the filter — drop it
-        // rather than leaving a now-read row visible until the next refetch.
-        filters.readState === 'unread'
-          ? removeNotification(old, id)
-          : mapNotifications(old, (n) => (n.id === id ? { ...n, read: true } : n)),
-      );
-      // Callers only invoke this for an unread item, so the nav badge drops by 1.
-      adjustBadge('notifications', -1, -1);
-    } catch { }
-  }, [adjustBadge, queryClient, listKey, filters.readState]);
+      if (!res.ok) throw new Error();
+      if (interrupted) void queryClient.invalidateQueries({ queryKey: listKey });
+    } catch {
+      toast.error('Could not mark it as read');
+      adjustBadge('notifications', 1, 1);
+      // Offline there is no reload to correct the row, so put it back here.
+      if (queryClient.getQueryData(listKey) === after) queryClient.setQueryData(listKey, before);
+      void queryClient.invalidateQueries({ queryKey: listKey });
+    }
+  }, [adjustBadge, queryClient, listKey, filters.readState, dropOtherLists]);
 
-  // Swipe-delete is recoverable: the row is dropped optimistically and the
-  // DELETE (permanent — there is no un-delete API) is only sent once the undo
-  // toast settles. Undo refetches the list, which restores the still-existing
-  // server row.
+  // Swipe-delete is recoverable: the row is hidden at once and the DELETE
+  // (permanent — there is no un-delete API) is only sent once the undo toast
+  // settles, or right away when the app is closed or put in the background.
   const deleteOne = useCallback((n: Notification) => {
-    queryClient.setQueryData<InfiniteData<NotificationsPage>>(listKey, (old) =>
-      removeNotification(old, n.id),
-    );
+    setDeletedOnScreen(n.id, true);
     if (!n.read) adjustBadge('notifications', -1, -1);
     let settled = false;
-    const commit = async () => {
-      if (settled) return;
+    const settle = () => {
+      if (settled) return false;
       settled = true;
+      window.removeEventListener('pagehide', onHide);
+      document.removeEventListener('visibilitychange', onVisibility);
+      return true;
+    };
+    const restore = () => {
+      setDeletedOnScreen(n.id, false);
+      if (!n.read) adjustBadge('notifications', 1, 1);
+    };
+    const commit = async (keepalive = false) => {
+      if (!settle()) return;
       try {
-        const res = await fetch(`/api/notifications/${n.id}`, { method: 'DELETE' });
-        if (!res.ok) throw new Error();
+        const res = await fetch(`/api/notifications/${n.id}`, { method: 'DELETE', keepalive });
+        // 404: already gone, which is what was asked for.
+        if (!res.ok && res.status !== 404) throw new Error();
+        // A list on its way would overwrite this and lose count of the moved-up rows: load it again.
+        if (queryClient.isFetching({ queryKey: LISTS_KEY }) > 0) {
+          void queryClient.invalidateQueries({ queryKey: LISTS_KEY });
+        } else {
+          queryClient.setQueriesData<InfiniteData<NotificationsPage>>({ queryKey: LISTS_KEY }, (old) =>
+            removeNotification(old, n.id),
+          );
+        }
       } catch {
         toast.error('Failed to delete notification');
-        void queryClient.invalidateQueries({ queryKey: listKey });
+        restore();
+        // The delete may have gone through with only its answer lost: ask what is there.
+        void queryClient.invalidateQueries({ queryKey: LISTS_KEY });
+        void refreshBadges();
       }
     };
-    toast('Notification deleted', {
+    const toastId = toast('Notification deleted', {
       action: {
         label: 'Undo',
         onClick: () => {
-          settled = true;
-          if (!n.read) adjustBadge('notifications', 1, 1);
-          void queryClient.invalidateQueries({ queryKey: listKey });
+          if (settle()) restore();
         },
       },
       onAutoClose: () => void commit(),
       onDismiss: () => void commit(),
     });
-  }, [adjustBadge, queryClient, listKey]);
+    // pagehide for unloads; visibilitychange for an iOS app that is swiped away
+    // or backgrounded, which may never get a pagehide.
+    function onHide() {
+      void commit(true);
+      toast.dismiss(toastId);
+    }
+    function onVisibility() {
+      if (document.visibilityState === 'hidden') onHide();
+    }
+    window.addEventListener('pagehide', onHide);
+    document.addEventListener('visibilitychange', onVisibility);
+  }, [adjustBadge, queryClient, refreshBadges]);
 
   const resolveQueueNotificationHref = useCallback(async (source: 'sonarr' | 'radarr', id: number) => {
     const cacheKey = `${source}:${id}`;
@@ -485,9 +575,7 @@ export default function NotificationsPage() {
   }, [resolveHistoryNotificationHref, resolveQueueNotificationHref]);
 
   const handleNotificationClick = useCallback(async (notification: Notification) => {
-    if (!notification.read) {
-      await markAsRead(notification.id);
-    }
+    if (!notification.read) void markAsRead(notification.id);
     const href = await resolveNotificationHref(notification);
     router.push(href);
   }, [markAsRead, resolveNotificationHref, router]);
@@ -514,6 +602,7 @@ export default function NotificationsPage() {
           mapNotifications(old, (n) => ({ ...n, read: true })),
         );
       }
+      dropOtherLists();
       setBadge('notifications', { total: 0, attention: 0 });
       toast.success('All marked as read');
     } catch { toast.error('Failed'); }
@@ -588,8 +677,7 @@ export default function NotificationsPage() {
         if (filters.readState !== 'all') {
           params.set('read', filters.readState === 'read' ? 'true' : 'false');
         }
-        if (filters.dateFrom) params.set('dateFrom', filters.dateFrom);
-        if (filters.dateTo) params.set('dateTo', filters.dateTo);
+        setDateParams(params, filters.dateFrom, filters.dateTo);
         if ([...params.keys()].length === 0) params.set('all', 'true');
         url += `?${params.toString()}`;
       }
@@ -603,6 +691,7 @@ export default function NotificationsPage() {
       setDeleteDialogOpen(false);
       // Reset the infinite list back to a fresh first page.
       await queryClient.resetQueries({ queryKey: listKey });
+      dropOtherLists();
       // A delete can remove an unknown number of unread rows; the badge endpoint
       // counts unread live from the DB, so refetch the authoritative number.
       refreshBadges();

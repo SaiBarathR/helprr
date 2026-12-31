@@ -179,7 +179,7 @@ export default function ServiceStatusPage() {
                 ? 'Could not check service status'
                 : downCount > 0
                   ? `${downCount} service${downCount === 1 ? '' : 's'} unreachable`
-                  : 'All connected services are reachable'}
+                  : statuses.length > 0 && 'All connected services are reachable'}
           </p>
         </div>
         <Button variant="outline" size="sm" onClick={handleRefresh} disabled={refreshing || loading} className="h-9 shrink-0">

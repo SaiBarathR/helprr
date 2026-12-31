@@ -27,8 +27,10 @@ import { useUIStore } from '@/lib/store';
 import {
   type NavItemId,
   NAV_ITEM_MAP,
+  navItemAllowed,
   reconcileNavOrder,
 } from '@/lib/nav-config';
+import { hasCapability, useMe } from '@/components/permission-provider';
 
 /**
  * Renders a draggable navigation item row with icon, label, a control to mark the item as the default page, and either a pin indicator or an enable/disable switch for use in the navigation order settings.
@@ -174,22 +176,28 @@ export function NavOrderSettings() {
   const setDefaultPage = useUIStore((s) => s.setDefaultPage);
   const resetNavConfig = useUIStore((s) => s.resetNavConfig);
 
+  const me = useMe();
   const reconciledOrder = useMemo(() => reconcileNavOrder(navOrder), [navOrder]);
+  // Only the sections this person can open; the others keep their place in the saved order.
+  const visibleOrder = useMemo(
+    () => reconciledOrder.filter((id) => navItemAllowed(NAV_ITEM_MAP[id], (cap) => hasCapability(me, cap), me)),
+    [reconciledOrder, me],
+  );
   const disabledSet = useMemo(() => new Set(disabledNavItems), [disabledNavItems]);
 
   // Compute where the divider goes: after the 4th enabled item
   const dividerAfterIndex = useMemo(() => {
     let enabledCount = 0;
-    for (let i = 0; i < reconciledOrder.length; i++) {
-      if (!disabledSet.has(reconciledOrder[i])) {
+    for (let i = 0; i < visibleOrder.length; i++) {
+      if (!disabledSet.has(visibleOrder[i])) {
         enabledCount++;
         if (enabledCount === 4) return i;
       }
     }
     return -1; // fewer than 5 enabled items, no divider needed
-  }, [reconciledOrder, disabledSet]);
+  }, [visibleOrder, disabledSet]);
 
-  const enabledCount = reconciledOrder.filter((id) => !disabledSet.has(id)).length;
+  const enabledCount = visibleOrder.filter((id) => !disabledSet.has(id)).length;
 
   const sensors = useSensors(
     useSensor(TouchSensor, {
@@ -207,8 +215,12 @@ export function NavOrderSettings() {
     const { active, over } = event;
     if (!over || active.id === over.id) return;
 
-    const oldIndex = reconciledOrder.indexOf(active.id as NavItemId);
-    const newIndex = reconciledOrder.indexOf(over.id as NavItemId);
+    move(active.id as NavItemId, over.id as NavItemId);
+  }
+
+  function move(id: NavItemId, to: NavItemId | undefined) {
+    const oldIndex = reconciledOrder.indexOf(id);
+    const newIndex = to ? reconciledOrder.indexOf(to) : -1;
     if (oldIndex === -1 || newIndex === -1) return;
 
     setNavOrder(arrayMove(reconciledOrder, oldIndex, newIndex));
@@ -243,10 +255,10 @@ export function NavOrderSettings() {
           onDragEnd={handleDragEnd}
         >
           <SortableContext
-            items={reconciledOrder}
+            items={visibleOrder}
             strategy={verticalListSortingStrategy}
           >
-            {reconciledOrder.map((id, index) => {
+            {visibleOrder.map((id, index) => {
               const isPinned = !!NAV_ITEM_MAP[id]?.pinned;
               const isDisabled = disabledSet.has(id);
               const showDivider = dividerAfterIndex === index && enabledCount > 4;
@@ -261,9 +273,9 @@ export function NavOrderSettings() {
                     onToggle={() => toggleNavItem(id)}
                     onSetDefault={() => setDefaultPage(id)}
                     canMoveUp={index > 0}
-                    canMoveDown={index < reconciledOrder.length - 1}
-                    onMoveUp={() => setNavOrder(arrayMove(reconciledOrder, index, index - 1))}
-                    onMoveDown={() => setNavOrder(arrayMove(reconciledOrder, index, index + 1))}
+                    canMoveDown={index < visibleOrder.length - 1}
+                    onMoveUp={() => move(id, visibleOrder[index - 1])}
+                    onMoveDown={() => move(id, visibleOrder[index + 1])}
                   />
                   {showDivider && (
                     <div className="flex items-center gap-2 px-3 py-1.5 bg-background/50">

@@ -12,6 +12,7 @@ vi.mock('next/navigation', () => ({ usePathname: () => nav.pathname }));
 vi.mock('@/lib/store', () => ({
   useUIStore: (select: (s: typeof ui) => unknown) => select(ui),
 }));
+vi.mock('@/components/permission-provider', () => ({ useMe: () => null, hasCapability: () => true }));
 vi.mock('@/lib/nav-config', () => ({
   resolveDefaultPageHref: ({ defaultPage }: { defaultPage: string }) => `/${defaultPage}`,
 }));

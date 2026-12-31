@@ -193,7 +193,8 @@ export default function LoggingSettingsPage() {
               disabled={loading || !logEnabled}
             >
               <SelectTrigger className="w-auto h-auto border-0 bg-transparent px-2 py-1 gap-1 text-sm text-muted-foreground shadow-none focus:ring-0 [&>svg]:h-3.5 [&>svg]:w-3.5">
-                <SelectValue />
+                {/* One line here; the hints are for the open list. */}
+                <SelectValue>{LOG_LEVEL_OPTIONS.find((o) => o.value === (settings?.logLevel ?? 'debug'))?.label}</SelectValue>
               </SelectTrigger>
               <SelectContent>
                 {LOG_LEVEL_OPTIONS.map((o) => (

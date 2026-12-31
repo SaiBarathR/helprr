@@ -96,16 +96,13 @@ function WatchSkinSection() {
 function CalendarBackdropSection() {
   const imageOpacity = useUIStore((s) => s.calendarImageOpacity);
   const setImageOpacity = useUIStore((s) => s.setCalendarImageOpacity);
-  const canViewCalendar = useCan('calendar.view');
 
   return (
     <GroupedSection
       title="Calendar"
-      footer={canViewCalendar
-        ? "Monitored only is where the Calendar's own switch starts on all your devices; flipping that switch changes just that visit. Backdrop opacity is how visible the artwork behind calendar rows is when images are enabled."
-        : 'How visible the artwork behind calendar rows is when images are enabled.'}
+      footer="Monitored only is where the Calendar's own switch starts on all your devices; flipping that switch changes just that visit. Backdrop opacity is how visible the artwork behind calendar rows is when images are enabled."
     >
-      {canViewCalendar && <CalendarMonitoredDefaultRow />}
+      <CalendarMonitoredDefaultRow />
       <div className="grouped-row">
         <div className="flex items-center gap-3 min-w-0 flex-1">
           <span className="flex h-8 w-8 items-center justify-center rounded-md shrink-0 bg-sky-500/10 text-sky-400">
@@ -136,6 +133,11 @@ function CalendarBackdropSection() {
 }
 
 export default function AppearanceSettingsPage() {
+  // A section that is not theirs to open has nothing here to set.
+  const canWatch = useCan('jellyfin.view');
+  const canCalendar = useCan('calendar.view');
+  const canAnime = useCan('anime.view');
+  const canDiscover = useCan('discover.view');
   return (
     <div className="animate-content-in pb-12">
       <div className="px-1 pt-1 pb-2">
@@ -169,26 +171,28 @@ export default function AppearanceSettingsPage() {
         />
       </GroupedSection>
 
-      <WatchSkinSection />
+      {canWatch && <WatchSkinSection />}
 
       <HapticsSection />
 
-      <CalendarBackdropSection />
+      {canCalendar && <CalendarBackdropSection />}
 
       <NavOrderSettings />
       <NewVideoCountSettings />
-      <AnimeCarouselSettings />
+      {canAnime && <AnimeCarouselSettings />}
 
-      <GroupedSection title="Discover" footer="Synced across devices">
-        <CategoryRow
-          href="/settings/appearance/discover-layout"
-          icon={Compass}
-          iconBg="bg-amber-500/10"
-          iconColor="text-amber-400"
-          label="Discover layout"
-          subtitle="Sections, filters, and language/region"
-        />
-      </GroupedSection>
+      {canDiscover && (
+        <GroupedSection title="Discover" footer="Synced across devices">
+          <CategoryRow
+            href="/settings/appearance/discover-layout"
+            icon={Compass}
+            iconBg="bg-amber-500/10"
+            iconColor="text-amber-400"
+            label="Discover layout"
+            subtitle="Sections, filters, and language/region"
+          />
+        </GroupedSection>
+      )}
 
       <div className="px-4 pb-2 text-[11px] uppercase tracking-[0.08em] text-muted-foreground/80">
         This device only
