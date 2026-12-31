@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import dynamic from 'next/dynamic';
+import { usePathname } from 'next/navigation';
 const JellyfinConnectForm = dynamic(() => import('@/components/settings/jellyfin-connect-form').then((module) => module.JellyfinConnectForm));
 import {
   ChevronDown,
@@ -310,15 +311,21 @@ export function VideoStage({ mediaContainer }: { mediaContainer: HTMLDivElement 
   }, []);
 
   // The system Back closes the player's own layers before it minimizes the
-  // player, one Back each, as Escape does: the queue (drawn over the player)
-  // and an open panel each hold an overlay history entry while they are up.
-  // The panel's goes once the player minimizes or closes, since it is hidden
-  // then.
+  // player, one Back each, as Escape does: the queue (drawn over the player),
+  // an open panel and the player itself each hold an overlay history entry
+  // while they are up. The panel's goes once the player minimizes or closes,
+  // since it is hidden then. The player's own one is what keeps that Back on
+  // the page the player was opened from, and in the app when that page is the
+  // first in its history. Not on the watch link's route, which replaces itself
+  // as it starts the player: that navigation would take the entry off and
+  // minimize the player with it.
+  const onWatchLink = usePathname()?.startsWith('/jellyfin/library/watch/') ?? false;
   const closePanel = useCallback(() => {
     setPanel('none');
     // Back to the button that opened it, rather than lost to <body>.
     panelOpenerRef.current?.focus();
   }, []);
+  useCloseOnBack(expanded && !onWatchLink, () => playback.setVideoExpanded(false));
   useCloseOnBack(expanded && panel !== 'none', closePanel);
   useCloseOnBack(playback.queueOpen && playback.queue.length > 0, () => playback.setQueueOpen(false));
 

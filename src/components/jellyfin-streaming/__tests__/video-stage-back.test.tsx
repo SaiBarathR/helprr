@@ -4,7 +4,11 @@ import { createRoot, type Root } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const state = vi.hoisted(() => ({ playback: {} as Record<string, unknown> }));
+const state = vi.hoisted(() => ({ playback: {} as Record<string, unknown>, pathname: '/watch' }));
+vi.mock('next/navigation', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/navigation')>()),
+  usePathname: () => state.pathname,
+}));
 vi.mock('next/dynamic', () => ({ default: () => () => null }));
 vi.mock('@/components/jellyfin-streaming/playback-provider', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/components/jellyfin-streaming/playback-provider')>()),
@@ -51,6 +55,7 @@ const render = (videoExpanded: boolean, dialogOpen: boolean) => {
     </QueryClientProvider>,
   ));
 };
+const overlayEntry = () => (window.history.state as Record<string, unknown>).__helprrOverlay;
 const tick = (ms = 30) => act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)); });
 const spy = (name: string) => state.playback[name] as ReturnType<typeof vi.fn>;
 
@@ -62,8 +67,10 @@ beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 404 })));
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
   resetOverlayHistoryForTests();
+  window.history.pushState({ __NA: true }, '', '/dashboard');
   window.history.pushState({ __NA: true }, '', '/watch');
   state.playback = {};
+  state.pathname = '/watch';
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   document.body.innerHTML = '<div id="root"></div>';
   root = createRoot(document.getElementById('root')!);
@@ -80,10 +87,13 @@ describe('the expanded player and Back', () => {
   it('stays expanded when a dialog closing takes its own entry off', async () => {
     await render(false, true);
     await tick();
-    expect((window.history.state as Record<string, unknown>).__helprrOverlay).toBeDefined();
+    expect(overlayEntry()).toBeDefined();
+    const before = window.history.length;
     await render(true, false);
     await tick(80);
-    expect((window.history.state as Record<string, unknown>).__helprrOverlay).toBeUndefined();
+    // The player takes the closing dialog's entry over.
+    expect(overlayEntry()).toBeDefined();
+    expect(window.history.length).toBe(before);
     expect(spy('setVideoExpanded')).not.toHaveBeenCalled();
   });
 
@@ -95,17 +105,43 @@ describe('the expanded player and Back', () => {
     expect(spy('setVideoExpanded')).not.toHaveBeenCalled();
   });
 
-  it('collapses on a Back with nothing open over it', async () => {
+  it('collapses on a Back with nothing open over it, and stays on the page', async () => {
     await render(true, false);
-    window.history.pushState({ __NA: true }, '', '/watch/item1');
+    await tick();
     await act(async () => { window.history.back(); });
     await tick(80);
     expect(spy('setVideoExpanded')).toHaveBeenCalledWith(false);
+    expect(window.location.pathname).toBe('/watch');
+  });
+
+  it('leaves the page on the next Back once minimized another way', async () => {
+    await render(true, false);
+    await tick();
+    await render(false, false);
+    await tick(80);
+    expect(overlayEntry()).toBeUndefined();
+    await act(async () => { window.history.back(); });
+    await tick(80);
+    expect(window.location.pathname).toBe('/dashboard');
+  });
+
+  // The route plays, then replaces itself: with an entry up, that navigation
+  // would close the player it just opened.
+  it('holds no entry on the watch link until its route has replaced itself', async () => {
+    state.pathname = '/jellyfin/library/watch/item1';
+    await render(true, false);
+    await tick();
+    expect(overlayEntry()).toBeUndefined();
+    state.pathname = '/jellyfin/library/item/item1';
+    await render(true, false);
+    await tick();
+    expect(overlayEntry()).toBeDefined();
+    expect(spy('setVideoExpanded')).not.toHaveBeenCalled();
   });
 
   it('closes an open panel first, one Back for it, and only the next Back collapses', async () => {
     await render(true, false);
-    window.history.pushState({ __NA: true }, '', '/watch/item1');
+    await tick();
     const before = window.history.length;
     await act(async () => (document.querySelector('button[aria-label="Player settings"]') as HTMLButtonElement).click());
     await tick();
@@ -120,18 +156,22 @@ describe('the expanded player and Back', () => {
     await act(async () => { window.history.back(); });
     await tick(80);
     expect(spy('setVideoExpanded')).toHaveBeenCalledWith(false);
+    expect(window.location.pathname).toBe('/watch');
   });
 
   it('takes the panel entry off again when the panel closes another way', async () => {
     await render(true, false);
+    await tick();
+    const playerEntry = overlayEntry();
+    expect(playerEntry).toBeDefined();
     const settings = () => document.querySelector('button[aria-label="Player settings"]') as HTMLButtonElement;
     await act(async () => settings().click());
     await tick();
-    expect((window.history.state as Record<string, unknown>).__helprrOverlay).toBeDefined();
+    expect(overlayEntry()).not.toBe(playerEntry);
     await act(async () => settings().click());
     await tick(80);
     expect(document.querySelector('[data-player-panel]')).toBeNull();
-    expect((window.history.state as Record<string, unknown>).__helprrOverlay).toBeUndefined();
+    expect(overlayEntry()).toBe(playerEntry);
     expect(spy('setVideoExpanded')).not.toHaveBeenCalled();
   });
 
