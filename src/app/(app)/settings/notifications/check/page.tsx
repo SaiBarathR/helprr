@@ -8,6 +8,7 @@ import Link from '@/components/ui/app-link';
 import { Button } from '@/components/ui/button';
 import { GroupedSection } from '@/components/settings/grouped-section';
 import { useCan, useMe } from '@/components/permission-provider';
+import { useNotificationPermission } from '@/hooks/use-notification-permission';
 import { usePushNotifications } from '@/hooks/use-push-notifications';
 import { jsonFetcher } from '@/lib/query-fetch';
 import { isIosDevice } from '@/lib/push-availability';
@@ -19,8 +20,6 @@ const getSecure = () => window.isSecureContext;
 const getOrigin = () => window.location.origin;
 const getIos = () => isIosDevice(navigator.userAgent, navigator.platform, navigator.maxTouchPoints);
 const getUserAgent = () => navigator.userAgent;
-// Re-read on every render, so a grant or a block shows once the page re-renders.
-const getPermission = (): NotificationPermission | null => ('Notification' in window ? Notification.permission : null);
 
 const STATE_ICON: Record<PushCheck['state'], React.ReactNode> = {
   ok: <CheckCircle2 className="h-5 w-5 text-green-500 shrink-0" aria-hidden="true" />,
@@ -66,7 +65,7 @@ export default function PushCheckPage() {
   const origin = useSyncExternalStore(emptySubscribe, getOrigin, () => '');
   const ios = useSyncExternalStore(emptySubscribe, getIos, () => false);
   const userAgent = useSyncExternalStore(emptySubscribe, getUserAgent, () => '');
-  const permission = useSyncExternalStore(emptySubscribe, getPermission, () => null);
+  const permission = useNotificationPermission();
 
   const { data: serverPush, isError: serverError } = useQuery({
     queryKey: ['push', 'public-key'],
@@ -189,6 +188,7 @@ export default function PushCheckPage() {
           Still nothing? Check this device&apos;s event types and quiet hours in{' '}
           <Link href="/settings/notifications" className="text-primary">Notifications</Link>, Focus or Do Not Disturb, the
           system&apos;s notification settings for this browser, and battery saver.
+          {/android/i.test(userAgent) && ' If Chrome shows an alert as "Possible spam", tap Show notification on it, then Always allow.'}
         </p>
       </div>
 

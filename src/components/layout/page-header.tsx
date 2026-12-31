@@ -2,6 +2,7 @@
 
 import { canGoBackInApp, useAppRouter as useRouter } from '@/components/layout/navigation-provider';
 import { ChevronLeft } from 'lucide-react';
+import { afterOverlayHistory } from '@/lib/overlay-history';
 import { useMe, hasCapability } from '@/components/permission-provider';
 import { NAV_ITEMS, getActiveNavHref, navItemAllowed, resolveDefaultPageHref, type NavItemDef } from '@/lib/nav-config';
 import { useUIStore } from '@/lib/store';
@@ -25,7 +26,9 @@ interface PageHeaderProps {
 export function PageHeader({ title, subtitle, showBack = true, onBack, backHref, rightContent, className }: PageHeaderProps) {
   const router = useRouter();
   const me = useMe();
-  const goBack = () => {
+  // Once an open overlay's entry (or a selection's) is off history, which
+  // would count as an earlier page.
+  const goBack = () => afterOverlayHistory(() => {
     if (canGoBackInApp()) return router.back();
     if (backHref) return router.push(backHref);
     // Some detail pages admit more capabilities than their section's own page
@@ -37,7 +40,7 @@ export function PageHeader({ title, subtitle, showBack = true, onBack, backHref,
     if (section && section !== pathname) return router.push(section);
     const { defaultPage, navOrder, disabledNavItems } = useUIStore.getState();
     router.push(resolveDefaultPageHref({ defaultPage, navOrder, disabledNavItems, isAllowed }));
-  };
+  });
 
   return (
     <header

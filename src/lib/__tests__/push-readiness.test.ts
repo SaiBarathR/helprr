@@ -97,7 +97,11 @@ describe('pushReadinessChecks', () => {
     expect(byId({ ...ready, workerActive: false }).worker.state).toBe('fail');
     expect(byId({ ...ready, workerActive: null }).worker.state).toBe('checking');
     expect(byId({ ...ready, permission: 'denied', ios: true, iosVersion: [18, 0] }).permission.detail).toContain('Settings → Notifications → Helprr');
-    expect(byId({ ...ready, permission: 'denied' }).permission.detail).toContain('site settings');
+    expect(byId({ ...ready, permission: 'denied', standalone: false }).permission.detail).toContain('left of the address');
+    // The installed app shows no address and has no reload button.
+    const installed = byId({ ...ready, permission: 'denied' }).permission.detail;
+    expect(installed).toContain('open it in your browser');
+    expect(installed).not.toMatch(/left of the address|reload/);
     expect(byId({ ...ready, permission: 'default' }).permission.state).toBe('warn');
     expect(byId({ ...ready, subscribed: false }).subscribed).toMatchObject({ state: 'fail', fixHref: '/settings/notifications' });
   });

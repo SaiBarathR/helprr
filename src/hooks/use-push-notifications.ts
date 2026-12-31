@@ -2,7 +2,9 @@
 
 import { useState, useEffect, useCallback, useRef, useSyncExternalStore } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { useNotificationPermission } from '@/hooks/use-notification-permission';
 import { useIsStandalone } from '@/hooks/use-is-standalone';
+import { withPushLock } from '@/lib/push-lock';
 import {
   syncRegisteredNotificationDevice,
   syncRemovedNotificationDevices,
@@ -125,10 +127,6 @@ async function registerWithServer(
 const emptySubscribe = () => () => {};
 const getIsSupported = () =>
   'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
-// Re-read on every render: requestPermission() flows always re-render (loading /
-// subscribed state changes), so a fresh grant/deny surfaces immediately.
-const getPermission = (): NotificationPermission | null =>
-  'Notification' in window ? Notification.permission : null;
 
 export function usePushNotifications() {
   const queryClient = useQueryClient();
@@ -150,7 +148,7 @@ export function usePushNotifications() {
       return false; // localStorage unavailable (private mode) — banner just won't fire
     }
   });
-  const permission = useSyncExternalStore(emptySubscribe, getPermission, () => null);
+  const permission = useNotificationPermission();
   const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const clearRetry = useCallback(() => {
     if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
@@ -162,7 +160,7 @@ export function usePushNotifications() {
     if (pending) return pending;
     // The app banner and settings each use this hook. Share the replacement so
     // simultaneous checks cannot unsubscribe each other's new subscription.
-    const task = (async () => {
+    const task = withPushLock(async () => {
       const existing = await getSubscription(registration);
       let oldEndpoint = getOldEndpoint();
       if (existing && !appServerKeyMatches(existing.options.applicationServerKey, appServerKey)) {
@@ -177,9 +175,11 @@ export function usePushNotifications() {
       });
       const saved = await registerWithServer(sub, oldEndpoint);
       if ('refused' in saved) throw new Error(saved.refused);
-      await syncRegisteredNotificationDevice(queryClient, saved.device);
+      return { sub, device: saved.device };
+    }).then(async ({ sub, device }) => {
+      await syncRegisteredNotificationDevice(queryClient, device);
       return sub;
-    })().finally(() => pendingRegistrations.delete(registration));
+    }).finally(() => pendingRegistrations.delete(registration));
     pendingRegistrations.set(registration, task);
     return task;
   }, [queryClient]);
@@ -315,6 +315,13 @@ export function usePushNotifications() {
     if (isSupported) checkSubscription();
     return clearRetry;
   }, [isSupported, checkSubscription, clearRetry]);
+  // Taking the permission away also drops the browser's subscription. Look
+  // again then, or an app that stayed open goes on saying push is on.
+  const permissionLost = isSubscribed && permission !== null && permission !== 'granted';
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reconcile with the browser after the permission changed outside the app
+    if (permissionLost) checkSubscription();
+  }, [permissionLost, checkSubscription]);
   useEffect(() => {
     if (!isSupported) return;
     const refreshEndpoint = () => {

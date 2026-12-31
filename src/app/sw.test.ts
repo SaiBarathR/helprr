@@ -262,6 +262,33 @@ describe('worker updates', () => {
   });
 });
 
+describe('notification buttons', () => {
+  const press = async (action: string, data: Record<string, unknown>, ok: boolean) => {
+    const showNotification = vi.fn();
+    vi.stubGlobal('self', { registration: { showNotification } });
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: ok ? 200 : 502 })));
+    const pending: Promise<unknown>[] = [];
+    recorded.listeners.get('notificationclick')!({
+      action,
+      notification: { data, close: () => {} },
+      waitUntil: (promise: Promise<unknown>) => { pending.push(promise); },
+    });
+    await Promise.all(pending);
+    return showNotification.mock.calls[0][1] as { body: string; data?: { url: string } };
+  };
+
+  it.each([
+    ['approve', { pendingId: 'p1', url: '/requests?focus=p1' }],
+    ['retry', { source: 'radarr', movieId: 5, url: '/activity?tab=failed' }],
+    ['removeWatchlist', { watchlistItemId: 'w1', url: '/watchlist?focus=w1' }],
+  ])('says a failed %s with a link to where it can be done', async (action, data) => {
+    const failed = await press(action, data, false);
+    expect(failed.body).toContain('open the app');
+    expect(failed.data).toEqual({ url: data.url });
+    expect((await press(action, data, true)).data).toBeUndefined();
+  });
+});
+
 describe('static chunk cache', () => {
   it('keeps enough hashed chunks for every route a user visits', () => {
     const handler = recorded.options!.runtimeCaching.map((entry) => entry.handler)
@@ -461,5 +488,32 @@ describe('labelled offline reads', () => {
     const request = sent[0] as Request;
     expect(request.url).toBe(event.request.url);
     expect((sent[1] as RequestInit | undefined)?.cache ?? request.cache).toBe(mode);
+  });
+});
+
+describe('pushsubscriptionchange', () => {
+  it('subscribes only once a page has finished registering this device', async () => {
+    let release = () => {};
+    const pageDone = new Promise<void>((resolve) => { release = resolve; });
+    vi.stubGlobal('navigator', {
+      locks: { request: async (_name: string, task: () => Promise<unknown>) => { await pageDone; return task(); } },
+    });
+    const subscribe = vi.fn(async () => ({
+      endpoint: 'https://push.example/one',
+      toJSON: () => ({ keys: { p256dh: 'p', auth: 'a' } }),
+    }));
+    Object.assign(self, { registration: { pushManager: { subscribe } }, clients: { matchAll: async () => [] } });
+    const fetchMock = vi.fn(async (url: string) => Response.json(url === '/api/push/public-key' ? { publicKey: 'AQID' } : {}));
+    vi.stubGlobal('fetch', fetchMock);
+
+    // Chrome's event after notifications are allowed again carries neither.
+    const event = Object.assign(new NavigationEvent(), { oldSubscription: null, newSubscription: null });
+    recorded.listeners.get('pushsubscriptionchange')!(event);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(subscribe).not.toHaveBeenCalled();
+    release();
+    await Promise.all(event.pending);
+    expect(subscribe).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledWith('/api/push/subscribe', expect.objectContaining({ method: 'POST' }));
   });
 });
