@@ -114,6 +114,11 @@ export function emptyTaggedLibrary<T>(): TaggedLibraryResult<T> {
   return { items: [], cached: false, available: false, complete: false, failedInstanceIds: [] };
 }
 
+/** Apps were asked and not one answered: a failure to report, not an empty library. */
+export function noLibraryAnswered(libraries: Array<Pick<TaggedLibraryResult<unknown>, 'available' | 'failedInstanceIds'>>): boolean {
+  return !libraries.some((lib) => lib.available) && libraries.some((lib) => lib.failedInstanceIds.length > 0);
+}
+
 export async function getCachedTaggedLibrary<C, T extends object>(opts: {
   scope: string;
   cacheKeySeed: string;

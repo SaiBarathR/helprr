@@ -39,6 +39,9 @@ async function getHandler(request: NextRequest): Promise<NextResponse> {
   const kind = params.get('kind'); // 'movie' | 'episode' | null (all)
 
   const dataset = await getMediaAnalysisDataset(analysisInclude(user, kind));
+  if (dataset.unreachable) {
+    return NextResponse.json({ error: 'No app answered' }, { status: 502 });
+  }
 
   // Filter options reflect the kind-scoped dataset (before the other filters),
   // so narrowing by codec doesn't erase the other codecs from the select.

@@ -9,16 +9,19 @@ vi.mock('@/lib/auth', () => {
 vi.mock('@/lib/permissions', () => ({ can: (_user: unknown, cap: string) => cap === 'movies.view' || cap === 'series.view' }));
 vi.mock('@/lib/api-logger', () => ({ withApiLogging: (handler: unknown) => handler }));
 vi.mock('@/lib/app-settings', () => ({ getOrCreateAppSettings: async () => ({ timeZone: 'UTC' }) }));
-vi.mock('@/lib/cache/json-cache', () => ({ getCachedJson: async () => null, setCachedJson: async () => {} }));
+vi.mock('@/lib/cache/json-cache', () => ({ getCachedJson: async () => null, setCachedJson: async () => {}, deleteCachedJson: async () => {} }));
 vi.mock('@/lib/service-helpers', () => ({
-  getRadarrClients: async () => mocks.radarr.map((client) => ({ client })),
-  getSonarrClients: async () => mocks.sonarr.map((client) => ({ client })),
+  getRadarrClients: async () => mocks.radarr.map((client) => ({ client, connection: { id: 'r', label: 'Radarr' } })),
+  getSonarrClients: async () => mocks.sonarr.map((client) => ({ client, connection: { id: 's', label: 'Sonarr' } })),
   getLidarrClients: async () => [],
 }));
 
 import { GET as library } from './route';
 import { GET as downloads } from '../downloads/route';
 import { GET as pipeline } from '../pipeline/route';
+import { GET as storage } from '../storage/route';
+import { GET as analysis } from '../media-analysis/route';
+import { GET as files } from '../media-analysis/files/route';
 import { GET as stats } from '../../services/stats/route';
 
 const down = async () => { throw new Error('connect ECONNREFUSED'); };
@@ -61,4 +64,19 @@ it("sorts events into the days of the browser that asks, not the server's", asyn
   // No zone, or none we know: the server's.
   expect((await (await downloads(at(''))).json()).totals.grabbed).toBe(0);
   expect((await (await downloads(at('&tz=Nowhere'))).json()).totals.grabbed).toBe(0);
+});
+
+it('says Storage and Analysis could not be loaded when no app answers', async () => {
+  expect((await storage()).status).toBe(502);
+  expect((await analysis(request())).status).toBe(502);
+  expect((await files(request())).status).toBe(502);
+  mocks.sonarr = [{ ...alive, getEpisodeFiles: async () => [] }];
+  expect((await storage()).status).toBe(200);
+  expect((await analysis(request())).status).toBe(200);
+  // Only the one asked for is down.
+  expect((await analysis(new NextRequest('http://localhost/api/x?kind=movie'))).status).toBe(502);
+  // Never added: nothing to retry.
+  mocks.sonarr = mocks.radarr = [];
+  expect((await storage()).status).toBe(200);
+  expect((await files(request())).status).toBe(200);
 });

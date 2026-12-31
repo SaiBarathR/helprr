@@ -1,6 +1,6 @@
 import { getSonarrClients, getRadarrClients } from '@/lib/service-helpers';
 import { can, type PermissionUser } from '@/lib/permissions';
-import { getCachedTaggedLibrary } from '@/lib/cache/tagged-library';
+import { getCachedTaggedLibrary, noLibraryAnswered } from '@/lib/cache/tagged-library';
 import { getCachedJson, setCachedJson } from '@/lib/cache/json-cache';
 import type { SonarrEpisodeFileMediaInfo, EpisodeFileResource } from '@/types';
 import type { MediaAnalysisFile } from '@/types/insights';
@@ -223,16 +223,18 @@ export interface MediaAnalysisDataset {
   available: { movies: boolean; series: boolean };
   /** True when the Sonarr sweep skipped some series (their instance answered partially). */
   partial: boolean;
+  /** Apps were asked and not one answered. */
+  unreachable: boolean;
 }
 
-async function buildMovieRows(): Promise<{ rows: MediaAnalysisFile[]; available: boolean }> {
+async function buildMovieRows(): Promise<{ rows: MediaAnalysisFile[]; available: boolean; failedInstanceIds: string[] }> {
   const lib = await getCachedTaggedLibrary({
     scope: 'radarr',
     cacheKeySeed: 'all',
     getInstances: () => getRadarrClients().catch(() => []),
     fetchOne: (client) => client.getMovies(),
   });
-  if (!lib.available) return { rows: [], available: false };
+  if (!lib.available) return { rows: [], available: false, failedInstanceIds: lib.failedInstanceIds };
   const rows: MediaAnalysisFile[] = [];
   for (const movie of lib.items) {
     const file = movie.movieFile;
@@ -253,12 +255,13 @@ async function buildMovieRows(): Promise<{ rows: MediaAnalysisFile[]; available:
       ),
     );
   }
-  return { rows, available: true };
+  return { rows, available: true, failedInstanceIds: [] };
 }
 
 interface SonarrSweepResult {
   rows: MediaAnalysisFile[];
   available: boolean;
+  failedInstanceIds: string[];
   partial: boolean;
 }
 
@@ -272,7 +275,7 @@ async function sweepSonarrFiles(): Promise<SonarrSweepResult> {
     getInstances: () => Promise.resolve(instances),
     fetchOne: (client) => client.getSeries(),
   });
-  if (!lib.available) return { rows: [], available: false, partial: false };
+  if (!lib.available) return { rows: [], available: false, failedInstanceIds: lib.failedInstanceIds, partial: false };
 
   const clients = new Map(instances.map(({ connection, client }) => [connection.id, client]));
 
@@ -317,7 +320,7 @@ async function sweepSonarrFiles(): Promise<SonarrSweepResult> {
   await Promise.all(
     Array.from({ length: Math.min(SONARR_SWEEP_CONCURRENCY, queue.length) }, () => worker()),
   );
-  return { rows, available: true, partial: failed };
+  return { rows, available: true, failedInstanceIds: [], partial: failed };
 }
 
 function fileBasename(file: EpisodeFileResource): string | null {
@@ -334,7 +337,7 @@ let sonarrRowsInFlight: Promise<SonarrSweepResult> | null = null;
 
 async function getSonarrRows(): Promise<SonarrSweepResult> {
   const cached = await getCachedJson<MediaAnalysisFile[]>(CACHE_SCOPE, 'sonarr');
-  if (cached) return { rows: cached, available: true, partial: false };
+  if (cached) return { rows: cached, available: true, failedInstanceIds: [], partial: false };
   if (!sonarrRowsInFlight) {
     sonarrRowsInFlight = (async () => {
       try {
@@ -372,14 +375,15 @@ export async function getMediaAnalysisDataset(include: {
   series: boolean;
 }): Promise<MediaAnalysisDataset> {
   const [movies, episodes] = await Promise.all([
-    include.movies ? buildMovieRows() : Promise.resolve({ rows: [], available: false }),
+    include.movies ? buildMovieRows() : Promise.resolve({ rows: [], available: false, failedInstanceIds: [] }),
     include.series
       ? getSonarrRows()
-      : Promise.resolve<SonarrSweepResult>({ rows: [], available: false, partial: false }),
+      : Promise.resolve<SonarrSweepResult>({ rows: [], available: false, failedInstanceIds: [], partial: false }),
   ]);
   return {
     rows: [...movies.rows, ...episodes.rows],
     available: { movies: movies.available, series: episodes.available },
     partial: episodes.partial,
+    unreachable: noLibraryAnswered([movies, episodes]),
   };
 }
