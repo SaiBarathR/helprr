@@ -35,6 +35,7 @@ import { Button } from '@/components/ui/button';
 import { RadioGroup } from '@/components/ui/radio-group';
 import {
   audioStreams,
+  hasNextItem,
   playMethodLabel,
   repeatLabel,
   subtitleStreams,
@@ -389,7 +390,7 @@ export function VideoStage({ mediaContainer }: { mediaContainer: HTMLDivElement 
       }
       if (event.key === 'm') p.setMuted(!p.muted);
       if (event.key === 'f') toggleFullscreen(document.documentElement, mediaRef.current);
-      if (event.key === 'n') void p.next();
+      if (event.key === 'n' && hasNextItem(p)) void p.next();
       if (event.key === 'p') void p.previous();
       if (event.key >= '0' && event.key <= '9' && p.durationSeconds > 0) {
         p.seek((Number(event.key) / 10) * p.durationSeconds);
@@ -1268,7 +1269,7 @@ export function VideoStage({ mediaContainer }: { mediaContainer: HTMLDivElement 
               <Button size="icon-lg" onClick={playback.togglePause} aria-label={transportShowsPlay(playback.status) ? 'Play' : 'Pause'}>
                 {transportShowsPlay(playback.status) ? <Play className="fill-current" /> : <Pause />}
               </Button>
-              <Button variant="ghost" size="icon" onClick={() => void playback.next()} aria-label="Next"><SkipForward /></Button>
+              <Button variant="ghost" size="icon" onClick={() => void playback.next()} disabled={!hasNextItem(playback)} aria-label="Next"><SkipForward /></Button>
               {/* The now-playing bar drops Repeat on a phone, so it has to be here. */}
               <Button
                 variant="ghost"
