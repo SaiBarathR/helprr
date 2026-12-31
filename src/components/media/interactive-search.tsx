@@ -4,6 +4,8 @@ import { useState, useMemo, useEffect, useRef } from 'react';
 import { notFound } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, jsonFetcher } from '@/lib/query-fetch';
+import { searchReleases } from '@/lib/release-search';
+import { usePinInstance } from '@/lib/hooks/use-pin-instance';
 import { PageHeader } from '@/components/layout/page-header';
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
@@ -154,20 +156,19 @@ export function InteractiveSearch({
   const [fullScreen, setFullScreen] = useState(false);
   const pageScroll = useRef<number | null>(null);
 
-  const searchQueryString = useMemo(() => {
-    const params = new URLSearchParams();
-    for (const [k, v] of Object.entries(searchParams)) params.set(k, String(v));
-    return params.toString();
-  }, [searchParams]);
+  const queryStringFor = (instance?: string) => new URLSearchParams(
+    Object.entries({ ...searchParams, ...(instance ? { instanceId: instance } : {}) }).map(([k, v]) => [k, String(v)]),
+  ).toString();
+  const searchQueryString = queryStringFor();
   const releaseUrl = `/api/${service}/release?${searchQueryString}`;
 
-  // jsonFetcher throws on !ok so a 401 (revoked session) redirects via the
+  // searchReleases throws on !ok so a 401 (revoked session) redirects via the
   // global handler; other failures show on the page with Try again. A search
   // runs only when asked: no automatic retry, and no re-run on reconnect
   // behind the user reading the results.
   const releasesQuery = useQuery({
     queryKey: ['release-search', service, searchQueryString],
-    queryFn: jsonFetcher<Release[]>(releaseUrl),
+    queryFn: ({ signal }) => searchReleases(releaseUrl, signal),
     staleTime: RESULTS_FRESH_MS,
     retry: false,
     meta: { refetchOnReconnect: false },
@@ -176,7 +177,7 @@ export function InteractiveSearch({
   // cached results would no longer show the release as already queued.
   const queryClient = useQueryClient();
   const expireSearches = () => queryClient.invalidateQueries({ queryKey: ['release-search', service], refetchType: 'none' });
-  const releases = useMemo(() => releasesQuery.data ?? [], [releasesQuery.data]);
+  const releases = useMemo(() => releasesQuery.data?.releases ?? [], [releasesQuery.data]);
   const loading = releasesQuery.isFetching;
 
   // Per-row grab state, for the results it was made on: a new search starts clean.
@@ -197,6 +198,8 @@ export function InteractiveSearch({
     Object.entries(searchParams).filter(([k]) => k !== 'instanceId').map(([k, v]) => [k, Number(v)]),
   );
   const instanceId = searchParams.instanceId !== undefined ? String(searchParams.instanceId) : undefined;
+  // An address without an instance stays with the one it searched, also when another becomes the default.
+  usePinInstance(instanceId, releasesQuery.data?.instanceId, (id) => ['release-search', service, queryStringFor(id)]);
 
   // Download clients load lazily when the override sheet opens (cached after).
   const clientsQuery = useQuery({
