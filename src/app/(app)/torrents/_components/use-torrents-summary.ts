@@ -142,7 +142,8 @@ export function useTorrentsSummary(filter: FilterType[], hasHydrated: boolean, i
   // that gap — treat it as loading to avoid a brief "No torrents found" flash.
   const loading = !hasHydrated || summaryQuery.isLoading;
   const { refreshing, refresh } = useRefreshAction(refetchSummary);
-  const offline = isQueryOffline(summaryQuery);
+  // A poll waits ('paused') while offline, also over a list that already loaded.
+  const offline = isQueryOffline(summaryQuery) || summaryQuery.fetchStatus === 'paused';
   const error = offline
     ? "You're offline"
     : summaryQuery.isError

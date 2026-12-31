@@ -919,6 +919,20 @@ describe('torrents page (characterization)', () => {
     }
   });
 
+  it('says the device is offline over a loaded list whose refresh waits for a connection', async () => {
+    const { client } = renderPage();
+    await waitFor(() => expect(names()).toHaveLength(3));
+    onlineManager.setOnline(false);
+    try {
+      act(() => { void client.refetchQueries({ queryKey: ['torrents'] }); });
+      expect(await screen.findByText("You're offline")).toBeTruthy();
+      expect(names()).toHaveLength(3);
+    } finally {
+      onlineManager.setOnline(true);
+    }
+    await waitFor(() => expect(screen.queryByText("You're offline")).toBeNull());
+  });
+
   it('says what to check when the first load fails', async () => {
     mocks.summary = () => Response.json({ error: 'down' }, { status: 502 });
     renderPage();
