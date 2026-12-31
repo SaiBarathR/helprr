@@ -348,12 +348,17 @@ describe('download cleaner cycle', () => {
     expect(mocks.historyCreate).not.toHaveBeenCalled();
   });
 
-  it('records an unreachable import confirmation as skipped even in dry-run', async () => {
+  it('records an unreachable import confirmation as skipped, even in dry-run, once a day', async () => {
     mocks.ruleFindMany.mockResolvedValue([rule({ requireImportedConfirmation: true })]); setTorrents([torrent()]);
     setSonarrHistory(new Error('offline')); const result = await run();
     expect(result.decisions).toHaveLength(0);
     expect(mocks.historyCreate).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ action: 'skipped', reason: expect.stringContaining('unreachable'), actorUserId: 'user-1', actorUsername: 'owner' }) }));
     expect(mocks.auditCreate).not.toHaveBeenCalled();
+
+    mocks.historyFindFirst.mockResolvedValue({ id: 'row' });
+    await run();
+    expect((await runDownloadCleanerCycle({ dryRun: false, triggeredBy: 'auto', actor: scheduler })).warnings).toHaveLength(1);
+    expect(mocks.historyCreate).toHaveBeenCalledOnce();
   });
 
   it('skips ignored categories', async () => {

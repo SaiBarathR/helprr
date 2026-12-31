@@ -306,6 +306,19 @@ export async function runDownloadCleanerCycle(opts: RunOptions): Promise<Downloa
         if (confirmation.status === 'unreachable') {
           skippedUnreachable++;
           const hashLc = t.hash.toLowerCase();
+          // The next cycles and previews of the same outage find it again: one row a day.
+          const recent = await prisma.cleanupHistory.findFirst({
+            where: {
+              cleaner: 'download',
+              action: 'skipped',
+              outcomeStatus: null,
+              hash: hashLc,
+              ruleId: rule.id,
+              createdAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
+            },
+            select: { id: true },
+          });
+          if (recent) return;
           await prisma.cleanupHistory.create({
             data: {
               cleaner: 'download',
