@@ -4,12 +4,12 @@ description: Every place Helprr can remove files from your disk.
 ---
 
 For clarity, these are the places where Helprr can remove files from your
-disk. All are permission-gated. Manual file/media/torrent/queue actions,
+disk. Every action a person takes needs its own permission. Manual file/media/torrent/queue actions,
 imports included, write success or failure to **Settings → Operation audit**,
 and so does every torrent deletion and queue removal a cleaner attempts. Cleaner
 runs also keep their reconciled per-item outcomes in **Cleanup → History**.
-Both name who ran it: the signed-in user, or `system:cleanup-scheduler` for an
-automatic run. Operation-audit records are retained for 365 days and cleanup
+Both name who ran it: the signed-in user, or `system:cleanup-scheduler` for a
+cleaner's automatic run. Operation-audit records are retained for 365 days and cleanup
 history for 90 days:
 
 - **Cleanup** (queue, download, and seeding rules) — can remove downloads from
@@ -57,6 +57,23 @@ history for 90 days:
 - **Twitch and YouTube → Library** — deletes a saved video, or every video you
   select, with its subtitles, chat and any kept original. A video with a job on
   it is left out. Needs `twitch.manage` or `youtube.manage`.
+- **YouTube: Clear watched videos** (**Settings → YouTube**) — off by default. Once on, it
+  runs by itself every hour and deletes a video 3 days after the person you chose watched
+  it; you can change the days globally or per channel. An unwatched video never clears.
+  **Keep forever** always wins, and a video that has a job on it or that someone is
+  playing is left alone. If Jellyfin can't be read, the viewer is gone or the connection
+  changed, it deletes nothing. At most 20 files clear in a sweep and 50 in a day; going
+  over pauses it and sends a notification. The operation audit names these as
+  `Automatic cleanup`. See [Watch and clear](/helprr/youtube/#watch-and-clear).
+- **Twitch: Retention** (**Settings → Twitch**) — never runs by itself. The limits in your
+  rules (keep the latest, delete after some days, delete some days after you watched it)
+  only choose the files: you press **Preview what would be deleted**, see the list, and
+  confirm. Files set to **Keep forever** and videos with a job on them are left out. Needs
+  `twitch.manage`.
+- **Originals kept after a re-encode** — when a re-encode replaces a saved Twitch or
+  YouTube video, the original stays for 3 days and is then deleted by itself; the
+  re-encoded video stays. Change the days in **Settings → Twitch → Keep originals**, which
+  counts for both. The operation audit names these as `system:twitch-worker`.
 - **Activity queue removal** — optionally removes the download (and its data)
   from the download client, with the same warning about other torrents as
   **Torrent deletion** below. If you blocklist the release but keep the download,
