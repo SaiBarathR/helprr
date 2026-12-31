@@ -16,26 +16,122 @@ const LENGTHS: Record<string, Prisma.IntFilter> = {
 
 const later = (first: Date | null, second: Date) => (first && first > second ? first : second);
 
-/** Subscribed creators, minus what the user hid. New = not seen, and first announced after the subscription began. */
-export async function buildFeedWhere(
-  platform: ArchivePlatform,
-  userId: string,
-  params: URLSearchParams,
-  now = new Date(),
-): Promise<Prisma.CreatorVideoWhereInput> {
-  const subscriptions = await prisma.creatorSubscription.findMany({
-    where: { userId, creator: { platform } },
-    select: { creatorId: true, createdAt: true, creator: { select: { baselinedAt: true } } },
-  });
+/** A video this old is never new, however long it stays unseen. */
+export const NEW_MAX_AGE_DAYS = 90;
 
-  // Only YouTube has lists, and a list's videos count even when their channel is not followed.
-  const lists = platform === 'YOUTUBE'
-    ? await prisma.creatorPlaylistSubscription.findMany({
-      where: { userId },
-      select: { playlistId: true, createdAt: true, playlist: { select: { baselinedAt: true } } },
-    })
-    : [];
-  const creatorIds = subscriptions.map((subscription) => subscription.creatorId);
+/** Something the user follows. `since`: what arrived before it was there already, so it is not new. */
+interface FollowedSource {
+  id: string;
+  since: Date;
+  /** The bell: off means no notifications, and its videos do not count as new. */
+  bell: boolean;
+}
+
+/** What one user follows, and how they want new videos counted. Everything that says "new" starts from this. */
+export interface FeedScope {
+  platform: ArchivePlatform;
+  userId: string;
+  creators: FollowedSource[];
+  lists: FollowedSource[];
+  showNewCounts: boolean;
+  downloadedCountsAsSeen: boolean;
+}
+
+export async function loadFeedScope(platform: ArchivePlatform, userId: string): Promise<FeedScope> {
+  const [subscriptions, lists, settings] = await Promise.all([
+    prisma.creatorSubscription.findMany({
+      where: { userId, creator: { platform } },
+      select: { creatorId: true, createdAt: true, notifyNewVods: true, creator: { select: { baselinedAt: true } } },
+    }),
+    // Only YouTube has lists, and a list's videos count even when their channel is not followed.
+    platform === 'YOUTUBE'
+      ? prisma.creatorPlaylistSubscription.findMany({
+        where: { userId },
+        select: { playlistId: true, createdAt: true, notifyNewVideos: true, playlist: { select: { baselinedAt: true } } },
+      })
+      : [],
+    prisma.userSettings.findUnique({ where: { userId }, select: { showNewVideoCounts: true, downloadedCountsAsSeen: true } }),
+  ]);
+  return {
+    platform,
+    userId,
+    creators: subscriptions.map(({ creatorId, createdAt, notifyNewVods, creator }) => (
+      { id: creatorId, since: later(creator.baselinedAt, createdAt), bell: notifyNewVods }
+    )),
+    lists: lists.map(({ playlistId, createdAt, notifyNewVideos, playlist }) => (
+      { id: playlistId, since: later(playlist.baselinedAt, createdAt), bell: notifyNewVideos }
+    )),
+    showNewCounts: settings?.showNewVideoCounts ?? true,
+    downloadedCountsAsSeen: settings?.downloadedCountsAsSeen ?? true,
+  };
+}
+
+/** Recent, and announced or added to a list after the user followed its source. */
+function arrived({ creators, lists }: Pick<FeedScope, 'creators' | 'lists'>, now: Date): Prisma.CreatorVideoWhereInput {
+  // Prisma leaves an empty OR out when it stands beside other conditions, and everything would match.
+  if (creators.length === 0 && lists.length === 0) return { id: { in: [] } };
+  return {
+    sourceCreatedAt: { gte: new Date(now.getTime() - NEW_MAX_AGE_DAYS * DAY_MS) },
+    // Not by stream date: a VOD can publish long after its stream began. The baseline
+    // stamps what already existed with its own time, so `gt` leaves all of that out.
+    OR: [
+      ...creators.map(({ id, since }) => ({ creatorId: id, notifiedAt: { gt: since } })),
+      // One subquery for every list: one each made PostgreSQL compile the badge query, at 40 ms a poll.
+      ...(lists.length > 0
+        ? [{ playlists: { some: { OR: lists.map(({ id, since }) => ({ playlistId: id, createdAt: { gt: since } })) } } }]
+        : []),
+    ],
+  };
+}
+
+/**
+ * New: arrived through a source with its bell on, and not seen. Seen is a date in the user's
+ * state row, or, without such a row, a file that was saved (if they want that) or deleted.
+ * A row without a date is "Mark unseen", which wins over both.
+ *
+ * `asOf` keeps a list still while it is read: what was seen or saved after it stays listed.
+ */
+function newConditions(scope: FeedScope, now: Date, asOf: Date | null): Prisma.CreatorVideoWhereInput[] {
+  const { userId } = scope;
+  return [
+    arrived({ creators: scope.creators.filter(({ bell }) => bell), lists: scope.lists.filter(({ bell }) => bell) }, now),
+    { userStates: { none: { userId, seenAt: asOf ? { lte: asOf } : { not: null } } } },
+    {
+      OR: [
+        { userStates: { some: { userId, seenAt: null } } },
+        {
+          deletedFiles: { none: { kind: 'FILE' } },
+          ...(scope.downloadedCountsAsSeen && { mediaFiles: { none: asOf ? { createdAt: { lte: asOf } } : {} } }),
+        },
+      ],
+    },
+  ];
+}
+
+/**
+ * What marking as seen covers: everything that arrived and has no seen date. Wider than New:
+ * it includes sources with the bell off, Shorts, and videos a file already makes seen, so
+ * switching the bell or a setting back later does not bring back what the user has dealt with.
+ */
+export function unseenWhere(scope: FeedScope, now: Date, creatorId?: string): Prisma.CreatorVideoWhereInput {
+  return {
+    AND: [
+      { platform: scope.platform, ...(creatorId && { creatorId }) },
+      arrived(scope, now),
+      { userStates: { none: { userId: scope.userId, OR: [{ seenAt: { not: null } }, { hidden: true }] } } },
+    ],
+  };
+}
+
+function parseAsOf(value: string | null, now: Date): Date | null {
+  const asOf = value ? new Date(value) : null;
+  return asOf && asOf <= now ? asOf : null;
+}
+
+/** Followed creators and lists, minus what the user hid, with the feed's filters. */
+export function feedWhere(scope: FeedScope, params: URLSearchParams, now = new Date()): Prisma.CreatorVideoWhereInput {
+  const { platform, userId, creators, lists } = scope;
+  const creatorIds = creators.map(({ id }) => id);
 
   const type = params.get('type');
   const streamer = params.get('streamer');
@@ -44,27 +140,13 @@ export async function buildFeedWhere(
   const and: Prisma.CreatorVideoWhereInput[] = [
     { platform },
     lists.length > 0
-      ? { OR: [{ creatorId: { in: creatorIds } }, { playlists: { some: { playlistId: { in: lists.map((list) => list.playlistId) } } } }] }
+      ? { OR: [{ creatorId: { in: creatorIds } }, { playlists: { some: { playlistId: { in: lists.map((list) => list.id) } } } }] }
       : { creatorId: { in: creatorIds } },
     { userStates: { none: { userId, hidden: true } } },
     { availability: { not: 'UNAVAILABLE' } },
   ];
 
-  if (params.get('segment') === 'new') {
-    and.push({ userStates: { none: { userId, seenAt: { not: null } } } });
-    // Not by stream date: a VOD can publish long after its stream began. The baseline
-    // stamps what already existed with its own time, so `gt` leaves all of that out.
-    const news: Prisma.CreatorVideoWhereInput[] = [
-      ...subscriptions.map(({ creatorId, createdAt, creator }) => ({
-        creatorId,
-        notifiedAt: { gt: later(creator.baselinedAt, createdAt) },
-      })),
-      ...lists.map(({ playlistId, createdAt, playlist }) => ({
-        playlists: { some: { playlistId, createdAt: { gt: later(playlist.baselinedAt, createdAt) } } },
-      })),
-    ];
-    and.push({ OR: news });
-  }
+  if (params.get('segment') === 'new') and.push(...newConditions(scope, now, parseAsOf(params.get('asOf'), now)));
   if (type && TYPES[platform].has(type)) and.push({ type: type as CreatorVideoType });
   // Shorts would crowd out everything else, so they only appear when asked for.
   else if (platform === 'YOUTUBE') and.push({ type: { not: 'SHORT' } });
@@ -90,6 +172,22 @@ export async function buildFeedWhere(
     });
   }
   return { AND: and };
+}
+
+export async function buildFeedWhere(
+  platform: ArchivePlatform,
+  userId: string,
+  params: URLSearchParams,
+  now = new Date(),
+): Promise<Prisma.CreatorVideoWhereInput> {
+  return feedWhere(await loadFeedScope(platform, userId), params, now);
+}
+
+/** The number on the Twitch or YouTube nav item: what the New filter shows, or 0 for someone who turned the counts off. */
+export async function countNewVideos(platform: ArchivePlatform, userId: string): Promise<number> {
+  const scope = await loadFeedScope(platform, userId);
+  if (!scope.showNewCounts) return 0;
+  return prisma.creatorVideo.count({ where: feedWhere(scope, new URLSearchParams({ segment: 'new' })) });
 }
 
 /** What the category filter offers. Helix has no category for a video, so older ones have none. */

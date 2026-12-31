@@ -12,9 +12,9 @@ vi.mock('@/lib/auth', () => ({ requireUser: vi.fn(async () => ({ ok: true, user:
 vi.mock('@/lib/api-logger', () => ({ withApiLogging: (handler: unknown) => handler }));
 vi.mock('@/lib/redis', () => ({ getRedisClient: async () => ({ hGetAll: mocks.hGetAll }) }));
 vi.mock('@/lib/db', () => ({
-  prisma: { notificationHistory: { count: async () => 0 }, creatorVideo: { count: async () => 0 } },
+  prisma: { notificationHistory: { count: async () => 0 } },
 }));
-vi.mock('@/lib/archive/feed', () => ({ buildFeedWhere: async () => ({}) }));
+vi.mock('@/lib/archive/feed', () => ({ countNewVideos: async () => 0 }));
 
 import { GET } from './route';
 

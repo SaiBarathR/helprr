@@ -561,6 +561,8 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
               dateFormat: u.settings.dateFormat ?? null,
               watchingEpisodeDays: u.settings.watchingEpisodeDays,
               calendarMonitoredOnly: u.settings.calendarMonitoredOnly,
+              showNewVideoCounts: u.settings.showNewVideoCounts,
+              downloadedCountsAsSeen: u.settings.downloadedCountsAsSeen,
               defaultDesktopLayoutName: u.settings.defaultDesktopLayoutId
                 ? layoutNameById.get(u.settings.defaultDesktopLayoutId) ?? null
                 : null,
