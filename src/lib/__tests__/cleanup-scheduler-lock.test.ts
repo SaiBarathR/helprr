@@ -13,6 +13,8 @@ vi.mock('@/lib/cleanup/download-cleaner', () => ({
 }));
 
 import {
+  getSchedulerStatus,
+  runDownloadCleanerExclusive,
   runQueueCleanerExclusive,
   startCleanupJobs,
   stopCleanupJobs,
@@ -101,5 +103,72 @@ describe('scheduled cleanup cycles', () => {
     expect(runQueueCleanerCycle).toHaveBeenCalledWith(scheduled);
     expect(runDownloadCleanerCycle).toHaveBeenCalledWith(scheduled);
     expect(timerContexts).toEqual([undefined, undefined]);
+  });
+
+  describe.each([
+    ['queue', runQueueCleanerExclusive, runQueueCleanerCycle],
+    ['download', runDownloadCleanerExclusive, runDownloadCleanerCycle],
+  ] as const)('of the %s cleaner', (kind, exclusive, cycle) => {
+    const MINUTE = 60_000;
+    /** Holds the slot until the returned function is called. */
+    const hold = (options?: { preview: boolean }) => {
+      let release!: () => void;
+      const done = exclusive(() => new Promise<void>((resolve) => { release = resolve; }), options);
+      return async () => { release(); await done; };
+    };
+    const start = async () => {
+      vi.useFakeTimers();
+      const config = { enabled: true, intervalMinutes: 60, autoRunMode: 'enabled' };
+      vi.mocked(loadQueueCleanerConfig).mockResolvedValue({ ...config, enabled: kind === 'queue' } as never);
+      vi.mocked(loadDownloadCleanerConfig).mockResolvedValue({ ...config, enabled: kind === 'download' } as never);
+      vi.mocked(cycle).mockReset().mockResolvedValue({ decisions: [], succeeded: 0, failed: 0, warnings: [] } as never);
+      await startCleanupJobs();
+    };
+    const untilNextRun = () => getSchedulerStatus()[kind].nextRunAt! - Date.now();
+
+    it('wait for a preview, one at a time, and keep the countdown', async () => {
+      await start();
+      await vi.advanceTimersByTimeAsync(59 * MINUTE);
+      const endPreview = hold({ preview: true });
+      await vi.advanceTimersByTimeAsync(2 * MINUTE);
+      expect(cycle).not.toHaveBeenCalled();
+      expect(untilNextRun()).toBe(59 * MINUTE);
+
+      await endPreview();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(cycle).toHaveBeenCalledTimes(1);
+      expect(untilNextRun()).toBe(59 * MINUTE);
+    });
+
+    it('run once after a preview that outlasted two of them', async () => {
+      await start();
+      const endPreview = hold({ preview: true });
+      await vi.advanceTimersByTimeAsync(125 * MINUTE);
+      await endPreview();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(cycle).toHaveBeenCalledTimes(1);
+    });
+
+    it('are skipped for another real run, and keep the countdown', async () => {
+      await start();
+      const endRun = hold();
+      await vi.advanceTimersByTimeAsync(61 * MINUTE);
+      expect(untilNextRun()).toBe(59 * MINUTE);
+      await endRun();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(cycle).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(59 * MINUTE);
+      expect(cycle).toHaveBeenCalledTimes(1);
+    });
+
+    it('do not start after a preview when the cleaners were stopped meanwhile', async () => {
+      await start();
+      const endPreview = hold({ preview: true });
+      await vi.advanceTimersByTimeAsync(61 * MINUTE);
+      stopCleanupJobs();
+      await endPreview();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(cycle).not.toHaveBeenCalled();
+    });
   });
 });

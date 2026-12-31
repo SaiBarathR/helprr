@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   runDownloadCleanerCycle: vi.fn(),
   issueCleanupPreview: vi.fn(),
   consumeCleanupPreview: vi.fn(),
+  exclusive: vi.fn((fn: () => Promise<unknown>, _options?: { preview?: boolean }) => fn()),
 }));
 
 vi.mock('@/lib/auth', () => ({
@@ -22,8 +23,8 @@ vi.mock('@/lib/cleanup/download-cleaner', () => ({
   runDownloadCleanerCycle: mocks.runDownloadCleanerCycle,
 }));
 vi.mock('@/lib/cleanup/scheduler', () => ({
-  runQueueCleanerExclusive: (fn: () => Promise<unknown>) => fn(),
-  runDownloadCleanerExclusive: (fn: () => Promise<unknown>) => fn(),
+  runQueueCleanerExclusive: mocks.exclusive,
+  runDownloadCleanerExclusive: mocks.exclusive,
 }));
 vi.mock('@/lib/cleanup/preview-store', () => {
   class InvalidCleanupPreviewError extends Error {}
@@ -88,6 +89,16 @@ describe('cleanup manual route safety', () => {
       previewId: 'p'.repeat(43),
       expiresAt: '2026-07-14T10:05:00.000Z',
     });
+  });
+
+  it('tells the scheduler which of them only looks', async () => {
+    mocks.runDownloadCleanerCycle.mockResolvedValue({ decisions: [], warnings: [], outcomes: [], binding });
+    mocks.consumeCleanupPreview.mockResolvedValue({ previewId: 'preview-1', binding });
+    await queuePreviewPost();
+    await downloadPreviewPost();
+    await queueRunPost(request('/api/cleanup/queue/run', { previewToken: 't'.repeat(43) }));
+    await downloadRunPost(request('/api/cleanup/download/run', { previewToken: 't'.repeat(43) }));
+    expect(mocks.exclusive.mock.calls.map(([, options]) => options?.preview ?? false)).toEqual([true, true, false, false]);
   });
 
   it('requires cleanup.manage on every manual preview and execution route', async () => {
