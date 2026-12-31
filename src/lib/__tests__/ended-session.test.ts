@@ -87,6 +87,16 @@ describe('something entered on the page', () => {
     expect(assign).toHaveBeenCalledOnce();
   });
 
+  it('comes back on the next refused request once closed', async () => {
+    await load();
+    type('<input type="text">', 'My rule');
+    await fetch('/api/x');
+    warning.mock.calls[0][1].onDismiss();
+    await fetch('/api/x');
+    expect(warning).toHaveBeenCalledTimes(2);
+    expect(assign).not.toHaveBeenCalled();
+  });
+
   it('leaves once the form is closed or emptied', async () => {
     await load();
     const field = type('<textarea></textarea>', 'Notes');

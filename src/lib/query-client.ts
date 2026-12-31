@@ -143,8 +143,8 @@ function redirectToLogin() {
       style: { pointerEvents: 'auto' },
       description: 'What you entered here cannot be saved. Copy what you need, then sign in again.',
       duration: Infinity,
-      dismissible: false,
-      closeButton: false,
+      // On a phone it can cover what was typed. The next refused request brings it back.
+      onDismiss: () => { askedToSignIn = false; },
       action: {
         label: 'Sign in',
         onClick: (event) => {
