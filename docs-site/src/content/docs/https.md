@@ -130,7 +130,7 @@ applies the limit itself; Helprr applies it, by the viewer's address:
   remote whenever such a limit is set**, including viewers at home. With no limit set,
   nothing changes. Where Helprr's port is still open on your network (the Tailscale Serve
   and Caddy recipes leave it open at home), a viewer who opens it directly, not through the
-  proxy, sends no forwarded address and counts as remote too.
+  proxy, counts by the address the connection comes from.
 - Local means on Jellyfin's LAN networks (Dashboard → Networking → LAN networks; your
   private ranges when that list is empty, plus IPv6's link-local and unique-local ranges
   only if IPv6 is enabled there). A Tailscale address (`100.64.0.0/10`, or
