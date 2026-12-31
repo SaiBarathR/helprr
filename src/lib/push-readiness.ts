@@ -184,7 +184,12 @@ export function pushReadinessChecks(facts: PushFacts): PushCheck[] {
       title: 'Notifications are blocked',
       detail: facts.ios
         ? 'Allow them in Settings → Notifications → Helprr on this iPhone or iPad, then come back.'
-        : 'Allow notifications for this site in the browser\'s site settings (the icon left of the address), then reload.',
+        : facts.standalone
+          // No address bar here, and no reload. Android lists the app itself only
+          // when Chrome installed it as one; a home screen shortcut goes by the
+          // browser's permission.
+          ? 'Allow them for Helprr in this device\'s settings, under its apps. If Helprr is not listed there, open it in your browser and allow notifications in the browser\'s site settings. Then come back.'
+          : 'Allow notifications for this site in the browser\'s site settings (the icon left of the address), then reload.',
     });
   } else {
     checks.push({
