@@ -41,6 +41,8 @@ export default function JellyfinPage() {
       }),
     [canSessions, canStats]
   );
+  // One tab is nothing to choose from: Overview is then shown without tab markup.
+  const hasTabs = visibleTabs.length > 1;
 
   return (
     <div className="flex flex-col min-h-0 animate-content-in">
@@ -52,7 +54,7 @@ export default function JellyfinPage() {
         className="flex flex-1 min-h-0 flex-col gap-0"
       >
         <PageTitle>Jellyfin</PageTitle>
-        {visibleTabs.length > 1 && (
+        {hasTabs && (
           <div className="page-toolbar page-toolbar-flush [--flush-pb:0.75rem] app-chrome-bar bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
             <TabsList aria-label="Jellyfin sections" variant="segmented">
               {visibleTabs.map((t) => (
@@ -65,7 +67,7 @@ export default function JellyfinPage() {
         )}
 
         <div className="page-bleed flex-1 pt-3 pb-4">
-          <TabsContent value="overview"><OverviewTab /></TabsContent>
+          {hasTabs ? <TabsContent value="overview"><OverviewTab /></TabsContent> : <OverviewTab />}
           {canSessions && canStats && <TabsContent value="users"><UsersTab /></TabsContent>}
           {canStats && <TabsContent value="history"><HistoryTab /></TabsContent>}
           {canStats && <TabsContent value="stats"><StatsTab /></TabsContent>}
