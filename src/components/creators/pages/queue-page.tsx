@@ -174,7 +174,7 @@ function JobRow({ job, onCancel, onRetry }: { job: Job; onCancel?: () => void; o
         <span className="block truncate text-sm font-medium">{video?.title ?? 'Video'}</span>
         <span className="mt-1 flex min-w-0 items-center gap-1.5">
           <Badge variant="secondary" className={cn('shrink-0 px-1.5 py-0 text-[10px]', badge.className)}>{running && job.stage ? stageLabel(job.stage) : startsLabel(job) ?? badge.label}</Badge>
-          <span className="min-w-0 truncate text-[11px] text-muted-foreground">{subtitle}</span>
+          <span className={cn('min-w-0 text-[11px] text-muted-foreground', job.state !== 'FAILED' && 'truncate')}>{subtitle}</span>
         </span>
         {running && (
           <>

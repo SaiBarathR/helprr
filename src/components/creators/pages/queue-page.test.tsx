@@ -58,6 +58,12 @@ describe('a download that needs the spare account', () => {
     expect(await screen.findAllByText(/Settings → YouTube/)).toHaveLength(2);
   });
 
+  it('lets the reason wrap, so a phone shows all of it', async () => {
+    access.canManage = true;
+    renderQueue({}, 'youtube', jobs);
+    expect((await screen.findByText(/Add your spare account/)).className).not.toContain('truncate');
+  });
+
   it('sends anyone else to an admin, not to a page they cannot open', async () => {
     access.canManage = false;
     renderQueue({}, 'youtube', jobs);
