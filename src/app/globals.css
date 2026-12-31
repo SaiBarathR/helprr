@@ -1508,6 +1508,28 @@ video[data-fill] ~ [data-frame-hold] {
   }
 }
 
+/* An image's placeholder. A lazy image out of view does not load, so its placeholder
+   stays for as long as the page is open, and a rail page has hundreds. The gradient
+   cannot move without a repaint, so all of them kept the main thread busy for good.
+   The browser stops an animation inside skipped content, so it sits on ::before. */
+.image-shimmer {
+  content-visibility: auto;
+}
+
+.image-shimmer::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to right, var(--muted), color-mix(in oklab, var(--muted) 50%, transparent), var(--muted)) 0 0 / 200% 100%;
+  animation: shimmer 1.5s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .image-shimmer::before {
+    animation: none;
+  }
+}
+
 /* Content entrance animation */
 @keyframes content-in {
   from {
