@@ -30,6 +30,7 @@ import { FieldRow, isArrayActive, isNumericActive } from './field-row';
 import { SeedingRuleSummary } from './rule-summary';
 import { useScopeOptions } from './use-scope-options';
 import { jsonOk } from '@/lib/http';
+import { scrollBehavior } from '@/lib/reduced-motion';
 
 const COMMON_CATEGORIES = ['sonarr', 'radarr', 'tv-sonarr'] as const;
 
@@ -191,7 +192,7 @@ export function DownloadCleanerTab({ onDirtyChange }: Props) {
   const scrollNewRuleIntoView = (id: string) => {
     requestAnimationFrame(() => {
       const el = cardRefs.current.get(id);
-      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (el) el.scrollIntoView({ behavior: scrollBehavior(), block: 'center' });
     });
   };
 
