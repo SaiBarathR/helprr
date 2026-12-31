@@ -250,7 +250,7 @@ export default function NotificationsSettingsPage() {
 
       {pushError && (
         <GroupedSection>
-          <div className="px-4 py-3 text-sm text-red-400">{pushError}</div>
+          <div className="px-4 py-3 text-sm text-red-400 light:text-red-700">{pushError}</div>
         </GroupedSection>
       )}
 
@@ -369,7 +369,7 @@ export default function NotificationsSettingsPage() {
             }
             disabled={loading}
           >
-            <SelectTrigger className="w-auto h-auto border-0 bg-transparent px-2 py-1 gap-1 text-sm text-muted-foreground shadow-none focus:ring-0 [&>svg]:h-3.5 [&>svg]:w-3.5">
+            <SelectTrigger aria-label="Timing" className="w-auto h-auto border-0 bg-transparent px-2 py-1 gap-1 text-sm text-muted-foreground shadow-none focus:ring-0 [&>svg]:h-3.5 [&>svg]:w-3.5">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -388,7 +388,7 @@ export default function NotificationsSettingsPage() {
               onValueChange={(v) => void update({ upcomingNotifyBeforeMins: parseInt(v, 10) })}
               disabled={loading}
             >
-              <SelectTrigger className="w-auto h-auto border-0 bg-transparent px-2 py-1 gap-1 text-sm text-muted-foreground shadow-none focus:ring-0 [&>svg]:h-3.5 [&>svg]:w-3.5">
+              <SelectTrigger aria-label="Notify before" className="w-auto h-auto border-0 bg-transparent px-2 py-1 gap-1 text-sm text-muted-foreground shadow-none focus:ring-0 [&>svg]:h-3.5 [&>svg]:w-3.5">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -408,7 +408,7 @@ export default function NotificationsSettingsPage() {
               onValueChange={(v) => void update({ upcomingDailyNotifyHour: parseInt(v, 10) })}
               disabled={loading}
             >
-              <SelectTrigger className="w-auto h-auto border-0 bg-transparent px-2 py-1 gap-1 text-sm text-muted-foreground shadow-none focus:ring-0 [&>svg]:h-3.5 [&>svg]:w-3.5">
+              <SelectTrigger aria-label="Digest time" className="w-auto h-auto border-0 bg-transparent px-2 py-1 gap-1 text-sm text-muted-foreground shadow-none focus:ring-0 [&>svg]:h-3.5 [&>svg]:w-3.5">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -438,7 +438,7 @@ export default function NotificationsSettingsPage() {
             }
             disabled={loading}
           >
-            <SelectTrigger className="w-auto h-auto border-0 bg-transparent px-2 py-1 gap-1 text-sm text-muted-foreground shadow-none focus:ring-0 [&>svg]:h-3.5 [&>svg]:w-3.5">
+            <SelectTrigger aria-label="Frequency" className="w-auto h-auto border-0 bg-transparent px-2 py-1 gap-1 text-sm text-muted-foreground shadow-none focus:ring-0 [&>svg]:h-3.5 [&>svg]:w-3.5">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -457,7 +457,7 @@ export default function NotificationsSettingsPage() {
               onValueChange={(v) => void update({ activityDigestHour: parseInt(v, 10) })}
               disabled={loading}
             >
-              <SelectTrigger className="w-auto h-auto border-0 bg-transparent px-2 py-1 gap-1 text-sm text-muted-foreground shadow-none focus:ring-0 [&>svg]:h-3.5 [&>svg]:w-3.5">
+              <SelectTrigger aria-label="Send at" className="w-auto h-auto border-0 bg-transparent px-2 py-1 gap-1 text-sm text-muted-foreground shadow-none focus:ring-0 [&>svg]:h-3.5 [&>svg]:w-3.5">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -479,7 +479,7 @@ export default function NotificationsSettingsPage() {
               onValueChange={(v) => void update({ activityDigestDayOfWeek: parseInt(v, 10) })}
               disabled={loading}
             >
-              <SelectTrigger className="w-auto h-auto border-0 bg-transparent px-2 py-1 gap-1 text-sm text-muted-foreground shadow-none focus:ring-0 [&>svg]:h-3.5 [&>svg]:w-3.5">
+              <SelectTrigger aria-label="Day" className="w-auto h-auto border-0 bg-transparent px-2 py-1 gap-1 text-sm text-muted-foreground shadow-none focus:ring-0 [&>svg]:h-3.5 [&>svg]:w-3.5">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -527,7 +527,7 @@ export default function NotificationsSettingsPage() {
             onValueChange={(v) => void update({ serviceDownAlertDelaySecs: parseInt(v, 10) })}
             disabled={loading}
           >
-            <SelectTrigger className="w-auto h-auto border-0 bg-transparent px-2 py-1 gap-1 text-sm text-muted-foreground shadow-none focus:ring-0 [&>svg]:h-3.5 [&>svg]:w-3.5">
+            <SelectTrigger aria-label="Alert after" className="w-auto h-auto border-0 bg-transparent px-2 py-1 gap-1 text-sm text-muted-foreground shadow-none focus:ring-0 [&>svg]:h-3.5 [&>svg]:w-3.5">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -552,7 +552,7 @@ export default function NotificationsSettingsPage() {
             onValueChange={(v) => void update({ notificationHistoryRetentionDays: parseInt(v, 10) })}
             disabled={loading}
           >
-            <SelectTrigger className="w-auto h-auto border-0 bg-transparent px-2 py-1 gap-1 text-sm text-muted-foreground shadow-none focus:ring-0 [&>svg]:h-3.5 [&>svg]:w-3.5">
+            <SelectTrigger aria-label="Keep history for" className="w-auto h-auto border-0 bg-transparent px-2 py-1 gap-1 text-sm text-muted-foreground shadow-none focus:ring-0 [&>svg]:h-3.5 [&>svg]:w-3.5">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

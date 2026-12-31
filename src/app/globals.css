@@ -585,93 +585,99 @@
   color: color-mix(in oklab, var(--hpr-accent-on-dark) 30%, white);
 }
 
-/* Light theme contrast. Tinted pills and banners (a translucent 400/500 tint
-   behind 200-400 text: "Downloaded", AniList statuses, warning banners) are
-   tuned for dark surfaces and wash out on light ones, so the text takes the
-   700 shade. Only same-hue tint + text pairs match, so accent text over
+/* The 700 of these two falls just short of 4.5:1 on a tinted pill. */
+html[data-scheme='light'] {
+  --color-amber-700: var(--color-amber-800);
+  --color-green-700: var(--color-green-800);
+}
+
+/* Light theme contrast. Tinted or outlined pills and banners (a translucent
+   400/500 tint or border with 200-500 text: "Downloaded", AniList statuses,
+   warning banners) are tuned for dark surfaces and wash out on light ones, so
+   the text takes the 700 shade. Only same-hue pairs match, so accent text over
    black image scrims is left alone. */
-html[data-scheme='light'] :is([class*='bg-red-400/'], [class*='bg-red-500/']):is(.text-red-200, .text-red-300, .text-red-400),
-html[data-scheme='light'] :is([class*='bg-red-400/'], [class*='bg-red-500/']) :is(.text-red-200, .text-red-300, .text-red-400) {
+html[data-scheme='light'] :is([class*='bg-red-400/'], [class*='bg-red-500/'], [class*='border-red-400/'], [class*='border-red-500/']):is(.text-red-200, .text-red-300, .text-red-400, .text-red-500),
+html[data-scheme='light'] :is([class*='bg-red-400/'], [class*='bg-red-500/'], [class*='border-red-400/'], [class*='border-red-500/']) :is(.text-red-200, .text-red-300, .text-red-400, .text-red-500) {
   color: var(--color-red-700);
 }
 
-html[data-scheme='light'] :is([class*='bg-rose-400/'], [class*='bg-rose-500/']):is(.text-rose-200, .text-rose-300, .text-rose-400),
-html[data-scheme='light'] :is([class*='bg-rose-400/'], [class*='bg-rose-500/']) :is(.text-rose-200, .text-rose-300, .text-rose-400) {
+html[data-scheme='light'] :is([class*='bg-rose-400/'], [class*='bg-rose-500/'], [class*='border-rose-400/'], [class*='border-rose-500/']):is(.text-rose-200, .text-rose-300, .text-rose-400, .text-rose-500),
+html[data-scheme='light'] :is([class*='bg-rose-400/'], [class*='bg-rose-500/'], [class*='border-rose-400/'], [class*='border-rose-500/']) :is(.text-rose-200, .text-rose-300, .text-rose-400, .text-rose-500) {
   color: var(--color-rose-700);
 }
 
-html[data-scheme='light'] :is([class*='bg-orange-400/'], [class*='bg-orange-500/']):is(.text-orange-200, .text-orange-300, .text-orange-400),
-html[data-scheme='light'] :is([class*='bg-orange-400/'], [class*='bg-orange-500/']) :is(.text-orange-200, .text-orange-300, .text-orange-400) {
+html[data-scheme='light'] :is([class*='bg-orange-400/'], [class*='bg-orange-500/'], [class*='border-orange-400/'], [class*='border-orange-500/']):is(.text-orange-200, .text-orange-300, .text-orange-400, .text-orange-500),
+html[data-scheme='light'] :is([class*='bg-orange-400/'], [class*='bg-orange-500/'], [class*='border-orange-400/'], [class*='border-orange-500/']) :is(.text-orange-200, .text-orange-300, .text-orange-400, .text-orange-500) {
   color: var(--color-orange-700);
 }
 
-html[data-scheme='light'] :is([class*='bg-amber-400/'], [class*='bg-amber-500/']):is(.text-amber-200, .text-amber-300, .text-amber-400),
-html[data-scheme='light'] :is([class*='bg-amber-400/'], [class*='bg-amber-500/']) :is(.text-amber-200, .text-amber-300, .text-amber-400) {
+html[data-scheme='light'] :is([class*='bg-amber-400/'], [class*='bg-amber-500/'], [class*='border-amber-400/'], [class*='border-amber-500/']):is(.text-amber-200, .text-amber-300, .text-amber-400, .text-amber-500),
+html[data-scheme='light'] :is([class*='bg-amber-400/'], [class*='bg-amber-500/'], [class*='border-amber-400/'], [class*='border-amber-500/']) :is(.text-amber-200, .text-amber-300, .text-amber-400, .text-amber-500) {
   color: var(--color-amber-700);
 }
 
-html[data-scheme='light'] :is([class*='bg-yellow-400/'], [class*='bg-yellow-500/']):is(.text-yellow-200, .text-yellow-300, .text-yellow-400),
-html[data-scheme='light'] :is([class*='bg-yellow-400/'], [class*='bg-yellow-500/']) :is(.text-yellow-200, .text-yellow-300, .text-yellow-400) {
+html[data-scheme='light'] :is([class*='bg-yellow-400/'], [class*='bg-yellow-500/'], [class*='border-yellow-400/'], [class*='border-yellow-500/']):is(.text-yellow-200, .text-yellow-300, .text-yellow-400, .text-yellow-500),
+html[data-scheme='light'] :is([class*='bg-yellow-400/'], [class*='bg-yellow-500/'], [class*='border-yellow-400/'], [class*='border-yellow-500/']) :is(.text-yellow-200, .text-yellow-300, .text-yellow-400, .text-yellow-500) {
   color: var(--color-yellow-700);
 }
 
-html[data-scheme='light'] :is([class*='bg-lime-400/'], [class*='bg-lime-500/']):is(.text-lime-200, .text-lime-300, .text-lime-400),
-html[data-scheme='light'] :is([class*='bg-lime-400/'], [class*='bg-lime-500/']) :is(.text-lime-200, .text-lime-300, .text-lime-400) {
+html[data-scheme='light'] :is([class*='bg-lime-400/'], [class*='bg-lime-500/'], [class*='border-lime-400/'], [class*='border-lime-500/']):is(.text-lime-200, .text-lime-300, .text-lime-400, .text-lime-500),
+html[data-scheme='light'] :is([class*='bg-lime-400/'], [class*='bg-lime-500/'], [class*='border-lime-400/'], [class*='border-lime-500/']) :is(.text-lime-200, .text-lime-300, .text-lime-400, .text-lime-500) {
   color: var(--color-lime-700);
 }
 
-html[data-scheme='light'] :is([class*='bg-green-400/'], [class*='bg-green-500/']):is(.text-green-200, .text-green-300, .text-green-400),
-html[data-scheme='light'] :is([class*='bg-green-400/'], [class*='bg-green-500/']) :is(.text-green-200, .text-green-300, .text-green-400) {
+html[data-scheme='light'] :is([class*='bg-green-400/'], [class*='bg-green-500/'], [class*='border-green-400/'], [class*='border-green-500/']):is(.text-green-200, .text-green-300, .text-green-400, .text-green-500),
+html[data-scheme='light'] :is([class*='bg-green-400/'], [class*='bg-green-500/'], [class*='border-green-400/'], [class*='border-green-500/']) :is(.text-green-200, .text-green-300, .text-green-400, .text-green-500) {
   color: var(--color-green-700);
 }
 
-html[data-scheme='light'] :is([class*='bg-emerald-400/'], [class*='bg-emerald-500/']):is(.text-emerald-200, .text-emerald-300, .text-emerald-400),
-html[data-scheme='light'] :is([class*='bg-emerald-400/'], [class*='bg-emerald-500/']) :is(.text-emerald-200, .text-emerald-300, .text-emerald-400) {
+html[data-scheme='light'] :is([class*='bg-emerald-400/'], [class*='bg-emerald-500/'], [class*='border-emerald-400/'], [class*='border-emerald-500/']):is(.text-emerald-200, .text-emerald-300, .text-emerald-400, .text-emerald-500),
+html[data-scheme='light'] :is([class*='bg-emerald-400/'], [class*='bg-emerald-500/'], [class*='border-emerald-400/'], [class*='border-emerald-500/']) :is(.text-emerald-200, .text-emerald-300, .text-emerald-400, .text-emerald-500) {
   color: var(--color-emerald-700);
 }
 
-html[data-scheme='light'] :is([class*='bg-teal-400/'], [class*='bg-teal-500/']):is(.text-teal-200, .text-teal-300, .text-teal-400),
-html[data-scheme='light'] :is([class*='bg-teal-400/'], [class*='bg-teal-500/']) :is(.text-teal-200, .text-teal-300, .text-teal-400) {
+html[data-scheme='light'] :is([class*='bg-teal-400/'], [class*='bg-teal-500/'], [class*='border-teal-400/'], [class*='border-teal-500/']):is(.text-teal-200, .text-teal-300, .text-teal-400, .text-teal-500),
+html[data-scheme='light'] :is([class*='bg-teal-400/'], [class*='bg-teal-500/'], [class*='border-teal-400/'], [class*='border-teal-500/']) :is(.text-teal-200, .text-teal-300, .text-teal-400, .text-teal-500) {
   color: var(--color-teal-700);
 }
 
-html[data-scheme='light'] :is([class*='bg-cyan-400/'], [class*='bg-cyan-500/']):is(.text-cyan-200, .text-cyan-300, .text-cyan-400),
-html[data-scheme='light'] :is([class*='bg-cyan-400/'], [class*='bg-cyan-500/']) :is(.text-cyan-200, .text-cyan-300, .text-cyan-400) {
+html[data-scheme='light'] :is([class*='bg-cyan-400/'], [class*='bg-cyan-500/'], [class*='border-cyan-400/'], [class*='border-cyan-500/']):is(.text-cyan-200, .text-cyan-300, .text-cyan-400, .text-cyan-500),
+html[data-scheme='light'] :is([class*='bg-cyan-400/'], [class*='bg-cyan-500/'], [class*='border-cyan-400/'], [class*='border-cyan-500/']) :is(.text-cyan-200, .text-cyan-300, .text-cyan-400, .text-cyan-500) {
   color: var(--color-cyan-700);
 }
 
-html[data-scheme='light'] :is([class*='bg-sky-400/'], [class*='bg-sky-500/']):is(.text-sky-200, .text-sky-300, .text-sky-400),
-html[data-scheme='light'] :is([class*='bg-sky-400/'], [class*='bg-sky-500/']) :is(.text-sky-200, .text-sky-300, .text-sky-400) {
+html[data-scheme='light'] :is([class*='bg-sky-400/'], [class*='bg-sky-500/'], [class*='border-sky-400/'], [class*='border-sky-500/']):is(.text-sky-200, .text-sky-300, .text-sky-400, .text-sky-500),
+html[data-scheme='light'] :is([class*='bg-sky-400/'], [class*='bg-sky-500/'], [class*='border-sky-400/'], [class*='border-sky-500/']) :is(.text-sky-200, .text-sky-300, .text-sky-400, .text-sky-500) {
   color: var(--color-sky-700);
 }
 
-html[data-scheme='light'] :is([class*='bg-blue-400/'], [class*='bg-blue-500/']):is(.text-blue-200, .text-blue-300, .text-blue-400),
-html[data-scheme='light'] :is([class*='bg-blue-400/'], [class*='bg-blue-500/']) :is(.text-blue-200, .text-blue-300, .text-blue-400) {
+html[data-scheme='light'] :is([class*='bg-blue-400/'], [class*='bg-blue-500/'], [class*='border-blue-400/'], [class*='border-blue-500/']):is(.text-blue-200, .text-blue-300, .text-blue-400, .text-blue-500),
+html[data-scheme='light'] :is([class*='bg-blue-400/'], [class*='bg-blue-500/'], [class*='border-blue-400/'], [class*='border-blue-500/']) :is(.text-blue-200, .text-blue-300, .text-blue-400, .text-blue-500) {
   color: var(--color-blue-700);
 }
 
-html[data-scheme='light'] :is([class*='bg-indigo-400/'], [class*='bg-indigo-500/']):is(.text-indigo-200, .text-indigo-300, .text-indigo-400),
-html[data-scheme='light'] :is([class*='bg-indigo-400/'], [class*='bg-indigo-500/']) :is(.text-indigo-200, .text-indigo-300, .text-indigo-400) {
+html[data-scheme='light'] :is([class*='bg-indigo-400/'], [class*='bg-indigo-500/'], [class*='border-indigo-400/'], [class*='border-indigo-500/']):is(.text-indigo-200, .text-indigo-300, .text-indigo-400, .text-indigo-500),
+html[data-scheme='light'] :is([class*='bg-indigo-400/'], [class*='bg-indigo-500/'], [class*='border-indigo-400/'], [class*='border-indigo-500/']) :is(.text-indigo-200, .text-indigo-300, .text-indigo-400, .text-indigo-500) {
   color: var(--color-indigo-700);
 }
 
-html[data-scheme='light'] :is([class*='bg-violet-400/'], [class*='bg-violet-500/']):is(.text-violet-200, .text-violet-300, .text-violet-400),
-html[data-scheme='light'] :is([class*='bg-violet-400/'], [class*='bg-violet-500/']) :is(.text-violet-200, .text-violet-300, .text-violet-400) {
+html[data-scheme='light'] :is([class*='bg-violet-400/'], [class*='bg-violet-500/'], [class*='border-violet-400/'], [class*='border-violet-500/']):is(.text-violet-200, .text-violet-300, .text-violet-400, .text-violet-500),
+html[data-scheme='light'] :is([class*='bg-violet-400/'], [class*='bg-violet-500/'], [class*='border-violet-400/'], [class*='border-violet-500/']) :is(.text-violet-200, .text-violet-300, .text-violet-400, .text-violet-500) {
   color: var(--color-violet-700);
 }
 
-html[data-scheme='light'] :is([class*='bg-purple-400/'], [class*='bg-purple-500/']):is(.text-purple-200, .text-purple-300, .text-purple-400),
-html[data-scheme='light'] :is([class*='bg-purple-400/'], [class*='bg-purple-500/']) :is(.text-purple-200, .text-purple-300, .text-purple-400) {
+html[data-scheme='light'] :is([class*='bg-purple-400/'], [class*='bg-purple-500/'], [class*='border-purple-400/'], [class*='border-purple-500/']):is(.text-purple-200, .text-purple-300, .text-purple-400, .text-purple-500),
+html[data-scheme='light'] :is([class*='bg-purple-400/'], [class*='bg-purple-500/'], [class*='border-purple-400/'], [class*='border-purple-500/']) :is(.text-purple-200, .text-purple-300, .text-purple-400, .text-purple-500) {
   color: var(--color-purple-700);
 }
 
-html[data-scheme='light'] :is([class*='bg-fuchsia-400/'], [class*='bg-fuchsia-500/']):is(.text-fuchsia-200, .text-fuchsia-300, .text-fuchsia-400),
-html[data-scheme='light'] :is([class*='bg-fuchsia-400/'], [class*='bg-fuchsia-500/']) :is(.text-fuchsia-200, .text-fuchsia-300, .text-fuchsia-400) {
+html[data-scheme='light'] :is([class*='bg-fuchsia-400/'], [class*='bg-fuchsia-500/'], [class*='border-fuchsia-400/'], [class*='border-fuchsia-500/']):is(.text-fuchsia-200, .text-fuchsia-300, .text-fuchsia-400, .text-fuchsia-500),
+html[data-scheme='light'] :is([class*='bg-fuchsia-400/'], [class*='bg-fuchsia-500/'], [class*='border-fuchsia-400/'], [class*='border-fuchsia-500/']) :is(.text-fuchsia-200, .text-fuchsia-300, .text-fuchsia-400, .text-fuchsia-500) {
   color: var(--color-fuchsia-700);
 }
 
-html[data-scheme='light'] :is([class*='bg-pink-400/'], [class*='bg-pink-500/']):is(.text-pink-200, .text-pink-300, .text-pink-400),
-html[data-scheme='light'] :is([class*='bg-pink-400/'], [class*='bg-pink-500/']) :is(.text-pink-200, .text-pink-300, .text-pink-400) {
+html[data-scheme='light'] :is([class*='bg-pink-400/'], [class*='bg-pink-500/'], [class*='border-pink-400/'], [class*='border-pink-500/']):is(.text-pink-200, .text-pink-300, .text-pink-400, .text-pink-500),
+html[data-scheme='light'] :is([class*='bg-pink-400/'], [class*='bg-pink-500/'], [class*='border-pink-400/'], [class*='border-pink-500/']) :is(.text-pink-200, .text-pink-300, .text-pink-400, .text-pink-500) {
   color: var(--color-pink-700);
 }
 
@@ -1010,7 +1016,7 @@ html {
   --hpr-hairline2: rgba(255, 214, 160, 0.16);
   --hpr-fg: #f4ead7;
   --hpr-fgMute: #b9a98c;
-  --hpr-fgSubtle: #7a6c54;
+  --hpr-fgSubtle: #93846a;
   --hpr-amber: #f5b948;
   /* The accent as picked, for the dark surfaces a light palette still has
      (.hpr-on-dark); a light custom palette darkens --hpr-amber for its own
@@ -1487,6 +1493,30 @@ video[data-fill] ~ [data-frame-hold] {
   .animate-spinner-in {
     animation: none !important;
     opacity: 1 !important;
+  }
+
+  .hpr-ping,
+  .animate-ping {
+    animation: none;
+  }
+
+  /* Sheets, dialogs and menus fade in place instead of sliding or growing. */
+  [data-vaul-drawer][data-state='open'] {
+    animation-name: fade-in !important;
+  }
+
+  [data-vaul-drawer][data-state='closed'] {
+    animation-name: fade-out !important;
+  }
+
+  [class*='animate-in'],
+  [class*='animate-out'] {
+    --tw-enter-scale: 1 !important;
+    --tw-enter-translate-x: 0 !important;
+    --tw-enter-translate-y: 0 !important;
+    --tw-exit-scale: 1 !important;
+    --tw-exit-translate-x: 0 !important;
+    --tw-exit-translate-y: 0 !important;
   }
 }
 

@@ -109,7 +109,7 @@ export function HistoryFilterBar({
           onClick={() => onSortChange(oldestFirst ? 'newest' : 'oldest')}
           className={cn(
             'flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1.5 rounded-lg p-2 text-sm font-medium transition-colors',
-            oldestFirst ? 'bg-primary/15 text-primary' : 'hover:bg-accent active:bg-accent/80',
+            oldestFirst ? 'bg-primary/10 text-primary' : 'hover:bg-accent active:bg-accent/80',
           )}
         >
           <SortIcon className="h-5 w-5 shrink-0" />

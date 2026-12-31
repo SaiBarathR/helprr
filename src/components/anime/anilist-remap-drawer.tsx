@@ -358,7 +358,7 @@ export function AniListRemapDrawer({
                       </p>
                       <div className="mt-1.5 flex items-center gap-2">
                         {entry.isPrimary ? (
-                          <Badge className="bg-[var(--hpr-amber)]/20 text-[var(--hpr-amber)] text-[10px] px-1.5 py-0">
+                          <Badge className="bg-[var(--hpr-amber)]/10 text-[var(--hpr-amber)] text-[10px] px-1.5 py-0">
                             <Star className="mr-1 h-2.5 w-2.5 fill-current" />
                             Primary
                           </Badge>
@@ -381,7 +381,7 @@ export function AniListRemapDrawer({
                     <button
                       onClick={() => removeEntry(entry.anilistMediaId)}
                       disabled={busy}
-                      aria-label="Remove season"
+                      aria-label={`Remove ${detail?.title ?? entry.titleSnapshot ?? `AniList #${entry.anilistMediaId}`}`}
                       className="self-center min-w-[36px] min-h-[44px] flex items-center justify-center text-muted-foreground disabled:opacity-60"
                     >
                       {busyId === entry.anilistMediaId ? (

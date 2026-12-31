@@ -11,6 +11,7 @@ import { reloadBrowsePages } from '@/lib/browse-freshness';
 import { getQueryClient } from '@/lib/query-client';
 import { refreshAfterRestart } from '@/lib/reconnect-queries';
 import { RouteScrollRestoration } from '@/components/layout/route-scroll-restoration';
+import { PageAnnouncer } from '@/components/layout/page-announcer';
 import { DemoBanner } from '@/components/layout/demo-banner';
 import { followPageKeyboard } from '@/lib/keyboard-fit';
 
@@ -90,6 +91,7 @@ export function AppShell({ children, demo = false }: { children: React.ReactNode
         )}
         <RouteScrollRestoration pending={pendingHref !== null}>{children}</RouteScrollRestoration>
       </main>
+      <PageAnnouncer />
     </div>
   );
 }

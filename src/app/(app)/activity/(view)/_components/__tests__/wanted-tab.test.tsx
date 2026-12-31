@@ -193,7 +193,7 @@ describe('WantedTab', () => {
     await screen.findByText(/Classroom - S01E08/);
     expect(screen.queryByRole('button', { name: 'Select' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Search all' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Search for release' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Search for a release/ })).toBeNull();
     // The instance list is still read, to name each row's instance on its app
     // chip; the page's instance filter loads the same cached list for everyone.
     expect(fetchMock.mock.calls.filter(([url]) => String(url).includes('/command')).length).toBe(0);

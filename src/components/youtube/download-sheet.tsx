@@ -69,7 +69,7 @@ function ChoiceRow<T extends string>({ label, value, options, onChange }: {
         aria-label={label}
         value={value}
         onChange={(event) => onChange(event.target.value as T)}
-        className="min-w-0 bg-transparent text-right text-base text-muted-foreground outline-none sm:text-sm"
+        className="min-w-0 bg-transparent text-right text-base text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring rounded sm:text-sm"
       >
         {options.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
       </select>

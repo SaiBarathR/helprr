@@ -31,6 +31,7 @@ import { useQualityProfiles, useRootFolders, useSeerrAddDefaults } from '@/lib/h
 import { isProtectedApiImageSrc, toCachedImageSrc } from '@/lib/image';
 import { resolveAddPageInstance } from '@/lib/add-page-instances';
 import { pickRememberedOption, readAddDefaults, saveAddDefaults, type AddDefaultsScope } from '@/lib/add-defaults';
+import { useAnnounceResults } from '@/lib/announce';
 
 // Anime keeps its own remembered profile and folder. Standard and daily share
 // the instance's first key, which so keeps every choice remembered before
@@ -100,6 +101,7 @@ function AddSeriesPageContent() {
   });
   const results = lookupQuery.data ?? [];
   const searching = lookupQuery.isFetching;
+  useAnnounceResults(lookupQuery.isSuccess && !searching ? results.length : null);
 
   // The blocks below adjust state during render (guarded so they converge)
   // instead of via setState-in-effect — see React's "adjusting state when
@@ -398,7 +400,7 @@ function AddSeriesPageContent() {
             wrapperClassName="flex-1"
             className="h-10"
           />
-          <Button type="submit" disabled={searching} className="h-10 w-10 p-0 shrink-0">
+          <Button aria-label="Search" type="submit" disabled={searching} className="h-10 w-10 p-0 shrink-0">
             {searching ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
           </Button>
         </form>
@@ -453,7 +455,7 @@ function AddSeriesPageContent() {
                   <div className="grouped-row">
                     <Label className="text-sm shrink-0">Quality Profile</Label>
                     <Select value={profileId} onValueChange={setProfileId}>
-                      <SelectTrigger className="w-auto h-auto border-0 bg-transparent px-2 py-1 gap-1 text-sm text-muted-foreground shadow-none focus:ring-0 [&>svg]:h-3.5 [&>svg]:w-3.5">
+                      <SelectTrigger aria-label="Quality profile" className="w-auto h-auto border-0 bg-transparent px-2 py-1 gap-1 text-sm text-muted-foreground shadow-none focus:ring-0 [&>svg]:h-3.5 [&>svg]:w-3.5">
                         <SelectValue>{getProfileLabel(profileId)}</SelectValue>
                       </SelectTrigger>
                       <SelectContent>
@@ -467,7 +469,7 @@ function AddSeriesPageContent() {
                   <div className="grouped-row">
                     <Label className="text-sm shrink-0">Root Folder</Label>
                     <Select value={rootFolder} onValueChange={setRootFolder}>
-                      <SelectTrigger className="w-auto h-auto border-0 bg-transparent px-2 py-1 gap-1 text-sm text-muted-foreground shadow-none focus:ring-0 [&>svg]:h-3.5 [&>svg]:w-3.5 max-w-[180px]">
+                      <SelectTrigger aria-label="Root folder" className="w-auto h-auto border-0 bg-transparent px-2 py-1 gap-1 text-sm text-muted-foreground shadow-none focus:ring-0 [&>svg]:h-3.5 [&>svg]:w-3.5 max-w-[180px]">
                         {/* A path has no spaces to wrap at: end it in "…" rather than clip it. */}
                         <SelectValue><span className="truncate">{getRootFolderLabel(rootFolder)}</span></SelectValue>
                       </SelectTrigger>
@@ -482,7 +484,7 @@ function AddSeriesPageContent() {
                   <div className="grouped-row">
                     <Label className="text-sm shrink-0">Series Type</Label>
                     <Select value={seriesType} onValueChange={setSeriesType}>
-                      <SelectTrigger className="w-auto h-auto border-0 bg-transparent px-2 py-1 gap-1 text-sm text-muted-foreground shadow-none focus:ring-0 [&>svg]:h-3.5 [&>svg]:w-3.5">
+                      <SelectTrigger aria-label="Series type" className="w-auto h-auto border-0 bg-transparent px-2 py-1 gap-1 text-sm text-muted-foreground shadow-none focus:ring-0 [&>svg]:h-3.5 [&>svg]:w-3.5">
                         <SelectValue>{getSeriesTypeLabel(seriesType)}</SelectValue>
                       </SelectTrigger>
                       <SelectContent>
@@ -496,7 +498,7 @@ function AddSeriesPageContent() {
                   <div className="grouped-row">
                     <Label className="text-sm shrink-0">Monitor</Label>
                     <Select value={monitorOption} onValueChange={setMonitorOption}>
-                      <SelectTrigger className="w-auto h-auto border-0 bg-transparent px-2 py-1 gap-1 text-sm text-muted-foreground shadow-none focus:ring-0 [&>svg]:h-3.5 [&>svg]:w-3.5">
+                      <SelectTrigger aria-label="Monitor" className="w-auto h-auto border-0 bg-transparent px-2 py-1 gap-1 text-sm text-muted-foreground shadow-none focus:ring-0 [&>svg]:h-3.5 [&>svg]:w-3.5">
                         <SelectValue>{getMonitorLabel(monitorOption)}</SelectValue>
                       </SelectTrigger>
                       <SelectContent>
@@ -510,7 +512,7 @@ function AddSeriesPageContent() {
                   <div className="grouped-row">
                     <Label className="text-sm shrink-0">Monitor New Seasons</Label>
                     <Select value={monitorNewItems} onValueChange={(v) => setMonitorNewItems(v as 'all' | 'none')}>
-                      <SelectTrigger className="w-auto h-auto border-0 bg-transparent px-2 py-1 gap-1 text-sm text-muted-foreground shadow-none focus:ring-0 [&>svg]:h-3.5 [&>svg]:w-3.5">
+                      <SelectTrigger aria-label="Monitor new seasons" className="w-auto h-auto border-0 bg-transparent px-2 py-1 gap-1 text-sm text-muted-foreground shadow-none focus:ring-0 [&>svg]:h-3.5 [&>svg]:w-3.5">
                         <SelectValue>{monitorNewItems === 'all' ? 'All' : 'None'}</SelectValue>
                       </SelectTrigger>
                       <SelectContent>

@@ -48,7 +48,7 @@ export function AnimeScheduleWeekNav({
         <div className="flex items-center gap-1.5 min-w-0 flex-1">
           <CalendarClock className="h-4 w-4 shrink-0 text-amber-400/80" />
           <div className="min-w-0">
-            <p className="text-[9.5px] sm:text-[10px] tracked-caps text-muted-foreground/80 leading-none">
+            <p className="text-[9.5px] sm:text-[10px] tracked-caps text-muted-foreground leading-none">
               {isCurrentWeek ? 'This Week' : 'Schedule'}
             </p>
             <p className="font-display text-sm sm:text-base font-semibold leading-tight truncate">

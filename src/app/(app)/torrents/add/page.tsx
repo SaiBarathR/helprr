@@ -499,8 +499,9 @@ function AddTorrentPageContent() {
           </p>
         )}
 
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button
+            aria-pressed={addMode === 'magnet'}
             variant={addMode === 'magnet' ? 'default' : 'outline'}
             size="sm"
             onClick={() => { setAddMode('magnet'); setAddResults(null); }}
@@ -510,6 +511,7 @@ function AddTorrentPageContent() {
             Links
           </Button>
           <Button
+            aria-pressed={addMode === 'file'}
             variant={addMode === 'file' ? 'default' : 'outline'}
             size="sm"
             onClick={() => { setAddMode('file'); setAddResults(null); }}
@@ -1388,6 +1390,7 @@ function ReviewDirRow({
 
           <button
             className="flex items-center gap-1.5 min-w-0 flex-1"
+            aria-expanded={expanded}
             onClick={() => onToggleDir(node.path)}
           >
             {expanded ? (

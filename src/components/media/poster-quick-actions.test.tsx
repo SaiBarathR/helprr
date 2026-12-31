@@ -40,14 +40,14 @@ afterEach(() => vi.unstubAllGlobals());
 describe('PosterQuickActions', () => {
   it('turns the pair into one 44px menu button on touch screens and keeps both icons for a mouse', () => {
     renderActions(true, true);
-    for (const name of ['Add to watchlist', 'Schedule alert']) {
+    for (const name of ['Add Heat to watchlist', 'Schedule alert for Heat']) {
       const classes = classesOf(name);
       expect(classes).toContain('pointer-coarse:hidden');
       // Side by side on a small poster, so only the height grows, as before.
       expect(classes).toContain('touch-target-y');
       expect(classes).not.toContain('touch-target');
     }
-    const menu = classesOf('Watchlist or alert');
+    const menu = classesOf('Watchlist or alert for Heat');
     expect(menu).toEqual(expect.arrayContaining(['hidden', 'pointer-coarse:inline-flex', 'touch-target', 'after:top-0']));
     expect(menu).not.toContain('inline-flex');
   });
@@ -56,7 +56,7 @@ describe('PosterQuickActions', () => {
     const user = userEvent.setup();
     renderActions(true, true);
 
-    await user.click(screen.getByRole('button', { name: 'Watchlist or alert' }));
+    await user.click(screen.getByRole('button', { name: 'Watchlist or alert for Heat' }));
     await user.click(await screen.findByRole('menuitem', { name: 'Add to watchlist…' }));
     expect(await screen.findByRole('dialog', { name: 'Watchlist dialog' })).toBeTruthy();
   });
@@ -65,14 +65,14 @@ describe('PosterQuickActions', () => {
     const user = userEvent.setup();
     renderActions(true, true);
 
-    await user.click(screen.getByRole('button', { name: 'Watchlist or alert' }));
+    await user.click(screen.getByRole('button', { name: 'Watchlist or alert for Heat' }));
     await user.click(await screen.findByRole('menuitem', { name: 'Schedule alert…' }));
     expect(await screen.findByRole('group', { name: 'Alert type' })).toBeTruthy();
   });
 
   it('does not open the menu when a finger lands on it, only on the tap', async () => {
     renderActions(true, true);
-    const trigger = screen.getByRole('button', { name: 'Watchlist or alert' });
+    const trigger = screen.getByRole('button', { name: 'Watchlist or alert for Heat' });
 
     // A swipe of the poster rail that starts here: touch down, no click.
     fireEvent.pointerDown(trigger, { pointerType: 'touch', button: 0, ctrlKey: false });
@@ -84,8 +84,8 @@ describe('PosterQuickActions', () => {
 
   it('gives a lone icon its full hit area and no menu', () => {
     renderActions(false, true);
-    expect(screen.queryByRole('button', { name: 'Watchlist or alert' })).toBeNull();
-    const classes = classesOf('Schedule alert');
+    expect(screen.queryByRole('button', { name: 'Watchlist or alert for Heat' })).toBeNull();
+    const classes = classesOf('Schedule alert for Heat');
     expect(classes).toEqual(expect.arrayContaining(['touch-target', 'after:top-0']));
     expect(classes).not.toContain('pointer-coarse:hidden');
   });
@@ -101,10 +101,10 @@ describe('icon buttons outside posters', () => {
         </div>
       </QueryClientProvider>,
     );
-    expect(classesOf('Add to watchlist')).toContain('touch-target');
-    expect(classesOf('Schedule alert')).toContain('touch-target');
+    expect(classesOf('Add Heat to watchlist')).toContain('touch-target');
+    expect(classesOf('Schedule alert for Heat')).toContain('touch-target');
     // The closed watchlist dialog leaves nothing between them, so the
     // `.touch-target + .touch-target` rule in globals.css applies.
-    expect(container.querySelector('.touch-target + .touch-target')?.getAttribute('aria-label')).toBe('Schedule alert');
+    expect(container.querySelector('.touch-target + .touch-target')?.getAttribute('aria-label')).toBe('Schedule alert for Heat');
   });
 });

@@ -181,7 +181,7 @@ export function ApplicationsTab() {
                   onClick={() => void test(application)}
                   disabled={testingId === application.id}
                 >
-                  {testingId === application.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Test'}
+                  {testingId === application.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-label="Testing" /> : 'Test'}
                 </Button>
               )}
             </div>

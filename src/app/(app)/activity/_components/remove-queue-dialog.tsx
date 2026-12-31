@@ -134,7 +134,7 @@ export function RemoveQueueDialog({
             </Select>
             <p
               className={`text-xs ${
-                method === 'removeFromClient' ? 'text-amber-500' : 'text-muted-foreground'
+                method === 'removeFromClient' ? 'text-amber-500 light:text-amber-700' : 'text-muted-foreground'
               }`}
             >
               {methodHint}

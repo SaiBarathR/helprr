@@ -47,7 +47,7 @@ export function WatchlistButton({
       {variant === 'icon' ? (
         <button
           type="button"
-          aria-label={entry ? 'On your watchlist' : 'Add to watchlist'}
+          aria-label={entry ? `${draft.title} is on your watchlist` : `Add ${draft.title} to watchlist`}
           onClick={(e) => {
             e.preventDefault();
             e.stopPropagation();

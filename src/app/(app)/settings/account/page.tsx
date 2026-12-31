@@ -130,7 +130,7 @@ export default function AccountSettingsPage() {
             onClick={() => setDeletingAccount(true)}
             className="grouped-row w-full text-left hover:bg-foreground/[0.03] active:bg-foreground/5 transition-colors"
           >
-            <span className="text-sm font-medium text-red-500">Delete my account</span>
+            <span className="text-sm font-medium text-red-500 light:text-red-700">Delete my account</span>
             <ChevronRight className="h-4 w-4 text-muted-foreground" />
           </button>
         </GroupedSection>
@@ -154,7 +154,7 @@ export default function AccountSettingsPage() {
         >
           <div className="flex items-center gap-3">
             <span className="h-2.5 w-2.5 rounded-full bg-red-500" />
-            <span className="text-sm font-medium text-red-500">
+            <span className="text-sm font-medium text-red-500 light:text-red-700">
               {signingOut ? 'Signing out…' : 'Sign out'}
             </span>
           </div>

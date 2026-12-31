@@ -79,6 +79,7 @@ export function CreditsListPage({
           const count = t === 'cast' ? cast.length : crew.length;
           return (
             <button
+              aria-pressed={tab === t}
               key={t}
               onClick={() => setTab(t)}
               className={`px-3 py-1.5 rounded-full text-xs font-semibold capitalize ${

@@ -48,7 +48,7 @@ function Participants({ view }: { view: TonightView }) {
             title={p.name}
             // Long names shrink to an ellipsis before the row scrolls.
             className={`inline-flex min-w-16 max-w-28 items-center justify-center gap-1 sm:max-w-40 whitespace-nowrap rounded-full px-2.5 py-1 text-xs leading-tight ${p.joined
-              ? 'border border-primary/40 bg-primary/15 text-primary'
+              ? 'border border-primary/40 bg-primary/10 text-primary'
               : 'bg-accent/40 text-muted-foreground'
               }`}
           >

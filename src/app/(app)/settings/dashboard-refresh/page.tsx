@@ -311,6 +311,7 @@ export default function DashboardRefreshSettingsPage() {
               >
                 <button
                   type="button"
+                  aria-expanded={isExpanded}
                   onClick={() =>
                     setExpanded((prev) => ({ ...prev, [layout.id]: !isExpanded }))
                   }
@@ -325,7 +326,7 @@ export default function DashboardRefreshSettingsPage() {
                         </span>
                       )}
                       {dirtyLayoutIds.has(layout.id) && (
-                        <span className="text-[10px] uppercase tracking-wide text-amber-500">
+                        <span className="text-[10px] uppercase tracking-wide text-amber-500 light:text-amber-700">
                           unsaved
                         </span>
                       )}
@@ -386,12 +387,12 @@ export default function DashboardRefreshSettingsPage() {
                                     default {defaultSecs}s
                                   </div>
                                   {!valid && (
-                                    <div className="text-xs text-red-500 mt-0.5">
+                                    <div className="text-xs text-red-500 light:text-red-700 mt-0.5">
                                       Must be between {WIDGET_REFRESH_MIN_SECS} and {WIDGET_REFRESH_MAX_SECS}
                                     </div>
                                   )}
                                   {showHeavyWarning && (
-                                    <div className="text-xs text-amber-500 mt-0.5 flex items-center gap-1">
+                                    <div className="text-xs text-amber-500 light:text-amber-700 mt-0.5 flex items-center gap-1">
                                       <AlertTriangle className="h-3 w-3" />
                                       Heavy widget — short intervals may impact performance
                                     </div>
@@ -399,6 +400,8 @@ export default function DashboardRefreshSettingsPage() {
                                 </div>
                                 <div className="flex items-center gap-2">
                                   <Input
+                                    aria-label={`Refresh interval for ${def?.name ?? inst.widgetId}, in seconds`}
+                                    aria-invalid={!valid}
                                     type="number"
                                     inputMode="numeric"
                                     min={WIDGET_REFRESH_MIN_SECS}
@@ -421,6 +424,7 @@ export default function DashboardRefreshSettingsPage() {
                                     onClick={() => resetInstance(layout.id, inst.id)}
                                     disabled={current === undefined && draft === ''}
                                     title="Reset to default"
+                                    aria-label={`Reset ${def?.name ?? inst.widgetId} to default`}
                                   >
                                     <RotateCcw className="h-3.5 w-3.5" />
                                   </Button>
@@ -444,14 +448,14 @@ export default function DashboardRefreshSettingsPage() {
           <span className="min-w-0 flex-1 text-sm leading-tight text-muted-foreground">
             Unsaved changes
             {hasInvalid && (
-              <span className="block text-xs text-red-500">Fix invalid values first</span>
+              <span className="block text-xs text-red-500 light:text-red-700">Fix invalid values first</span>
             )}
           </span>
           <Button variant="ghost" size="sm" onClick={discardAll} disabled={saving}>
             Discard
           </Button>
           <Button size="sm" onClick={handleSave} disabled={saving || hasInvalid}>
-            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Save'}
+            {saving ? <Loader2 className="h-4 w-4 animate-spin" aria-label="Saving" /> : 'Save'}
           </Button>
         </FloatingActionBar>
       )}

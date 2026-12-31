@@ -520,6 +520,7 @@ export default function AlbumDetailPage() {
         {album.releases.length > 1 && (
           <div>
             <button
+              aria-expanded={showReleases}
               onClick={() => setShowReleases((v) => !v)}
               className="flex items-center gap-1.5 text-base font-semibold mb-2"
             >
@@ -532,6 +533,7 @@ export default function AlbumDetailPage() {
                   const selected = release.monitored;
                   return (
                     <button
+                      aria-pressed={selected}
                       key={release.id}
                       onClick={() => canEditMonitoring && !selected && handleSelectRelease(release.id)}
                       disabled={!canEditMonitoring || selectingRelease !== null}

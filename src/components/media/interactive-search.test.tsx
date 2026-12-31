@@ -102,7 +102,7 @@ describe('InteractiveSearch page', () => {
     const user = userEvent.setup();
     renderSearch();
     const row = (await screen.findByText('Movie.2026.1080p.Small')).closest('.rounded-lg') as HTMLElement;
-    await user.click(within(row).getByRole('button', { name: 'Add to download queue' }));
+    await user.click(within(row).getByRole('button', { name: /^Add to download queue: \S/ }));
     await waitFor(() => expect(mocks.toast.success).toHaveBeenCalledWith('Added to download queue'));
     const post = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST')!;
     expect(post[0]).toBe(URL_);
@@ -158,7 +158,7 @@ describe('InteractiveSearch page', () => {
     await user.click(screen.getByRole('button', { name: 'Search again' }));
     await waitFor(() => expect(searches()).toBe(1));
     const row = (await screen.findByText('Movie.2026.1080p.Small')).closest('.rounded-lg') as HTMLElement;
-    await user.click(within(row).getByRole('button', { name: 'Add to download queue' }));
+    await user.click(within(row).getByRole('button', { name: /^Add to download queue: \S/ }));
     await waitFor(() => expect(fetchMock.mock.calls.find(([, init]) => init?.method === 'POST')?.[0]).toBe(URL_));
   });
 
@@ -171,7 +171,7 @@ describe('InteractiveSearch page', () => {
     const user = userEvent.setup();
     const first = renderSearch();
     const row = (await screen.findByText('Movie.2026.1080p.Small')).closest('.rounded-lg') as HTMLElement;
-    await user.click(within(row).getByRole('button', { name: 'Add to download queue' }));
+    await user.click(within(row).getByRole('button', { name: /^Add to download queue: \S/ }));
     await waitFor(() => expect(mocks.toast.success).toHaveBeenCalled());
     expect(screen.getByText('Movie.2026.1080p.Small')).toBeTruthy();
     expect(searches()).toBe(1);

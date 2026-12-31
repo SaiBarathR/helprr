@@ -41,7 +41,7 @@ export function FindAppsOnNetwork() {
       </button>
       <div role="status" className={search.isError || found ? 'px-4 py-3 text-sm' : 'sr-only'}>
         {search.isError ? (
-          <span className="text-red-400">Could not look for apps. Try again.</span>
+          <span className="text-red-400 light:text-red-700">Could not look for apps. Try again.</span>
         ) : found ? (
           <span className="text-muted-foreground">
             {found.length === 0

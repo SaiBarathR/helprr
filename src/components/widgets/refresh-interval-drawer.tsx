@@ -144,12 +144,12 @@ export function RefreshIntervalDrawer({
                         default {defaultSecs}s
                       </div>
                       {!valid && (
-                        <div className="text-xs text-red-500 mt-0.5">
+                        <div className="text-xs text-red-500 light:text-red-700 mt-0.5">
                           Must be {WIDGET_REFRESH_MIN_SECS}–{WIDGET_REFRESH_MAX_SECS}
                         </div>
                       )}
                       {showHeavyWarning && (
-                        <div className="text-xs text-amber-500 mt-0.5 flex items-center gap-1">
+                        <div className="text-xs text-amber-500 light:text-amber-700 mt-0.5 flex items-center gap-1">
                           <AlertTriangle className="h-3 w-3" />
                           Heavy widget — short intervals may impact performance
                         </div>
@@ -157,6 +157,8 @@ export function RefreshIntervalDrawer({
                     </div>
                     <div className="flex items-center gap-2">
                       <Input
+                        aria-label={`Refresh interval for ${def?.name ?? inst.widgetId}, in seconds`}
+                        aria-invalid={!valid}
                         type="number"
                         inputMode="numeric"
                         min={WIDGET_REFRESH_MIN_SECS}
@@ -175,6 +177,7 @@ export function RefreshIntervalDrawer({
                         onClick={() => resetInstance(inst.id)}
                         disabled={current === undefined && draft === ''}
                         title="Reset to default"
+                        aria-label={`Reset ${def?.name ?? inst.widgetId} to default`}
                       >
                         <RotateCcw className="h-3.5 w-3.5" />
                       </Button>

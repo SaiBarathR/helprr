@@ -239,7 +239,7 @@ export function TorrentRowActions({
           variant="ghost"
           size="icon"
           className={triggerClassName ?? 'h-7 w-7 shrink-0'}
-          aria-label="Torrent actions"
+          aria-label={`Actions for ${torrent.name}`}
         >
           <MoreVertical className="h-4 w-4" />
         </Button>
@@ -402,12 +402,12 @@ export const TorrentRow = memo(function TorrentRow({
               <span>{(torrent.progress * 100).toFixed(1)}%</span>
               <span className="flex items-center flex-wrap gap-x-2">
                 {torrent.dlspeed > 0 && (
-                  <span className="text-green-500">
+                  <span className="text-green-500 light:text-green-700">
                     <ArrowDown className="inline h-3 w-3" /> {formatSpeed(torrent.dlspeed)}
                   </span>
                 )}
                 {torrent.upspeed > 0 && (
-                  <span className="text-blue-500">
+                  <span className="text-blue-500 light:text-blue-700">
                     <ArrowUp className="inline h-3 w-3" /> {formatSpeed(torrent.upspeed)}
                   </span>
                 )}

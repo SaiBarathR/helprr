@@ -75,14 +75,14 @@ const button = (label: string) => [...document.querySelectorAll('button')].find(
 describe('Discover layout custom carousel editor', () => {
   it('opens the editor as a page on the same route', async () => {
     await render('');
-    await act(async () => button('Edit custom carousel')?.click());
+    await act(async () => button('Edit Horror 2020s')?.click());
 
     expect(mocks.push).toHaveBeenCalledWith('/settings/appearance/discover-layout?carousel=custom_1');
   });
 
   it('keeps an edit in the unsaved layout and goes back to the list', async () => {
     await render('');
-    await act(async () => button('Edit custom carousel')?.click());
+    await act(async () => button('Edit Horror 2020s')?.click());
     // The route now carries ?carousel; the component stays mounted.
     await render('carousel=custom_1');
     const name = document.querySelector<HTMLInputElement>('input[placeholder^="e.g."]')!;
@@ -103,7 +103,7 @@ describe('Discover layout custom carousel editor', () => {
 
   it('still pops the history entry after Forward back into the editor', async () => {
     await render('');
-    await act(async () => button('Edit custom carousel')?.click());
+    await act(async () => button('Edit Horror 2020s')?.click());
     await render('carousel=custom_1');
     await act(async () => button('Cancel')?.click());
     await render('');

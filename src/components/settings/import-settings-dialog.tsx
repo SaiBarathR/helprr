@@ -1034,7 +1034,7 @@ export function ImportSettingsDialog({ open, onOpenChange, onImported }: ImportS
                   onValueChange={setSelectedSourceDevice}
                   disabled={!currentEndpoint}
                 >
-                  <SelectTrigger className="w-full">
+                  <SelectTrigger aria-label="Source device" className="w-full">
                     <SelectValue placeholder="Select a source device…" />
                   </SelectTrigger>
                   <SelectContent>

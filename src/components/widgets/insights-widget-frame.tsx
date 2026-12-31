@@ -149,7 +149,7 @@ export function AnalysisScopeChips({
           aria-pressed={value === id}
           className={`px-2 py-0.5 rounded-full text-[10px] font-semibold transition-colors ${
             value === id
-              ? 'bg-primary/20 text-primary border border-primary/40'
+              ? 'bg-primary/10 text-primary border border-primary/40'
               : 'bg-accent/40 text-muted-foreground border border-transparent hover:text-foreground'
           }`}
         >

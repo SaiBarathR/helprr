@@ -115,9 +115,10 @@ export function SearchBar({ value, onChange, placeholder = 'Search…', compactP
             setOpen(false);
           }
         }}
-        aria-expanded={showHistory}
+        role={historyKey ? 'combobox' : undefined}
+        aria-expanded={historyKey ? showHistory : undefined}
         aria-controls={showHistory ? listbox.listboxId : undefined}
-        aria-autocomplete="list"
+        aria-autocomplete={historyKey ? 'list' : undefined}
         aria-activedescendant={listbox.activeDescendantId}
         // Room on the right only while the spinner or the clear button shows.
         className={cn('pl-9 @max-[7rem]:placeholder:text-transparent', internal || debouncing ? 'pr-9' : 'pr-3')}

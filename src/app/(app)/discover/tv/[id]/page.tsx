@@ -322,6 +322,7 @@ function SeasonCard({
   return (
     <div className="rounded-xl border border-border/50 overflow-hidden">
       <button
+        aria-expanded={expanded}
         onClick={onToggle}
         className="w-full flex items-center gap-3 p-3 text-left"
       >

@@ -273,7 +273,7 @@ export default function DownloadsSettingsPage() {
             Discard
           </Button>
           <Button size="sm" onClick={save} disabled={saving || loading}>
-            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Save'}
+            {saving ? <Loader2 className="h-4 w-4 animate-spin" aria-label="Saving" /> : 'Save'}
           </Button>
         </FloatingActionBar>
       )}
@@ -391,11 +391,11 @@ function RuleCard({ rule, isActive, onChange, onRemove }: RuleCardProps) {
       </div>
 
       {rule.endHour * 60 + rule.endMinute === rule.startHour * 60 + rule.startMinute ? (
-        <p className="text-[11px] text-muted-foreground/80">
+        <p className="text-[11px] text-muted-foreground">
           Start and End are equal — rule is active all day on the selected days.
         </p>
       ) : rule.endHour * 60 + rule.endMinute < rule.startHour * 60 + rule.startMinute ? (
-        <p className="text-[11px] text-muted-foreground/80">
+        <p className="text-[11px] text-muted-foreground">
           End is before Start — rule wraps past midnight.
         </p>
       ) : null}
@@ -406,6 +406,7 @@ function RuleCard({ rule, isActive, onChange, onRemove }: RuleCardProps) {
             Download limit (KB/s)
           </Label>
           <Input
+            aria-label="Download limit, in KB per second"
             type="number"
             inputMode="numeric"
             min={0}
@@ -414,7 +415,7 @@ function RuleCard({ rule, isActive, onChange, onRemove }: RuleCardProps) {
             onChange={(e) => onChange({ downloadLimitKbps: clampKbps(e.target.value) })}
             className="h-9 font-mono"
           />
-          <div className="text-[11px] text-muted-foreground/80">
+          <div className="text-[11px] text-muted-foreground">
             {formatKbps(rule.downloadLimitKbps)} · 0 = unlimited
           </div>
         </div>
@@ -423,6 +424,7 @@ function RuleCard({ rule, isActive, onChange, onRemove }: RuleCardProps) {
             Upload limit (KB/s)
           </Label>
           <Input
+            aria-label="Upload limit, in KB per second"
             type="number"
             inputMode="numeric"
             min={0}
@@ -431,7 +433,7 @@ function RuleCard({ rule, isActive, onChange, onRemove }: RuleCardProps) {
             onChange={(e) => onChange({ uploadLimitKbps: clampKbps(e.target.value) })}
             className="h-9 font-mono"
           />
-          <div className="text-[11px] text-muted-foreground/80">
+          <div className="text-[11px] text-muted-foreground">
             {formatKbps(rule.uploadLimitKbps)} · 0 = unlimited
           </div>
         </div>
@@ -453,7 +455,7 @@ function RuleCard({ rule, isActive, onChange, onRemove }: RuleCardProps) {
             ))}
           </SelectContent>
         </Select>
-        <div className="text-[11px] text-muted-foreground/80">
+        <div className="text-[11px] text-muted-foreground">
           {TARGET_OPTIONS.find((o) => o.value === rule.target)?.hint}
         </div>
       </div>

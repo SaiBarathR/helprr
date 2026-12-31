@@ -107,7 +107,7 @@ export function RequestsUsersWidget({
       <div ref={ref} className={shellClass}>
         {header}
         {unbounded ? (
-          <div className="py-10 text-center text-sm text-rose-400">{error}</div>
+          <div className="py-10 text-center text-sm text-rose-400 light:text-rose-700">{error}</div>
         ) : (
           <div style={emptyShellStyle}>
             <span style={{ fontSize: 11, color: HPR.rose }}>{error}</span>

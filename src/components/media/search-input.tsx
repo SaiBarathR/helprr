@@ -75,6 +75,8 @@ export function SearchInput({
     <div className={cn('relative', wrapperClassName)} ref={wrapperRef}>
       {children}
       <Input
+        // The name without the placeholder's trailing ellipsis, as in SearchBar.
+        aria-label={inputProps.placeholder?.replace(/…$/, '')}
         {...inputProps}
         className={cn(inputProps.className, clearable && 'pr-9')}
         value={value}
@@ -99,6 +101,7 @@ export function SearchInput({
           }
           onKeyDown?.(e);
         }}
+        role="combobox"
         aria-expanded={showHistory}
         aria-controls={showHistory ? listbox.listboxId : undefined}
         aria-autocomplete="list"

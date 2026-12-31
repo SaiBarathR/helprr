@@ -288,7 +288,7 @@ export function IndexerSheet({
                 <Button
                   variant="outline"
                   size="icon"
-                  className="h-9 w-9 text-rose-400"
+                  className="h-9 w-9 text-rose-400 light:text-rose-700"
                   aria-label={`Delete ${indexer.name}`}
                   onClick={() => actions.setConfirmDelete({ id: indexer.id, name: indexer.name })}
                 >

@@ -28,6 +28,7 @@ export function PageControls({ page, total, pageSize, onPage, loading = false }:
       <div className="flex items-center gap-2">
         <Label className="text-xs text-muted-foreground">Page</Label>
         <Input
+          aria-label="Page"
           type="number"
           min={1}
           max={totalPages}

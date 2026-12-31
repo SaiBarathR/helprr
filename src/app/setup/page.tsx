@@ -100,7 +100,7 @@ export default function SetupPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background p-4">
+    <main className="min-h-screen flex items-center justify-center bg-background p-4">
       <Card className="w-full max-w-sm">
         <CardHeader className="text-center">
           <div className="flex justify-center mb-2">
@@ -108,7 +108,7 @@ export default function SetupPage() {
               <Clapperboard className="h-8 w-8 text-primary" />
             </div>
           </div>
-          <CardTitle className="text-2xl font-bold">{status === 'ready' ? 'Welcome to Helprr' : 'Helprr'}</CardTitle>
+          <CardTitle className="text-2xl font-bold"><h1>{status === 'ready' ? 'Welcome to Helprr' : 'Helprr'}</h1></CardTitle>
           {status === 'ready' && (
             <p className="text-sm text-muted-foreground">Create your admin account to get started</p>
           )}
@@ -171,6 +171,6 @@ export default function SetupPage() {
           )}
         </CardContent>
       </Card>
-    </div>
+    </main>
   );
 }

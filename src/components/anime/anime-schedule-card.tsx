@@ -44,7 +44,8 @@ export function AnimeScheduleCard({ entry, now }: AnimeScheduleCardProps) {
       <Link
         href={`/anime/${media.id}`}
         className={`group relative flex gap-3 rounded-lg border border-border/40 bg-card/40 p-2 transition-all hover:border-amber-500/40 hover:bg-card/70 ${
-          past ? 'opacity-70 hover:opacity-100' : ''
+          // Only the picture fades: faded words are too faint to read.
+          past ? '[&_img]:opacity-60 hover:[&_img]:opacity-100' : ''
         }`}
       >
       <div className="relative aspect-[4/5] w-16 sm:w-[72px] shrink-0 overflow-hidden rounded-md bg-muted">
@@ -79,7 +80,7 @@ export function AnimeScheduleCard({ entry, now }: AnimeScheduleCardProps) {
             {media.title}
           </p>
           {studio && (
-            <p className="mt-0.5 text-[10.5px] text-muted-foreground/80 tracked-caps truncate">
+            <p className="mt-0.5 text-[10.5px] text-muted-foreground tracked-caps truncate">
               {studio}
             </p>
           )}
@@ -108,13 +109,13 @@ export function AnimeScheduleCard({ entry, now }: AnimeScheduleCardProps) {
           </div>
           <div className="flex items-center gap-1.5">
             {hasRating && (
-              <span className="inline-flex items-center gap-0.5 text-[10px] font-medium text-muted-foreground/90">
+              <span className="inline-flex items-center gap-0.5 text-[10px] font-medium text-muted-foreground">
                 <Star className="h-2.5 w-2.5 fill-amber-400 text-amber-400" />
                 {rating}%
               </span>
             )}
             {formatLabel && (
-              <span className="inline-flex w-fit items-center rounded-sm border border-border/40 px-1 py-px text-[9px] tracked-caps text-muted-foreground/70">
+              <span className="inline-flex w-fit items-center rounded-sm border border-border/40 px-1 py-px text-[9px] tracked-caps text-muted-foreground">
                 {formatLabel}
               </span>
             )}

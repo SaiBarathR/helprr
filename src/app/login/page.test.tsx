@@ -119,6 +119,21 @@ describe('Login page', () => {
     expect(mocks.clearUserScopedBrowserCaches).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['a wrong password', () => new Response(JSON.stringify({ error: 'Invalid credentials' }), { status: 401 }), 'Invalid credentials'],
+    ['too many tries', () => new Response('{}', { status: 429, headers: { 'Retry-After': '90' } }), 'Too many login attempts. Try again in 2 minutes.'],
+  ])('says %s to a screen reader', async (_what, answer, said) => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => (
+      url === '/api/auth/login' ? answer() : new Response('{}', { status: 401 })
+    )));
+    await openLogin();
+    container.querySelector('form')!.noValidate = true;
+    await act(async () => container.querySelector('form')!.requestSubmit());
+    const alert = container.querySelector('[role="alert"]')!.cloneNode(true) as HTMLElement;
+    alert.querySelectorAll('[aria-hidden="true"]').forEach((hidden) => hidden.remove());
+    expect(alert.textContent!.replace(/\s+/g, ' ').trim()).toBe(said);
+  });
+
   it('tells someone who forgot their password how to get back in', async () => {
     meAnswers(Promise.resolve(new Response(null, { status: 401 })));
     await openLogin();

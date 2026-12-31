@@ -754,7 +754,7 @@ export default function ServiceDetailPage({ params }: { params: Promise<{ servic
                 </Select>
                 <FieldError id="conn-jellyfinUser-error" message={fieldErrors.jellyfinUser} />
                 {jellyfinLocked ? null : jellyfinValidated ? (
-                  <p className="text-xs text-green-500">Admin API key validated — ready to save</p>
+                  <p className="text-xs text-green-500 light:text-green-700">Admin API key validated — ready to save</p>
                 ) : apiKey ? (
                   <p className="text-xs text-muted-foreground">
                     Test connection to validate your API key before saving
@@ -898,7 +898,7 @@ export default function ServiceDetailPage({ params }: { params: Promise<{ servic
             <Button
               variant="outline"
               size="sm"
-              className="flex-1 h-9 text-red-500 hover:text-red-500"
+              className="flex-1 h-9 text-red-500 light:text-red-700 hover:text-red-500"
               onClick={handleDelete}
             >
               Delete instance

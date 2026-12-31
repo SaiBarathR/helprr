@@ -455,7 +455,7 @@ export function ScheduledAlertButton({
       {variant === 'icon' ? (
         <button
           type="button"
-          aria-label="Schedule alert"
+          aria-label={`Schedule alert for ${draft.title}`}
           onClick={(e) => {
             e.preventDefault();
             e.stopPropagation();

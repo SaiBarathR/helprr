@@ -236,7 +236,7 @@ export function RenamePreviewDialog({
                         checked={checked}
                         onCheckedChange={() => toggleRow(r.fileId)}
                         onClick={(e) => e.stopPropagation()}
-                        aria-label="Select file"
+                        aria-label={`Rename to ${r.newPath}`}
                         className="mt-0.5"
                       />
                       <div className="flex-1 min-w-0 space-y-0.5">

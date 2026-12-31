@@ -28,6 +28,9 @@ export function NowPlayingBar() {
       <div className="mx-auto flex max-w-5xl items-center gap-3">
         <button
           type="button"
+          // The title next to it does the same and carries the name.
+          aria-hidden
+          tabIndex={-1}
           className="relative size-11 shrink-0 overflow-hidden rounded-md bg-muted"
           onClick={() => playback.setVideoExpanded(true)}
         >

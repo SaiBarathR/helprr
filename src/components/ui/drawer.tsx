@@ -5,6 +5,7 @@ import { Drawer as DrawerPrimitive } from "vaul"
 
 import { cn } from "@/lib/utils"
 import { useBackClosableOpen } from "@/lib/overlay-history"
+import { useFocusReturn } from "@/lib/focus-return"
 import { followKeyboard, formRoomTooShort, inSafariTab, isIOS, keepIosFromScrolling, opensKeyboard, revealFocusedField, safariBarOverKeyboard } from "@/lib/keyboard-fit"
 
 function Drawer({
@@ -123,6 +124,8 @@ function DrawerContent({
   children,
   size = "full",
   scrollTogether = false,
+  onOpenAutoFocus,
+  onCloseAutoFocus,
   ref,
   ...props
 }: React.ComponentProps<typeof DrawerPrimitive.Content> & {
@@ -140,10 +143,12 @@ function DrawerContent({
   // ref(null), and a cleanup returned here never ran (every drawer opened
   // left its keyboard listeners and measuring box behind).
   const stopRef = React.useRef<(() => void) | null>(null)
+  const { track, handBack } = useFocusReturn(onCloseAutoFocus)
   const contentRef = React.useCallback(
     (node: HTMLDivElement | null) => {
       stopRef.current?.()
       stopRef.current = null
+      track(node)
       if (typeof ref === "function") ref(node)
       else if (ref) ref.current = node
       if (!node) return
@@ -154,7 +159,7 @@ function DrawerContent({
         stopGuarding()
       }
     },
-    [ref]
+    [ref, track]
   )
 
   return (
@@ -163,7 +168,7 @@ function DrawerContent({
       <DrawerPrimitive.Content
         data-slot="drawer-content"
         className={cn(
-          "group/drawer-content bg-background fixed z-50 flex h-auto flex-col",
+          "group/drawer-content bg-background fixed z-50 flex h-auto flex-col outline-none",
           // Same reasoning as the sheet: a drawer sits on a viewport edge, and
           // under `viewport-fit=cover` those edges are behind the phone's
           // status bar, Dynamic Island or home indicator. Zero everywhere a
@@ -176,6 +181,14 @@ function DrawerContent({
           className
         )}
         ref={contentRef}
+        // vaul leaves focus on the page behind the sheet, so a screen reader
+        // never heard it open and Tab walked the covered page. The sheet itself
+        // takes it: on its first field a phone's keyboard would come up.
+        onOpenAutoFocus={(event) => {
+          onOpenAutoFocus?.(event)
+          if (!event.defaultPrevented) (event.currentTarget as HTMLElement).focus({ preventScroll: true })
+        }}
+        onCloseAutoFocus={handBack}
         {...props}
       >
         <div className="bg-muted mx-auto mt-4 hidden h-2 w-[100px] shrink-0 rounded-full group-data-[vaul-drawer-direction=bottom]/drawer-content:block" />

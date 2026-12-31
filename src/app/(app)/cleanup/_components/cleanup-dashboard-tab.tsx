@@ -329,7 +329,7 @@ export function CleanupDashboardTab({ onNavigate }: { onNavigate: (target: 'queu
                   Preview decisions before applying. Removes files from qBittorrent and (if configured) blocklists in Sonarr/Radarr/Lidarr.
                 </div>
               </div>
-              <Button size="sm" onClick={startQueueDryRun} disabled={!status?.queue.enabled} className="ml-auto shrink-0">
+              <Button size="sm" aria-label="Preview Queue Cleaner" onClick={startQueueDryRun} disabled={!status?.queue.enabled} className="ml-auto shrink-0">
                 <Eye className="w-4 h-4 mr-1" /> Preview
               </Button>
             </div>
@@ -340,7 +340,7 @@ export function CleanupDashboardTab({ onNavigate }: { onNavigate: (target: 'queu
                   Preview seeding rule matches before applying. Removes torrents based on ratio / seed-time policy.
                 </div>
               </div>
-              <Button size="sm" onClick={startDownloadDryRun} disabled={!status?.download.enabled} className="ml-auto shrink-0">
+              <Button size="sm" aria-label="Preview Download Cleaner" onClick={startDownloadDryRun} disabled={!status?.download.enabled} className="ml-auto shrink-0">
                 <Eye className="w-4 h-4 mr-1" /> Preview
               </Button>
             </div>
@@ -523,13 +523,13 @@ function NextRunLine({ scheduler }: { scheduler: SchedulerLite | undefined }) {
   useVisibleInterval(() => setNow(Date.now()), 1000);
 
   if (!scheduler) {
-    return <div className="text-xs text-muted-foreground/70 mt-0.5">Next run: —</div>;
+    return <div className="text-xs text-muted-foreground mt-0.5">Next run: —</div>;
   }
   if (scheduler.running) {
-    return <div className="text-xs text-amber-500 mt-0.5">Cycle running now…</div>;
+    return <div className="text-xs text-amber-500 light:text-amber-700 mt-0.5">Cycle running now…</div>;
   }
   if (scheduler.nextRunAt == null) {
-    return <div className="text-xs text-muted-foreground/70 mt-0.5">Next run: scheduler idle</div>;
+    return <div className="text-xs text-muted-foreground mt-0.5">Next run: scheduler idle</div>;
   }
   const deltaMs = scheduler.nextRunAt - now;
   return (

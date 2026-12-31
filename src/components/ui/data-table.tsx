@@ -482,7 +482,7 @@ export function DataTable<T>({
           </span>
           <div className="flex items-center gap-1">
             <Select value={String(pageSize)} onValueChange={changePageSize}>
-              <SelectTrigger size="sm" className="h-8 gap-1 border-none bg-transparent px-2 text-xs text-muted-foreground shadow-none">
+              <SelectTrigger aria-label="Rows per page" size="sm" className="h-8 gap-1 border-none bg-transparent px-2 text-xs text-muted-foreground shadow-none">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent align="end">

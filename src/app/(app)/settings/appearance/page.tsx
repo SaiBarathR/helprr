@@ -157,7 +157,7 @@ export default function AppearanceSettingsPage() {
         </p>
       </div>
 
-      <div className="px-4 pb-2 text-[11px] uppercase tracking-[0.08em] text-muted-foreground/80">
+      <div className="px-4 pb-2 text-[11px] uppercase tracking-[0.08em] text-muted-foreground">
         This device only — won&apos;t sync to other phones or browsers
       </div>
       <GroupedSection title="Theme">
@@ -194,7 +194,7 @@ export default function AppearanceSettingsPage() {
         </GroupedSection>
       )}
 
-      <div className="px-4 pb-2 text-[11px] uppercase tracking-[0.08em] text-muted-foreground/80">
+      <div className="px-4 pb-2 text-[11px] uppercase tracking-[0.08em] text-muted-foreground">
         This device only
       </div>
       <InstallAppSection />
