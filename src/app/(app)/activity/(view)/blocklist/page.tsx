@@ -5,6 +5,7 @@ import { useRouteViewState } from '@/lib/hooks/use-route-view-state';
 import { useEffect, useMemo, useState } from 'react';
 import { useRestorableInfiniteQuery as useInfiniteQuery } from '@/lib/hooks/use-restorable-infinite-query';
 import { keepPreviousData, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
+import { useCloseOnBack } from '@/lib/overlay-history';
 import { jsonFetcher } from '@/lib/query-fetch';
 import { queryKeys } from '@/lib/query-keys';
 import { PageHeader } from '@/components/layout/page-header';
@@ -126,6 +127,7 @@ export default function BlocklistPage() {
     setSelectionMode(false);
     setSelectedKeys(new Set());
   };
+  useCloseOnBack(selectionMode, exitSelection);
 
   const toggleSelected = (item: BlocklistRecord) => {
     setSelectedKeys((prev) => {

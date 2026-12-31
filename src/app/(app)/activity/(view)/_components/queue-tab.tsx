@@ -42,6 +42,7 @@ import { useBadgeActions } from '@/components/layout/badge-provider';
 import { RemoveQueueDialog, type RemoveQueueOptions } from '../../_components/remove-queue-dialog';
 import { compareActivityQueueItems } from '@/lib/activity-queue-sort';
 import { queueTimeLeftLabel } from '@/lib/media-download-progress';
+import { useCloseOnBack } from '@/lib/overlay-history';
 import type { ActivitySortDirectionPreference } from '@/lib/store';
 import { QUEUE_PAGE_SIZE, QUEUE_QUERY_KEY, QueuePage, QueueRecord, RemoveTarget, appNameFor, bulkGrabOutcome, canManualImport, downloadSiblings, episodeLabel, formatBytes, getQueueCustomFormats, getQueueItemQuality, getQueueMediaHref, groupQueueByDownload, isPendingRelease, manualImportHref, packNoun, queueRecordKey, queueRemovalBatches, queueRemovalDelta, statusColor, statusLabel, uniqueQueueRecords } from './queue-records';
 import { ManualImportStrip, TabErrorState, useSourceChipLabel } from './shared';
@@ -163,6 +164,7 @@ export function QueueTab({
     setSelectionMode(false);
     setSelectedKeys(new Set());
   };
+  useCloseOnBack(selectionMode, exitSelection);
   const toggleSelected = (key: string) =>
     setSelectedKeys((prev) => {
       const next = new Set(prev);
