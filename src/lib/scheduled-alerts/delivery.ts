@@ -181,17 +181,16 @@ export async function announceNewAlbums(
 
 /**
  * An alert on a Sonarr, Radarr or Lidarr title reads that library, so its owner
- * must still be allowed to see it. One with the other app's media type (the API
- * takes it, no page makes it) reads both. TMDB, TVDB and AniList alerts are
- * about the title itself, from Discover, the watchlist or Anime.
+ * must still be allowed to see it. TMDB, TVDB and AniList alerts are about the
+ * title itself, from Discover, the watchlist or Anime. The API also takes pairs
+ * no page makes: SONARR with a film and RADARR with a series read both apps, and
+ * ANILIST with a series reads Sonarr by its own id (see the resolver).
  */
 function ownerMaySee({ source, mediaType, user }: Pick<ScheduledAlert, 'source' | 'mediaType'> & { user: PermissionUser }): boolean {
   if (source === 'LIDARR') return can(user, 'music.view');
-  if (source !== 'SONARR' && source !== 'RADARR') return true;
-  return (
-    ((source !== 'SONARR' && mediaType !== 'series') || can(user, 'series.view')) &&
-    ((source !== 'RADARR' && mediaType !== 'movie') || can(user, 'movies.view'))
-  );
+  const readsSonarr = source === 'SONARR' || (mediaType === 'series' && (source === 'RADARR' || source === 'ANILIST'));
+  const readsRadarr = source === 'RADARR' || (mediaType === 'movie' && source === 'SONARR');
+  return (!readsSonarr || can(user, 'series.view')) && (!readsRadarr || can(user, 'movies.view'));
 }
 
 const OWNER_PERMISSIONS = { select: { role: true, template: true, permissions: true } } as const;

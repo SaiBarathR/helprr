@@ -92,7 +92,7 @@ describe('a due alert', () => {
   });
 
   it.each([
-    ['TMDB', 'movie'], ['TMDB', 'series'], ['TVDB', 'series'], ['ANILIST', 'anime'], ['ANILIST', 'series'], ['ANILIST', 'movie'],
+    ['TMDB', 'movie'], ['TMDB', 'series'], ['TVDB', 'series'], ['ANILIST', 'anime'], ['ANILIST', 'movie'],
   ])('of a %s %s reaches an owner who may see no library, as before', async (source, mediaType) => {
     expect(await deliver(alert(source, mediaType), member('series.view', 'movies.view', 'music.view'))).toEqual(DELIVERED);
   });
@@ -102,6 +102,8 @@ describe('refreshing an alert whose owner loses the library and gets it back', (
   it.each([
     ['SONARR', 'series', 'series.view', () => mocks.sonarrCalendar],
     ['RADARR', 'movie', 'movies.view', () => mocks.getMovie],
+    // Only the API makes this pair; the resolver looks its id up in Sonarr.
+    ['ANILIST', 'series', 'series.view', () => mocks.sonarrCalendar],
   ] as const)('%s: cancels its reminders without asking the app, then brings them back', async (source, mediaType, needed, read) => {
     const refresh = async (user: ReturnType<typeof member>) => {
       vi.clearAllMocks();

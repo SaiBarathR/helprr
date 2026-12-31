@@ -298,8 +298,10 @@ them get a digest built without the hidden ones instead, one per combination
 (dedupe key such as `…-without-music` or `…-without-series-movies`, targeted at
 those users). A scheduled alert on a Sonarr, Radarr or Lidarr title needs the
 same capability when it is refreshed and when it is due: without it the
-reminder is cancelled, the alert stays active, and later reminders are planned
-again once the owner has it back. TMDB, TVDB and AniList alerts need none.
+reminder is cancelled and the alert stays active. Later release reminders are
+planned again once the owner has it back; a custom-date reminder is checked only
+when due, so one cancelled then is not sent later. TMDB, TVDB and AniList alerts
+need none.
 
 Stored service API keys and custom header values never leave the server; the
 settings API returns a mask. A mask sent back means "keep the stored value", and
