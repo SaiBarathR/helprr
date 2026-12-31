@@ -18,6 +18,7 @@ import type {
   AniListStudioDetailResponse,
   AniListStudioMediaNode,
 } from '@/types/anilist';
+import { usePopupDismiss } from '@/hooks/use-popup-dismiss';
 
 const SORT_OPTIONS = [
   { value: 'START_DATE_DESC', label: 'Newest' },
@@ -93,17 +94,7 @@ export default function StudioDetailPage() {
     return () => observer.disconnect();
   }, [hasNextPage, isFetchingNextPage, contentLoading, fetchNextPage]);
 
-  // Close dropdown
-  useEffect(() => {
-    if (!sortOpen) return;
-    const handler = (e: MouseEvent) => {
-      if (sortDropdownRef.current && !sortDropdownRef.current.contains(e.target as Node)) {
-        setSortOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
-  }, [sortOpen]);
+  usePopupDismiss(sortDropdownRef, sortOpen, setSortOpen);
 
   if (loading && !detail) {
     return <><PageHeader title="Studio" /><PageSpinner /></>;

@@ -20,6 +20,7 @@ import type {
   AniListStaffMediaEdge,
   AniListPageInfo,
 } from '@/types/anilist';
+import { usePopupDismiss } from '@/hooks/use-popup-dismiss';
 
 const DEFAULT_SORT = 'POPULARITY_DESC';
 const SORT_OPTIONS = [
@@ -367,16 +368,7 @@ function StaffMediaSection({
 
   const sortDropdownRef = useRef<HTMLDivElement>(null);
   
-  useEffect(() => {
-    if (!sortOpen) return;
-    const handler = (e: MouseEvent) => {
-      if (sortDropdownRef.current && !sortDropdownRef.current.contains(e.target as Node)) {
-        onSortOpenChange(false);
-      }
-    };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
-  }, [sortOpen, onSortOpenChange]);
+  usePopupDismiss(sortDropdownRef, sortOpen, onSortOpenChange);
 
   return (
     <div>

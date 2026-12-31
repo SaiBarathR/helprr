@@ -2,7 +2,7 @@
 
 import { useRouteViewState } from '@/lib/hooks/use-route-view-state';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { FadeInImage } from '@/components/media/fade-in-image';
 import Link from '@/components/ui/app-link';
 import { useParams } from 'next/navigation';
@@ -29,6 +29,7 @@ import {
   ArrowUpNarrowWide,
 } from 'lucide-react';
 import { formatDate as formatDisplayDate } from '@/lib/date-format';
+import { usePopupDismiss } from '@/hooks/use-popup-dismiss';
 
 interface PersonCredit {
   id: number;
@@ -114,6 +115,8 @@ export default function PersonDetailPage() {
   const [sortKey, setSortKey] = useRouteViewState<SortKey>('sortKey', 'voteCount');
   const [sortDir, setSortDir] = useRouteViewState<SortDir>('sortDir', 'desc');
   const [showSortMenu, setShowSortMenu] = useState(false);
+  const sortMenuRef = useRef<HTMLDivElement>(null);
+  usePopupDismiss(sortMenuRef, showSortMenu, setShowSortMenu);
 
   const detailQuery = useQuery({
     queryKey: queryKeys.discoverDetail('person', personId),
@@ -405,7 +408,7 @@ export default function PersonDetailPage() {
                     ? <ArrowDownNarrowWide className="h-3.5 w-3.5" />
                     : <ArrowUpNarrowWide className="h-3.5 w-3.5" />}
                 </button>
-                <div className="relative">
+                <div ref={sortMenuRef} className="relative">
                   <button
                     aria-expanded={showSortMenu}
                     onClick={() => setShowSortMenu(!showSortMenu)}
