@@ -873,6 +873,22 @@ describe.skipIf(!url)('settings import against PostgreSQL', () => {
     expect(await monitoredOnly()).toBe(false);
   });
 
+  it("restores a user's new video count settings, on for older exports", async () => {
+    const doc = fullDocument();
+    const base = {
+      timeZone: null, upcomingNotifyMode: null, activityDigestMode: null,
+      quietHoursEnabled: false, quietHoursStart: null, quietHoursEnd: null,
+    };
+    const saved = () => prisma.userSettings.findUnique({ where: { userId: 'member-1' }, select: { showNewVideoCounts: true, downloadedCountsAsSeen: true } });
+    doc.users.accounts[0].settings = { ...base, showNewVideoCounts: false, downloadedCountsAsSeen: false } as never;
+    await runImport.applySettingsImport(doc as never, IMPORTER_ID);
+    expect(await saved()).toEqual({ showNewVideoCounts: false, downloadedCountsAsSeen: false });
+
+    doc.users.accounts[0].settings = base as never;
+    await runImport.applySettingsImport(doc as never, IMPORTER_ID);
+    expect(await saved()).toEqual({ showNewVideoCounts: true, downloadedCountsAsSeen: true });
+  });
+
   it("leaves an existing user's taste profile to be rebuilt, since their links may have changed", async () => {
     const built = new Date('2026-10-20T00:00:00.000Z');
     for (const [id, username] of [['member-1', 'member'], ['other-1', 'other']]) {

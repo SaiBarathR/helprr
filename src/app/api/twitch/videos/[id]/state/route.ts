@@ -22,6 +22,16 @@ async function postHandler(
   const video = await prisma.creatorVideo.findUnique({ where: { id: videoId, platform: TWITCH }, select: { id: true } });
   if (!video) return NextResponse.json({ error: 'Video not found' }, { status: 404 });
 
+  if (hidden === false && seen === undefined) {
+    // Hiding made this row. Left without a seen date it would read as "Mark unseen".
+    const row = { userId: auth.user.id, videoId };
+    await prisma.$transaction([
+      prisma.creatorVideoState.deleteMany({ where: { ...row, hidden: true, seenAt: null } }),
+      prisma.creatorVideoState.updateMany({ where: row, data: { hidden: false } }),
+    ]);
+    return NextResponse.json({ ok: true });
+  }
+
   const data = {
     ...(seen === undefined ? {} : { seenAt: seen ? new Date() : null }),
     ...(hidden === undefined ? {} : { hidden }),
