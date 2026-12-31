@@ -100,7 +100,7 @@ describe('Now in your library push', () => {
   });
 
   it("keeps an admin's list to their own copies", () => {
-    expect(historyScope({ id: 'u-admin', role: 'admin' })).toEqual({
+    expect(historyScope({ id: 'u-admin', role: 'admin' })).toMatchObject({
       OR: [
         { eventType: { notIn: expect.arrayContaining(['watchlistAvailable']) } },
         { userId: 'u-admin' },

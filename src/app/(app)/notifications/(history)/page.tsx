@@ -68,7 +68,7 @@ import { SwipeRow } from '@/components/ui/swipe-row';
 import { QuickContextMenu } from '@/components/ui/quick-context-menu';
 import { PullToRefresh } from '@/components/ui/pull-to-refresh';
 import { NotificationDetailDrawer, type GroupedNotificationItem } from '@/components/notifications/notification-detail-drawer';
-import { EVENT_TYPE_TO_CAPABILITY } from '@/lib/capabilities';
+import { ADMIN_ONLY_EVENT_TYPES, EVENT_TYPE_TO_CAPABILITY } from '@/lib/capabilities';
 import { getMediaHrefFromIds } from '@/lib/media-href';
 import { useMe, hasCapability } from '@/components/permission-provider';
 import { useBadgeActions } from '@/components/layout/badge-provider';
@@ -851,7 +851,8 @@ export default function NotificationsPage() {
               <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Event types</p>
               {EVENT_GROUPS.map((group) => {
                 const visibleTypes = group.types.filter((t) =>
-                  hasCapability(me, EVENT_TYPE_TO_CAPABILITY[t]) || availableEventTypes.has(t)
+                  (hasCapability(me, EVENT_TYPE_TO_CAPABILITY[t]) || availableEventTypes.has(t))
+                  && (!ADMIN_ONLY_EVENT_TYPES.has(t) || me?.role === 'admin')
                 );
                 if (visibleTypes.length === 0) return null;
                 return (

@@ -305,19 +305,20 @@ function sourceCapabilities(metadata: Record<string, unknown>): Capability[] {
 // Whether this user may receive the event at all, before their own per-device
 // or per-channel choice: the capability mapped to the event (a Member never
 // receives cleanup or health alerts) and those its sources need, admins only
-// for admin-only events, and unmapped event types (a test) for admins only
+// for admin-only events and a digest that counts some, and unmapped event types (a test) for admins only
 // unless the caller targeted users explicitly. Shared by push and the outbound channels.
 function recipientAllowed(
   user: RecipientUser | null | undefined,
   eventType: string,
   requiredCap: Capability | undefined,
   targeted: boolean,
-  sourceCaps: Capability[],
+  metadata: Record<string, unknown>,
 ): boolean {
   // A disabled or pending account gets nothing, on any device or channel. Its
   // devices stay subscribed, so re-enabling it brings its pushes back.
   if (!user || user.status !== 'active') return false;
-  if (sourceCaps.some((cap) => !can(user, cap))) return false;
+  if (sourceCapabilities(metadata).some((cap) => !can(user, cap))) return false;
+  if (metadata.includesAdminEvents === true && user.role !== 'admin') return false;
   if (requiredCap) {
     if (ADMIN_ONLY_EVENT_TYPES.has(eventType as never) && user.role !== 'admin') return false;
     return can(user, requiredCap);
@@ -338,7 +339,6 @@ export async function usersWhoCouldReceive(
   metadata: Record<string, unknown>,
 ): Promise<Array<{ id: string; timeZone: string | null }>> {
   const requiredCap = isKnownEventType(eventType) ? EVENT_TYPE_TO_CAPABILITY[eventType] : undefined;
-  const sourceCaps = sourceCapabilities(metadata);
   const users = await prisma.user.findMany({
     where: {
       status: 'active',
@@ -354,7 +354,7 @@ export async function usersWhoCouldReceive(
     },
   });
   return users
-    .filter((user) => recipientAllowed(user, eventType, requiredCap, false, sourceCaps))
+    .filter((user) => recipientAllowed(user, eventType, requiredCap, false, metadata))
     .filter((user) => user.notificationChannels.length > 0 || user.pushSubscriptions.some((sub) => {
       const pref = sub.preferences[0];
       return pref ? pref.enabled : eventEnabledByDefault(eventType);
@@ -377,7 +377,7 @@ async function queueChannelSends(event: {
   title: string;
   body: string;
   userIds?: string[];
-}, requiredCap: Capability | undefined, sourceCaps: Capability[], metadata: Record<string, unknown>, targetUrl: string | undefined, now: Date): Promise<number> {
+}, requiredCap: Capability | undefined, metadata: Record<string, unknown>, targetUrl: string | undefined, now: Date): Promise<number> {
   const goesWith = eventGoesWith(event.eventType);
   const channels = await prisma.notificationChannel.findMany({
     where: {
@@ -390,7 +390,7 @@ async function queueChannelSends(event: {
   });
   const bypassesQuietHours = QUIET_HOURS_BYPASS_EVENTS.has(event.eventType);
   const eligible = channels.filter((channel) =>
-    recipientAllowed(channel.user, event.eventType, requiredCap, Boolean(event.userIds), sourceCaps)
+    recipientAllowed(channel.user, event.eventType, requiredCap, Boolean(event.userIds), metadata)
     && (bypassesQuietHours || !isWithinQuietHours(channel.user, now))
     && !shouldDeferChannel(channel, now.getTime()));
   if (eligible.length === 0) return 0;
@@ -640,7 +640,6 @@ export async function notifyEvent(event: {
   const requiredCap = isKnownEventType(event.eventType)
     ? EVENT_TYPE_TO_CAPABILITY[event.eventType]
     : undefined;
-  const sourceCaps = sourceCapabilities(metadata);
 
   if (!metadataRedirect && targetUrl) {
     metadata.redirect = targetUrl;
@@ -686,7 +685,7 @@ export async function notifyEvent(event: {
   // Outbound channels (ntfy, webhook, …) after the dedupe row is claimed, like push.
   let channelsQueued = 0;
   try {
-    channelsQueued = await queueChannelSends(event, requiredCap, sourceCaps, metadata, targetUrl, now);
+    channelsQueued = await queueChannelSends(event, requiredCap, metadata, targetUrl, now);
   } catch (err) {
     logger.warn('Notification channel lookup failed', {
       eventType: event.eventType,
@@ -697,7 +696,7 @@ export async function notifyEvent(event: {
   type SendOutcome = { kind: 'sent' } | { kind: 'failed' } | { kind: 'skipped' };
   const results = await mapSettled(subscriptions, PUSH_FANOUT_CONCURRENCY, async (sub): Promise<SendOutcome> => {
       if (shouldDeferPush(sub)) return { kind: 'skipped' };
-      if (!recipientAllowed(sub.user, event.eventType, requiredCap, Boolean(event.userIds), sourceCaps)) return { kind: 'skipped' };
+      if (!recipientAllowed(sub.user, event.eventType, requiredCap, Boolean(event.userIds), metadata)) return { kind: 'skipped' };
       const pref = sub.preferences.find((p) => p.eventType === event.eventType);
       if (!(pref ? pref.enabled : eventEnabledByDefault(event.eventType))) return { kind: 'skipped' };
       const goesWith = eventGoesWith(event.eventType);

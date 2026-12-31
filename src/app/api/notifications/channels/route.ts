@@ -5,8 +5,8 @@ import { requireUserCapability } from '@/lib/auth';
 import { withApiLogging } from '@/lib/api-logger';
 import { upstreamErrorResponse } from '@/lib/api-error';
 import { isChannelType, MAX_CHANNELS_PER_USER } from '@/lib/notification-channels/catalog';
-import { encryptSecrets, serializeChannel, validateChannelInput } from '@/lib/notification-channels/config';
-import { parseChannelEvents, parseChannelName, receivableEventTypes } from '@/lib/notification-channels/requests';
+import { encryptSecrets, validateChannelInput } from '@/lib/notification-channels/config';
+import { parseChannelEvents, parseChannelName, receivableEventTypes, serializeOwnChannel } from '@/lib/notification-channels/requests';
 import { eventEnabledByDefault } from '@/lib/notification-events';
 
 // Everyone sees and changes only their own channels, admins included. An admin
@@ -38,7 +38,7 @@ async function getHandler(): Promise<NextResponse> {
       };
     }
     return NextResponse.json({
-      channels: rows.map(serializeChannel),
+      channels: rows.map((row) => serializeOwnChannel(user, row)),
       availableEvents: receivableEventTypes(user),
       ...(overview ? { overview } : {}),
     });
@@ -78,7 +78,7 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
         secrets: encryptSecrets(input.secrets),
       },
     });
-    return NextResponse.json(serializeChannel(row), { status: 201 });
+    return NextResponse.json(serializeOwnChannel(user, row), { status: 201 });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
       return NextResponse.json({ error: 'You already have a channel with this name' }, { status: 409 });
