@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -16,6 +16,7 @@ vi.mock('@/components/permission-provider', async (importOriginal) => ({
 }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
+import { resetOverlayHistoryForTests } from '@/lib/overlay-history';
 import BlocklistPage from './page';
 
 const ENTRIES = [
@@ -80,6 +81,32 @@ describe('Blocklist page', () => {
       { source: 'sonarr', instanceId: 'son-1', ids: [11, 12] },
       { source: 'radarr', instanceId: 'rad-1', ids: [4] },
     ]));
+  });
+
+  it('leaves selecting on the first Back and the page on the next', async () => {
+    resetOverlayHistoryForTests();
+    window.history.pushState({ __NA: true }, '', '/dashboard');
+    window.history.pushState({ __NA: true }, '', '/activity/blocklist');
+    const settle = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 80)); });
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Select entries' }));
+    await userEvent.click(await screen.findByText('Show.S01E01.1080p-GRP'));
+    expect(screen.getByText('1 selected')).toBeTruthy();
+    await settle();
+
+    act(() => window.history.back());
+    await settle();
+    expect(window.location.pathname).toBe('/activity/blocklist');
+    expect(screen.queryByText('1 selected')).toBeNull();
+    // Selecting again starts empty.
+    await userEvent.click(screen.getByRole('button', { name: 'Select entries' }));
+    expect(screen.getByText('0 selected')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Exit selection' }));
+    await settle();
+
+    act(() => window.history.back());
+    await settle();
+    expect(window.location.pathname).toBe('/dashboard');
   });
 
   it('shows an entry once when a later page repeats it', async () => {
