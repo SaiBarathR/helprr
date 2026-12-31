@@ -31,6 +31,7 @@ import { useFileActions } from '@/components/creators/use-file-actions';
 import { fileTarget } from '@/components/creators/use-mark-videos';
 import { formatBytes } from '@/lib/format';
 import { toCachedImageSrc } from '@/lib/image';
+import { loadFailure } from '@/lib/network-error';
 import { ApiError } from '@/lib/query-fetch';
 import { cn } from '@/lib/utils';
 
@@ -194,7 +195,9 @@ export function CreatorFilePage({ params }: { params: Promise<{ id: string }> })
   // The last good copy stays cached after a 404, so a deleted file is told by the error.
   const gone = isGone(query.error);
 
-  if (gone || (query.isError && !file)) {
+  const failure = loadFailure(query, "Couldn't load this file");
+
+  if (gone || failure) {
     return (
       <div className="animate-content-in">
         <PageHeader title="File details" backHref={`${platform.base}/library`} />
@@ -204,7 +207,7 @@ export function CreatorFilePage({ params }: { params: Promise<{ id: string }> })
             <Button asChild variant="outline" size="sm" className="mt-3"><Link href={`${platform.base}/library`}>Back to the library</Link></Button>
           </div>
         ) : (
-          <ErrorState message="Couldn't load this file" onRetry={() => void query.refetch()} />
+          <ErrorState message={failure ?? ''} onRetry={() => void query.refetch()} />
         )}
       </div>
     );

@@ -22,6 +22,7 @@ import { ToolbarButton, CreatorToolbar } from '@/components/creators/toolbar';
 import { bellLabel } from '@/components/creators/bell';
 import { showUnfollowNotice, turnOffAutoDownload, type UnfollowResult } from '@/components/creators/unfollow-notice';
 import { useRouteViewState } from '@/lib/hooks/use-route-view-state';
+import { loadFailure } from '@/lib/network-error';
 import { PageTitle } from '@/components/layout/page-title';
 
 interface Subscription {
@@ -139,6 +140,7 @@ export function CreatorsPage() {
       return (await res.json()) as StreamerList;
     },
   });
+  const failure = loadFailure(list, `Couldn't load your ${platform.creatorsLabel.toLowerCase()}`);
   const subscriptions = useMemo(() => list.data?.subscriptions ?? [], [list.data]);
   const visible = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -157,12 +159,17 @@ export function CreatorsPage() {
     },
     // The bell answers the tap; a failure puts it back.
     onMutate: ({ id, notifyNewVods }) => {
+      const before = queryClient.getQueryData<StreamerList>(QUERY_KEY);
       queryClient.setQueryData<StreamerList>(QUERY_KEY, (data) => data && {
         subscriptions: data.subscriptions.map((item) => (item.id === id ? { ...item, notifyNewVods } : item)),
       });
+      return before;
     },
     onSettled: () => void refresh(),
-    onError: (error) => toast.error(error.message),
+    onError: (error, _change, before) => {
+      queryClient.setQueryData(QUERY_KEY, before);
+      toast.error(error.message);
+    },
   });
 
   const unsubscribe = useMutation({
@@ -213,8 +220,8 @@ export function CreatorsPage() {
 
       {list.isLoading ? (
         <ListSkeleton count={6} />
-      ) : list.isError ? (
-        <ErrorState message={`Couldn't load your ${platform.creatorsLabel.toLowerCase()}`} onRetry={() => void list.refetch()} />
+      ) : failure ? (
+        <ErrorState message={failure} onRetry={() => void list.refetch()} />
       ) : visible.length === 0 ? (
         <div className="rounded-xl bg-card p-8 text-center text-muted-foreground">
           <p>{subscriptions.length === 0 ? `No ${platform.creatorsLabel.toLowerCase()} yet.` : `No ${platform.creatorsLabel.toLowerCase()} match your search.`}</p>

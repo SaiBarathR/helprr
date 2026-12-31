@@ -73,6 +73,18 @@ async function unfollow(label = 'Unfollow') {
   return { rules };
 }
 
+it('turns the bell back when the connection is gone, with nothing to read it from', async () => {
+  respond({ 'GET /api/youtube/channels/c1': channel() });
+  await renderPage();
+  const bell = screen.getByRole('switch', { name: /Notifications and new count/ });
+  expect(bell.getAttribute('aria-checked')).toBe('true');
+
+  vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Load failed'); }));
+  await userEvent.click(bell);
+  await waitFor(() => expect(mocks.toast.error).toHaveBeenCalled());
+  expect(bell.getAttribute('aria-checked')).toBe('true');
+});
+
 describe('leaving a channel others still follow', () => {
   beforeEach(() => {
     vi.clearAllMocks();
