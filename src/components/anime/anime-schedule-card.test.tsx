@@ -3,9 +3,9 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('@/components/media/fade-in-image', () => ({ FadeInImage: () => null }));
+vi.mock('@/components/media/fade-in-image', () => ({ FadeInImage: ({ className }: { className: string }) => <i data-testid="cover" className={className} /> }));
 vi.mock('@/components/scheduled-alerts/scheduled-alert-dialog', () => ({ ScheduledAlertButton: () => null }));
-vi.mock('@/components/ui/app-link', () => ({ default: ({ children }: { children: React.ReactNode }) => <a>{children}</a> }));
+vi.mock('@/components/ui/app-link', () => ({ default: ({ children, className }: { children: React.ReactNode; className?: string }) => <a className={className}>{children}</a> }));
 
 import { AnimeScheduleCard } from './anime-schedule-card';
 
@@ -25,5 +25,14 @@ describe('AnimeScheduleCard', () => {
     cleanup();
     render(<AnimeScheduleCard entry={entry} now={500} />);
     expect(screen.getByText('Whalefall').className).not.toContain('text-muted-foreground');
+  });
+
+  it('fades the cover of an aired episode without showing it before it has loaded', () => {
+    render(<AnimeScheduleCard entry={entry} now={2000} />);
+    expect(screen.getByTestId('cover').className).toContain('[filter:opacity(0.6)]');
+    expect(screen.getByText('Whalefall').closest('a')?.className).not.toContain('opacity');
+    cleanup();
+    render(<AnimeScheduleCard entry={entry} now={500} />);
+    expect(screen.getByTestId('cover').className).not.toContain('filter');
   });
 });

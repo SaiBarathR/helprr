@@ -43,10 +43,7 @@ export function AnimeScheduleCard({ entry, now }: AnimeScheduleCardProps) {
     <div className="relative">
       <Link
         href={`/anime/${media.id}`}
-        className={`group relative flex gap-3 rounded-lg border border-border/40 bg-card/40 p-2 transition-all hover:border-amber-500/40 hover:bg-card/70 ${
-          // Only the picture fades: faded words are too faint to read.
-          past ? '[&_img]:opacity-60 hover:[&_img]:opacity-100' : ''
-        }`}
+        className="group relative flex gap-3 rounded-lg border border-border/40 bg-card/40 p-2 transition-all hover:border-amber-500/40 hover:bg-card/70"
       >
       <div className="relative aspect-[4/5] w-16 sm:w-[72px] shrink-0 overflow-hidden rounded-md bg-muted">
         {cover ? (
@@ -55,7 +52,9 @@ export function AnimeScheduleCard({ entry, now }: AnimeScheduleCardProps) {
             alt={media.title}
             fill
             sizes="80px"
-            className="object-cover transition-transform duration-300 group-hover:scale-105"
+            // Only the picture fades: faded words are too faint to read. A filter, because
+            // opacity here would show the picture before it has loaded.
+            className={`object-cover transition-transform duration-300 group-hover:scale-105 ${past ? '[filter:opacity(0.6)] group-hover:[filter:none]' : ''}`}
             unoptimized={isProtectedApiImageSrc(cover)}
           />
         ) : (
