@@ -1,8 +1,11 @@
 import { NextRequest } from 'next/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ findMany: vi.fn(), findUnique: vi.fn(), torrents: vi.fn(), groupBy: vi.fn() }));
-vi.mock('@/lib/auth', () => ({ requireUserAllCapabilities: async () => ({ ok: true }) }));
+const mocks = vi.hoisted(() => ({
+  findMany: vi.fn(), findUnique: vi.fn(), torrents: vi.fn(), groupBy: vi.fn(),
+  user: { id: 'u1', role: 'member', template: 'member', permissions: {} as Record<string, boolean> },
+}));
+vi.mock('@/lib/auth', () => ({ requireUserAllCapabilities: async () => ({ ok: true, user: mocks.user }) }));
 vi.mock('@/lib/api-logger', () => ({ withApiLogging: (handler: unknown) => handler }));
 vi.mock('@/lib/db', () => ({ prisma: { manualDownload: { findMany: mocks.findMany, findUnique: mocks.findUnique }, manualDownloadFile: { groupBy: mocks.groupBy } } }));
 vi.mock('@/lib/service-helpers', () => ({
@@ -16,12 +19,15 @@ import { GET as list } from '../route';
 import { GET as detail } from '../[id]/route';
 
 const row = (extra: Record<string, unknown> = {}) => ({
-  id: 'md1', status: 'DOWNLOADING', infoHash: 'ABC', importedFileIds: null,
+  id: 'md1', service: 'RADARR', status: 'DOWNLOADING', infoHash: 'ABC', importedFileIds: null,
   createdAt: new Date(), updatedAt: new Date(), completedAt: null,
   ...extra,
 });
 const request = () => new NextRequest('http://localhost/api/manual-downloads');
-beforeEach(() => vi.resetAllMocks());
+beforeEach(() => {
+  vi.resetAllMocks();
+  mocks.user.permissions = {};
+});
 
 describe('progress on the existing manual download reads', () => {
   it('batches only active hashes, matches case-insensitively and exposes only progress and selected size', async () => {
@@ -154,5 +160,23 @@ describe('progress on the existing manual download reads', () => {
       await list(request());
       expect(mocks.groupBy).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ where: { downloadId: { in: ['md1'] }, selected: true } }));
     });
+  });
+});
+
+describe('manual downloads of a library the viewer may not see', () => {
+  it('lists only the visible ones and answers 404 for a hidden one', async () => {
+    mocks.findMany.mockResolvedValue([]);
+    await list(request());
+    expect(mocks.findMany.mock.calls[0][0].where).toEqual({ service: { in: ['SONARR', 'RADARR'] } });
+
+    mocks.user.permissions = { 'movies.view': false };
+    await list(new NextRequest('http://localhost/api/manual-downloads?filter=history'));
+    expect(mocks.findMany.mock.calls[1][0].where).toEqual({
+      status: { in: ['IMPORTED', 'FAILED', 'CANCELLED'] }, service: { in: ['SONARR'] },
+    });
+
+    mocks.findUnique.mockResolvedValue(row({ status: 'IMPORTED' }));
+    const response = await detail(new Request('http://localhost'), { params: Promise.resolve({ id: 'md1' }) });
+    expect(response.status).toBe(404);
   });
 });

@@ -20,7 +20,7 @@ const first: CleanupCandidateBinding = {
   qbitInstanceId: 'q1',
   ruleId: 'rule-1',
   removalKind: 'seeding',
-  deleteSourceFiles: false,
+  deleteSourceFiles: false, filesShared: false,
 };
 
 const second: CleanupCandidateBinding = {
@@ -29,7 +29,7 @@ const second: CleanupCandidateBinding = {
   qbitInstanceId: 'q1',
   ruleId: 'rule-2',
   removalKind: 'imported',
-  deleteSourceFiles: true,
+  deleteSourceFiles: true, filesShared: false,
 };
 
 describe('cleanup execution bindings', () => {

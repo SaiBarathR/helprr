@@ -6,6 +6,8 @@ import { Badge } from '@/components/ui/badge';
 import { AlertTriangle, Loader2 } from 'lucide-react';
 
 export interface QueueDryRunDecision {
+  /** Another torrent uses the same files, so a run leaves them on disk. */
+  filesShared?: boolean;
   hash: string;
   torrentName: string;
   strikeType: string;
@@ -66,7 +68,7 @@ export function queueConfirmation(decisions: QueueDryRunDecision[]): { title: st
     title: `Clean up ${count}?`,
     description: deleted === 0
       ? `The torrents and their files ${stay} ${tail}`
-      : `This will remove ${deleted} of them from qBittorrent, with their data. The others ${stay} ${tail}`,
+      : `This will remove ${deleted} of them from qBittorrent, with their data${acted.some((d) => d.filesShared) ? ' unless another torrent uses it' : ''}. The others ${stay} ${tail}`,
   };
 }
 
@@ -113,7 +115,7 @@ export function RunPreviewDialog(props: Props) {
   const hasDeleteUnknown = cleaner === 'queue'
     && (decisions as QueueDryRunDecision[]).some((d) => d.private === null && d.action === 'delete');
   const hasQueueDataDeletes = cleaner === 'queue'
-    && (decisions as QueueDryRunDecision[]).some((d) => d.action === 'delete');
+    && (decisions as QueueDryRunDecision[]).some((d) => d.action === 'delete' && !d.filesShared);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -139,7 +141,7 @@ export function RunPreviewDialog(props: Props) {
               </div>
             )}
 
-            {(hasDeleteSourceFiles || hasDeletePrivate || hasQueueDataDeletes) && (
+            {(hasDeleteSourceFiles || hasDeletePrivate || hasDeleteUnknown || hasQueueDataDeletes) && (
               <div className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs text-red-400 light:text-red-800">
                 <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
                 <div>
@@ -223,7 +225,7 @@ export function RunPreviewDialog(props: Props) {
                             {cleaner === 'download' && (d as DownloadDryRunDecision).deleteSourceFiles && (
                               <Badge variant="destructive" className="text-[10px]">files</Badge>
                             )}
-                            {willDeleteData && (
+                            {willDeleteData && !(d as QueueDryRunDecision).filesShared && (
                               <Badge variant="destructive" className="text-[10px]">files</Badge>
                             )}
                             <Badge variant={action === 'delete' ? 'destructive' : 'secondary'} className="shrink-0">{ACTION_BADGE[action]}</Badge>

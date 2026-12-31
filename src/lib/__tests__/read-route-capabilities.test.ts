@@ -78,21 +78,20 @@ const cases: GetCase[] = [
   },
   {
     name: 'Sonarr rename preview',
-    capability: 'activity.manage',
+    capability: ['activity.manage', 'series.view'],
     invoke: () => sonarrRenameGet(request(
       '/api/sonarr/rename?seriesId=7&instanceId=sonarr-hd',
     )),
   },
   {
     name: 'Radarr rename preview',
-    capability: 'activity.manage',
+    capability: ['activity.manage', 'movies.view'],
     invoke: () => radarrRenameGet(request(
       '/api/radarr/rename?movieId=8&instanceId=radarr-4k',
     )),
   },
   {
     name: 'Lidarr rename preview',
-    // Lidarr's files are music: previewing their rename also needs music.view.
     capability: ['activity.manage', 'music.view'],
     invoke: () => lidarrRenameGet(request(
       '/api/lidarr/rename?artistId=10&albumId=9&instanceId=lidarr-lossless',

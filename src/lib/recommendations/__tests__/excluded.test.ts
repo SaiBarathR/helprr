@@ -34,11 +34,12 @@ vi.mock('@/lib/recommendations/engine', () => ({ invalidateRecommendations: mock
 import { EXCLUDED_PAGE_SIZE, listExcludedTitles, parseExcludedCursor, restoreExcludedTitle } from '@/lib/recommendations/excluded';
 import { DELETE, GET } from '@/app/api/recommendations/excluded/route';
 
+const member = { id: 'user-1', role: 'member' as const, template: 'member', permissions: {} };
 const at = (iso: string) => ({ _max: { createdAt: new Date(iso) } });
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.requireUserCapability.mockResolvedValue({ ok: true, user: { id: 'user-1' }, session: {} });
+  mocks.requireUserCapability.mockResolvedValue({ ok: true, user: member, session: {} });
   mocks.groupBy.mockResolvedValue([]);
   mocks.deleteMany.mockResolvedValue({ count: 0 });
   mocks.getAnimeSummaries.mockResolvedValue([]);
@@ -59,7 +60,7 @@ describe('listExcludedTitles', () => {
       { id: 21, title: { english: 'One Piece', romaji: null, native: null }, coverImage: { large: 'op.jpg' }, seasonYear: 1999 },
     ]);
 
-    const result = await listExcludedTitles('user-1');
+    const result = await listExcludedTitles(member);
 
     expect(result.nextCursor).toBeNull();
     expect(mocks.groupBy).toHaveBeenCalledWith(expect.objectContaining({
@@ -87,7 +88,7 @@ describe('listExcludedTitles', () => {
     ]);
     mocks.tvDetails.mockRejectedValue(new Error('404'));
 
-    const result = await listExcludedTitles('user-1');
+    const result = await listExcludedTitles(member);
     expect(result.items).toEqual([
       expect.objectContaining({ itemKey: 'tmdb:tv:1399', title: null, href: null, mediaType: 'tv' }),
       expect.objectContaining({ itemKey: 'jf:abc', title: null, href: null, mediaType: null }),
@@ -103,9 +104,15 @@ describe('listExcludedTitles', () => {
       series: [{ id: 7, instanceId: 'inst-1', title: 'Old Show', year: 2004, images: [{ coverType: 'poster', remoteUrl: 'p.jpg' }] }],
     });
 
-    const result = await listExcludedTitles('user-1');
+    const result = await listExcludedTitles(member);
     expect(result.items[0]).toMatchObject({ title: 'Old Show', posterUrl: 'p.jpg', href: '/series/7?instance=inst-1' });
+
+    mocks.loadCachedArrLibrary.mockClear();
+    const hidden = await listExcludedTitles({ ...member, permissions: { 'series.view': false } });
+    expect(hidden).toMatchObject({ total: 1, items: [{ itemKey: 'arr:sonarr:inst-1:7', title: null, posterUrl: null, href: null }] });
+    expect(mocks.loadCachedArrLibrary).not.toHaveBeenCalled();
   });
+
   it('pages newest first, and restoring a shown title never shifts the next page', async () => {
     const rows = Array.from({ length: 60 }, (_, i) => ({
       itemKey: `tmdb:movie:${i + 1}`,
@@ -115,7 +122,7 @@ describe('listExcludedTitles', () => {
     mocks.groupBy.mockResolvedValue(rows);
     mocks.movieDetails.mockResolvedValue({ title: 'Movie', release_date: '2000-01-01', poster_path: null });
 
-    const first = await listExcludedTitles('user-1');
+    const first = await listExcludedTitles(member);
     expect(first.total).toBe(60);
     expect(first.items).toHaveLength(EXCLUDED_PAGE_SIZE);
     expect(first.items[0].itemKey).toBe('tmdb:movie:1');
@@ -123,7 +130,7 @@ describe('listExcludedTitles', () => {
 
     // Two titles from the first page are restored before "Show more".
     mocks.groupBy.mockResolvedValue(rows.filter((r) => r.itemKey !== 'tmdb:movie:3' && r.itemKey !== 'tmdb:movie:7'));
-    const second = await listExcludedTitles('user-1', parseExcludedCursor(first.nextCursor!));
+    const second = await listExcludedTitles(member, parseExcludedCursor(first.nextCursor!));
     expect(second.items.map((i) => i.itemKey)).toEqual(rows.slice(50).map((r) => r.itemKey));
     expect(second.nextCursor).toBeNull();
   });
@@ -136,7 +143,7 @@ describe('listExcludedTitles', () => {
     mocks.getAnimeSummaries.mockRejectedValue(new Error('429'));
     mocks.movieDetails.mockResolvedValue({ title: 'The Matrix', release_date: '1999-03-31', poster_path: null });
 
-    const result = await listExcludedTitles('user-1');
+    const result = await listExcludedTitles(member);
     expect(result.items.map((i) => [i.itemKey, i.title])).toEqual([
       ['anilist:21', null],
       ['tmdb:movie:603', 'The Matrix'],

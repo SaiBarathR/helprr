@@ -5,6 +5,25 @@ import { withApiLogging } from '@/lib/api-logger';
 import { upstreamErrorResponse } from '@/lib/api-error';
 import { invalidateTaggedLibrary } from '@/lib/cache/tagged-library';
 import { runWithOperationAudit } from '@/lib/file-audit';
+import type { LidarrAlbum } from '@/types/lidarr';
+
+/**
+ * Lidarr stores more of an album PUT than its monitoring: the MusicBrainz id it
+ * follows and its releases' ids and titles. So Lidarr's own copy is sent back,
+ * with only the monitoring choices taken from the request.
+ */
+function withMonitoring(album: LidarrAlbum, body: Record<string, unknown>): LidarrAlbum {
+  const chosen = new Map<unknown, unknown>(
+    (Array.isArray(body.releases) ? body.releases : []).map((release) => [release?.id, release?.monitored]),
+  );
+  const flag = (value: unknown, current: boolean) => (typeof value === 'boolean' ? value : current);
+  return {
+    ...album,
+    monitored: flag(body.monitored, album.monitored),
+    anyReleaseOk: flag(body.anyReleaseOk, album.anyReleaseOk),
+    releases: (album.releases ?? []).map((release) => ({ ...release, monitored: flag(chosen.get(release.id), release.monitored) })),
+  };
+}
 
 async function getHandler(
   request: NextRequest,
@@ -51,8 +70,7 @@ async function putHandler(
     }
     const instanceId = request.nextUrl.searchParams.get('instanceId') ?? undefined;
     const client = await getLidarrClient(instanceId);
-    // Forward the validated path id, never the body's own spelling of it.
-    const result = await client.updateAlbum({ ...body, id: pathId });
+    const result = await client.updateAlbum(withMonitoring(await client.getAlbumById(pathId), body));
     return NextResponse.json(result);
   } catch (error) {
     return upstreamErrorResponse(error, 'Failed to update album');

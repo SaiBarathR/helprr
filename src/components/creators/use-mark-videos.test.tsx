@@ -180,12 +180,12 @@ it('names the half that was not saved', () => {
 describe('useSeenOnOpen', () => {
   it('marks a video seen once, so that marking it unseen on its page lasts', () => {
     const { wrapper } = setup();
-    const { rerender } = renderHook(({ video }) => useSeenOnOpen('youtube', video), { wrapper, initialProps: { video: { id: 'a', seen: false } } });
+    const { rerender } = renderHook(({ video }) => useSeenOnOpen('youtube', video), { wrapper, initialProps: { video: { id: 'a', seenRecorded: false } } });
     expect(posts()).toEqual([['/api/youtube/videos/a/state', { seen: true }]]);
-    rerender({ video: { id: 'a', seen: true } });
-    rerender({ video: { id: 'a', seen: false } });
+    rerender({ video: { id: 'a', seenRecorded: true } });
+    rerender({ video: { id: 'a', seenRecorded: false } });
     expect(posts()).toHaveLength(1);
-    rerender({ video: { id: 'b', seen: false } });
+    rerender({ video: { id: 'b', seenRecorded: false } });
     expect(posts()).toHaveLength(2);
   });
 });

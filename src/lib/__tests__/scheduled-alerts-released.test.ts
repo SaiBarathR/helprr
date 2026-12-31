@@ -50,6 +50,8 @@ import { POST as createAlert } from '@/app/api/scheduled-alerts/route';
 import { POST as previewAlert } from '@/app/api/scheduled-alerts/preview/route';
 import { PATCH as editAlert } from '@/app/api/scheduled-alerts/[id]/route';
 
+const ADMIN = { role: 'admin', template: 'admin', permissions: {} } as const;
+
 const DAY = 24 * 60 * 60 * 1000;
 // Radarr's release dates are calendar days at midnight UTC.
 const radarrDate = (offsetDays: number) => `${new Date(Date.now() + offsetDays * DAY).toISOString().slice(0, 10)}T00:00:00Z`;
@@ -105,7 +107,7 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('a film already out', () => {
-  const resolve = (releaseTypes: string[]) => resolveAlertOccurrencesResult(movieRow(releaseTypes), createResolverContext());
+  const resolve = (releaseTypes: string[]) => resolveAlertOccurrencesResult(movieRow(releaseTypes), ADMIN, createResolverContext());
 
   it('is flagged once every release asked for has passed', async () => {
     radarr.getMovieById.mockResolvedValue(movie({ inCinemas: radarrDate(-200), digitalRelease: radarrDate(-130), physicalRelease: radarrDate(-100) }));
@@ -204,7 +206,7 @@ describe('a film already out', () => {
 
   it('reminds of a film at 9:00 on each release day in the alert\'s time zone, not at midnight UTC', async () => {
     radarr.getMovieById.mockResolvedValue(movie({ digitalRelease: radarrDate(10), physicalRelease: radarrDate(40) }));
-    const { candidates } = await resolveAlertOccurrencesResult(movieRow(['digital', 'physical'], { timeZone: 'America/New_York' }), createResolverContext());
+    const { candidates } = await resolveAlertOccurrencesResult(movieRow(['digital', 'physical'], { timeZone: 'America/New_York' }), ADMIN, createResolverContext());
     expect(candidates.map((c) => c.releaseKind)).toEqual(['digital', 'physical']);
     for (const c of candidates) {
       expect(new Intl.DateTimeFormat('en-GB', { timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit' }).format(c.releaseAt!)).toBe('09:00');
@@ -264,14 +266,14 @@ describe('a film already out', () => {
 describe('a release due sooner than its notice', () => {
   it('is judged on the time the reminder would go off, for films, episodes and albums alike', async () => {
     radarr.getMovieById.mockResolvedValue(movie({ digitalRelease: radarrDate(2) }));
-    expect(await resolveAlertOccurrencesResult(movieRow(['digital'], { offsetMinutes: 10_080 }), createResolverContext()))
+    expect(await resolveAlertOccurrencesResult(movieRow(['digital'], { offsetMinutes: 10_080 }), ADMIN, createResolverContext()))
       .toEqual({ candidates: [], resolved: true, released: 'movie', tooSoon: true });
-    expect(await resolveAlertOccurrencesResult(movieRow(['digital'], { offsetMinutes: 60 }), createResolverContext()))
+    expect(await resolveAlertOccurrencesResult(movieRow(['digital'], { offsetMinutes: 60 }), ADMIN, createResolverContext()))
       .not.toHaveProperty('released');
 
     // An episode airing in two hours with a day's notice is on the calendar, so Sonarr is not asked.
     sonarr.getCalendar.mockResolvedValue([episode(new Date(Date.now() + 2 * 3_600_000).toISOString())]);
-    expect(await resolveAlertOccurrencesResult(episodeRow({ offsetMinutes: 1440 }), createResolverContext()))
+    expect(await resolveAlertOccurrencesResult(episodeRow({ offsetMinutes: 1440 }), ADMIN, createResolverContext()))
       .toEqual({ candidates: [], resolved: true, released: 'episode', tooSoon: true });
   });
 
@@ -287,11 +289,11 @@ describe('a release due sooner than its notice', () => {
 
 describe('an episode already aired', () => {
   // As a save or an edit asks; a background refresh does not (see below).
-  const resolve = (row = episodeRow()) => resolveAlertOccurrencesResult(row, createResolverContext(), { checkAired: true });
+  const resolve = (row = episodeRow()) => resolveAlertOccurrencesResult(row, ADMIN, createResolverContext(), { checkAired: true });
 
   it('is not looked up on a background refresh, which never uses the verdict', async () => {
     sonarr.getEpisodeById.mockResolvedValue(episode(new Date(Date.now() - DAY).toISOString()));
-    expect(await resolveAlertOccurrencesResult(episodeRow(), createResolverContext())).toEqual({ candidates: [], resolved: true });
+    expect(await resolveAlertOccurrencesResult(episodeRow(), ADMIN, createResolverContext())).toEqual({ candidates: [], resolved: true });
     expect(sonarr.getEpisodeById).not.toHaveBeenCalled();
   });
 

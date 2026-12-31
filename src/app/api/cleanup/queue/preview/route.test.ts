@@ -51,7 +51,7 @@ function decision(isPrivate: boolean | null | undefined, options: { deletePrivat
 async function preview(d: QueueDecision) {
   mocks.runQueueCleanerCycle.mockResolvedValue({ decisions: [d], pendingStrikes: [], warnings: [], binding: {} });
   const body = await (await (POST as unknown as () => Promise<Response>)()).json();
-  return body.decisions[0] as { private: boolean | null; action: string };
+  return body.decisions[0] as { private: boolean | null; action: string; filesShared: boolean };
 }
 
 /** What the run did, in the preview's words. */
@@ -74,6 +74,16 @@ describe('queue cleaner preview', () => {
     const shown = await preview(d);
     expect(shown.action).toBe(await run(d));
     expect(shown.private).toBe(isPrivate ?? null);
+  });
+
+  it.each(cases)('agrees with the run when another torrent uses the files: private $isPrivate, deletePrivate $deletePrivate, changeCategory $changeCategory, linked $linked', async ({ isPrivate, deletePrivate, changeCategory, linked }) => {
+    const d = { ...decision(isPrivate, { deletePrivate, changeCategory }, linked), sharedWith: 'Other' };
+    const shown = await preview(d);
+    expect(shown.action).toBe(await run(d));
+    expect(shown.filesShared).toBe(true);
+    // No call may take the files, through qBittorrent or an Arr.
+    for (const call of mocks.deleteTorrent.mock.calls as unknown[][]) expect(call[1]).toBe(false);
+    for (const call of mocks.deleteQueueItem.mock.calls as unknown[][]) expect(call[1]).toMatchObject({ removeFromClient: false });
   });
 
   it('shows a magnet stuck without metadata, which no app queued, as skipped', async () => {

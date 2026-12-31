@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { listConnections } from '@/lib/arr-instances';
 import { getLidarrClient, getRadarrClient, getSonarrClient } from '@/lib/service-helpers';
-import { can, type PermissionUser } from '@/lib/permissions';
+import { visibleArrSources } from '@/lib/arr-visibility';
+import type { PermissionUser } from '@/lib/permissions';
 import type { ActivityHistorySource } from '@/lib/activity-history';
 import type { LidarrClient } from '@/lib/lidarr-client';
 import type { RadarrClient } from '@/lib/radarr-client';
@@ -19,11 +20,11 @@ export interface ActivityArrTarget {
 }
 
 /**
- * Lidarr's downloads, history and imports are music: Activity shows them, and
- * lets them be acted on, only for a user who may see the music library.
+ * Activity shows an app's downloads, history and imports, and lets them be
+ * acted on, only for a user who may see that app's library.
  */
 export function activitySourceForbidden(user: PermissionUser, source: ActivityHistorySource): NextResponse | null {
-  if (source !== 'lidarr' || can(user, 'music.view')) return null;
+  if (visibleArrSources(user).includes(source)) return null;
   return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
 }
 

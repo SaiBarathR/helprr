@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { requireUserAllCapabilities } from '@/lib/auth';
+import { maySeeArrService } from '@/lib/arr-visibility';
 import { withApiLogging } from '@/lib/api-logger';
 import { resolveConnection } from '@/lib/arr-instances';
 import { arrClientFor } from '@/lib/manual-downloads/preflight';
@@ -17,7 +18,7 @@ async function postHandler(_request: Request, { params }: { params: Promise<{ id
   if (!auth.ok) return auth.response;
   const { id } = await params;
   const download = await prisma.manualDownload.findUnique({ where: { id } });
-  if (!download) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  if (!download || !maySeeArrService(auth.user, download.service)) return NextResponse.json({ error: 'Not found' }, { status: 404 });
   if (download.mode !== 'QBIT_REVIEWED' || !download.instanceId || !['NEEDS_MAPPING', 'BLOCKED'].includes(download.status)) {
     return NextResponse.json({ error: 'There is nothing to scan again.' }, { status: 409 });
   }

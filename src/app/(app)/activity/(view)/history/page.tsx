@@ -17,7 +17,7 @@ import {
 import { Filter, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { InstanceFilter, type InstanceOption, withAppName } from '@/components/instance-filter';
-import { useCan } from '@/components/permission-provider';
+import { useVisibleArr } from '@/components/use-visible-arr';
 import { ActiveFilterBar, FilterDot, filterButtonLabel, type ActiveFilter } from '@/components/ui/active-filter-bar';
 import { HistoryEventDrawer, HistoryEventRow, type HistoryRecord } from '../_components/history-event';
 import { useSourceChipLabel } from '../_components/shared';
@@ -110,8 +110,8 @@ export default function HistoryPage() {
 
   // Load arr instances for the per-instance filter, independent of the (possibly
   // filtered) history so the options never collapse to the current selection.
-  // The server leaves Lidarr out without music.view, so its instances aren't offered.
-  const canViewMusic = useCan('music.view');
+  // Only the apps whose library the viewer may see, as the server answers.
+  const visibleArr = useVisibleArr();
   const sourceChipLabel = useSourceChipLabel();
   const { data: instanceOptions = [], isSuccess: instancesLoaded } = useQuery({
     // Distinct from queryKeys.instances() (['instances','all'] → /api/services); this
@@ -122,7 +122,7 @@ export default function HistoryPage() {
     select: (conns): InstanceOption[] =>
       Array.isArray(conns)
         ? conns
-          .filter((c) => c.type !== 'LIDARR' || canViewMusic)
+          .filter((c) => visibleArr.has(c.type.toLowerCase()))
           .map((c) => ({ id: c.id, label: withAppName(c.label, c.type) }))
         : [],
     staleTime: 5 * 60_000,

@@ -8,6 +8,8 @@ export type CleanupTorrentSource =
     ok: true;
     /** Each with its instance; a hash listed by two qBittorrents is left out. */
     torrents: CleanupTorrent[];
+    /** Every torrent listed, the left-out ones too: they can share files with one that goes. */
+    listed: CleanupTorrent[];
     /** Every hash listed (lower-case), the left-out ones too: their strikes are not orphans. */
     listedHashes: string[];
     /** The names of the torrents left out for being in more than one qBittorrent, one per hash. */
@@ -53,6 +55,7 @@ export async function listCleanupTorrents(): Promise<CleanupTorrentSource> {
   return {
     ok: true,
     torrents: lists.flat().filter((torrent) => !duplicated.has(torrent.hash.toLowerCase())),
+    listed: lists.flat(),
     listedHashes: [...instancesByHash.keys()],
     duplicateNames: [...duplicated].map((hash) => nameByHash.get(hash) ?? hash),
     clients: new Map(instances.map(({ connection, client }) => [connection.id, client])),

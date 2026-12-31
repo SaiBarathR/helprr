@@ -1,6 +1,8 @@
 import { prisma } from '@/lib/db';
 import { getTMDBClient } from '@/lib/service-helpers';
 import { loadCachedArrLibrary } from '@/lib/cache/arr-library';
+import { visibleArrSources } from '@/lib/arr-visibility';
+import type { PermissionUser } from '@/lib/permissions';
 import { getAnimeSummaries } from '@/lib/anilist-client';
 import { invalidateRecommendations } from './engine';
 import { anilistItemKey, arrItemKey, isItemKey, parseItemKey, type RecMediaType } from './item-keys';
@@ -151,8 +153,11 @@ async function resolveAnilist(keys: string[]): Promise<Map<string, Resolved>> {
   return out;
 }
 
-async function resolveArr(keys: string[]): Promise<Map<string, Resolved>> {
+/** Only from the libraries the user may see; the rest show without a title. */
+async function resolveArr(user: PermissionUser, ownKeys: string[]): Promise<Map<string, Resolved>> {
   const out = new Map<string, Resolved>();
+  const visible = visibleArrSources(user);
+  const keys = ownKeys.filter((key) => visible.some((source) => key.startsWith(`arr:${source}:`)));
   if (keys.length === 0) return out;
   const wanted = new Set(keys);
   try {
@@ -191,10 +196,10 @@ export interface ExcludedPage {
  * knows of them. `after` is a parsed cursor from the previous page.
  */
 export async function listExcludedTitles(
-  userId: string,
+  user: PermissionUser & { id: string },
   after: { at: number; itemKey: string } | null = null,
 ): Promise<ExcludedPage> {
-  const keys = await loadExcludedKeys(userId);
+  const keys = await loadExcludedKeys(user.id);
   let start = 0;
   if (after) {
     const next = keys.findIndex(({ excludedAt, itemKey }) =>
@@ -206,7 +211,7 @@ export async function listExcludedTitles(
   const [tmdb, anilist, arr] = await Promise.all([
     resolveTmdb(byPrefix('tmdb:')),
     resolveAnilist(byPrefix('anilist:')),
-    resolveArr(byPrefix('arr:')),
+    resolveArr(user, byPrefix('arr:')),
   ]);
 
   const items = listed.map(({ itemKey, reason, excludedAt }): ExcludedTitle => {

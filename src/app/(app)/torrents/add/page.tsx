@@ -38,6 +38,7 @@ import {
 import { formatBytes } from '@/lib/format';
 import { isQueryOffline } from '@/lib/network-error';
 import { useCan } from '@/components/permission-provider';
+import { useManualDownloadApps } from '@/components/use-visible-arr';
 import type { AddTorrentOptions, ContentLayout, TorrentFile } from '@/lib/qbittorrent-client';
 import { FolderPickerButton } from '../_components/folder-picker';
 import { TagAdder } from '../_components/torrent-organize-sections';
@@ -211,8 +212,7 @@ function AddTorrentPageContent() {
   const canBandwidth = useCan('torrents.bandwidth');
 
   // Sending to Sonarr/Radarr adds a title and pushes a release on the user's behalf.
-  const canAddMovies = useCan('movies.add');
-  const canAddSeries = useCan('series.add');
+  const { movies: canAddMovies, series: canAddSeries } = useManualDownloadApps();
   const canAddTorrents = useCan('torrents.add');
   const canManageActivity = useCan('activity.manage');
   const canLink = canAddTorrents && canManageActivity && (canAddMovies || canAddSeries);

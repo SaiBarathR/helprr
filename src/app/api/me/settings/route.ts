@@ -9,8 +9,8 @@ import { getOrCreateAppSettings } from '@/lib/app-settings';
 
 // Genuinely-personal settings for the current user: the push quiet-hours window,
 // the "New episode" window, the date/time display format, where the Calendar
-// page's "Monitored only" switch starts, and their own time zone (null: the
-// server's); the global AppSettings (admin) are served
+// page's "Monitored only" switch starts, how new Twitch and YouTube videos are
+// counted, and their own time zone (null: the server's); the global AppSettings (admin) are served
 // separately by /api/settings.
 const SELECT = {
   quietHoursEnabled: true,
@@ -20,6 +20,8 @@ const SELECT = {
   dateFormat: true,
   watchingEpisodeDays: true,
   calendarMonitoredOnly: true,
+  showNewVideoCounts: true,
+  downloadedCountsAsSeen: true,
   timeZone: true,
 } as const;
 
@@ -34,6 +36,8 @@ type SavedSettings = {
   dateFormat: string | null;
   watchingEpisodeDays: number;
   calendarMonitoredOnly: boolean;
+  showNewVideoCounts: boolean;
+  downloadedCountsAsSeen: boolean;
   timeZone: string | null;
 } | null;
 
@@ -49,6 +53,8 @@ async function toResponse(settings: SavedSettings, jellyfinUserId: string | null
     dateFormat: parseDateFormat(settings?.dateFormat),
     watchingEpisodeDays: settings?.watchingEpisodeDays ?? WATCHING_EPISODE_DAYS_DEFAULT,
     calendarMonitoredOnly: settings?.calendarMonitoredOnly ?? false,
+    showNewVideoCounts: settings?.showNewVideoCounts ?? true,
+    downloadedCountsAsSeen: settings?.downloadedCountsAsSeen ?? true,
     jellyfinLinked: Boolean(jellyfinUserId),
     timeZone: settings?.timeZone ?? null,
     serverTimeZone: (await getOrCreateAppSettings()).timeZone,
@@ -93,6 +99,8 @@ async function patchHandler(request: NextRequest): Promise<NextResponse> {
     dateFormat?: string | null;
     watchingEpisodeDays?: number;
     calendarMonitoredOnly?: boolean;
+    showNewVideoCounts?: boolean;
+    downloadedCountsAsSeen?: boolean;
     timeZone?: string | null;
   } = {};
 
@@ -138,6 +146,13 @@ async function patchHandler(request: NextRequest): Promise<NextResponse> {
       return NextResponse.json({ error: 'calendarMonitoredOnly must be a boolean' }, { status: 400 });
     }
     data.calendarMonitoredOnly = body.calendarMonitoredOnly;
+  }
+
+  for (const key of ['showNewVideoCounts', 'downloadedCountsAsSeen'] as const) {
+    if (!(key in body)) continue;
+    const value = body[key];
+    if (typeof value !== 'boolean') return NextResponse.json({ error: `${key} must be a boolean` }, { status: 400 });
+    data[key] = value;
   }
 
   // null: "Same as the server". Otherwise an IANA name this server's Intl knows.

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireUserCapability } from '@/lib/auth';
 import { withApiLogging } from '@/lib/api-logger';
 import { prisma } from '@/lib/db';
+import { loadSeenVideos } from '@/lib/archive/feed';
 import { decideForVideo } from '@/lib/archive/policy-store';
 import { VIDEO_SELECT } from '@/lib/archive/serialize-video';
 import { serializeVideo } from '@/lib/twitch/serialize';
@@ -26,12 +27,14 @@ async function getHandler(
   if (!video) return NextResponse.json({ error: 'Video not found' }, { status: 404 });
 
   const { userStates, ...rest } = video;
-  const [decision, settings] = await Promise.all([
+  const [decision, settings, seen] = await Promise.all([
     decideForVideo({ ...rest, creatorId: rest.creator.id }),
     getTwitchSettings(),
+    loadSeenVideos(auth.user.id, [id]),
   ]);
   return NextResponse.json({
-    ...serializeVideo(rest, userStates[0]?.seenAt),
+    ...serializeVideo(rest, { seen: seen.has(id) }),
+    seenRecorded: Boolean(userStates[0]?.seenAt),
     hidden: userStates[0]?.hidden ?? false,
     autoDownload: { enabled: decision.policy.autoDownload, reason: decision.autoDownloadReason, trace: decision.trace },
     // 1440p shows as login-required, so it is only offered with a working token.

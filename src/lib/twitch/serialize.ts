@@ -1,3 +1,4 @@
+import type { ViewerFlags } from '@/lib/archive/feed';
 import { serializeVideoRow, type VideoRow } from '@/lib/archive/serialize-video';
 
 /** Helix thumbnail URLs carry %{width}x%{height} placeholders. */
@@ -6,8 +7,8 @@ export function sizeThumbnail(url: string | null, width = 640, height = 360): st
   return url.replace('%{width}', String(width)).replace('%{height}', String(height));
 }
 
-export function serializeVideo(video: VideoRow, seenAt?: Date | null) {
-  const row = serializeVideoRow(video, seenAt);
+export function serializeVideo(video: VideoRow, viewer?: Partial<ViewerFlags>) {
+  const row = serializeVideoRow(video, viewer);
   return {
     ...row,
     thumbnailUrl: sizeThumbnail(row.thumbnailUrl),

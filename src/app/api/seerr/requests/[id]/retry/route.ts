@@ -3,6 +3,7 @@ import { getSeerrClient } from '@/lib/service-helpers';
 import { requireUserCapability } from '@/lib/auth';
 import { withApiLogging } from '@/lib/api-logger';
 import { upstreamErrorResponse } from '@/lib/api-error';
+import { seerrRequestFor } from '@/lib/seerr-own-request';
 
 async function postHandler(
   _req: NextRequest,
@@ -22,7 +23,7 @@ async function postHandler(
     }
     const client = await getSeerrClient();
     const data = await client.retryRequest(id);
-    return NextResponse.json(data);
+    return NextResponse.json(seerrRequestFor(auth.user, data));
   } catch (error) {
     return upstreamErrorResponse(error, 'Failed to retry request');
   }

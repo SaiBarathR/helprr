@@ -98,6 +98,14 @@ describe('automatic cleanup', () => {
     });
   });
 
+  // Jellyfin 12.2 gives the item back with its old id, played flag and date.
+  it('keeps a video downloaded again after it was cleared, until it is watched again', async () => {
+    mocks.files.mockResolvedValue([{ ...file('a'), createdAt: daysAgo(1), clearsAt: daysAgo(7) }]);
+    await sweepWatchedVideos(NOW);
+    expect(mocks.enqueue).not.toHaveBeenCalled();
+    expect(mocks.setClears).toHaveBeenCalledWith({ where: { id: 'a' }, data: { clearsAt: null } });
+  });
+
   it('reads as the stored viewer, on the stored connection, and nobody else', async () => {
     await sweepWatchedVideos(NOW);
     expect(mocks.connection).toHaveBeenCalledWith({ where: { id: 'jf' } });

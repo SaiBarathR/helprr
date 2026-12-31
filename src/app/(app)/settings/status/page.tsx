@@ -14,6 +14,7 @@ import { PollingHealthSection } from '@/components/settings/polling-health-secti
 import { ArrHealthSheet, arrHealthQuery, healthSummary, visibleHealthChecks } from '@/components/settings/arr-health-sheet';
 import { arrSystemStatusQuery, versionSummary, type SystemService } from '@/components/settings/arr-system-panels';
 import { cn } from '@/lib/utils';
+import { ARR_VIEW_CAPABILITY } from '@/lib/arr-visibility';
 import { hasCapability, useMe, type MePayload } from '@/components/permission-provider';
 import { parseArrHealthLink, type HealthService } from '@/lib/arr-health-link';
 import { useAppSettings } from '@/lib/hooks/use-app-settings';
@@ -35,10 +36,10 @@ const SERVICE_NAME: Record<SystemService, string> = { sonarr: 'Sonarr', radarr: 
 // Whose version, tasks and logs an admin can open (admins only, routes too).
 const SYSTEM_SERVICE: Partial<Record<string, SystemService>> = { ...HEALTH_SERVICE, PROWLARR: 'prowlarr' };
 
-// Who may read an instance's health: as for its push, notify.health (and
-// music.view for Lidarr). The health routes check the same.
+// Who may read an instance's health: as for its push, notify.health and its
+// library's view (a message can name a title). The health routes check the same.
 function canReadHealth(me: MePayload | null, service: HealthService): boolean {
-  return hasCapability(me, 'notify.health') && (service !== 'lidarr' || hasCapability(me, 'music.view'));
+  return hasCapability(me, 'notify.health') && hasCapability(me, ARR_VIEW_CAPABILITY[service]);
 }
 
 export default function ServiceStatusPage() {

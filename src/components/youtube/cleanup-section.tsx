@@ -77,7 +77,7 @@ export function CleanupSection() {
         open={confirmOn}
         onOpenChange={setConfirmOn}
         title="Clear watched videos automatically?"
-        description="Files are deleted from disk 3 days after this person watches them. You can keep any video forever, and anything cleared can be downloaded again."
+        description="Files are deleted from disk 3 days after this person watches them, or after the days your download rules set. You can keep any video forever, and anything cleared can be downloaded again."
         confirmLabel="Turn on"
         destructive
         busy={save.isPending}

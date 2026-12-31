@@ -62,7 +62,7 @@ const release = {
   downloadUrl: `http://prowlarr:9696/6/download?apikey=${SECRET}&link=t`,
   magnetUrl: `http://prowlarr:9696/6/download?apikey=${SECRET}&link=m`,
 };
-const ALL = { 'prowlarr.manage': true, 'movies.add': true, 'torrents.add': true, 'activity.manage': true };
+const ALL = { 'prowlarr.manage': true, 'movies.view': true, 'movies.add': true, 'torrents.add': true, 'activity.manage': true };
 
 async function searchToken(): Promise<string> {
   const res = await searchGet(new NextRequest('http://localhost/api/prowlarr/search?q=bunny'));
@@ -131,7 +131,7 @@ describe('sending a Prowlarr search result to Sonarr or Radarr', () => {
 
   it('needs prowlarr.manage, the library\'s add capability and monitoring when asked, before Prowlarr is asked for anything', async () => {
     const token = await searchToken();
-    for (const missing of ['prowlarr.manage', 'movies.add']) {
+    for (const missing of ['prowlarr.manage', 'movies.add', 'movies.view']) {
       mocks.user.capabilities = { ...ALL, [missing]: false };
       expect((await preflight(body({ prowlarrRelease: token }))).status, missing).toBe(403);
       expect((await send(body({ prowlarrRelease: token }))).status, missing).toBe(403);

@@ -39,7 +39,7 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
       ? Math.max(0, Math.min(10_080, Math.round(body.offsetMinutes)))
       : undefined;
 
-  const preview = await previewScheduledAlert(draft, {
+  const preview = await previewScheduledAlert(draft, auth.user, {
     scheduleMode:
       body.scheduleMode === 'absolute' || body.scheduleMode === 'release_relative'
         ? body.scheduleMode

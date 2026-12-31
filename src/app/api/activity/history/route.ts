@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getSonarrClient, getSonarrClients, getRadarrClients, getLidarrClients } from '@/lib/service-helpers';
 import type { SonarrClient } from '@/lib/sonarr-client';
 import { requireUserCapability } from '@/lib/auth';
-import { can } from '@/lib/permissions';
+import { visibleArrSources } from '@/lib/arr-visibility';
 import type { HistoryItem } from '@/types';
 import { withApiLogging } from '@/lib/api-logger';
 import {
@@ -269,17 +269,20 @@ async function getHandler(request: NextRequest) {
     const scopeToInstance = <T extends { connection: { id: string } }>(list: T[]): T[] =>
       instanceId ? list.filter((x) => x.connection.id === instanceId) : list;
 
+    // Only the apps whose library the viewer may see.
+    const visible = visibleArrSources(auth.user);
     const includeSonarr =
-      sourceFilter !== 'radarr'
+      visible.includes('sonarr')
+      && sourceFilter !== 'radarr'
       && sourceFilter !== 'lidarr'
       && !(movieId && !episodeId && !seriesId);
     const includeRadarr =
-      sourceFilter !== 'sonarr'
+      visible.includes('radarr')
+      && sourceFilter !== 'sonarr'
       && sourceFilter !== 'lidarr'
       && !((episodeId || seriesId) && !movieId);
-    // Lidarr's rows only for viewers who may see the music library.
     const includeLidarr =
-      can(auth.user, 'music.view')
+      visible.includes('lidarr')
       && sourceFilter !== 'sonarr'
       && sourceFilter !== 'radarr'
       && !episodeId

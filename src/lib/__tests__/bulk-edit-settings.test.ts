@@ -37,7 +37,7 @@ const mocks = vi.hoisted(() => {
 vi.mock('@/lib/auth', () => ({
   requireAuth: mocks.requireAuth,
   requireUserCapability: mocks.requireUserCapability,
-  // The Lidarr command route asks for activity.manage and music.view together.
+  // The command routes ask for activity.manage and the library's view together.
   requireUserAllCapabilities: mocks.requireUserCapability,
   getCurrentUser: mocks.getCurrentUser,
 }));
@@ -327,11 +327,11 @@ describe('bulk Organize commands', () => {
     expect(mocks.lidarr.renameArtists).toHaveBeenCalledWith([8]);
   });
 
-  it('requires activity.manage', async () => {
+  it('requires activity.manage and the library view', async () => {
     mocks.requireUserCapability.mockResolvedValue({ ok: false, response: new Response(null, { status: 403 }) });
     const res = await call(radarrCommand as Handler, '/api/radarr/command', 'POST', { name: 'RenameMovie', movieIds: [4] });
     expect(res.status).toBe(403);
-    expect(mocks.requireUserCapability).toHaveBeenCalledWith('activity.manage');
+    expect(mocks.requireUserCapability).toHaveBeenCalledWith(['activity.manage', 'movies.view']);
     expect(mocks.radarr.renameMovies).not.toHaveBeenCalled();
   });
 });

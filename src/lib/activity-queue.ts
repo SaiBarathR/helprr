@@ -5,13 +5,14 @@ import { getCachedJson, setCachedJson } from '@/lib/cache/json-cache';
 import { getRedisClient } from '@/lib/redis';
 import { logger } from '@/lib/logger';
 import { classifyQueueIssue } from '@/lib/queue-state';
+import { hiddenArrKey, type ArrSource } from '@/lib/arr-visibility';
 
 // The queue is identical for every authorized user (it's the global *arr queue,
 // not user-scoped), so a short server cache + in-flight dedupe collapses the
 // 5–10 concurrent multi-user fan-outs in any few-second window into one upstream
 // hit. /api/activity/queue gates per request before the cache is read. The one
-// per-viewer difference is Lidarr: its downloads are music, shown only to viewers
-// with music.view, so a queue without them is a separate cache entry (its totals
+// per-viewer difference is which apps' titles the viewer may see (see
+// arr-visibility.ts): a queue without some is a separate cache entry (its totals
 // differ, so it can't be filtered out of the full one).
 const QUEUE_CACHE_SCOPE = 'activity-queue';
 const QUEUE_CACHE_TTL_SECONDS = 5;
@@ -95,7 +96,7 @@ export async function fetchAllQueueRecords(
 
 type QueueRead = (client: QueueClient) => Promise<{ records: QueueItem[]; totalRecords: number }>;
 
-async function loadQueue(read: QueueRead, includeLidarr: boolean): Promise<{ result: QueueResult; complete: boolean }> {
+async function loadQueue(read: QueueRead, sources: readonly ArrSource[]): Promise<{ result: QueueResult; complete: boolean }> {
   // Tracks whether every configured instance answered. A partial result (an
   // instance was briefly unreachable, or listing connections failed) is still
   // returned live to this caller, but must NOT be cached — otherwise the missing
@@ -155,9 +156,9 @@ async function loadQueue(read: QueueRead, includeLidarr: boolean): Promise<{ res
     }
   };
   const [sonarrClients, radarrClients, lidarrClients] = await Promise.all([
-    listClients(getSonarrClients),
-    listClients(getRadarrClients),
-    includeLidarr ? listClients(getLidarrClients) : Promise.resolve([]),
+    sources.includes('sonarr') ? listClients(getSonarrClients) : Promise.resolve([]),
+    sources.includes('radarr') ? listClients(getRadarrClients) : Promise.resolve([]),
+    sources.includes('lidarr') ? listClients(getLidarrClients) : Promise.resolve([]),
   ]);
 
   const [sonarr, radarr, lidarr] = await Promise.all([
@@ -175,14 +176,14 @@ async function loadQueue(read: QueueRead, includeLidarr: boolean): Promise<{ res
   };
 }
 
-/** includeLidarr: false for a viewer without music.view (Lidarr's downloads are music). */
+/** sources: the apps whose downloads the viewer may see (`visibleArrSources`). */
 export interface QueueViewOptions {
-  includeLidarr: boolean;
+  sources: readonly ArrSource[];
 }
 
-async function getQueueCachedBy(view: string, read: QueueRead, { includeLidarr }: QueueViewOptions): Promise<QueueResult> {
+async function getQueueCachedBy(view: string, read: QueueRead, { sources }: QueueViewOptions): Promise<QueueResult> {
   const version = await getQueueCacheVersion();
-  const seed = `${version}:${view}${includeLidarr ? '' : ':no-lidarr'}`;
+  const seed = `${version}:${view}${hiddenArrKey(sources)}`;
   const cached = await getCachedJson<QueueResult>(QUEUE_CACHE_SCOPE, seed);
   if (cached) return cached;
 
@@ -191,7 +192,7 @@ async function getQueueCachedBy(view: string, read: QueueRead, { includeLidarr }
   if (existing) return existing;
 
   const promise = (async () => {
-    const { result, complete } = await loadQueue(read, includeLidarr);
+    const { result, complete } = await loadQueue(read, sources);
     // Only cache a complete snapshot; a partial poll is served live but left
     // uncached so a recovered instance reappears on the next request instead of
     // being masked by a stale partial aggregate for the whole TTL.

@@ -1,6 +1,6 @@
 import type { Prisma, YoutubeSettings } from '@prisma/client';
 import { ACTIVE_JOB_STATES } from '@/lib/archive/jobs';
-import { enqueueFileDelete, retentionReason } from '@/lib/archive/retention';
+import { enqueueFileDelete, retentionReason, watchedSinceSaved } from '@/lib/archive/retention';
 import { prisma } from '@/lib/db';
 import { JellyfinClient } from '@/lib/jellyfin-client';
 import { logger } from '@/lib/logger';
@@ -95,7 +95,7 @@ export async function sweepWatchedVideos(now = new Date()): Promise<void> {
     for (const file of files) {
       const { policy } = await decideForYoutubeVideo(file.video);
       const days = policy.deleteAfterWatchedDays;
-      const watchedAt = played.get(file.jellyfinItemId!);
+      const watchedAt = watchedSinceSaved(file.createdAt, played.get(file.jellyfinItemId!));
       const clearsAt = days !== null && watchedAt ? new Date(watchedAt.getTime() + days * DAY_MS) : null;
       if (clearsAt?.getTime() !== file.clearsAt?.getTime()) {
         await prisma.archiveMediaFile.updateMany({ where: { id: file.id }, data: { clearsAt } });

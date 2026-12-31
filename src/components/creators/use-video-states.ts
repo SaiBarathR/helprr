@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef } from 'react';
 import { useQueries, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
+import { useBadgeActions } from '@/components/layout/badge-provider';
 import { useCreatorPlatform, type CreatorPlatform } from './platform';
 import type { CreatorVideoItem } from './types';
 
@@ -43,13 +44,14 @@ export function useVideoStates(videos: CreatorVideoItem[]): VideoStates {
 }
 
 /** Opening a video's page marks it seen, once: marking it unseen there has to last. */
-export function useSeenOnOpen(platform: CreatorPlatform['id'], video: { id: string; seen: boolean } | undefined) {
+export function useSeenOnOpen(platform: CreatorPlatform['id'], video: { id: string; seenRecorded: boolean } | undefined) {
   const queryClient = useQueryClient();
+  const { refreshBadges } = useBadgeActions();
   const opened = useRef<string | null>(null);
   useEffect(() => {
     if (!video || opened.current === video.id) return;
     opened.current = video.id;
-    if (video.seen) return;
+    if (video.seenRecorded) return;
     void fetch(`/api/${platform}/videos/${video.id}/state`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -57,6 +59,7 @@ export function useSeenOnOpen(platform: CreatorPlatform['id'], video: { id: stri
     }).then(() => {
       void queryClient.invalidateQueries({ queryKey: [platform, 'feed'] });
       void queryClient.invalidateQueries({ queryKey: [platform, 'video-states'] });
+      refreshBadges();
     });
-  }, [platform, video, queryClient]);
+  }, [platform, video, queryClient, refreshBadges]);
 }
