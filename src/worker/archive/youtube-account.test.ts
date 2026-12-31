@@ -15,6 +15,7 @@ const SIGN_IN = `ERROR: ${ID} Sign in to confirm your age. This video may be ina
 const REFUSED = `ERROR: ${ID} Sorry, this content is age-restricted`;
 const NO_FORMAT = `ERROR: ${ID} Requested format is not available. Use --list-formats for a list of available formats`;
 const NETWORK = `ERROR: ${ID} Unable to download API page: [Errno 104] Connection reset by peer (caused by TransportError('[Errno 104] Connection reset by peer'))`;
+const PO_TOKEN = `WARNING: ${ID} web_creator client https formats require a GVS PO Token which was not provided. They will be skipped as they may yield HTTP Error 403. You can manually pass a GVS PO Token for this client with --extractor-args "youtube:po_token=web_creator.gvs+XXX". For more information, refer to  https://github.com/yt-dlp/yt-dlp/wiki/PO-Token-Guide`;
 const FORBIDDEN = 'ERROR: unable to download video data: HTTP Error 403: Forbidden';
 
 /** Through the worker's own runner, so its cutting and redacting count too. */
@@ -36,6 +37,7 @@ describe('a YouTube failure while the spare account is in use', () => {
     ['a network failure', [NETWORK], 'transient', false],
     ['a network failure after yt-dlp mentioned the age limit', [SIGNED_IN_NOTE, NETWORK], 'transient', false],
     ['a refused media link after yt-dlp mentioned the age limit', [SIGNED_IN_NOTE, FORBIDDEN], 'transient', false],
+    ['a refused media link after a warning that names --extractor-args (#17542)', [SIGNED_IN_NOTE, PO_TOKEN, FORBIDDEN], 'transient', false],
     ['a bot check', [`ERROR: ${ID} Sign in to confirm you’re not a bot. ${HINT}`], 'blocked', false],
   ])('does not blame the account for %s', async (_label, lines, errorClass, toolsFailed) => {
     expect(readAccountFailure(await failWith(...lines))).toEqual({ errorClass, toolsFailed });

@@ -5,7 +5,7 @@ import { ProcessFailedError } from './process';
 const ROTATED = /cookies are no longer valid/i;
 const AGE_ERROR = /^ERROR: .*(?:confirm your age|age-restricted)/im;
 const SIGN_IN_ERROR = /^ERROR: .*confirm your age/im;
-const AGE_REMARK = /^.*(?:confirm your age|age-restricted).*$/gim;
+const ERROR_LINES = /^ERROR: .*$/gm;
 const CHALLENGE_FAILED = /(?:challenge|signature) solving failed/i;
 
 /**
@@ -14,7 +14,7 @@ const CHALLENGE_FAILED = /(?:challenge|signature) solving failed/i;
  * - Without a solved challenge yt-dlp drops the formats YouTube did give, then prints whatever
  *   reason another player gave, often the age limit.
  * - "Sorry, this content is age-restricted" is what a signed-in account gets.
- * - It remarks on the age limit in passing, before an unrelated error.
+ * - Its passing remarks name the age limit and its own options, so only its errors are read.
  */
 export function readAccountFailure(error: unknown): { errorClass: TwitchErrorClass; toolsFailed: boolean } {
   const message = error instanceof Error ? error.message : String(error);
@@ -27,7 +27,7 @@ export function readAccountFailure(error: unknown): { errorClass: TwitchErrorCla
     // Without a failed challenge it is this video alone, which must not pause every download.
     return { errorClass: 'extractor', toolsFailed: challengeFailed };
   }
-  const errorClass = classifyJobError(message.replace(AGE_REMARK, ''), 'YOUTUBE');
+  const errorClass = classifyJobError(output.match(ERROR_LINES)?.join('\n') ?? message, 'YOUTUBE');
   return { errorClass, toolsFailed: errorClass === 'extractor' };
 }
 
