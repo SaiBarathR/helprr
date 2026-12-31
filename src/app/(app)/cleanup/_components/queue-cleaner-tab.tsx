@@ -1,11 +1,12 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { FloatingActionBar } from '@/components/ui/floating-action-bar';
 import { Input } from '@/components/ui/input';
+import { NumberInput } from '@/components/ui/number-input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { TokenInput, type TokenSuggestionGroup } from '@/components/ui/token-input';
@@ -34,6 +35,8 @@ import { StallRuleSummary, SlowRuleSummary } from './rule-summary';
 import { useScopeOptions } from './use-scope-options';
 import { jsonOk } from '@/lib/http';
 
+const CONFIG_KEY = ['cleanup', 'queue', 'config'] as const;
+
 interface SaveAllResponse {
   config: QueueCleanerConfigShape;
   stallRules: StallRuleShape[];
@@ -48,6 +51,8 @@ interface FieldError {
 
 interface Props {
   onDirtyChange?: (dirty: boolean) => void;
+  /** False while another tab is open: the Save bar belongs to the tab on screen. */
+  active?: boolean;
 }
 
 const APP_SWITCHES = [
@@ -56,7 +61,7 @@ const APP_SWITCHES = [
   { key: 'includeLidarr', label: 'Lidarr' },
 ] as const;
 
-export function QueueCleanerTab({ onDirtyChange }: Props) {
+export function QueueCleanerTab({ onDirtyChange, active = true }: Props) {
   const [cfg, setCfg] = useState<QueueCleanerConfigShape | null>(null);
   const [stallRules, setStallRules] = useState<StallRuleShape[]>([]);
   const [slowRules, setSlowRules] = useState<SlowRuleShape[]>([]);
@@ -66,7 +71,14 @@ export function QueueCleanerTab({ onDirtyChange }: Props) {
   const [deletingRule, setDeletingRule] = useState(false);
   const [editingIds, setEditingIds] = useState<Set<string>>(new Set());
 
+  const queryClient = useQueryClient();
   const serverSnapshot = useRef<SaveAllResponse | null>(null);
+  // What the server holds after a save, also for the query: with the old
+  // settings still in it, the next read looked like a change and replaced
+  // whatever was being edited.
+  const remember = (saved: SaveAllResponse) => {
+    serverSnapshot.current = queryClient.setQueryData<SaveAllResponse>(CONFIG_KEY, saved) ?? saved;
+  };
   const [confirmAutoDelete, setConfirmAutoDelete] = useState(false);
   // Pinned card refs — used to scroll a newly-created rule into view.
   const cardRefs = useRef<Map<string, HTMLDivElement>>(new Map());
@@ -95,7 +107,7 @@ export function QueueCleanerTab({ onDirtyChange }: Props) {
   }, [isDirty, onDirtyChange]);
 
   const configQuery = useQuery({
-    queryKey: ['cleanup', 'queue', 'config'],
+    queryKey: CONFIG_KEY,
     queryFn: async ({ signal }) => {
       const [config, stallRules, slowRules] = await Promise.all([
         fetch('/api/cleanup/queue/config', { signal }).then(jsonOk<QueueCleanerConfigShape>),
@@ -114,8 +126,7 @@ export function QueueCleanerTab({ onDirtyChange }: Props) {
 
   // Seed the editable form (and dirty-detection baseline) from server state.
   useEffect(() => {
-    if (configQuery.data) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- seed the editable config and dirty baseline together when server data arrives
+    if (configQuery.data && configQuery.data !== serverSnapshot.current) {
       setCfg(configQuery.data.config);
       setStallRules(configQuery.data.stallRules);
       setSlowRules(configQuery.data.slowRules);
@@ -160,7 +171,7 @@ export function QueueCleanerTab({ onDirtyChange }: Props) {
       setCfg(json.config);
       setStallRules(json.stallRules);
       setSlowRules(json.slowRules);
-      serverSnapshot.current = json;
+      remember(json);
       // Collapse all cards on a clean save — the user is "done" editing.
       setEditingIds(new Set());
       toast.success('Queue Cleaner settings saved');
@@ -223,10 +234,10 @@ export function QueueCleanerTab({ onDirtyChange }: Props) {
       // tracking knows the new rule isn't an unsaved change.
       setStallRules((prev) => [...prev, created]);
       if (serverSnapshot.current) {
-        serverSnapshot.current = {
+        remember({
           ...serverSnapshot.current,
           stallRules: [...serverSnapshot.current.stallRules, created],
-        };
+        });
       }
       setRuleEditing(created.id, true);
       scrollNewRuleIntoView(created.id);
@@ -251,10 +262,10 @@ export function QueueCleanerTab({ onDirtyChange }: Props) {
       const created = (await r.json()) as SlowRuleShape;
       setSlowRules((prev) => [...prev, created]);
       if (serverSnapshot.current) {
-        serverSnapshot.current = {
+        remember({
           ...serverSnapshot.current,
           slowRules: [...serverSnapshot.current.slowRules, created],
-        };
+        });
       }
       setRuleEditing(created.id, true);
       scrollNewRuleIntoView(created.id);
@@ -279,18 +290,18 @@ export function QueueCleanerTab({ onDirtyChange }: Props) {
       if (pendingDelete.kind === 'stall') {
         setStallRules((prev) => prev.filter((r) => r.id !== deletedId));
         if (serverSnapshot.current) {
-          serverSnapshot.current = {
+          remember({
             ...serverSnapshot.current,
             stallRules: serverSnapshot.current.stallRules.filter((r) => r.id !== deletedId),
-          };
+          });
         }
       } else {
         setSlowRules((prev) => prev.filter((r) => r.id !== deletedId));
         if (serverSnapshot.current) {
-          serverSnapshot.current = {
+          remember({
             ...serverSnapshot.current,
             slowRules: serverSnapshot.current.slowRules.filter((r) => r.id !== deletedId),
-          };
+          });
         }
       }
       cardRefs.current.delete(deletedId);
@@ -387,14 +398,13 @@ export function QueueCleanerTab({ onDirtyChange }: Props) {
                 <p className="text-xs text-muted-foreground mt-0.5">How often auto-run cycles fire. Manual runs are unaffected.</p>
               </div>
               <div className="flex items-center gap-2 shrink-0">
-                <Input
+                <NumberInput
                   aria-label="Run every, in minutes"
-                  type="number"
                   min={1}
                   max={10080}
                   className="w-20 sm:w-24"
                   value={cfg.intervalMinutes}
-                  onChange={(e) => setCfg({ ...cfg, intervalMinutes: Math.min(10080, Math.max(1, Number(e.target.value) || 1)) })}
+                  onChange={(intervalMinutes) => setCfg({ ...cfg, intervalMinutes })}
                 />
                 <span className="text-sm text-muted-foreground">min</span>
               </div>
@@ -536,7 +546,7 @@ export function QueueCleanerTab({ onDirtyChange }: Props) {
         )}
 
         {/* ── Save bar ──────────────────────────────────────────────────── */}
-        {isDirty && (
+        {isDirty && active && (
           <FloatingActionBar>
             <span className="min-w-0 flex-1 text-sm text-muted-foreground">Unsaved changes</span>
             <Button variant="ghost" size="sm" onClick={discardChanges} disabled={saving}>Discard</Button>
@@ -828,24 +838,22 @@ function FieldGrid({ children }: { children: React.ReactNode }) {
 function PercentRange({ min, max, onChange }: { min: number; max: number; onChange: (min: number, max: number) => void }) {
   return (
     <div className="flex items-center gap-2">
-      <Input
+      <NumberInput
         aria-label="Completion range, from percent"
-        type="number"
         min={0}
         max={100}
         className="w-20"
         value={min}
-        onChange={(e) => onChange(Math.max(0, Math.min(100, Number(e.target.value) || 0)), max)}
+        onChange={(next) => onChange(next, max)}
       />
       <span className="text-xs text-muted-foreground">to</span>
-      <Input
+      <NumberInput
         aria-label="Completion range, to percent"
-        type="number"
         min={1}
         max={100}
         className="w-20"
         value={max}
-        onChange={(e) => onChange(min, Math.max(1, Math.min(100, Number(e.target.value) || 100)))}
+        onChange={(next) => onChange(min, next)}
       />
       <span className="text-xs text-muted-foreground">%</span>
     </div>
@@ -870,11 +878,10 @@ function StallRuleFields({ rule, onChange }: { rule: StallRuleShape; onChange: (
   return (
     <FieldGrid>
       <FieldRow label="Max strikes" hint="Minimum 3. Lower values risk false-positive removals." active>
-        <Input
-          type="number"
+        <NumberInput
           min={3}
           value={rule.maxStrikes}
-          onChange={(e) => onChange({ ...rule, maxStrikes: Math.max(3, Number(e.target.value) || 3) })}
+          onChange={(maxStrikes) => onChange({ ...rule, maxStrikes })}
         />
       </FieldRow>
       <FieldRow label="Privacy scope" hint="Limit this rule to public, private, or both kinds of torrents." active>
@@ -892,10 +899,9 @@ function StallRuleFields({ rule, onChange }: { rule: StallRuleShape; onChange: (
         />
       </FieldRow>
       <FieldRow label="Priority" hint="Lower number = evaluated first. First matching rule wins." active={rule.priority !== 0}>
-        <Input
-          type="number"
+        <NumberInput
           value={rule.priority}
-          onChange={(e) => onChange({ ...rule, priority: Number(e.target.value) || 0 })}
+          onChange={(priority) => onChange({ ...rule, priority })}
         />
       </FieldRow>
       <FieldRow label="Reset strikes on progress" hint="Clears accumulated strikes when the torrent shows new download bytes." active={rule.resetStrikesOnProgress}>
@@ -954,11 +960,10 @@ function SlowRuleFields({ rule, onChange }: { rule: SlowRuleShape; onChange: (ne
   return (
     <FieldGrid>
       <FieldRow label="Max strikes" hint="Minimum 3." active>
-        <Input
-          type="number"
+        <NumberInput
           min={3}
           value={rule.maxStrikes}
-          onChange={(e) => onChange({ ...rule, maxStrikes: Math.max(3, Number(e.target.value) || 3) })}
+          onChange={(maxStrikes) => onChange({ ...rule, maxStrikes })}
         />
       </FieldRow>
       <FieldRow label="Privacy scope" active>
@@ -1015,10 +1020,9 @@ function SlowRuleFields({ rule, onChange }: { rule: SlowRuleShape; onChange: (ne
         />
       </FieldRow>
       <FieldRow label="Priority" hint="Lower number = evaluated first." active={rule.priority !== 0}>
-        <Input
-          type="number"
+        <NumberInput
           value={rule.priority}
-          onChange={(e) => onChange({ ...rule, priority: Number(e.target.value) || 0 })}
+          onChange={(priority) => onChange({ ...rule, priority })}
         />
       </FieldRow>
       <FieldRow label="Reset strikes on speed recovery" hint="Clears accumulated strikes if speed climbs back over the threshold. Requires a Min speed value." active={rule.resetStrikesOnProgress}>

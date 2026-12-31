@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { HPR, mix } from '@/components/widgets/bento-primitives';
 import { formatBytes } from '@/lib/format';
-import { Panel, PanelLoading, PanelEmpty, Stat, useInsightsResource } from './insights-shared';
+import { Panel, PanelLoading, PanelEmpty, PanelFailed, Stat, useInsightsResource } from './insights-shared';
 import type { InsightsTorrentsResponse } from '@/types/insights';
 
 // One "Top uploads" row: torrent name + uploaded/ratio + a proportional bar.
@@ -32,7 +32,7 @@ export function SeedingUploadRow({
 }
 
 export function SeedingEconomicsCard() {
-  const { data, loading } = useInsightsResource<InsightsTorrentsResponse>('/api/insights/torrents');
+  const { data, loading, failure } = useInsightsResource<InsightsTorrentsResponse>('/api/insights/torrents');
 
   const maxUpload = data?.topUploaded[0]?.uploaded ?? 0;
 
@@ -40,6 +40,8 @@ export function SeedingEconomicsCard() {
     <Panel title="Seeding economics">
       {loading && !data ? (
         <PanelLoading height={200} />
+      ) : failure ? (
+        <PanelFailed failure={failure} height={200} />
       ) : !data || data.count === 0 ? (
         <PanelEmpty message="No torrents in qBittorrent." height={200} />
       ) : (

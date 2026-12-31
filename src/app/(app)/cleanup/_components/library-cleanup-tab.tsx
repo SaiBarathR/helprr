@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { AlertTriangle, Loader2, Save, Search, ShieldCheck, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
+import { ErrorState } from '@/components/ui/error-state';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
@@ -287,7 +288,8 @@ export function LibraryCleanupTab({ onDirtyChange }: { onDirtyChange?: (dirty: b
     } finally {
       setDeleting(false);
       void queryClient.invalidateQueries({ queryKey: ['leaving-soon'] });
-      void queryClient.invalidateQueries({ queryKey: ['cleanup'] });
+      void queryClient.invalidateQueries({ queryKey: ['cleanup', 'dashboard'] });
+      void queryClient.invalidateQueries({ queryKey: ['cleanup', 'history'] });
     }
   };
 
@@ -438,7 +440,10 @@ export function LibraryCleanupTab({ onDirtyChange }: { onDirtyChange?: (dirty: b
       <section className="grouped-section">
         <div className="grouped-section-title">Leaving soon</div>
         <div className="grouped-section-content">
-          {(leaving.data ?? []).length === 0 && (
+          {leaving.isError && !leaving.data && (
+            <ErrorState compact message="Couldn't load the titles that are leaving soon." onRetry={() => void leaving.refetch()} retrying={leaving.isFetching} />
+          )}
+          {leaving.data?.length === 0 && (
             <div className="grouped-row text-sm text-muted-foreground">No titles are leaving soon.</div>
           )}
           {(leaving.data ?? []).map((item) => (

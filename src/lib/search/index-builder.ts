@@ -1,5 +1,4 @@
 import type { Tagged } from '@/lib/discover';
-import type { RadarrMovie, SonarrSeries, LidarrArtist } from '@/types';
 import type { SearchDoc, SearchModule } from '@/lib/search/types';
 import { getCachedJson, setCachedJson } from '@/lib/cache/json-cache';
 import { tryAcquireCacheLock, releaseCacheLock } from '@/lib/cache/state';
@@ -15,63 +14,53 @@ import { withTimeout } from '@/lib/search/with-timeout';
 type CachedModule = Exclude<SearchModule, 'watchlist'>; // watchlist is per-user, never cached cross-user
 const SCOPE = 'searchindex';
 const INDEX_TTL_SECONDS = 300;
+const PARTIAL_TTL_SECONDS = 20;
 const INSTANCE_FETCH_TIMEOUT_MS = 4_000;
 const LOCK_WAIT_MS = 200;
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
-async function buildMovieDocs(): Promise<SearchDoc[]> {
-  const clients = await getRadarrClients();
+/** An index, and whether every instance is in it: one that didn't answer leaves its titles out. */
+export interface ModuleIndex {
+  docs: SearchDoc[];
+  complete: boolean;
+}
+
+/** Every instance's items, tagged with where they live. */
+async function collect<C, T>(
+  instances: Array<{ connection: { id: string; label: string }; client: C }>,
+  getItems: (client: C) => Promise<T[]>,
+): Promise<{ items: Tagged<T>[]; complete: boolean }> {
   const per = await Promise.all(
-    clients.map(({ connection, client }) =>
-      withTimeout(
-        client
-          .getMovies()
-          .then((list) => list.map((m): Tagged<RadarrMovie> => ({ ...m, instanceId: connection.id, instanceLabel: connection.label }))),
+    instances.map(({ connection, client }) =>
+      withTimeout<Tagged<T>[] | null>(
+        getItems(client).then((list) =>
+          list.map((item) => ({ ...item, instanceId: connection.id, instanceLabel: connection.label }))),
         INSTANCE_FETCH_TIMEOUT_MS,
-        [] as Tagged<RadarrMovie>[]
+        null
       )
     )
   );
-  return moviesToDocs(per.flat());
+  return { items: per.flatMap((list) => list ?? []), complete: !per.includes(null) };
 }
 
-async function buildSeriesDocs(): Promise<SearchDoc[]> {
-  const clients = await getSonarrClients();
-  const per = await Promise.all(
-    clients.map(({ connection, client }) =>
-      withTimeout(
-        client
-          .getSeries()
-          .then((list) => list.map((s): Tagged<SonarrSeries> => ({ ...s, instanceId: connection.id, instanceLabel: connection.label }))),
-        INSTANCE_FETCH_TIMEOUT_MS,
-        [] as Tagged<SonarrSeries>[]
-      )
-    )
-  );
-  return seriesToDocs(per.flat());
+async function buildModuleIndex(module: CachedModule): Promise<ModuleIndex> {
+  if (module === 'series') {
+    const { items, complete } = await collect(await getSonarrClients(), (client) => client.getSeries());
+    return { docs: seriesToDocs(items), complete };
+  }
+  if (module === 'movies') {
+    const { items, complete } = await collect(await getRadarrClients(), (client) => client.getMovies());
+    return { docs: moviesToDocs(items), complete };
+  }
+  const { items, complete } = await collect(await getLidarrClients(), (client) => client.getArtists());
+  return { docs: artistsToDocs(items), complete };
 }
 
-async function buildMusicDocs(): Promise<SearchDoc[]> {
-  const clients = await getLidarrClients();
-  const per = await Promise.all(
-    clients.map(({ connection, client }) =>
-      withTimeout(
-        client
-          .getArtists()
-          .then((list) => list.map((a): Tagged<LidarrArtist> => ({ ...a, instanceId: connection.id, instanceLabel: connection.label }))),
-        INSTANCE_FETCH_TIMEOUT_MS,
-        [] as Tagged<LidarrArtist>[]
-      )
-    )
-  );
-  return artistsToDocs(per.flat());
-}
-
-function buildModuleDocs(module: CachedModule): Promise<SearchDoc[]> {
-  if (module === 'series') return buildSeriesDocs();
-  if (module === 'movies') return buildMovieDocs();
-  return buildMusicDocs();
+async function readIndex(module: CachedModule): Promise<ModuleIndex | null> {
+  const cached = await getCachedJson<SearchDoc[] | ModuleIndex>(SCOPE, module);
+  // A complete index is stored as its bare list.
+  return Array.isArray(cached) ? { docs: cached, complete: true } : cached;
 }
 
 /**
@@ -80,31 +69,36 @@ function buildModuleDocs(module: CachedModule): Promise<SearchDoc[]> {
  * all hammer the *arr instances (thundering-herd guard); a request that loses the
  * lock waits briefly and re-reads the cache the winner populated.
  */
-export async function getModuleIndex(module: CachedModule): Promise<SearchDoc[]> {
-  const cached = await getCachedJson<SearchDoc[]>(SCOPE, module);
+export async function getModuleIndex(module: CachedModule): Promise<ModuleIndex> {
+  const cached = await readIndex(module);
   if (cached) return cached;
 
   const token = await tryAcquireCacheLock(SCOPE, module);
   if (!token) {
     await sleep(LOCK_WAIT_MS);
-    const retry = await getCachedJson<SearchDoc[]>(SCOPE, module);
+    const retry = await readIndex(module);
     if (retry) return retry;
     // Builder still running (or caching disabled) — fall through and build ourselves.
   }
 
   try {
-    const docs = await buildModuleDocs(module);
+    const index = await buildModuleIndex(module);
     // Never cache an empty index: it's either a genuinely empty library (cheap to
     // rebuild) or every instance failed/timed out — and caching the latter would
     // blank this module for the whole TTL even after the *arr services recover.
-    if (docs.length > 0) await setCachedJson(SCOPE, module, docs, INDEX_TTL_SECONDS);
-    return docs;
+    // One with an instance missing is kept only briefly, so its titles come back soon.
+    if (index.docs.length > 0) {
+      await (index.complete
+        ? setCachedJson(SCOPE, module, index.docs, INDEX_TTL_SECONDS)
+        : setCachedJson(SCOPE, module, index, PARTIAL_TTL_SECONDS));
+    }
+    return index;
   } finally {
     if (token) await releaseCacheLock(SCOPE, module, token);
   }
 }
 
 /** Per-user watchlist index — queried fresh (cheap, indexed) so it never leaks across users. */
-export function getWatchlistDocs(userId: string): Promise<SearchDoc[]> {
-  return watchlistToDocs(userId);
+export async function getWatchlistDocs(userId: string): Promise<ModuleIndex> {
+  return { docs: await watchlistToDocs(userId), complete: true };
 }

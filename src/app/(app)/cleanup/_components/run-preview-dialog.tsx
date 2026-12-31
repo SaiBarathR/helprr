@@ -207,7 +207,8 @@ export function RunPreviewDialog(props: Props) {
               <h3 className="text-sm font-medium mb-2">Would be removed now ({removals.length})</h3>
               {removals.length === 0 ? (
                 <div className="text-sm text-muted-foreground rounded-md border px-4 py-6 text-center">
-                  {skipped.length > 0 ? 'Nothing would be removed right now.' : 'Nothing matches removal thresholds right now.'}
+                  {/* With a warning, some were not looked at, so "nothing matches" isn't known. */}
+                  {skipped.length > 0 || warnings.length > 0 ? 'Nothing would be removed right now.' : 'Nothing matches removal thresholds right now.'}
                 </div>
               ) : (
                 <div className="rounded-md border sm:max-h-72 sm:overflow-y-auto">
