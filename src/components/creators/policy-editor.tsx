@@ -227,6 +227,8 @@ const YOUTUBE_TABS = [
 export interface RuleLayerValue {
   base: PolicyLayer;
   types: Partial<Record<VideoTypeKey, PolicyLayer>>;
+  /** What was stored when the edit began, sent back with the save. A refetch meanwhile does not change it. */
+  loaded?: { policy: PolicyLayer; typePolicies: RuleLayerValue['types'] };
 }
 
 /** A layer, and the per-video-type layers that override it. */

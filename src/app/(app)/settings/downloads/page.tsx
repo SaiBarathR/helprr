@@ -1,8 +1,9 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, jsonFetcher } from '@/lib/query-fetch';
+import { toastSaveError } from '@/lib/toast-save-error';
 import { ChevronLeft, Plus, Trash2, Loader2, Zap } from 'lucide-react';
 import { toast } from 'sonner';
 import { GroupedSection } from '@/components/settings/grouped-section';
@@ -94,7 +95,10 @@ function formatWindow(rule: BandwidthRule): string {
   return endMin < startMin ? `${start} → ${end} (next day)` : `${start} → ${end}`;
 }
 
+const SCHEDULE_KEY = ['qbittorrent', 'bandwidth-schedule'] as const;
+
 export default function DownloadsSettingsPage() {
+  const queryClient = useQueryClient();
   const [rules, setRules] = useState<BandwidthRule[]>([]);
   const [timeZone, setTimeZone] = useState<string>('UTC');
   const [activeRuleId, setActiveRuleId] = useState<string | null>(null);
@@ -103,28 +107,30 @@ export default function DownloadsSettingsPage() {
   const [baseline, setBaseline] = useState<BandwidthRule[]>([]);
 
   const scheduleQuery = useQuery({
-    queryKey: ['qbittorrent', 'bandwidth-schedule'],
+    queryKey: SCHEDULE_KEY,
     queryFn: jsonFetcher<ScheduleResponse>('/api/qbittorrent/bandwidth-schedule'),
   });
   const loading = scheduleQuery.isLoading;
-
-  // Seed the editable state once from the loaded schedule (don't re-seed on
-  // background refetches — that would clobber in-progress edits). The save
-  // mutation updates this state directly from its response. Guarded one-shot
-  // during render (React's "adjusting state when props change" pattern).
-  const [seeded, setSeeded] = useState(false);
-  if (!seeded && scheduleQuery.data) {
-    setSeeded(true);
-    setRules(scheduleQuery.data.schedule.rules);
-    setBaseline(scheduleQuery.data.schedule.rules);
-    setTimeZone(scheduleQuery.data.timeZone);
-    setActiveRuleId(scheduleQuery.data.activeRuleId);
-  }
 
   const dirty = useMemo(
     () => JSON.stringify(rules) !== JSON.stringify(baseline),
     [rules, baseline],
   );
+
+  function show(data: ScheduleResponse) {
+    setSeededFrom(data);
+    setRules(data.schedule.rules);
+    setBaseline(data.schedule.rules);
+    setTimeZone(data.timeZone);
+    setActiveRuleId(data.activeRuleId);
+  }
+
+  // Follow the loaded schedule, but never over unsaved edits: they stay, with
+  // the baseline they started from. Guarded during render (React's "adjusting
+  // state when props change" pattern).
+  const [seededFrom, setSeededFrom] = useState<ScheduleResponse | null>(null);
+  if (!dirty && scheduleQuery.data && scheduleQuery.data !== seededFrom) show(scheduleQuery.data);
+
   useUnsavedChangesGuard(dirty);
   const leave = useLeaveConfirm(dirty, '/settings');
 
@@ -133,7 +139,7 @@ export default function DownloadsSettingsPage() {
       const res = await fetch('/api/qbittorrent/bandwidth-schedule', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ rules: rulesToSave }),
+        body: JSON.stringify({ rules: rulesToSave, loaded: baseline }),
       });
       const payload = (await res.json().catch(() => null)) as ScheduleResponse | { error?: string } | null;
       if (!res.ok || !payload || !('schedule' in payload)) {
@@ -144,16 +150,17 @@ export default function DownloadsSettingsPage() {
       return payload;
     },
     onSuccess: (payload) => {
-      setRules(payload.schedule.rules);
-      setBaseline(payload.schedule.rules);
-      setTimeZone(payload.timeZone);
-      setActiveRuleId(payload.activeRuleId);
+      show(queryClient.setQueryData<ScheduleResponse>(SCHEDULE_KEY, payload) ?? payload);
       toast.success('Schedule saved');
     },
     onError: (err) => {
       // 401 is handled globally (redirect to /login); only toast other failures.
       if (err instanceof ApiError && err.status === 401) return;
-      toast.error(err instanceof Error ? err.message : 'Failed to save schedule');
+      toastSaveError(
+        err instanceof ApiError ? err.status : 0,
+        err instanceof Error ? err.message : 'Failed to save schedule',
+        () => void scheduleQuery.refetch().then(({ data, isSuccess }) => { if (isSuccess) show(data); }),
+      );
     },
   });
   const saving = saveMutation.isPending;

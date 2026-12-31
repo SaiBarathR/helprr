@@ -2,8 +2,9 @@
 
 import { useState, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { toast } from 'sonner';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { RuleLayerValue } from '@/components/creators/policy-editor';
 
@@ -22,6 +23,7 @@ function Harness() {
 function renderRules() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<QueryClientProvider client={client}><Harness /></QueryClientProvider>);
+  return client;
 }
 
 describe('StreamerRules', () => {
@@ -63,5 +65,39 @@ describe('StreamerRules', () => {
 
     await waitFor(() => expect(screen.queryByText('Unsaved changes')).toBeNull());
     expect(screen.getByRole('spinbutton', { name: 'Longer than' })).toHaveProperty('value', '5');
+  });
+
+  it('names what the edit started from, whatever is loaded or saved meanwhile', async () => {
+    let streamer: unknown = { policy: { keepLatest: 3 }, typePolicies: {} };
+    let refuse = true;
+    const loaded: unknown[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method !== 'PUT') return Response.json({ defaultPolicy: {}, typePolicies: {}, streamer });
+      const body = JSON.parse(String(init.body));
+      loaded.push(body.loaded);
+      if (refuse) return Response.json({ error: 'Changed' }, { status: 409 });
+      streamer = { policy: body.policy, typePolicies: body.typePolicies };
+      return Response.json({ ok: true });
+    }));
+    const client = renderRules();
+    const longer = () => screen.getByRole('spinbutton', { name: 'Longer than' });
+    const save = () => userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await userEvent.type(await screen.findByRole('spinbutton', { name: 'Longer than' }), '5');
+    streamer = { policy: { keepLatest: 9 }, typePolicies: {} };
+    await act(() => client.invalidateQueries());
+    await save();
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    expect(loaded).toEqual([{ policy: { keepLatest: 3 }, typePolicies: {} }]);
+    expect(longer()).toHaveProperty('value', '5');
+
+    const [, options] = vi.mocked(toast.error).mock.calls.at(-1) as unknown as [string, { action: { onClick: () => void } }];
+    act(() => options.action.onClick());
+    await waitFor(() => expect(longer()).toHaveProperty('value', ''));
+    refuse = false;
+    await userEvent.type(longer(), '6');
+    await save();
+    await waitFor(() => expect(loaded).toHaveLength(2));
+    expect(loaded[1]).toEqual({ policy: { keepLatest: 9 }, typePolicies: {} });
   });
 });

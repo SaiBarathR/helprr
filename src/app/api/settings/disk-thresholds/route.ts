@@ -5,6 +5,7 @@ import { requireUserCapability } from '@/lib/auth';
 import { withApiLogging } from '@/lib/api-logger';
 import { getOrCreateAppSettings } from '@/lib/app-settings';
 import { recordSettingsUpdated } from '@/lib/security-audit';
+import { isOutOfDate, staleSaveResponse } from '@/lib/stale-save';
 import {
   getAggregatedDiskSpace,
   diskId,
@@ -89,11 +90,15 @@ async function putHandler(request: NextRequest): Promise<NextResponse> {
   }
 
   const persisted = [...byId.values()] as unknown as Prisma.InputJsonValue;
-  await prisma.appSettings.upsert({
-    where: { id: 'singleton' },
-    update: { diskThresholds: persisted },
-    create: { id: 'singleton', diskThresholds: persisted },
+  await getOrCreateAppSettings();
+  const saved = await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT 1 FROM "AppSettings" WHERE "id" = 'singleton' FOR UPDATE`;
+    const { diskThresholds } = await tx.appSettings.findUniqueOrThrow({ where: { id: 'singleton' } });
+    if (isOutOfDate((body as { loaded?: unknown }).loaded, parseDiskThresholds(diskThresholds))) return false;
+    await tx.appSettings.update({ where: { id: 'singleton' }, data: { diskThresholds: persisted } });
+    return true;
   });
+  if (!saved) return staleSaveResponse();
   await recordSettingsUpdated(request, auth.user, 'Low-space alerts', ['diskThresholds']);
 
   return NextResponse.json({ thresholds: [...byId.values()] });

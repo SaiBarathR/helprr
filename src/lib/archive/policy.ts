@@ -161,3 +161,8 @@ export function layerMap(value: unknown): Partial<Record<VideoTypeKey, PolicyLay
       .map((type) => [type, sanitizeLayer(input[type])]),
   );
 }
+
+/** The rules a page was opened with (`loaded` in a save) or the stored ones, cleaned alike to compare them. */
+export function cleanLayers(rules: { policy?: unknown; typePolicies?: unknown } | null) {
+  return { policy: sanitizeLayer(rules?.policy), typePolicies: layerMap(rules?.typePolicies) };
+}
