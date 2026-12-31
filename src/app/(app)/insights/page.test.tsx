@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import { act, render } from '@testing-library/react';
+import { renderToString } from 'react-dom/server';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, expect, it, vi } from 'vitest';
 
@@ -15,7 +16,7 @@ vi.mock('@/components/ui/pull-to-refresh', () => ({
 }));
 vi.mock('@/components/permission-provider', () => ({ useCan: () => true }));
 vi.mock('next/dynamic', () => ({ default: () => () => null }));
-vi.mock('@/components/widgets/widget-filter-controls', () => ({ DateRangeSelect: () => null }));
+vi.mock('@/components/widgets/widget-filter-controls', () => ({ DateRangeSelect: ({ value }: { value: { to: Date } }) => <p>{value.to.toDateString()}</p> }));
 vi.mock('@/components/insights/kpi-row', () => ({ KpiRow: () => null }));
 vi.mock('@/components/insights/service-health-strip', () => ({ ServiceHealthStrip: () => null }));
 vi.mock('@/components/insights/library-gaps-card', () => ({ LibraryGapsCard: () => null }));
@@ -50,4 +51,21 @@ it('pull to refresh refetches the insights cards', async () => {
     { queryKey: ['insights'] },
     { queryKey: queryKeys.libraryGaps() },
   ]);
+});
+
+it('opens without a mismatch when the server is still on the day before', () => {
+  vi.useFakeTimers({ now: new Date('2026-10-31T23:30:00'), toFake: ['Date'] });
+  try {
+    const page = <QueryClientProvider client={new QueryClient()}><InsightsPage /></QueryClientProvider>;
+    const container = document.createElement('div');
+    container.innerHTML = renderToString(page);
+    document.body.append(container);
+    vi.setSystemTime(new Date('2026-11-01T05:00:00'));
+    const onRecoverableError = vi.fn();
+    render(page, { container, hydrate: true, onRecoverableError });
+    expect(onRecoverableError).not.toHaveBeenCalled();
+    expect(container.textContent).toContain('Sun Nov 01 2026');
+  } finally {
+    vi.useRealTimers();
+  }
 });

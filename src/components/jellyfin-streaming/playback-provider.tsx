@@ -390,8 +390,10 @@ async function timedDownload(bytes: number, signal: AbortSignal): Promise<number
     signal.removeEventListener('abort', cancel);
   }
   if (signal.aborted) return null;
-  const elapsed = performance.now() - started;
-  return started && received >= 32_000 && elapsed > 0 ? received * 8_000 / elapsed : 0;
+  // Safari's clock moves in whole milliseconds, and on a fast link the whole
+  // test can be there when the headers are: 0 ms, not a failed test.
+  const elapsed = Math.max(1, performance.now() - started);
+  return started && received >= 32_000 ? received * 8_000 / elapsed : 0;
 }
 
 /** The connection's top speed in Mbps, where the browser reports one (Chrome on Android). */

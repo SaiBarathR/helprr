@@ -57,6 +57,9 @@ export function JellyfinConnectForm({
         type="text"
         placeholder="Jellyfin username"
         autoComplete="username"
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
         value={username}
         onChange={(e) => setUsername(e.target.value)}
         autoFocus={autoFocus}
