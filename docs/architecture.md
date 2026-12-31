@@ -1756,6 +1756,10 @@ picked the event, filters them through the same `recipientAllowed` gate as push
 hours and a per-channel backoff (5 minutes doubling to 6 hours), and starts
 delivery without awaiting it, so a slow endpoint never holds up a polling cycle.
 Grouping happens before `notifyEvent`, so channels get grouped messages.
+The history row is that dedupe marker, so deleting one (`src/lib/deleted-notices.ts`)
+keeps its keys in Redis for 10 days (`helprr:notifications:deleted:<event type>`);
+`notifyEvent` and the upcoming poll read them, so an event is not sent again
+because its notification was cleared.
 
 Every outbound address goes through `src/lib/outbound-url.ts`: http(s) only, no
 credentials in the URL, and link-local, cloud metadata and reserved addresses

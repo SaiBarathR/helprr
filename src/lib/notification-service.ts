@@ -16,6 +16,7 @@ import { SERVICE_VIEW_CAPABILITY } from '@/lib/server/service-capabilities';
 import { isPushServiceEndpoint } from '@/lib/push-endpoint';
 import { getAppTimeZone, toZonedDate } from '@/lib/timezone';
 import { noteJobFailure } from '@/lib/polling-job-report';
+import { wasDeleted } from '@/lib/deleted-notices';
 
 let vapidInitialized = false;
 let vapidMissingLogged = false;
@@ -619,6 +620,9 @@ export async function notifyEvent(event: {
     url: targetUrl,
     metadata: safeMetadata,
   }, { scope: 'notifications' });
+
+  // Its history row, the dedupe marker below, is gone, but it was sent.
+  if (event.dedupeKey && await wasDeleted(event.eventType, event.dedupeKey)) return 0;
 
   const subscriptions = await prisma.pushSubscription.findMany({
     where: {

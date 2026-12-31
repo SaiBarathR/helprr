@@ -8,6 +8,7 @@ import { logger } from '@/lib/logger';
 import { noteJobFailure, noteJobSkipped } from '@/lib/polling-job-report';
 import { PollNotificationCollector } from '@/lib/notification-grouping';
 import { usersWhoCouldReceive } from '@/lib/notification-service';
+import { deletedNotices } from '@/lib/deleted-notices';
 import { notifyAndLog, instanceTitle, type CycleContext } from './shared';
 
 // Tolerance (minutes) for the "before_air" firing window. Lets a sluggish poll
@@ -137,7 +138,7 @@ export async function checkUpcoming(context: CycleContext) {
     const ids = recipients.filter((id): id is string => typeof id === 'string');
     releaseCoverage.set(base, new Set([...(previous ?? []), ...ids]));
   };
-  for (const row of priorUpcoming) {
+  for (const row of [...priorUpcoming, ...await deletedNotices('upcomingPremiere')]) {
     const md = row.metadata as { grouped?: unknown; itemDedupeKeys?: unknown; recipientUserIds?: unknown } | null;
     if (row.dedupeKey) {
       notifiedKeys.add(row.dedupeKey);
@@ -154,7 +155,7 @@ export async function checkUpcoming(context: CycleContext) {
         cover(key, md.recipientUserIds);
       }
     } else {
-      notifiedBodies.add(row.body);
+      if ('body' in row) notifiedBodies.add(row.body);
     }
   }
   const alreadyNotified = (dedupeKeys: string[], body: string): boolean =>
