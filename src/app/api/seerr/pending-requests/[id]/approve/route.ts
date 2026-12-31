@@ -6,6 +6,8 @@ import { getSeerrClient } from '@/lib/service-helpers';
 import { notifyEvent } from '@/lib/notification-service';
 import { withApiLogging } from '@/lib/api-logger';
 import { logger } from '@/lib/logger';
+import { CHOICES_UNCHECKED, findUnofferedChoices } from '@/lib/seerr-helpers';
+import { choiceNames } from '@/lib/seerr-choices';
 
 function parseTags(value: unknown): number[] | undefined {
   if (!Array.isArray(value)) return undefined;
@@ -24,6 +26,14 @@ function parseSeasons(value: unknown): number[] | 'all' | undefined {
   return out;
 }
 
+/** What the admin sent for a choice, null for none (Seerr's default); what is stored when they sent nothing. */
+function choose<T>(sent: unknown, isValue: (value: unknown) => value is T, stored: T | null): T | undefined {
+  if (sent === null) return undefined;
+  return isValue(sent) ? sent : stored ?? undefined;
+}
+const isNumber = (value: unknown): value is number => typeof value === 'number';
+const isText = (value: unknown): value is string => typeof value === 'string' && value !== '';
+
 // Approve a Helprr-pending request: create it in Seerr (with optional admin
 // override edits) attributed to the original member, then drop the local row.
 async function postHandler(
@@ -40,10 +50,11 @@ async function postHandler(
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
 
   // Body overrides win over the member's stored choices; fall back to stored.
+  // The notification button sends no body, so it uses the stored ones.
   const storedSeasons = Array.isArray(pending.seasons) ? (pending.seasons as number[]) : undefined;
   const seasons = parseSeasons(body.seasons) ?? storedSeasons;
   const storedTags = Array.isArray(pending.tags) ? (pending.tags as number[]) : undefined;
-  const tags = parseTags(body.tags) ?? storedTags;
+  const tags = body.tags === null ? undefined : parseTags(body.tags) ?? storedTags;
 
   // Attribution: admin "Request As" override, else the member's snapshot id.
   const attributeUserId =
@@ -55,6 +66,36 @@ async function postHandler(
 
   const mediaType = pending.mediaType as 'movie' | 'tv';
 
+  const serverId = choose(body.serverId, isNumber, pending.serverId);
+  const profileId = choose(body.profileId, isNumber, pending.profileId);
+  const rootFolder = choose(body.rootFolder, isText, pending.rootFolder);
+  const languageProfileId = choose(body.languageProfileId, isNumber, pending.languageProfileId);
+
+  // The stored choices are the member's, and may be older than the check they now
+  // pass when a request is parked, or Seerr may have changed since. One that Seerr
+  // does not offer is never sent, also not when the body repeats it; the row stays
+  // for the admin to choose again. What the admin chose instead is theirs.
+  const fromMember = {
+    profileId: profileId === pending.profileId ? profileId : undefined,
+    rootFolder: rootFolder === pending.rootFolder ? rootFolder : undefined,
+    languageProfileId: languageProfileId === pending.languageProfileId ? languageProfileId : undefined,
+    tags: tags?.filter((tag) => storedTags?.includes(tag)),
+  };
+  const anyFromMember = serverId === pending.serverId || fromMember.profileId !== undefined
+    || fromMember.rootFolder !== undefined || fromMember.languageProfileId !== undefined || !!fromMember.tags?.length;
+  if (anyFromMember) {
+    const refused = await findUnofferedChoices(mediaType, pending.is4k, { serverId, ...fromMember });
+    if (!refused) return NextResponse.json({ error: CHOICES_UNCHECKED }, { status: 503 });
+    // A server the admin chose is not the member's, only what goes with it is.
+    const refusedNames = choiceNames(serverId === pending.serverId ? refused : { ...refused, serverId: null });
+    if (refusedNames) {
+      return NextResponse.json(
+        { error: `Seerr does not offer the ${refusedNames} chosen for this request. Choose again to approve it.` },
+        { status: 409 }
+      );
+    }
+  }
+
   try {
     const client = await getSeerrClient();
     const created = await client.createRequest({
@@ -63,16 +104,10 @@ async function postHandler(
       is4k: pending.is4k,
       seasons,
       userId: Number.isInteger(attributeUserId) ? attributeUserId : undefined,
-      serverId: typeof body.serverId === 'number' ? body.serverId : pending.serverId ?? undefined,
-      profileId: typeof body.profileId === 'number' ? body.profileId : pending.profileId ?? undefined,
-      rootFolder:
-        typeof body.rootFolder === 'string' && body.rootFolder
-          ? body.rootFolder
-          : pending.rootFolder ?? undefined,
-      languageProfileId:
-        typeof body.languageProfileId === 'number'
-          ? body.languageProfileId
-          : pending.languageProfileId ?? undefined,
+      serverId,
+      profileId,
+      rootFolder,
+      languageProfileId,
       tags,
     });
 

@@ -24,8 +24,10 @@ interface PendingRow {
   posterUrl: string | null;
   is4k: boolean;
   seasons: number[] | null;
+  serverId: number | null;
   profileId: number | null;
   rootFolder: string | null;
+  languageProfileId: number | null;
   tags: number[] | null;
   seerrUserId: string | null;
   createdAt: string;
@@ -267,6 +269,8 @@ export function PendingApprovalSection({
 
       {modalRow && (
         <SeerrRequestModal
+          // Another request's sheet (a second notification tap) starts from its own choices.
+          key={modalRow.id}
           open
           onOpenChange={(o) => {
             if (!o) setModalRow(null);
@@ -277,8 +281,11 @@ export function PendingApprovalSection({
           title={modalRow.title ?? ''}
           pendingId={modalRow.id}
           initialSeasons={modalRow.seasons ?? undefined}
+          is4k={modalRow.is4k}
+          initialServerId={modalRow.serverId}
           initialProfileId={modalRow.profileId}
           initialRootFolder={modalRow.rootFolder}
+          initialLanguageProfileId={modalRow.languageProfileId}
           initialTags={modalRow.tags ?? undefined}
           initialRequestedById={modalRow.seerrUserId ? Number(modalRow.seerrUserId) : null}
           onDone={() => {

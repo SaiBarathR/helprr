@@ -81,6 +81,7 @@ async function getHandler(request: NextRequest): Promise<NextResponse> {
         serverId: r.serverId,
         profileId: r.profileId,
         rootFolder: r.rootFolder,
+        languageProfileId: r.languageProfileId,
         tags: r.tags,
         seerrUserId: r.seerrUserId,
         createdAt: r.createdAt,

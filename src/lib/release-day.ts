@@ -1,4 +1,4 @@
-import type { CalendarEvent } from '@/types';
+import type { CalendarEvent, MovieReleaseType } from '@/types';
 
 // Radarr's cinema, digital and physical dates and Lidarr's album releaseDate
 // name a day, not a moment: they arrive as that day's UTC midnight
@@ -67,4 +67,33 @@ export function compareCalendarEvents(
   const allDayA = isAllDayEvent(a);
   if (allDayA !== isAllDayEvent(b)) return allDayA ? -1 : 1;
   return new Date(a.date).getTime() - new Date(b.date).getTime();
+}
+
+/** A calendar event with every release type of its film on that day (see mergeFilmReleaseDays). */
+export type FilmDayEvent = CalendarEvent & { releaseTypes?: MovieReleaseType[] };
+
+/**
+ * One row per film and day. Radarr gives a film one event per release type,
+ * so a physical and a digital release on the same day read as two identical
+ * rows; they become one that keeps both types, where its first one was.
+ */
+export function mergeFilmReleaseDays(events: CalendarEvent[]): FilmDayEvent[] {
+  const out: FilmDayEvent[] = [];
+  const byFilmDay = new Map<string, FilmDayEvent>();
+  for (const ev of events) {
+    if (ev.type !== 'movie' || !ev.releaseType || ev.movieId == null) {
+      out.push(ev);
+      continue;
+    }
+    const key = `${ev.instanceId ?? ''}|${ev.movieId}|${calendarEventDayKey(ev)}`;
+    const row = byFilmDay.get(key);
+    if (row) {
+      if (!row.releaseTypes!.includes(ev.releaseType)) row.releaseTypes!.push(ev.releaseType);
+      continue;
+    }
+    const merged: FilmDayEvent = { ...ev, releaseTypes: [ev.releaseType] };
+    byFilmDay.set(key, merged);
+    out.push(merged);
+  }
+  return out;
 }

@@ -12,7 +12,7 @@ import { MediaTile } from '@/components/jellyfin-streaming/media-tile';
 import { toCachedImageSrc, type ImageServiceHint } from '@/lib/image';
 import type { CalendarEvent } from '@/types';
 import { formatDateTime } from '@/lib/date-format';
-import { calendarEventDate, isReleaseDayEvent } from '@/lib/release-day';
+import { calendarEventDate, isReleaseDayEvent, mergeFilmReleaseDays } from '@/lib/release-day';
 import { getDeviceTimeZone } from '@/lib/timezone';
 
 const DAY_MS = 86_400_000;
@@ -119,7 +119,8 @@ export function UpcomingRails({ only }: {
         key: 'movies',
         medium: 'movie' as const,
         title: `Movies in the next ${MONTHS_AHEAD} months`,
-        items: future.filter((event) => event.type === 'movie'),
+        // These tiles don't name the release type, so a film's digital and physical day in one read as doubles.
+        items: mergeFilmReleaseDays(future.filter((event) => event.type === 'movie')),
       },
       {
         key: 'seasons',

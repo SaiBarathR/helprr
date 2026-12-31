@@ -7,6 +7,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { FloatingActionBar } from '@/components/ui/floating-action-bar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { RadioGroup } from '@/components/ui/radio-group';
 import { useIsMobile } from '@/hooks/use-is-mobile';
 import type { ProwlarrAppProfile, ProwlarrIndexerSummary } from '@/lib/prowlarr-client';
 import { cn } from '@/lib/utils';
@@ -208,7 +209,7 @@ export function IndexerBulkBar({
   const profilePicker = (
     <>
       <p className="text-sm font-medium">App profile for {plural(count)}</p>
-      <div role="radiogroup" aria-label="App profile" className="mt-2 max-h-52 space-y-0.5 overflow-y-auto">
+      <RadioGroup label="App profile" className="mt-2 max-h-52 space-y-0.5 overflow-y-auto">
         {profiles.map((profile) => (
           <button
             key={profile.id}
@@ -224,7 +225,7 @@ export function IndexerBulkBar({
             <span className="min-w-0 truncate">{profile.name}</span>
           </button>
         ))}
-      </div>
+      </RadioGroup>
       <Button className="mt-3 h-11 w-full" disabled={profileId === null} onClick={() => void applyProfile()}>
         Set app profile
       </Button>

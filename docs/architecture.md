@@ -694,6 +694,38 @@ Responses are `no-store`. The request log never holds the header, and the logger
 redacts `Authorization` by key and any `hlp_…` string. Settings exports never
 include tokens.
 
+### What one member may add
+
+`takeUserQuota` (`src/lib/user-quota.ts`) counts what a signed-in user spends per
+fixed window in Redis, and in the process without it, so unlike the sign-in limits it
+never refuses because Redis is down. It bounds recommendation events, browser logs and
+requests parked for approval:
+
+- `POST /api/logs/client` takes a body of at most 128 KB and about 1 MB of log lines
+  per user in ten minutes, since log files are deleted by age only. Over that it
+  answers 413 or 429, and the refused body is never logged.
+- A request parked for approval (`POST /api/seerr/requests` without
+  `requests.autoApprove`) pushes to every admin. A member can have 50 waiting and try
+  50 an hour (429), and one their waiting requests already cover (same title, 4K
+  choice and seasons) is refused with 409. The checks and the insert run
+  under a per-member advisory lock. The stored title is Seerr's; the client's is
+  ignored, and without an answer from Seerr it stays empty.
+- The options a member chose with a parked request (server, quality profile, root
+  folder, language profile, tags) must be ones Seerr offers for that media type, 4K
+  choice and server; a server's own defaults always count (`src/lib/seerr-choices.ts`,
+  the rule the routes and the sheet share). Parking refuses others with 400. Approval
+  checks the stored ones again, since the row may be older or Seerr may have changed,
+  and answers 409 and keeps the row: from the notification button, which sends no body,
+  the admin then has to open the sheet, which marks each such choice and waits for
+  another. In the approval body `null` means Seerr's default, a missing field the
+  stored choice, and a value that repeats the stored choice is checked like it; other
+  values are the admin's and go to Seerr unchecked. If Seerr cannot list its options,
+  both routes answer 503 and store or send nothing. A request without choices needs no check.
+
+`GET` and `PUT /api/settings` are readable by every user, so they leave out the fields
+that have their own closed route: database backups, low-space alerts (which name mount
+paths) and the bandwidth schedule.
+
 ## Jellyfin Identity and Playback Credentials
 
 Helprr holds two different Jellyfin credentials per member, and the split is
