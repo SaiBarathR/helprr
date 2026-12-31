@@ -20,7 +20,7 @@ export function ClampedText({ text, className }: { text: string; className?: str
 
   return (
     <div>
-      <p ref={ref} className={cn('text-sm leading-relaxed text-muted-foreground', !open && 'line-clamp-3', className)}>{text}</p>
+      <p ref={ref} className={cn('text-sm leading-relaxed break-words text-muted-foreground', !open && 'line-clamp-3', className)}>{text}</p>
       {(clipped || open) && (
         <button type="button" onClick={() => setOpen(!open)} className="mt-1 text-sm font-medium text-primary">
           {open ? 'Show less' : 'Read more'}
