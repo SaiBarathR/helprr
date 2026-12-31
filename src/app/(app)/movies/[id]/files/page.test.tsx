@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('next/navigation', () => ({
   useParams: () => ({ id: '5' }),
   useSearchParams: () => new URLSearchParams('instance=rad-1'),
+  usePathname: () => '/page',
 }));
 vi.mock('@/components/layout/navigation-provider', () => ({ useAppRouter: () => ({ push: vi.fn() }) }));
 const caps = vi.hoisted(() => ({ granted: new Set<string>() }));

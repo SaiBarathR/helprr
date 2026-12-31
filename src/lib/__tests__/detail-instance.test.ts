@@ -84,8 +84,8 @@ it('every page that can change an item pins its instance, and no delete relies o
     readdirSync(path.join(root, dir), { recursive: true, encoding: 'utf8' })
       .filter((file) => /\.tsx?$/.test(file) && !file.includes('.test.'))
       .map((file) => path.join(root, dir, file)));
-  const changing = pages.filter((file) => /useSearchParams\(\)\.get\('instance'\)/.test(readFileSync(file, 'utf8')) && /arrMutationFetch|useMutation|withInstanceQuery/.test(readFileSync(file, 'utf8')));
-  expect(changing.length).toBeGreaterThanOrEqual(10);
+  const changing = pages.filter((file) => /\.get\('instance'\)/.test(readFileSync(file, 'utf8')) && /arrMutationFetch|useMutation|withInstanceQuery|ManageMediaFlow/.test(readFileSync(file, 'utf8')));
+  expect(changing.length).toBeGreaterThanOrEqual(12);
   expect(changing.filter((file) => !/usePinInstance\(/.test(readFileSync(file, 'utf8'))).map((file) => path.relative(root, file))).toEqual([]);
   const deletes = pages.flatMap((file) =>
     [...readFileSync(file, 'utf8').matchAll(/(?:arrMutationFetch|fetch)\((?:(?!Fetch\(|fetch\()[\s\S]){0,300}?method: 'DELETE'/g)]
