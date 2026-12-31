@@ -892,10 +892,11 @@ describe('torrents page (characterization)', () => {
       expect(names()).toHaveLength(3);
       // Retry asks again at once instead of waiting for the request that hangs.
       mocks.summary = () => new Promise((resolve) => { answer = () => resolve(full([ALPHA])); });
-      const asked = mocks.asked.length;
+      const lists = () => mocks.asked.filter((path) => path.startsWith('/api/qbittorrent/summary')).length;
+      const asked = lists();
       fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
       await act(() => vi.advanceTimersByTimeAsync(0));
-      expect(mocks.asked.length).toBe(asked + 1);
+      expect(lists()).toBe(asked + 1);
       expect(screen.getByText(/Showing the last loaded list/)).toBeTruthy();
       answer();
       await act(() => vi.advanceTimersByTimeAsync(100));
