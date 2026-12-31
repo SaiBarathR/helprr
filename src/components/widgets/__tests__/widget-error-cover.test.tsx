@@ -33,6 +33,7 @@ vi.mock('@/lib/widgets/registry', () => ({
 }));
 vi.mock('../widget-loaders', () => ({
   getWidgetComponent: () => mocks.component,
+  hasWidgetCode: () => true,
   resetWidgetComponent: () => {},
 }));
 

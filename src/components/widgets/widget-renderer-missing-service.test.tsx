@@ -12,7 +12,7 @@ vi.mock('@/lib/store', () => ({ useUIStore: () => 'default' }));
 vi.mock('@/lib/widgets/registry', () => ({
   getWidgetDefinition: () => ({ id: 'torrents', requiredServices: ['QBITTORRENT'], defaultRefreshIntervalSecs: 30 }),
 }));
-vi.mock('./widget-loaders', () => ({ getWidgetComponent: () => null, resetWidgetComponent: vi.fn() }));
+vi.mock('./widget-loaders', () => ({ getWidgetComponent: () => null, hasWidgetCode: () => true, resetWidgetComponent: vi.fn() }));
 vi.mock('@/components/ui/app-link', () => ({
   default: ({ children, ...props }: { children: ReactNode }) => <a {...props}>{children}</a>,
 }));
