@@ -17,6 +17,9 @@ import { DiscoverVideoRail } from '@/components/discover/discover-video-rail';
 import { DiscoverWatchProvidersSection } from '@/components/discover/discover-watch-providers';
 import { DiscoverExternalLinks } from '@/components/discover/discover-external-links';
 import { DiscoverInfoRows } from '@/components/discover/discover-info-rows';
+import { ErrorState } from '@/components/ui/error-state';
+import { loadFailure } from '@/lib/network-error';
+import { isFinalClientError } from '@/lib/query-client';
 import { jsonFetcher } from '@/lib/query-fetch';
 import { queryKeys } from '@/lib/query-keys';
 import { tvSeasonKey } from '@/lib/series-query-cache';
@@ -31,18 +34,15 @@ export default function DiscoverTvDetailPage() {
   const [overviewExpanded, setOverviewExpanded] = useRouteViewState('overviewExpanded', false);
   const [expandedSeason, setExpandedSeason] = useRouteViewState<number | null>('expandedSeason', null);
 
-  const {
-    data: show = null,
-    isLoading,
-    isError,
-  } = useQuery({
+  const detailQuery = useQuery({
     queryKey: queryKeys.discoverDetail('tv', tvId),
     queryFn: jsonFetcher<DiscoverTvFullDetail>(`/api/discover/tv/${tvId}`),
     enabled: validId,
   });
 
-  const loading = validId && isLoading;
-  const error = !validId ? 'Invalid TV show ID' : !show && isError ? 'Failed to load show' : null;
+  const show = detailQuery.data ?? null;
+  const loading = validId && detailQuery.isLoading;
+  const error = validId ? loadFailure(detailQuery, 'Failed to load show') : 'Invalid TV show ID';
 
   // Lazily fetch the expanded season; the query cache retains previously-opened
   // seasons so toggling back is instant (no error screen on failure — tolerated).
@@ -89,9 +89,11 @@ export default function DiscoverTvDetailPage() {
     return (
       <>
         <PageHeader title="TV Show" />
-        <div className="text-center py-12 text-muted-foreground">
-          {error || 'Show not found'}
-        </div>
+        <ErrorState
+          message={error || 'Show not found'}
+          onRetry={validId && !isFinalClientError(detailQuery.error) ? () => void detailQuery.refetch() : undefined}
+          retrying={detailQuery.isFetching}
+        />
       </>
     );
   }

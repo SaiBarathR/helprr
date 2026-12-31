@@ -10,6 +10,8 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { PageSpinner } from '@/components/ui/page-spinner';
 import { AnimeScheduleCard } from '@/components/anime/anime-schedule-card';
 import { AnimeScheduleWeekNav } from '@/components/anime/anime-schedule-week-nav';
+import { ErrorState } from '@/components/ui/error-state';
+import { loadFailure } from '@/lib/network-error';
 import { jsonFetcher } from '@/lib/query-fetch';
 import type { AniListScheduleEntry } from '@/types/anilist';
 import type { DiscoverLibraryStatus } from '@/types';
@@ -111,13 +113,7 @@ export default function AnimeSchedulePage() {
   const weekStartSec = unixSec(weekStart);
   const weekEndSec = unixSec(weekEnd);
 
-  const {
-    data,
-    isLoading: loading,
-    isSuccess,
-    isError,
-    error: queryError,
-  } = useQuery({
+  const scheduleQuery = useQuery({
     // Keyed by the week bounds — switching weeks swaps to that week's cache and
     // TanStack drops stale in-flight responses, so prev/next can't race.
     queryKey: ['anime', 'schedule', weekStartSec, weekEndSec],
@@ -130,8 +126,10 @@ export default function AnimeSchedulePage() {
     placeholderData: keepPreviousData,
   });
 
+  const { data, isLoading: loading, isSuccess } = scheduleQuery;
   const entries = data?.entries ?? EMPTY_ENTRIES;
-  const error = isError ? (queryError instanceof Error ? queryError.message : 'Failed to load schedule') : null;
+  // Another week's cards stay up only while this one loads.
+  const error = loadFailure({ ...scheduleQuery, data: scheduleQuery.isPlaceholderData ? undefined : data }, 'Failed to load schedule');
 
   // Re-anchor "now" when a fresh week's data lands (old code did so on success).
   useEffect(() => {
@@ -217,9 +215,7 @@ export default function AnimeSchedulePage() {
       {loading && entries.length === 0 ? (
         <PageSpinner />
       ) : error ? (
-        <div className="py-12 text-center text-sm text-muted-foreground">
-          {error}
-        </div>
+        <ErrorState message={error} onRetry={() => void scheduleQuery.refetch()} retrying={scheduleQuery.isFetching} />
       ) : (
         <div className="pt-4 pb-12 space-y-6">
           {buckets.map((bucket) => (

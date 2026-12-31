@@ -12,6 +12,8 @@ import { Dices, GalleryVerticalEnd, Loader2, Popcorn, RefreshCw, Star } from 'lu
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { HeroCarousel } from '@/components/hero-carousel';
+import { ErrorState } from '@/components/ui/error-state';
+import { loadFailure } from '@/lib/network-error';
 import { jsonFetcher } from '@/lib/query-fetch';
 import { isProtectedApiImageSrc } from '@/lib/image';
 import type { RecommendationsResponse, RecItem } from '@/lib/recommendations/rec-types';
@@ -143,6 +145,7 @@ function RecommendationsPageInner() {
   // brings rails the server composed without them (or, after "Show again" on
   // the Excluded titles page, with them back), so the set only applies to the
   // data it was made against.
+  const railsFailure = loadFailure(railsQuery, 'Failed to load recommendations');
   const railsAt = railsQuery.dataUpdatedAt;
   const hiddenKeys = useMemo(() => new Set(hidden.at === railsAt ? hidden.keys : []), [hidden, railsAt]);
 
@@ -259,10 +262,8 @@ function RecommendationsPageInner() {
           </div>
         ) : railsQuery.isLoading ? (
           <RailsSkeleton fullBleed={fullBleed} />
-        ) : railsQuery.isError ? (
-          <div className="py-24 text-center text-sm text-red-400">
-            Failed to load recommendations. Try refreshing.
-          </div>
+        ) : railsFailure ? (
+          <ErrorState message={railsFailure} onRetry={() => void railsQuery.refetch()} retrying={railsQuery.isFetching} />
         ) : rails.length === 0 ? (
           <div className="space-y-1 py-24 text-center text-muted-foreground">
             <Popcorn className="mx-auto h-10 w-10 opacity-50" />
