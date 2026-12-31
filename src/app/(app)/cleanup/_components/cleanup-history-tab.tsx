@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { ActiveFilterBar, multiSelectFilters, type ActiveFilter } from '@/components/ui/active-filter-bar';
 import { ErrorState } from '@/components/ui/error-state';
-import { Input } from '@/components/ui/input';
+import { NumberInput } from '@/components/ui/number-input';
 import { Label } from '@/components/ui/label';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -358,16 +358,12 @@ export function CleanupHistoryTab() {
         </Button>
         <div className="flex items-center gap-2">
           <Label className="text-xs text-muted-foreground">Page</Label>
-          <Input
+          <NumberInput
             aria-label="Page"
-            type="number"
             min={1}
             max={totalPages}
             value={page}
-            onChange={(e) => {
-              const next = Math.max(1, Math.min(totalPages, Number(e.target.value) || 1));
-              setPage(next);
-            }}
+            onChange={setPage}
             className="w-16 h-8"
           />
           <span className="text-xs text-muted-foreground">/ {totalPages}</span>

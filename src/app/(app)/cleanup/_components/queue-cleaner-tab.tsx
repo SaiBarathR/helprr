@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { FloatingActionBar } from '@/components/ui/floating-action-bar';
 import { Input } from '@/components/ui/input';
+import { NumberInput } from '@/components/ui/number-input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { TokenInput, type TokenSuggestionGroup } from '@/components/ui/token-input';
@@ -387,14 +388,13 @@ export function QueueCleanerTab({ onDirtyChange }: Props) {
                 <p className="text-xs text-muted-foreground mt-0.5">How often auto-run cycles fire. Manual runs are unaffected.</p>
               </div>
               <div className="flex items-center gap-2 shrink-0">
-                <Input
+                <NumberInput
                   aria-label="Run every, in minutes"
-                  type="number"
                   min={1}
                   max={10080}
                   className="w-20 sm:w-24"
                   value={cfg.intervalMinutes}
-                  onChange={(e) => setCfg({ ...cfg, intervalMinutes: Math.min(10080, Math.max(1, Number(e.target.value) || 1)) })}
+                  onChange={(intervalMinutes) => setCfg({ ...cfg, intervalMinutes })}
                 />
                 <span className="text-sm text-muted-foreground">min</span>
               </div>
@@ -828,24 +828,22 @@ function FieldGrid({ children }: { children: React.ReactNode }) {
 function PercentRange({ min, max, onChange }: { min: number; max: number; onChange: (min: number, max: number) => void }) {
   return (
     <div className="flex items-center gap-2">
-      <Input
+      <NumberInput
         aria-label="Completion range, from percent"
-        type="number"
         min={0}
         max={100}
         className="w-20"
         value={min}
-        onChange={(e) => onChange(Math.max(0, Math.min(100, Number(e.target.value) || 0)), max)}
+        onChange={(next) => onChange(next, max)}
       />
       <span className="text-xs text-muted-foreground">to</span>
-      <Input
+      <NumberInput
         aria-label="Completion range, to percent"
-        type="number"
         min={1}
         max={100}
         className="w-20"
         value={max}
-        onChange={(e) => onChange(min, Math.max(1, Math.min(100, Number(e.target.value) || 100)))}
+        onChange={(next) => onChange(min, next)}
       />
       <span className="text-xs text-muted-foreground">%</span>
     </div>
@@ -870,11 +868,10 @@ function StallRuleFields({ rule, onChange }: { rule: StallRuleShape; onChange: (
   return (
     <FieldGrid>
       <FieldRow label="Max strikes" hint="Minimum 3. Lower values risk false-positive removals." active>
-        <Input
-          type="number"
+        <NumberInput
           min={3}
           value={rule.maxStrikes}
-          onChange={(e) => onChange({ ...rule, maxStrikes: Math.max(3, Number(e.target.value) || 3) })}
+          onChange={(maxStrikes) => onChange({ ...rule, maxStrikes })}
         />
       </FieldRow>
       <FieldRow label="Privacy scope" hint="Limit this rule to public, private, or both kinds of torrents." active>
@@ -892,10 +889,9 @@ function StallRuleFields({ rule, onChange }: { rule: StallRuleShape; onChange: (
         />
       </FieldRow>
       <FieldRow label="Priority" hint="Lower number = evaluated first. First matching rule wins." active={rule.priority !== 0}>
-        <Input
-          type="number"
+        <NumberInput
           value={rule.priority}
-          onChange={(e) => onChange({ ...rule, priority: Number(e.target.value) || 0 })}
+          onChange={(priority) => onChange({ ...rule, priority })}
         />
       </FieldRow>
       <FieldRow label="Reset strikes on progress" hint="Clears accumulated strikes when the torrent shows new download bytes." active={rule.resetStrikesOnProgress}>
@@ -954,11 +950,10 @@ function SlowRuleFields({ rule, onChange }: { rule: SlowRuleShape; onChange: (ne
   return (
     <FieldGrid>
       <FieldRow label="Max strikes" hint="Minimum 3." active>
-        <Input
-          type="number"
+        <NumberInput
           min={3}
           value={rule.maxStrikes}
-          onChange={(e) => onChange({ ...rule, maxStrikes: Math.max(3, Number(e.target.value) || 3) })}
+          onChange={(maxStrikes) => onChange({ ...rule, maxStrikes })}
         />
       </FieldRow>
       <FieldRow label="Privacy scope" active>
@@ -1015,10 +1010,9 @@ function SlowRuleFields({ rule, onChange }: { rule: SlowRuleShape; onChange: (ne
         />
       </FieldRow>
       <FieldRow label="Priority" hint="Lower number = evaluated first." active={rule.priority !== 0}>
-        <Input
-          type="number"
+        <NumberInput
           value={rule.priority}
-          onChange={(e) => onChange({ ...rule, priority: Number(e.target.value) || 0 })}
+          onChange={(priority) => onChange({ ...rule, priority })}
         />
       </FieldRow>
       <FieldRow label="Reset strikes on speed recovery" hint="Clears accumulated strikes if speed climbs back over the threshold. Requires a Min speed value." active={rule.resetStrikesOnProgress}>

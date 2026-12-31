@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { FloatingActionBar } from '@/components/ui/floating-action-bar';
 import { Input } from '@/components/ui/input';
+import { NumberInput } from '@/components/ui/number-input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { TokenInput, type TokenSuggestionGroup } from '@/components/ui/token-input';
@@ -340,14 +341,13 @@ export function DownloadCleanerTab({ onDirtyChange }: Props) {
                 <p className="text-xs text-muted-foreground mt-0.5">How often auto-run cycles fire. Manual runs are unaffected.</p>
               </div>
               <div className="flex items-center gap-2 shrink-0">
-                <Input
+                <NumberInput
                   aria-label="Run every, in minutes"
-                  type="number"
                   min={1}
                   max={10080}
                   className="w-20 sm:w-24"
                   value={cfg.intervalMinutes}
-                  onChange={(e) => setCfg({ ...cfg, intervalMinutes: Math.min(10080, Math.max(1, Number(e.target.value) || 1)) })}
+                  onChange={(intervalMinutes) => setCfg({ ...cfg, intervalMinutes })}
                 />
                 <span className="text-sm text-muted-foreground">min</span>
               </div>
@@ -682,10 +682,9 @@ function SeedingRuleCard({
             </Select>
           </FieldRow>
           <FieldRow label="Priority" hint="Lower number = evaluated first. First matching rule wins." active={rule.priority !== 0}>
-            <Input
-              type="number"
+            <NumberInput
               value={rule.priority}
-              onChange={(e) => onChange({ ...rule, priority: Number(e.target.value) || 0 })}
+              onChange={(priority) => onChange({ ...rule, priority })}
             />
           </FieldRow>
           <FieldRow
@@ -693,11 +692,10 @@ function SeedingRuleCard({
             hint="-1 disables the ratio check. At least one of Max ratio / Max seed time must be enabled."
             active={isNumericActive(rule.maxRatio)}
           >
-            <Input
-              type="number"
+            <NumberInput
               step={0.1}
               value={rule.maxRatio}
-              onChange={(e) => onChange({ ...rule, maxRatio: Number(e.target.value) })}
+              onChange={(maxRatio) => onChange({ ...rule, maxRatio })}
             />
           </FieldRow>
           <FieldRow
@@ -718,11 +716,10 @@ function SeedingRuleCard({
             hint="-1 disables. When met, removes regardless of ratio."
             active={isNumericActive(rule.maxSeedTimeHours)}
           >
-            <Input
-              type="number"
+            <NumberInput
               step={0.5}
               value={rule.maxSeedTimeHours}
-              onChange={(e) => onChange({ ...rule, maxSeedTimeHours: Number(e.target.value) })}
+              onChange={(maxSeedTimeHours) => onChange({ ...rule, maxSeedTimeHours })}
             />
           </FieldRow>
           <FieldRow
