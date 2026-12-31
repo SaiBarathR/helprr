@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback, useRef, useSyncExternalStore } from '
 import { useQueryClient } from '@tanstack/react-query';
 import { useNotificationPermission } from '@/hooks/use-notification-permission';
 import { useIsStandalone } from '@/hooks/use-is-standalone';
-import { withPushLock } from '@/lib/push-lock';
+import { pushFetch, withPushLock } from '@/lib/push-lock';
 import {
   syncRegisteredNotificationDevice,
   syncRemovedNotificationDevices,
@@ -88,7 +88,7 @@ function getSubscription(registration: ServiceWorkerRegistration): Promise<PushS
 }
 
 async function getAppServerKey(): Promise<Uint8Array> {
-  const res = await fetch('/api/push/public-key');
+  const res = await pushFetch('/api/push/public-key');
   const publicKey = res.ok ? (await res.json()).publicKey : null;
   if (!publicKey) {
     throw new Error('Push is not set up on this server yet. See Settings → Notifications.');
@@ -101,7 +101,7 @@ async function registerWithServer(
   oldEndpoint = getOldEndpoint(),
 ): Promise<{ device: NotificationDeviceSummary } | { refused: string }> {
   const json = sub.toJSON();
-  const res = await fetch('/api/push/subscribe', {
+  const res = await pushFetch('/api/push/subscribe', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -185,7 +185,7 @@ export function usePushNotifications() {
   }, [queryClient]);
 
   const reconcileSubscription = useCallback(async (registration: ServiceWorkerRegistration, sub: PushSubscription): Promise<{ done: boolean; revoked?: boolean; subscription?: PushSubscription }> => {
-    const res = await fetch('/api/notifications/subscription/check', {
+    const res = await pushFetch('/api/notifications/subscription/check', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ endpoint: sub.endpoint }),
@@ -421,7 +421,7 @@ export function usePushNotifications() {
       setOldEndpoint(null);
       window.dispatchEvent(new CustomEvent(PUSH_STATE_CHANGED, { detail: null }));
       if (sub) {
-        const res = await fetch('/api/push/subscribe', {
+        const res = await pushFetch('/api/push/subscribe', {
           method: 'DELETE',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ endpoint: sub.endpoint }),
