@@ -172,7 +172,6 @@ export const CAPABILITY_GROUPS = [
       { cap: 'notifications.view', label: 'View notification history' },
       { cap: 'notify.media', label: 'Receive media notifications' },
       { cap: 'notify.torrents', label: 'Receive torrent notifications' },
-      { cap: 'notify.jellyfin', label: 'Receive Jellyfin notifications' },
       { cap: 'notify.cleanup', label: 'Receive cleanup notifications' },
       { cap: 'notify.health', label: 'Receive health notifications' },
       { cap: 'notify.watchlist', label: 'Receive watchlist notifications' },
@@ -250,7 +249,9 @@ export const EVENT_TYPE_TO_CAPABILITY: Record<NotificationEventType, Capability>
   torrentDeleted: 'notify.torrents',
   torrentErrored: 'notify.torrents',
   torrentStalled: 'notify.torrents',
-  jellyfinPlaybackStart: 'notify.jellyfin',
+  // Admin-only on top of this, like the events below: a member granted
+  // jellyfin.sessions still never receives it.
+  jellyfinPlaybackStart: 'jellyfin.sessions',
   cleanupStrike: 'notify.cleanup',
   cleanupRemoved: 'notify.cleanup',
   cleanupFailed: 'notify.cleanup',
@@ -286,10 +287,12 @@ export const EVENT_TYPE_TO_CAPABILITY: Record<NotificationEventType, Capability>
 
 /**
  * Events only admins receive, whatever a member is granted: they name other
- * people's sign-ins, or are about running the server itself.
+ * people's sign-ins or what they are watching, or are about running the server
+ * itself. Members do not see them in their settings, history or digest either.
  */
 export const ADMIN_ONLY_EVENT_TYPES: ReadonlySet<NotificationEventType> = new Set<NotificationEventType>([
   'updateAvailable',
   'arrUpdateAvailable',
   'securityAlert',
+  'jellyfinPlaybackStart',
 ]);
