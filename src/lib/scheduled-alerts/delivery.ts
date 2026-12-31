@@ -261,7 +261,7 @@ export async function checkScheduledAlerts(): Promise<void> {
   for (const occ of due) {
     const alert = occ.alert;
     if (!maySeeAlertLibrary(alert.user, alert)) {
-      await prisma.scheduledAlertOccurrence.update({
+      await prisma.scheduledAlertOccurrence.updateMany({
         where: { id: occ.id },
         data: { status: 'cancelled', cancelledAt: now },
       });
@@ -312,7 +312,9 @@ export async function checkScheduledAlerts(): Promise<void> {
 
     const nextAttempts = occ.attempts + 1;
     const giveUp = !delivered && nextAttempts >= MAX_REMINDER_ATTEMPTS;
-    await prisma.scheduledAlertOccurrence.update({
+    // updateMany, as here and above the alert may have been deleted meanwhile:
+    // update would throw, and the reminders after this one would wait.
+    await prisma.scheduledAlertOccurrence.updateMany({
       where: { id: occ.id },
       data: {
         attempts: nextAttempts,
