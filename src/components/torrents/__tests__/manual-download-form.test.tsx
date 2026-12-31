@@ -37,7 +37,7 @@ function plan(overrides: Partial<PreflightResult> = {}): PreflightResult {
 }
 
 beforeEach(() => {
-  mocks.caps = new Set(['movies.add', 'series.add', 'movies.editMonitoring', 'series.editMonitoring']);
+  mocks.caps = new Set(['movies.view', 'series.view', 'movies.add', 'series.add', 'movies.editMonitoring', 'series.editMonitoring']);
   mocks.push.mockReset();
   mocks.preflight = [];
   mocks.send = [];

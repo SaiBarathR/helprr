@@ -28,6 +28,8 @@ import {
   isTorrentPrivate,
   matchesIgnoredPatterns,
   matchesPatterns,
+  mayDeleteTorrent,
+  plannedAction,
   matchesPrivacy,
   progressedEnough,
   shortHash,
@@ -101,6 +103,7 @@ export async function loadQueueCleanerConfig(): Promise<QueueCleanerConfigShape>
     ignoredDownloads: Array.isArray(row.ignoredDownloads) ? (row.ignoredDownloads as string[]) : [],
     processNoContentId: row.processNoContentId,
     downloadingMetadataMaxStrikes: row.downloadingMetadataMaxStrikes,
+    removeUnknownPrivacyMetadata: row.removeUnknownPrivacyMetadata === true,
     failedImport,
     reSearchAfterRemoval: row.reSearchAfterRemoval,
     autoRunMode: (AUTO_RUN_MODES as string[]).includes(row.autoRunMode)
@@ -122,6 +125,7 @@ export async function saveQueueCleanerConfig(input: QueueCleanerConfigShape): Pr
       ignoredDownloads: input.ignoredDownloads,
       processNoContentId: input.processNoContentId,
       downloadingMetadataMaxStrikes: input.downloadingMetadataMaxStrikes,
+      removeUnknownPrivacyMetadata: input.removeUnknownPrivacyMetadata,
       failedImport: input.failedImport as unknown as object,
       reSearchAfterRemoval: input.reSearchAfterRemoval,
       autoRunMode: input.autoRunMode,
@@ -135,6 +139,7 @@ export async function saveQueueCleanerConfig(input: QueueCleanerConfigShape): Pr
       ignoredDownloads: input.ignoredDownloads,
       processNoContentId: input.processNoContentId,
       downloadingMetadataMaxStrikes: input.downloadingMetadataMaxStrikes,
+      removeUnknownPrivacyMetadata: input.removeUnknownPrivacyMetadata,
       failedImport: input.failedImport as unknown as object,
       reSearchAfterRemoval: input.reSearchAfterRemoval,
       autoRunMode: input.autoRunMode,
@@ -256,6 +261,16 @@ function isMetadataState(state: string): boolean {
   return state === 'metaDL' || state === 'forcedMetaDL';
 }
 
+// What the metadata rule may do with a stuck torrent, and why. The cycle and the
+// check before removal share it, so a setting changed in between is noticed.
+function metadataRemoval(cfg: QueueCleanerConfigShape, torrent: QBittorrentTorrent, count: number): Pick<QueueDecision, 'reason' | 'options'> {
+  const deleteUnknownPrivacy = cfg.removeUnknownPrivacyMetadata;
+  return {
+    reason: buildMetadataReason(count, cfg.downloadingMetadataMaxStrikes, deleteUnknownPrivacy && isTorrentPrivate(torrent) === null),
+    options: { changeCategory: false, deletePrivate: false, deleteUnknownPrivacy, reSearch: cfg.reSearchAfterRemoval },
+  };
+}
+
 // States in which a torrent is actively trying to download. Slow-rule
 // triggers (speed AND max-active-hours) only make sense here.
 function isActiveDownloadState(state: string): boolean {
@@ -370,13 +385,8 @@ export async function runQueueCleanerCycle(opts: RunOptions): Promise<QueueEvalu
             ruleName: null,
             strikeCount: newCount,
             maxStrikes: cfg.downloadingMetadataMaxStrikes,
-            reason: buildMetadataReason(newCount, cfg.downloadingMetadataMaxStrikes),
             linked,
-            options: {
-              changeCategory: false,
-              deletePrivate: false,
-              reSearch: cfg.reSearchAfterRemoval,
-            },
+            ...metadataRemoval(cfg, t, newCount),
           });
         }
       } else if (!isMetadataState(t.state)) {
@@ -911,10 +921,9 @@ async function revalidateQueueDecision(
           ruleName: null,
           strikeCount: count,
           maxStrikes: config.downloadingMetadataMaxStrikes,
-          reason: buildMetadataReason(count, config.downloadingMetadataMaxStrikes),
           linked,
           linkedAll: links,
-          options: { changeCategory: false, deletePrivate: false, reSearch: config.reSearchAfterRemoval },
+          ...metadataRemoval(config, torrent, count),
         };
       }
     } else if (expected.strikeType === 'failedImport') {
@@ -1208,6 +1217,22 @@ async function inspectQbit(torrent: CleanupTorrent): Promise<{ state: 'present' 
   }
 }
 
+/**
+ * A last look right before a delete that only the unknown-privacy setting allows:
+ * the metadata may have arrived since the check before it, and with it the news
+ * that the torrent is private. Anything but a sure answer counts as changed.
+ */
+async function lookBeforeUnknownDelete(torrent: CleanupTorrent): Promise<'stuck' | 'gone' | 'changed'> {
+  try {
+    const qbit = await getQBittorrentClient(torrent.qbitInstanceId);
+    const [now] = await qbit.getTorrents(undefined, undefined, undefined, undefined, torrent.hash);
+    if (!now) return 'gone';
+    return isMetadataState(now.state) && isTorrentPrivate(now) !== true ? 'stuck' : 'changed';
+  } catch {
+    return 'changed';
+  }
+}
+
 async function inspectQueueLink(link: LinkedArr): Promise<{ state: 'present' | 'absent' | 'unknown'; errorMessage?: string }> {
   try {
     const client = await getArrClient(link);
@@ -1284,9 +1309,9 @@ async function triggerQueueResearch(d: QueueDecision): Promise<{ reSearched: boo
   }
 }
 
-/** Whether a run deletes the torrent, and its files with it, by the rules of executeQueueCleanerRemoval. */
-function deletesFiles({ torrent, options }: QueueDecision): boolean {
-  return !options.changeCategory && (isTorrentPrivate(torrent) === false || options.deletePrivate);
+/** Whether a run deletes the torrent, and its files with it unless another torrent uses them. */
+function deletesFiles(d: QueueDecision): boolean {
+  return plannedAction(d) === 'delete';
 }
 
 export async function executeQueueCleanerRemoval(
@@ -1296,23 +1321,28 @@ export async function executeQueueCleanerRemoval(
   const hashLc = d.torrent.hash.toLowerCase();
   const links = d.linkedAll ?? (d.linked ? [d.linked] : []);
   // Fail closed on unknown privacy (older qBittorrent omits the field):
-  // only a confirmed-public torrent may be deleted without deletePrivate.
-  const shouldDeleteFromClient = isTorrentPrivate(d.torrent) === false || d.options.deletePrivate;
+  // only a confirmed-public torrent may be deleted without deletePrivate, or
+  // without the metadata rule's own opt-in.
+  const deletesTorrent = deletesFiles(d);
   // An Arr deletes the files with the torrent, even for a blocklisted item it was told to
   // leave in the client ("Remove Failed"). When another torrent uses them, the torrent goes
   // first, on its own, and the Arr is only asked once it is gone.
-  const keepFiles = Boolean(d.sharedWith) && deletesFiles(d);
+  const keepFiles = Boolean(d.sharedWith) && deletesTorrent;
   const targets: CleanupItemOutcome['targets'] = [];
 
-  if (links.length === 0 && !shouldDeleteFromClient) {
+  if (links.length === 0 && !mayDeleteTorrent(d)) {
     const outcome: QueueRemovalOutcome = {
       kind: 'failure',
       status: 'skipped',
       action: 'skipped',
       filesDeleted: false,
       reSearched: false,
-      message: 'Private torrent skipped because deletePrivate is disabled',
-      errorMessage: 'No linked Arr queue item could be removed without deleting the private torrent',
+      message: isTorrentPrivate(d.torrent) === null
+        ? "Skipped: qBittorrent hasn't said whether this torrent is private"
+        : 'Private torrent skipped because deletePrivate is disabled',
+      errorMessage: isTorrentPrivate(d.torrent) === null
+        ? 'No linked Arr queue item could be removed without deleting a torrent that may be private'
+        : 'No linked Arr queue item could be removed without deleting the private torrent',
       targets: [{ target: 'qbittorrent', attempted: false, before: 'present', after: 'present' }],
     };
     await writeQueueHistory(d, outcome, run);
@@ -1337,6 +1367,16 @@ export async function executeQueueCleanerRemoval(
     return outcome;
   }
 
+  const onlyBySetting = deletesTorrent && !d.options.deletePrivate && isTorrentPrivate(d.torrent) === null;
+  if (onlyBySetting && (await lookBeforeUnknownDelete(d.torrent)) !== 'stuck') {
+    return recordQueueRevalidationOutcome(d, {
+      ok: false,
+      status: 'stale',
+      message: 'Skipped: the torrent changed right before its removal',
+      errorMessage: 'It is gone, has its metadata now, is private, or could not be checked',
+    }, run);
+  }
+
   // Every row this removal writes to the operation audit, one per upstream
   // call that could delete something, each written once that target is
   // reconciled: success means its intended final state was observed.
@@ -1346,6 +1386,8 @@ export async function executeQueueCleanerRemoval(
     previewId: run.previewId ?? null,
     hash: hashLc,
     rule: { id: d.ruleId, name: d.ruleName, strikeType: d.strikeType },
+    reason: d.reason,
+    private: isTorrentPrivate(d.torrent),
   };
 
   let removedFromClientObserved = false;
@@ -1396,7 +1438,23 @@ export async function executeQueueCleanerRemoval(
   }
   if (links.length > 0 && !torrentStays) {
     for (const link of links) {
-      const removeFromClient = !d.options.changeCategory && shouldDeleteFromClient && !keepFiles && !removedFromClientObserved;
+      // The first call was just checked above; it may have taken long. An app isn't asked at
+      // all then: with "Remove Failed" on it may delete what it blocklists, whatever it is told.
+      if (onlyBySetting && !keepFiles && link !== links[0] && !removedFromClientObserved
+        && (await lookBeforeUnknownDelete(d.torrent)) === 'changed') {
+        const after = await inspectQueueLink(link);
+        targets.push({
+          target: link.source,
+          instanceId: link.instanceId,
+          queueItemId: link.queueItem.id,
+          attempted: false,
+          before: 'present',
+          after: after.state,
+          errorMessage: 'Not asked: the torrent has its metadata now, is private, or could not be checked',
+        });
+        continue;
+      }
+      const removeFromClient = deletesTorrent && !keepFiles && !removedFromClientObserved;
       const options = {
         removeFromClient,
         blocklist: !d.options.changeCategory && d.options.reSearch,
@@ -1460,7 +1518,7 @@ export async function executeQueueCleanerRemoval(
     targets.push({
       target: 'qbittorrent',
       instanceId: d.torrent.qbitInstanceId,
-      attempted: shouldDeleteFromClient && !d.options.changeCategory,
+      attempted: deletesTorrent,
       before: 'present',
       after: qbitAfter.state,
       ...(qbitAfter.errorMessage ? { errorMessage: qbitAfter.errorMessage } : {}),
@@ -1477,7 +1535,7 @@ export async function executeQueueCleanerRemoval(
   if (d.options.changeCategory) {
     action = allArrAbsent ? 'categoryChanged' : anyArrAbsent ? 'categoryChanged' : 'failed';
     status = allArrAbsent && !anyUnknown ? 'succeeded' : anyArrAbsent || anyUnknown ? 'partial' : 'failed';
-  } else if (shouldDeleteFromClient) {
+  } else if (deletesTorrent) {
     action = qbitAfter.state === 'absent' ? 'removedFromClient' : allArrAbsent ? 'removedFromQueue' : 'failed';
     const desired = qbitAfter.state === 'absent' && (arrTargets.length === 0 || allArrAbsent);
     status = desired && !anyUnknown ? 'succeeded' : qbitAfter.state === 'absent' || anyArrAbsent || anyUnknown ? 'partial' : 'failed';
@@ -1508,7 +1566,7 @@ export async function executeQueueCleanerRemoval(
       logger.warn('Could not clear strikes after a removal', { hash: hashLc, err: String(err) }, { scope: LOG });
     }
   }
-  const filesDeleted = action === 'removedFromClient' && qbitAfter.state === 'absent' && shouldDeleteFromClient && !keepFiles;
+  const filesDeleted = action === 'removedFromClient' && qbitAfter.state === 'absent' && deletesTorrent && !keepFiles;
   const errorMessage = status === 'succeeded'
     ? null
     : targetErrors.join('; ') || 'Cleanup targets did not reach the intended state';

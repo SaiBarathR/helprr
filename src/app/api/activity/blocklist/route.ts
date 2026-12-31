@@ -9,7 +9,7 @@ import {
 } from '@/lib/service-helpers';
 import { listConnections } from '@/lib/arr-instances';
 import { requireUserCapability } from '@/lib/auth';
-import { can } from '@/lib/permissions';
+import { visibleArrSources } from '@/lib/arr-visibility';
 import { activitySourceForbidden } from '@/lib/activity-arr-target';
 import { withApiLogging } from '@/lib/api-logger';
 import { upstreamErrorResponse } from '@/lib/api-error';
@@ -74,11 +74,12 @@ async function getHandler(request: NextRequest) {
       return NextResponse.json({ error: 'instanceId is too long' }, { status: 400 });
     }
 
+    // Only the apps whose library the viewer may see.
+    const visible = visibleArrSources(auth.user);
     const [sonarr, radarr, lidarr] = await Promise.allSettled([
-      getSonarrClients(),
-      getRadarrClients(),
-      // Lidarr's entries only for viewers who may see the music library.
-      can(auth.user, 'music.view') ? getLidarrClients() : Promise.resolve([]),
+      visible.includes('sonarr') ? getSonarrClients() : Promise.resolve([]),
+      visible.includes('radarr') ? getRadarrClients() : Promise.resolve([]),
+      visible.includes('lidarr') ? getLidarrClients() : Promise.resolve([]),
     ]);
     const failedSources = new Set<ActivityHistorySource>();
     const descriptors: Array<{

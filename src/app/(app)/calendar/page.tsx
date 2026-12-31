@@ -82,7 +82,8 @@ import { PageTitle } from '@/components/layout/page-title';
 import { formatDate, formatTime } from '@/lib/date-format';
 import { calendarEventDate, calendarEventDayKey, compareCalendarEvents, isAllDayEvent } from '@/lib/release-day';
 import { CalendarFeedDialog } from '@/components/calendar/calendar-feed-dialog';
-import { useCan } from '@/components/permission-provider';
+import { useVisibleArr } from '@/components/use-visible-arr';
+import { CALENDAR_EVENT_SOURCE } from '@/lib/arr-visibility';
 import { useCalendarMonitoredDefault } from '@/lib/hooks/use-calendar-monitored-default';
 
 /** The app behind each event type, to tell same-named instances apart. */
@@ -122,7 +123,7 @@ function posterFromEvent(event: CalendarEvent): string | null {
 // proxy caches and resizes them. Scheduled alerts carry TMDB or AniList art.
 function imageHint(event: CalendarEvent): ImageServiceHint | undefined {
   if (event.origin === 'scheduled') return undefined;
-  return event.type === 'episode' ? 'sonarr' : event.type === 'movie' ? 'radarr' : 'lidarr';
+  return CALENDAR_EVENT_SOURCE[event.type];
 }
 
 /** A small poster for display: 160px covers the widest calendar poster at 3x. */
@@ -283,14 +284,14 @@ function CompactFilters({
   setShowImages: (v: boolean) => void;
   onSubscribe: () => void;
 }) {
-  // Albums are music: the server leaves them out without music.view.
-  const canViewMusic = useCan('music.view');
+  // The server leaves out the apps whose library the viewer may not see.
+  const visibleArr = useVisibleArr();
   const typeOptions = ([
     { value: 'all', label: 'All types', icon: null },
     { value: 'episode', label: 'Episodes', icon: Tv },
     { value: 'movie', label: 'Movies', icon: Film },
     { value: 'album', label: 'Music', icon: Disc3 },
-  ] as const).filter((option) => option.value !== 'album' || canViewMusic);
+  ] as const).filter((option) => option.value === 'all' || visibleArr.has(CALENDAR_EVENT_SOURCE[option.value]));
   const currentType = typeOptions.find((o) => o.value === typeFilter) ?? typeOptions[0];
   const CurrentTypeIcon = currentType.icon;
   // The ⋯ menu hides these toggles' state below xl, so it carries a dot when they hide events.
@@ -356,31 +357,35 @@ function CompactFilters({
         >
           <span className="text-[10px] font-bold leading-none">ALL</span>
         </button>
-        <button
-          onClick={() => setTypeFilter('episode')}
-          className={`relative touch-target p-1.5 rounded-md transition-colors ${typeFilter === 'episode'
-            ? 'bg-[var(--hpr-blue)]/15 text-[var(--hpr-blue)]'
-            : 'text-muted-foreground hover:text-foreground hover:bg-muted'
-            }`}
-          title="Episodes"
-          aria-label="Show episodes only"
-          aria-pressed={typeFilter === 'episode'}
-        >
-          <Tv className="h-3.5 w-3.5" />
-        </button>
-        <button
-          onClick={() => setTypeFilter('movie')}
-          className={`relative touch-target p-1.5 rounded-md transition-colors ${typeFilter === 'movie'
-            ? 'bg-orange-500/15 text-orange-400'
-            : 'text-muted-foreground hover:text-foreground hover:bg-muted'
-            }`}
-          title="Movies"
-          aria-label="Show movies only"
-          aria-pressed={typeFilter === 'movie'}
-        >
-          <Film className="h-3.5 w-3.5" />
-        </button>
-        {canViewMusic && (
+        {visibleArr.has('sonarr') && (
+          <button
+            onClick={() => setTypeFilter('episode')}
+            className={`relative touch-target p-1.5 rounded-md transition-colors ${typeFilter === 'episode'
+              ? 'bg-[var(--hpr-blue)]/15 text-[var(--hpr-blue)]'
+              : 'text-muted-foreground hover:text-foreground hover:bg-muted'
+              }`}
+            title="Episodes"
+            aria-label="Show episodes only"
+            aria-pressed={typeFilter === 'episode'}
+          >
+            <Tv className="h-3.5 w-3.5" />
+          </button>
+        )}
+        {visibleArr.has('radarr') && (
+          <button
+            onClick={() => setTypeFilter('movie')}
+            className={`relative touch-target p-1.5 rounded-md transition-colors ${typeFilter === 'movie'
+              ? 'bg-orange-500/15 text-orange-400'
+              : 'text-muted-foreground hover:text-foreground hover:bg-muted'
+              }`}
+            title="Movies"
+            aria-label="Show movies only"
+            aria-pressed={typeFilter === 'movie'}
+          >
+            <Film className="h-3.5 w-3.5" />
+          </button>
+        )}
+        {visibleArr.has('lidarr') && (
           <button
             onClick={() => setTypeFilter('album')}
             className={`relative touch-target p-1.5 rounded-md transition-colors ${typeFilter === 'album'
@@ -1379,10 +1384,10 @@ function ViewTabs({
 export default function CalendarPage() {
   const calendarView = useUIStore((s) => s.calendarView);
   const setCalendarView = useUIStore((s) => s.setCalendarView);
-  const canViewMusic = useCan('music.view');
-  // A Music pick saved before music access was taken away would show nothing.
+  const visibleArr = useVisibleArr();
+  // A type saved before access to its library was taken away would show nothing.
   const savedTypeFilter = useUIStore((s) => s.calendarTypeFilter);
-  const typeFilter = savedTypeFilter === 'album' && !canViewMusic ? 'all' : savedTypeFilter;
+  const typeFilter = savedTypeFilter !== 'all' && !visibleArr.has(CALENDAR_EVENT_SOURCE[savedTypeFilter]) ? 'all' : savedTypeFilter;
   const setTypeFilter = useUIStore((s) => s.setCalendarTypeFilter);
   // The switch starts at the user's own default (Settings → Appearance →
   // Calendar, saved to their account); flipping it here is for this visit only.
@@ -1520,9 +1525,9 @@ export default function CalendarPage() {
   });
   const instances = useMemo<InstanceOption[]>(
     () => (Array.isArray(arrConnections) ? arrConnections : [])
-      .filter((c) => c.type === 'SONARR' || c.type === 'RADARR' || (c.type === 'LIDARR' && canViewMusic))
+      .filter((c) => visibleArr.has(c.type.toLowerCase()))
       .map((c) => ({ id: c.id, label: withAppName(c.label, c.type) })),
-    [arrConnections, canViewMusic],
+    [arrConnections, visibleArr],
   );
   const instanceLabels = useMemo(
     () => severalInstanceLabels(Array.isArray(arrConnections) ? arrConnections : []),

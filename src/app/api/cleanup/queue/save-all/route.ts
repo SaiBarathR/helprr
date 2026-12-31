@@ -15,7 +15,6 @@ import {
   AutoRunMode,
   DEFAULT_FAILED_IMPORT,
   FailedImportConfig,
-  QueueCleanerApps,
   QueueCleanerConfigShape,
   toIncludeApp,
   SlowRuleShape,
@@ -32,8 +31,8 @@ interface FieldError {
   message: string;
 }
 
-// `stored` keeps an app switch the body leaves out (a form from an older cached app).
-function validateConfig(b: Record<string, unknown>, stored: QueueCleanerApps): { ok: true; value: QueueCleanerConfigShape } | { ok: false; error: string } {
+// `stored` keeps a switch the body leaves out (a form from an older cached app).
+function validateConfig(b: Record<string, unknown>, stored: QueueCleanerConfigShape): { ok: true; value: QueueCleanerConfigShape } | { ok: false; error: string } {
   const enabled = Boolean(b.enabled);
   const intervalMinutes = Number(b.intervalMinutes);
   // Upper bound keeps the scheduler delay far below the 32-bit setInterval
@@ -85,6 +84,7 @@ function validateConfig(b: Record<string, unknown>, stored: QueueCleanerApps): {
       ignoredDownloads,
       processNoContentId,
       downloadingMetadataMaxStrikes: Math.floor(dmms),
+      removeUnknownPrivacyMetadata: typeof b.removeUnknownPrivacyMetadata === 'boolean' ? b.removeUnknownPrivacyMetadata : stored.removeUnknownPrivacyMetadata,
       failedImport: fi,
       reSearchAfterRemoval,
       autoRunMode,

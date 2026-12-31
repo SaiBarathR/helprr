@@ -2,10 +2,10 @@ import type { User } from '@prisma/client';
 import type { Capability } from '@/lib/capabilities';
 import { getQueueCached } from '@/lib/activity-queue';
 import { getCachedJson, setCachedJson } from '@/lib/cache/json-cache';
-import { fetchServiceCalendarEvents } from '@/lib/calendar-events';
+import { calendarEventsFor, fetchServiceCalendarEvents } from '@/lib/calendar-events';
 import { ConfigurationError } from '@/lib/config-error';
 import { prisma } from '@/lib/db';
-import { can } from '@/lib/permissions';
+import { hiddenArrKey, visibleArrSources } from '@/lib/arr-visibility';
 import { dedupeDiskSpace } from '@/lib/disk-space';
 import { historyScope } from '@/lib/notification-scope';
 import { torrentCounters } from '@/lib/qbittorrent-summary';
@@ -29,7 +29,8 @@ import type { DiskSpace } from '@/types/service-stats';
 export const STATUS_API_VERSION = 1;
 const CACHE_SCOPE = 'status-api';
 // Every section but alerts is the same for every viewer allowed it, so it is
-// cached briefly, keyed by the scopes that decide which sections it holds.
+// cached briefly, keyed by the scopes that decide which sections it holds and
+// the libraries the owner may see.
 const CACHE_TTL_SECONDS = 10;
 const UPCOMING_DAYS = 60;
 const UPCOMING_LIMIT = 3;
@@ -116,13 +117,12 @@ async function readStorage(scopes: ReadonlySet<Capability>, state: { failed: boo
   };
 }
 
-async function readUpcoming(now: Date, includeLidarr: boolean) {
+async function readUpcoming(now: Date, user: User) {
   const end = new Date(now.getTime() + UPCOMING_DAYS * 24 * 60 * 60 * 1000);
   const result = await fetchServiceCalendarEvents(now.toISOString(), end.toISOString(), getAppTimeZone());
   if (!result.cacheable) throw new Error('No calendar instance answered');
-  return result.events
-    // Albums are Lidarr's: listed only while the owner may see the music library.
-    .filter((event) => includeLidarr || event.type !== 'album')
+  // Only the apps whose library the owner may see.
+  return calendarEventsFor(user, result.events)
     .filter((event) => new Date(event.date).getTime() >= now.getTime())
     .slice(0, UPCOMING_LIMIT)
     .map((event) => ({ type: event.type, title: event.title, subtitle: event.subtitle, date: event.date }));
@@ -133,16 +133,16 @@ async function readStreams() {
   return { active: (await client.getActiveSessions()).length };
 }
 
-async function readQueueTotal(includeLidarr: boolean) {
-  const result = await getQueueCached(1, QUEUE_ITEM_LIMIT, { includeLidarr });
+async function readQueueTotal(user: User) {
+  const result = await getQueueCached(1, QUEUE_ITEM_LIMIT, { sources: visibleArrSources(user) });
   // A count missing an instance would read as fewer downloads than there are.
   if (result.partial) throw new Error('A queue instance did not answer');
   return { total: result.totalRecords };
 }
 
-async function readSharedSections(scopes: ReadonlySet<Capability>, includeLidarr: boolean, now: Date): Promise<SharedSections> {
+async function readSharedSections(scopes: ReadonlySet<Capability>, user: User, now: Date): Promise<SharedSections> {
   const key = [...scopes].filter((scope) => scope !== 'notifications.view').sort().join(',')
-    + (includeLidarr ? '' : '|no-lidarr');
+    + hiddenArrKey(visibleArrSources(user));
   const cached = await getCachedJson<SharedSections>(CACHE_SCOPE, `summary|${key}`);
   if (cached) return cached;
 
@@ -150,9 +150,9 @@ async function readSharedSections(scopes: ReadonlySet<Capability>, includeLidarr
   const hasStorage = scopes.has('movies.view') || scopes.has('series.view') || scopes.has('music.view');
   const [downloads, queue, storage, upcoming, streams] = await Promise.all([
     scopes.has('torrents.view') ? section(readDownloads, state) : undefined,
-    scopes.has('activity.view') ? section(() => readQueueTotal(includeLidarr), state) : undefined,
+    scopes.has('activity.view') ? section(() => readQueueTotal(user), state) : undefined,
     hasStorage ? section(() => readStorage(scopes, state), state) : undefined,
-    scopes.has('calendar.view') ? section(() => readUpcoming(now, includeLidarr), state) : undefined,
+    scopes.has('calendar.view') ? section(() => readUpcoming(now, user), state) : undefined,
     scopes.has('jellyfin.sessions') ? section(readStreams, state) : undefined,
   ]);
   const sections: SharedSections = {
@@ -170,8 +170,7 @@ async function readSharedSections(scopes: ReadonlySet<Capability>, includeLidarr
 /** The summary for these scopes (already narrowed to what the owner holds). */
 export async function buildStatusSummary(user: User, scopes: ReadonlySet<Capability>, now: Date = new Date()): Promise<StatusSummary> {
   const [shared, alerts] = await Promise.all([
-    // Lidarr's downloads are music: counted only while the owner may see the music library.
-    readSharedSections(scopes, can(user, 'music.view'), now),
+    readSharedSections(scopes, user, now),
     scopes.has('notifications.view')
       ? section(async () => ({
         // The same scoping as the nav badge, so the count matches what the owner sees.
@@ -222,11 +221,11 @@ function completionTime(item: StatusQueueItem): number {
 
 /**
  * The combined download queue: the first QUEUE_ITEM_LIMIT items, soonest to
- * finish first (those with no estimate last), across every instance. Lidarr's
- * downloads only while the owner may see the music library.
+ * finish first (those with no estimate last), across every instance of the apps
+ * whose library the owner may see.
  */
 export async function buildStatusQueue(user: User, now: Date = new Date()): Promise<StatusQueue> {
-  const result = await getQueueCached(1, QUEUE_ITEM_LIMIT, { includeLidarr: can(user, 'music.view') });
+  const result = await getQueueCached(1, QUEUE_ITEM_LIMIT, { sources: visibleArrSources(user) });
   const items = result.records.map(toStatusQueueItem).sort((a, b) => completionTime(a) - completionTime(b));
   return {
     version: STATUS_API_VERSION,

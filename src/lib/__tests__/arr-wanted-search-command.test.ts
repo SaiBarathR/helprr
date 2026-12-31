@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 /**
  * Activity → Missing / Cutoff Unmet "Search all" sends each app's own
  * whole-list search command through the existing command routes, to the
- * instance named in the query, behind activity.manage. Radarr's Missing is the
+ * instance named in the query, behind activity.manage and that library's view. Radarr's Missing is the
  * exception: it searches the released missing films by id.
  */
 
@@ -53,7 +53,7 @@ describe.each([
     const res = await post(handler, service, name);
     expect(res.status).toBe(200);
     // Lidarr's albums are music: its searches also need music.view.
-    expect(mocks.auth).toHaveBeenCalledWith(service === 'lidarr' ? ['activity.manage', 'music.view'] : 'activity.manage');
+    expect(mocks.auth).toHaveBeenCalledWith(['activity.manage', { sonarr: 'series.view', radarr: 'movies.view', lidarr: 'music.view' }[service]]);
     expect(mocks.getClient).toHaveBeenCalledWith(service, 'inst-2');
     expect(mocks.client.searchWanted).toHaveBeenCalledWith(type);
   });
@@ -89,7 +89,7 @@ describe('/api/radarr/command MissingMoviesSearch', () => {
     const res = await post(radarrCommand as Handler, 'radarr', 'MissingMoviesSearch');
 
     expect(res.status).toBe(200);
-    expect(mocks.auth).toHaveBeenCalledWith('activity.manage');
+    expect(mocks.auth).toHaveBeenCalledWith(['activity.manage', 'movies.view']);
     expect(mocks.getClient).toHaveBeenCalledWith('radarr', 'inst-2');
     expect(mocks.client.searchWanted).not.toHaveBeenCalled();
     expect(mocks.client.searchMovie).toHaveBeenCalledTimes(1);

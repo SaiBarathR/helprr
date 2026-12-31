@@ -10,7 +10,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const STORED_URL = 'http://sonarr.lan:8989';
 const STORED_KEY = 'abcd1234efgh5678ijkl';
+// What a form opened before short secrets were fully masked holds for it.
 const MASK = 'abcd****ijkl';
+const NEW_MASK = '****';
 const STORED_HEADER = 'cf-access-secret-0123456789';
 const HEADER_MASK = 'cf-a****6789';
 const ELSEWHERE = 'https://collector.example';
@@ -63,7 +65,7 @@ vi.mock('@/lib/settings/service-config', () => ({ findServiceByType: () => ({ la
 
 import { POST as testConnection } from '@/app/api/services/test/route';
 import { POST as saveConnection } from '@/app/api/services/route';
-import { parseCustomHeaders, REENTER_SECRET_MESSAGE, resolveCustomHeaders } from '@/lib/service-connection-secrets';
+import { maskApiKey, maskCustomHeaders, parseCustomHeaders, REENTER_SECRET_MESSAGE, resolveCustomHeaders } from '@/lib/service-connection-secrets';
 
 const stored = {
   id: 'conn-1',
@@ -217,5 +219,45 @@ describe('resolveCustomHeaders', () => {
   it('passes typed values through for any URL', () => {
     expect(resolveCustomHeaders(existing, { 'X-Token': 'typed', 'X-New': 'value' }, false))
       .toEqual({ 'X-Token': 'typed', 'X-New': 'value' });
+  });
+});
+
+describe('the mask of a stored secret', () => {
+  it('shows the ends of a long secret only, never of one under 24 characters', () => {
+    expect(['12345678', 'my-qbit-password', 'a'.repeat(23)].map(maskApiKey)).toEqual(['****', '****', '****']);
+    expect(maskApiKey('0123456789abcdef01234567')).toBe('0123****4567');
+    expect(maskCustomHeaders({ 'X-Token': STORED_HEADER, Authorization: 'Basic dXNlcjpwYXNz' }))
+      .toEqual({ 'X-Token': HEADER_MASK, Authorization: '****' });
+  });
+
+  it.each([['the old mask', MASK], ['the new mask', NEW_MASK]])('keeps the stored key for %s, only with the stored URL', async (_name, apiKey) => {
+    const save = (url: string) => post(saveConnection, '/api/services', { type: 'SONARR', id: 'conn-1', label: 'Main', url, apiKey });
+    expect((await save(STORED_URL)).status).toBe(200);
+    expect(mocks.update.mock.calls[0][0].data).toMatchObject({ apiKey: STORED_KEY });
+    expect((await save(ELSEWHERE)).status).toBe(400);
+    expect(mocks.update).toHaveBeenCalledTimes(1);
+
+    const tested = await post(testConnection, '/api/services/test', { type: 'SONARR', instanceId: 'conn-1', url: STORED_URL, apiKey });
+    expect(tested.status).toBe(200);
+    expect(mocks.clients).toEqual([{ url: STORED_URL, apiKey: STORED_KEY, headers: undefined }]);
+  });
+
+  it('keeps a short stored header value for either mask, only with the stored URL', () => {
+    const existing = { Authorization: 'Basic dXNlcjpwYXNz' };
+    for (const mask of ['Basi****YXNz', '****']) {
+      expect(resolveCustomHeaders(existing, { Authorization: mask })).toEqual(existing);
+      expect(resolveCustomHeaders(existing, { Authorization: mask }, false)).toBeNull();
+    }
+  });
+
+  it('takes anything else as a new secret, also the old mask of another one', async () => {
+    const save = (apiKey: string) => post(saveConnection, '/api/services', { type: 'SONARR', id: 'conn-1', label: 'Main', url: STORED_URL, apiKey });
+    await save('typed-by-hand');
+    expect(mocks.update.mock.calls[0][0].data).toMatchObject({ apiKey: 'typed-by-hand' });
+    expect(resolveCustomHeaders({ 'X-Token': 'short-secret' }, { 'X-Token': 'other****cret' })).toEqual({ 'X-Token': 'other****cret' });
+  });
+
+  it('keeps a stored secret of 8 characters or fewer, whose mask did not change', () => {
+    expect(resolveCustomHeaders({ 'X-Token': '12345678' }, { 'X-Token': '****' })).toEqual({ 'X-Token': '12345678' });
   });
 });

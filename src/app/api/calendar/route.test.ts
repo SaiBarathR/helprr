@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => ({
   getCachedJson: vi.fn(),
   setCachedJson: vi.fn(),
   fetchEvents: vi.fn(),
-  scheduled: [] as unknown[],
+  fetchScheduled: vi.fn(),
 }));
 
 vi.mock('@/lib/auth', () => ({
@@ -22,7 +22,7 @@ vi.mock('@/lib/calendar-events', async (importOriginal) => ({
   fetchServiceCalendarEvents: mocks.fetchEvents,
 }));
 vi.mock('@/lib/scheduled-alerts/calendar', () => ({
-  fetchScheduledCalendarEvents: async () => mocks.scheduled,
+  fetchScheduledCalendarEvents: mocks.fetchScheduled,
   mergeCalendarWithScheduled: (events: CalendarEvent[], scheduled: CalendarEvent[]) => [...events, ...scheduled],
 }));
 
@@ -40,12 +40,12 @@ const ids = async (res: Response) => ((await res.json()) as CalendarEvent[]).map
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.user.permissions = {};
-  mocks.scheduled = [];
+  mocks.fetchScheduled.mockResolvedValue([]);
   mocks.getCachedJson.mockResolvedValue(null);
   mocks.fetchEvents.mockResolvedValue({ events: EVENTS, cacheable: true });
 });
 
-describe('GET /api/calendar and music access', () => {
+describe('GET /api/calendar and library access', () => {
   it('lists album releases to a user with music.view', async () => {
     expect(await ids(await get())).toEqual(['ep', 'film', 'album']);
   });
@@ -60,11 +60,24 @@ describe('GET /api/calendar and music access', () => {
     expect(await ids(await get('?start=2026-11-01T00:00:00Z&end=2026-12-01T00:00:00Z&type=album'))).toEqual([]);
   });
 
-  it('leaves out a music alert\'s own occurrences too, which come back as album events', async () => {
-    mocks.user.permissions = { 'music.view': false };
-    mocks.scheduled = [event('alert-album', 'album'), event('alert-film', 'movie')];
+  it.each([['series.view', ['film', 'album']], ['movies.view', ['ep', 'album']]])(
+    'leaves out the releases of a library hidden by %s, fresh or cached',
+    async (cap, shown) => {
+      mocks.user.permissions = { [cap]: false };
+      expect(await ids(await get())).toEqual(shown);
+      // The shared cache still holds every event.
+      expect(mocks.setCachedJson).toHaveBeenCalledWith('calendar', expect.any(String), EVENTS, 120);
+      mocks.getCachedJson.mockResolvedValue(EVENTS);
+      expect(await ids(await get())).toEqual(shown);
+    },
+  );
+
+  it("keeps the user's own reminders of a hidden library's type (which ones, scheduled-alerts/calendar decides)", async () => {
+    mocks.user.permissions = { 'movies.view': false };
+    mocks.fetchScheduled.mockResolvedValue([event('tmdb-film-alert', 'movie')]);
     expect(await ids(await get('?start=2026-11-01T00:00:00Z&end=2026-12-01T00:00:00Z&includeScheduled=true')))
-      .toEqual(['ep', 'film', 'alert-film']);
+      .toEqual(['ep', 'album', 'tmdb-film-alert']);
+    expect(mocks.fetchScheduled).toHaveBeenCalledWith(expect.objectContaining({ user: mocks.user }));
   });
 });
 

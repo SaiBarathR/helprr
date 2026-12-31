@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({
   },
   sonarr: { getSeriesById: vi.fn(), updateSeries: vi.fn() },
   radarr: { getMovieById: vi.fn(), updateMovie: vi.fn() },
-  lidarr: { getArtistById: vi.fn(), updateArtist: vi.fn(), updateAlbum: vi.fn() },
+  lidarr: { getArtistById: vi.fn(), updateArtist: vi.fn(), getAlbumById: vi.fn(), updateAlbum: vi.fn() },
   prowlarr: { testIndexer: vi.fn() },
   watchlistUpsert: vi.fn(),
 }));
@@ -70,6 +70,7 @@ beforeEach(() => {
   mocks.sonarr.getSeriesById.mockResolvedValue({ id: 7 });
   mocks.radarr.updateMovie.mockImplementation(async (body: unknown) => body);
   mocks.lidarr.updateArtist.mockImplementation(async (body: unknown) => body);
+  mocks.lidarr.getAlbumById.mockImplementation(async (id: number) => ({ id, title: 'x', releases: [] }));
   mocks.lidarr.updateAlbum.mockImplementation(async (body: unknown) => body);
   mocks.prowlarr.testIndexer.mockResolvedValue(null);
   mocks.watchlistUpsert.mockImplementation(async ({ create }: { create: Record<string, unknown> }) => ({

@@ -37,7 +37,7 @@ vi.mock('@/components/torrents/manual-download-form', async () => {
 
 import AddTorrentPage from './page';
 
-const LINKER = ['torrents.add', 'activity.manage', 'movies.add'];
+const LINKER = ['torrents.add', 'activity.manage', 'movies.add', 'movies.view'];
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 beforeEach(() => {
@@ -93,7 +93,7 @@ describe('Add Torrent: where it goes', () => {
   });
 
   it('starts the form with the one app that is connected, and drops a "Send again" for the other', async () => {
-    mocks.caps = new Set([...LINKER, 'series.add']);
+    mocks.caps = new Set([...LINKER, 'series.add', 'series.view']);
     mocks.instances = [{ id: 's1', type: 'SONARR' }];
     mocks.params = new URLSearchParams({ linkService: 'RADARR', linkInstance: 'r1', linkExternalId: '10331', linkTitle: 'Night of the Living Dead', linkRelease: 'R' });
     renderPage();
@@ -142,7 +142,7 @@ describe('Add Torrent: where it goes', () => {
   });
 
   it('is the plain qBittorrent add for a user who may not send to Sonarr/Radarr', async () => {
-    mocks.caps = new Set(['torrents.add', 'movies.add']);
+    mocks.caps = new Set(['torrents.add', 'movies.add', 'movies.view']);
     renderPage();
     expect(await screen.findByLabelText('Save at')).toBeTruthy();
     expect(screen.queryByRole('radio')).toBeNull();
@@ -157,7 +157,7 @@ describe('Add Torrent: where it goes', () => {
   });
 
   it('does not name a "Send again" title for a library this user may not add to', async () => {
-    mocks.caps = new Set(['torrents.add', 'activity.manage', 'series.add']);
+    mocks.caps = new Set(['torrents.add', 'activity.manage', 'series.add', 'series.view']);
     mocks.params = new URLSearchParams({ linkService: 'RADARR', linkInstance: 'r1', linkExternalId: '10331', linkTitle: 'Night of the Living Dead', linkRelease: 'R' });
     renderPage();
     expect(await screen.findByText('Arr form')).toBeTruthy();

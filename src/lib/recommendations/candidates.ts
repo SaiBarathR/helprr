@@ -1,6 +1,7 @@
 import type { User } from '@prisma/client';
 import { getTMDBClient } from '@/lib/service-helpers';
 import { loadCachedArrLibrary } from '@/lib/cache/arr-library';
+import { visibleArrSources } from '@/lib/arr-visibility';
 import { fetchUserWatchStatusMap, lookupWatchStatus, type WatchStatusMapPayload } from '@/lib/jellyfin-watch-status-map';
 import { arrKey, isFullyWatched } from '@/types/watch-status';
 import { getTrending as getAnilistTrending } from '@/lib/anilist-client';
@@ -65,10 +66,15 @@ export interface LibraryCandidates {
   watchMap: WatchStatusMapPayload | null;
 }
 
-/** Owned pool: every downloaded movie/series, tagged with watch state. */
+/**
+ * Owned pool: every downloaded movie/series of the libraries the user may see,
+ * tagged with watch state. `libraryItemKeys` keeps every owned title, so a
+ * hidden one is not offered as "not on your server yet".
+ */
 export async function buildLibraryCandidates(
-  user: Pick<User, 'role' | 'jellyfinUserId'>
+  user: Pick<User, 'role' | 'jellyfinUserId' | 'template' | 'permissions'>
 ): Promise<LibraryCandidates> {
+  const visible = visibleArrSources(user);
   const [library, watchMap] = await Promise.all([
     loadCachedArrLibrary(),
     fetchUserWatchStatusMap(user).catch(() => null),
@@ -80,7 +86,7 @@ export async function buildLibraryCandidates(
   for (const movie of library.movies) {
     const tmdbId = typeof movie.tmdbId === 'number' && movie.tmdbId > 0 ? movie.tmdbId : null;
     if (tmdbId) libraryItemKeys.add(tmdbItemKey('movie', tmdbId));
-    if (movie.hasFile !== true) continue;
+    if (movie.hasFile !== true || !visible.includes('radarr')) continue;
     const { rating, votes } = movieRating(movie);
     candidates.push({
       itemKey: tmdbId ? tmdbItemKey('movie', tmdbId) : arrItemKey('radarr', movie.instanceId, movie.id),
@@ -108,7 +114,7 @@ export async function buildLibraryCandidates(
   for (const series of library.series) {
     const tmdbId = typeof series.tmdbId === 'number' && series.tmdbId > 0 ? series.tmdbId : null;
     if (tmdbId) libraryItemKeys.add(tmdbItemKey('tv', tmdbId));
-    if ((series.statistics?.episodeFileCount ?? 0) <= 0) continue;
+    if ((series.statistics?.episodeFileCount ?? 0) <= 0 || !visible.includes('sonarr')) continue;
     candidates.push({
       itemKey: tmdbId ? tmdbItemKey('tv', tmdbId) : arrItemKey('sonarr', series.instanceId, series.id),
       mediaType: 'tv',

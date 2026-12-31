@@ -7,6 +7,7 @@ import { notifyEvent } from '@/lib/notification-service';
 import { withApiLogging } from '@/lib/api-logger';
 import { logger } from '@/lib/logger';
 import { CHOICES_UNCHECKED, findUnofferedChoices } from '@/lib/seerr-helpers';
+import { seerrRequestFor } from '@/lib/seerr-own-request';
 import { choiceNames } from '@/lib/seerr-choices';
 
 function parseTags(value: unknown): number[] | undefined {
@@ -124,7 +125,7 @@ async function postHandler(
       }).catch(() => {});
     }
 
-    return NextResponse.json({ request: created });
+    return NextResponse.json({ request: seerrRequestFor(auth.user, created) });
   } catch (error) {
     logger.error(
       'Pending-request approval failed',

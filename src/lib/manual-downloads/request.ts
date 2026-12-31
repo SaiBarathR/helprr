@@ -1,4 +1,6 @@
+import { maySeeArrService } from '@/lib/arr-visibility';
 import type { Capability } from '@/lib/capabilities';
+import { can, type PermissionUser } from '@/lib/permissions';
 import { MAX_TORRENT_BYTES, parseMagnet, parseTorrentFile, ReleaseSourceError, type ReleaseSource } from './release-source';
 import type { AddOptions, ManualDownloadService, PreflightInput } from './preflight';
 import type { FallbackInput, FileDecision } from './fallback';
@@ -41,6 +43,11 @@ export const SERVICE_ADD_CAPABILITY: Record<ManualDownloadService, Capability> =
   RADARR: 'movies.add',
   SONARR: 'series.add',
 };
+
+/** Whether the user may send a download to this service: a library they may see and add to. */
+export function maySendManualDownload(user: PermissionUser, service: ManualDownloadService): boolean {
+  return can(user, SERVICE_ADD_CAPABILITY[service]) && maySeeArrService(user, service);
+}
 
 /** Monitoring an existing title (and its episodes) so Arr accepts the release. */
 export const SERVICE_MONITOR_CAPABILITY: Record<ManualDownloadService, Capability> = {

@@ -170,8 +170,8 @@ first poll are recorded without a warning (`unwarned:` before the hash), so
 their all-clear is silent too. The Sonarr, Radarr and Lidarr
 pushes open that instance's health sheet on Settings → Service status
 (`/settings/status?health=<service>&instance=<id>`), read through
-`/api/{sonarr,radarr,lidarr}/health` (admins and `notify.health`; Lidarr also
-`music.view`), rebuilt from source, type, message and an https help link.
+`/api/{sonarr,radarr,lidarr}/health` (admins, or `notify.health` with that
+library's view), rebuilt from source, type, message and an https help link.
 Migration `20261124140000_health_restored_preferences` gave every device
 preference and channel the choice it had for `healthWarning`, including a
 `healthRestored` row still as `ensureNotificationPreferences` wrote it (on,
@@ -274,16 +274,24 @@ create requests (with Seerr connected) and open the title pages: TMDB search is
 their only way to find a title to request. `canUseSearchProvider` holds that
 rule for both the palette and the provider route.
 
-Lidarr's data is music, so it also needs `music.view` wherever it surfaces
-outside /music: Activity's queue, Needs import, history, wanted and blocklist
-(`activity.view`) and their badge leave Lidarr out without it, as the
-dashboard's Recently added does; queue, history, blocklist and manual-import
-actions on a Lidarr item answer 403 without it (`activitySourceForbidden`), and
-the `/api/lidarr` release, rename, command and download-client routes those
-screens use need it beside `activity.manage`; the status API counts and lists
-Lidarr downloads and upcoming albums only while the token's owner holds it. A
-queue without Lidarr is cached under its own key, since its totals differ from
-the full one.
+Each app's titles are its library's, so they also need that library's view
+(`series.view` for Sonarr, `movies.view` for Radarr, `music.view` for Lidarr)
+wherever they surface outside /series, /movies and /music. `visibleArrSources`
+in `src/lib/arr-visibility.ts` is the one rule: Activity's queue, Needs import,
+history, wanted and blocklist (`activity.view`) and their badge, the dashboard's
+Recently added, the Calendar and its feeds, the random pick, the owned titles in
+Recommendations, past activity in global search and the manual downloads list leave out an app the user may not
+see, without asking it; queue, history, blocklist, manual-download and
+manual-import actions on its items are refused (`activitySourceForbidden`), and
+its release, rename, command and download-client routes need the view beside
+`activity.manage`. Sending a manual download needs the view as well as the add
+capability (`maySendManualDownload`). The status API counts and lists downloads and releases only
+of the apps the token's owner may see. An answer with an app left out is cached
+under its own key (`hiddenArrKey`), since its totals differ from the full one.
+A user's own reminders stay on their Calendar unless they read a hidden library.
+The pages offer no source, type or instance filter for a hidden app
+(`useVisibleArr`). Whether a title is already in the library stays visible in
+Discover, Anime and requests; only the link to it goes.
 
 Notifications follow the same rule for all three libraries. A push or channel
 event whose metadata `source` is `sonarr`, `radarr` or `lidarr` (download
@@ -307,10 +315,15 @@ planned again once the owner has it back; a custom-date reminder is checked only
 when due, so one cancelled then is not sent later. Previewing, creating and
 editing such an alert answer with that library's titles and dates, so they are
 refused (403) without it too, and an imported one gets no reminders
-(`maySeeAlertLibrary` is the one rule for all of these). TMDB, TVDB and AniList alerts need none.
+(`maySeeAlertLibrary` is the one rule for all of these). TMDB, TVDB
+and AniList alerts need none: a TMDB or TVDB alert takes its dates from the
+library copy only while its owner may see that library, and from TMDB otherwise,
+without reading Radarr or Sonarr.
 
 Stored service API keys and custom header values never leave the server; the
-settings API returns a mask. A mask sent back means "keep the stored value", and
+settings API returns a mask: `****`, with the first and last four characters
+around it only for a secret of 24 characters or more. A mask sent back (also the
+older one, which showed the ends of anything over 8) means "keep the stored value", and
 is honoured only with the URL that value was stored for. Testing or saving a
 connection under another URL needs the secret typed again, and a URL change drops
 stored headers the request does not carry. Otherwise managing instances would be
@@ -1046,7 +1059,11 @@ files can't be compared is skipped with a warning.
 Cleanup evaluation fails closed on missing upstream data: a torrent whose
 tracker lookup failed is skipped whenever the ignore list or a tracker-scoped
 rule is configured; a torrent whose `private` flag is absent (qBittorrent < 5)
-is treated as private for deletion gating and matches only `both`-scoped rules;
+is treated as private for deletion gating and matches only `both`-scoped rules.
+The one exception is opt-in: with `removeUnknownPrivacyMetadata` on, the metadata
+rule may delete a torrent whose privacy is unknown because it has no metadata yet
+(never one known to be private, and no other rule); `plannedAction` decides it
+for the preview and the run alike, and the audit row keeps the reason. Further:
 seed time uses qBittorrent's `seeding_time`, falling back to wall-clock time
 since completion only when that field is absent;
 import confirmation requires a complete import, not any import — an arr must

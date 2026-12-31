@@ -22,7 +22,8 @@ import { Drawer, DrawerContent, DrawerDescription, DrawerFooter, DrawerHeader, D
 import { useIsMobile } from '@/hooks/use-is-mobile';
 import { jsonFetcher } from '@/lib/query-fetch';
 import type { FeedEventType, FeedFilters } from '@/lib/calendar-feed/filters';
-import { useCan } from '@/components/permission-provider';
+import { useVisibleArr } from '@/components/use-visible-arr';
+import { CALENDAR_EVENT_SOURCE } from '@/lib/arr-visibility';
 
 interface FeedLink {
   id: string;
@@ -43,6 +44,12 @@ interface FeedLinks {
 const LINKS_KEY = ['calendar-feed-token'] as const;
 const TYPE_LABEL: Record<FeedEventType, string> = { episode: 'Episodes', movie: 'Movies', album: 'Music' };
 const ALL = 'all';
+
+/** 'Episodes, movies and music', or just the types this person may see. */
+function typesPhrase(types: FeedEventType[]): string {
+  const labels = types.map((type, i) => (i === 0 ? TYPE_LABEL[type] : TYPE_LABEL[type].toLowerCase()));
+  return labels.length > 0 ? new Intl.ListFormat('en-GB').format(labels) : 'All types';
+}
 
 function ago(iso: string | null): string | null {
   if (!iso) return null;
@@ -77,10 +84,10 @@ export function CalendarFeedDialog({
   instances: Array<{ id: string; label: string }>;
 }) {
   const queryClient = useQueryClient();
-  // Albums are music: the feed leaves them out without music.view.
-  const canViewMusic = useCan('music.view');
-  const allTypes = canViewMusic ? 'Episodes, movies and music' : 'Episodes and movies';
-  const typeChoices = (Object.keys(TYPE_LABEL) as FeedEventType[]).filter((type) => type !== 'album' || canViewMusic);
+  // The feed leaves out the apps whose library its owner may not see.
+  const visibleArr = useVisibleArr();
+  const typeChoices = (Object.keys(TYPE_LABEL) as FeedEventType[]).filter((type) => visibleArr.has(CALENDAR_EVENT_SOURCE[type]));
+  const allTypes = typesPhrase(typeChoices);
   // Tailwind's md starts at 768px: phones get the app's bottom sheet.
   const isPhone = useIsMobile(767);
   const status = useQuery({
