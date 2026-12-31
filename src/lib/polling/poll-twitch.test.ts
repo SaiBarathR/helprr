@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({
   connection: { findFirst: vi.fn() },
   streamer: { findMany: vi.fn(), update: vi.fn() },
   settings: { upsert: vi.fn(), update: vi.fn() },
-  video: { findMany: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
+  video: { findMany: vi.fn(), findUnique: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
   subscription: { findMany: vi.fn() },
 }));
 
@@ -58,6 +58,8 @@ beforeEach(() => {
   mocks.helixGet.mockResolvedValue({ data: [], cursor: null, rateLimit });
   mocks.syncStreamerVideos.mockResolvedValue({ rateLimit, newVideoIds: [] });
   mocks.subscription.findMany.mockResolvedValue([{ userId: 'u1' }, { userId: 'u2' }]);
+  mocks.video.findUnique.mockImplementation(async ({ where }: { where: { id: string } }) =>
+    (await mocks.video.findMany()).find((video: { id: string }) => video.id === where.id) ?? null);
   mocks.video.findMany.mockResolvedValue([]);
 });
 
@@ -150,7 +152,7 @@ describe('pollTwitch', () => {
     expect(events.map((event) => event.dedupeKey)).toEqual(['twitch-vod-555-u1', 'twitch-vod-555-u2']);
     expect(events[0]).toMatchObject({ eventType: 'twitchVodNew', userIds: ['u1'], ownerUserId: 'u1' });
     expect(events[0].metadata.redirect).toBe('/twitch/vod/v1?download=1');
-    expect(mocks.video.updateMany).toHaveBeenCalledWith({ where: { id: { in: ['v1'] } }, data: { notifiedAt: now } });
+    expect(mocks.video.updateMany).toHaveBeenCalledWith({ where: { id: 'v1' }, data: { notifiedAt: now } });
   });
 
   it('queues a new video only when the rules say so, with its trace', async () => {
@@ -188,6 +190,20 @@ describe('pollTwitch', () => {
 
     expect(mocks.enqueueDownload).toHaveBeenCalledTimes(1);
     expect(mocks.video.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('keeps only the videos that were not queued as new, so none is downloaded twice', async () => {
+    dueStreamers([{ id: 's1' }]);
+    mocks.syncStreamerVideos.mockResolvedValue({ rateLimit, newVideoIds: ['v1', 'v2'] });
+    const row = (id: string) => ({ id, externalId: id, title: 'T', type: 'ARCHIVE', creator: { displayName: 'N' } });
+    mocks.video.findMany.mockResolvedValue([row('v1'), row('v2')]);
+    mocks.decideForVideo.mockResolvedValue({ policy: { notify: true, autoDownload: true }, trace: {}, autoDownloadReason: 'on' });
+    mocks.enqueueDownload.mockResolvedValueOnce({}).mockRejectedValueOnce(new Error("Can't reach database server"));
+
+    await pollTwitch(now);
+
+    expect(mocks.enqueueDownload).toHaveBeenCalledTimes(2);
+    expect(mocks.video.updateMany.mock.calls).toEqual([[{ where: { id: 'v1' }, data: { notifiedAt: now } }]]);
   });
 
   it('raises the priority of queued jobs close to expiry, and queues nothing itself', async () => {

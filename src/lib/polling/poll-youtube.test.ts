@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   syncList: vi.fn(),
   settleList: vi.fn(),
   videos: vi.fn(),
+  video: vi.fn(),
   stamp: vi.fn(),
   subscribers: vi.fn(),
   quota: vi.fn(),
@@ -25,7 +26,7 @@ vi.mock('@/lib/db', () => ({
     creator: { findMany: mocks.due, update: mocks.advance },
     creatorPlaylist: { findMany: mocks.lists, update: mocks.advanceList },
     creatorPlaylistSubscription: { findMany: mocks.listSubscribers },
-    creatorVideo: { findMany: mocks.videos, updateMany: mocks.stamp },
+    creatorVideo: { findMany: mocks.videos, findUnique: mocks.video, updateMany: mocks.stamp },
     creatorSubscription: { findMany: mocks.subscribers },
   },
 }));
@@ -42,7 +43,7 @@ vi.mock('@/lib/youtube/policy', () => ({
   optionsFromPolicy: () => ({ quality: '1080' }),
   settleTime: () => new Date('2026-11-01T15:00:00Z'),
 }));
-vi.mock('@/lib/youtube/playlists', () => ({ syncPlaylist: mocks.syncList, settlePlaylistVideos: mocks.settleList }));
+vi.mock('@/lib/youtube/playlists', () => ({ syncPlaylist: mocks.syncList, settlePlaylistVideo: mocks.settleList }));
 vi.mock('./shared', () => ({ errorMessage: String, notifyAndLog: mocks.notify }));
 vi.mock('@/lib/youtube/api', async (original) => ({
   ...await original<typeof import('@/lib/youtube/api')>(),
@@ -67,6 +68,7 @@ describe('polling YouTube', () => {
     mocks.syncList.mockResolvedValue({ newVideoIds: [] });
     mocks.subscribers.mockResolvedValue([{ userId: 'u1' }, { userId: 'u2' }]);
     mocks.videos.mockResolvedValue([{ id: 'v', externalId: 'ext', title: 'A video', type: 'ARCHIVE', creator: { displayName: 'WAN Show' } }]);
+    mocks.video.mockImplementation(async ({ where }: { where: { id: string } }) => where);
   });
 
   it('does nothing until YouTube is connected', async () => {
@@ -159,7 +161,25 @@ describe('polling YouTube', () => {
 
     await pollYoutube(NOW);
     expect(mocks.enqueue).toHaveBeenCalledTimes(2);
-    expect(mocks.settleList).toHaveBeenCalledWith('l', ['v']);
+    expect(mocks.settleList).toHaveBeenCalledWith('l', 'v');
+  });
+
+  it('keeps only the videos that were not queued as new, so none is downloaded twice', async () => {
+    mocks.due.mockResolvedValue([{ id: 'a' }]);
+    mocks.sync.mockResolvedValue({ newVideoIds: ['v', 'w'] });
+    mocks.lists.mockResolvedValue([{ id: 'l', title: 'Best of' }]);
+    mocks.syncList.mockResolvedValue({ newVideoIds: ['x', 'y'] });
+    mocks.listSubscribers.mockResolvedValue([]);
+    mocks.decide.mockResolvedValue({ policy: { notify: true, autoDownload: true }, trace: {}, autoDownloadReason: 'on' });
+    mocks.enqueue.mockImplementation(async ({ videoId }: { videoId: string }) => {
+      if (videoId === 'w' || videoId === 'y') throw new Error("Can't reach database server");
+    });
+
+    await pollYoutube(NOW);
+    mocks.enqueue.mockReset();
+
+    expect(mocks.stamp.mock.calls).toEqual([[{ where: { id: 'v' }, data: { notifiedAt: NOW } }]]);
+    expect(mocks.settleList.mock.calls).toEqual([['l', 'x']]);
   });
 
   it('queues nothing the rules leave alone', async () => {
@@ -198,6 +218,6 @@ describe('polling YouTube', () => {
       userIds: ['u1'],
       metadata: { redirect: '/youtube/video/v?download=1' },
     });
-    expect(mocks.stamp).toHaveBeenCalledWith({ where: { id: { in: ['v'] } }, data: { notifiedAt: NOW } });
+    expect(mocks.stamp).toHaveBeenCalledWith({ where: { id: 'v' }, data: { notifiedAt: NOW } });
   });
 });

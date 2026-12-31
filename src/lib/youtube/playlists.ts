@@ -73,7 +73,7 @@ export async function storeVideoById(externalId: string, now = new Date()): Prom
  * One unit to see whether anything changed, then the items only if the count moved, so a
  * long list costs the same as a short one on an idle day. Removing a video from a list
  * only removes it from the list: its row and its file stay. A video stays new until
- * settlePlaylistVideos, so a sweep that stopped halfway loses no download.
+ * settlePlaylistVideo, so a sweep that stopped halfway loses no download.
  */
 export async function syncPlaylist(
   playlist: Pick<CreatorPlaylist, 'id' | 'externalId' | 'itemCount' | 'baselinedAt'>,
@@ -141,9 +141,9 @@ async function pendingVideoIds(playlistId: string): Promise<string[]> {
   return rows.map((row) => row.videoId);
 }
 
-/** Their alerts are out and the downloads the rules pick are queued: no longer new. */
-export async function settlePlaylistVideos(playlistId: string, videoIds: string[]): Promise<void> {
-  await prisma.creatorPlaylistVideo.updateMany({ where: { playlistId, videoId: { in: videoIds } }, data: { pending: false } });
+/** Its alert is out, and its download is queued if the rules pick it: no longer new. */
+export async function settlePlaylistVideo(playlistId: string, videoId: string): Promise<void> {
+  await prisma.creatorPlaylistVideo.updateMany({ where: { playlistId, videoId }, data: { pending: false } });
 }
 
 /** Subscribes a user. Following a list nobody watched takes a new silent baseline, as with a channel. */

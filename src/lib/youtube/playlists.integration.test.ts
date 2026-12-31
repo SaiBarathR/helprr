@@ -10,7 +10,7 @@ vi.mock('@/lib/logger', () => ({ logger: { warn: vi.fn() } }));
 vi.mock('@/lib/youtube/api', async (original) => ({ ...await original<typeof import('@/lib/youtube/api')>(), ...api }));
 
 import type { YoutubeVideo } from '@/lib/youtube/api';
-import { followPlaylist, settlePlaylistVideos, syncPlaylist } from './playlists';
+import { followPlaylist, settlePlaylistVideo, syncPlaylist } from './playlists';
 
 const LIST = 'PLabcdefghijklmnop';
 const FOLLOWED = 'UCfollowedfollowedfollow';
@@ -111,7 +111,7 @@ describe.skipIf(!url || !url.endsWith('/helprr_migration_test'))('syncing a play
     const { newVideoIds } = await syncPlaylist(await stored(), LATER);
 
     expect(newVideoIds).toEqual([(await row('bbbbbbbbbbb')).id]);
-    await settlePlaylistVideos((await stored()).id, newVideoIds);
+    await settlePlaylistVideo((await stored()).id, newVideoIds[0]);
     expect(await syncPlaylist(await stored(), LATER)).toEqual({ newVideoIds: [] });
   });
 
