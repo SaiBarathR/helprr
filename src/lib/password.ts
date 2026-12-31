@@ -1,19 +1,34 @@
 import { scrypt, randomBytes, timingSafeEqual, type ScryptOptions } from 'node:crypto';
 
+// Each run takes about 16 MiB, and a sign-in attempt needs no account. The image has 32
+// worker threads for name lookups (Dockerfile); without a limit they could all hash at once.
+const MAX_CONCURRENT_RUNS = 4;
+let running = 0;
+const waiting: Array<() => void> = [];
+
 // promisify(scrypt) only types the no-options overload, so wrap the options form
 // by hand to keep the cost params (N/r/p/maxmem) type-checked.
-function scryptAsync(
+async function scryptAsync(
   password: string,
   salt: Buffer,
   keylen: number,
   options: ScryptOptions
 ): Promise<Buffer> {
-  return new Promise((resolve, reject) => {
-    scrypt(password, salt, keylen, options, (err, derivedKey) => {
-      if (err) reject(err);
-      else resolve(derivedKey);
+  // A finished run hands its place straight to the next in line.
+  if (running >= MAX_CONCURRENT_RUNS) await new Promise<void>((resolve) => waiting.push(resolve));
+  else running++;
+  try {
+    return await new Promise((resolve, reject) => {
+      scrypt(password, salt, keylen, options, (err, derivedKey) => {
+        if (err) reject(err);
+        else resolve(derivedKey);
+      });
     });
-  });
+  } finally {
+    const next = waiting.shift();
+    if (next) next();
+    else running--;
+  }
 }
 
 // Password hashing for Helprr's local (username + password) accounts.

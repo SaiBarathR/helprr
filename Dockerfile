@@ -121,6 +121,12 @@ ENV IMAGE_CACHE_DIR=/app/image-cache
 # background work; without this Next.js exits immediately on the first signal.
 ENV NEXT_MANUAL_SIG_HANDLE=true
 
+# Node looks names up on at most half of its worker threads (4 by default). With the
+# internet down each outside name holds one for 5 seconds or more, and the local apps'
+# lookups wait behind them: room for 16 names at once, and src/lib/shared-lookups.ts
+# gives each name only one.
+ENV UV_THREADPOOL_SIZE=32
+
 # Migrations run in the entrypoint, which then execs node as PID 1 so it
 # receives SIGTERM directly (required for graceful shutdown on updates).
 CMD ["./docker-entrypoint.sh"]
