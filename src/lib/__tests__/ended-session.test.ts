@@ -90,6 +90,18 @@ describe('watchForEndedSession', () => {
     await act(async () => root.unmount());
   });
 
+  it('tries again when something stopped the page load', async () => {
+    vi.useFakeTimers();
+    await load();
+    await fetch('/api/x');
+    await fetch('/api/x');
+    expect(assign).toHaveBeenCalledOnce();
+    vi.advanceTimersByTime(5000);
+    await fetch('/api/x');
+    expect(assign).toHaveBeenCalledTimes(2);
+    vi.useRealTimers();
+  });
+
   it.each(['/login', '/setup', '/invite'])('never leaves %s', async (path) => {
     await load(path);
     await fetch('/api/settings');

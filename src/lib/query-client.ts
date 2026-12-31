@@ -161,7 +161,10 @@ function redirectToLogin() {
     });
     return;
   }
-  openLogin();
+  // A dialog that closes on the refused request goes a step back in the browser's
+  // history, which would stop the page load: wait until open ones have left it.
+  redirectingToLogin = true;
+  afterOverlayHistory(openLogin);
 }
 
 /** The app has left the screen without a page load (a link that led to Login): take the message above with it. */
@@ -177,15 +180,15 @@ export function dismissSessionEndedMessage(): void {
 
 function openLogin() {
   redirectingToLogin = true;
+  // Still here then: something stopped the page load, so the next refused request may try again.
+  setTimeout(() => { redirectingToLogin = false; }, 5000);
   // Preserve the full location (path + query + hash) so the user lands back on
   // the exact view — filters/state live in search/hash, not just the pathname.
   const next = `${window.location.pathname}${window.location.search}${window.location.hash}`;
-  // Not before open dialogs have left the browser's history: one that closes on the
-  // refused request goes a step back, which would stop a page load under way.
   // A full document load on purpose: this runs outside React (no router), and a
   // dead session must drop every cached query and in-memory store with it.
   // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-  afterOverlayHistory(() => window.location.assign(`/login?next=${encodeURIComponent(next)}`));
+  window.location.assign(`/login?next=${encodeURIComponent(next)}`);
 }
 
 /**
