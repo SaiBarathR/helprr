@@ -14,6 +14,7 @@ import { loadFailure } from '@/lib/network-error';
 import { isFinalClientError } from '@/lib/query-client';
 import { jsonFetcher } from '@/lib/query-fetch';
 import { queryKeys } from '@/lib/query-keys';
+import { useTmdbMissing } from '@/hooks/use-tmdb-missing';
 import { isProtectedApiImageSrc, toCachedImageSrc } from '@/lib/image';
 import {
   User,
@@ -123,7 +124,8 @@ export default function PersonDetailPage() {
 
   const person = detailQuery.data ?? null;
   const loading = validId && detailQuery.isLoading;
-  const error = validId ? loadFailure(detailQuery, 'Failed to load person') : 'Invalid person ID';
+  const tmdbMissing = useTmdbMissing(detailQuery.error);
+  const error = validId ? loadFailure(detailQuery, tmdbMissing ?? 'Failed to load person') : 'Invalid person ID';
 
   // Combine cast + crew into a unified list with normalized departments
   const allCredits = useMemo(() => {

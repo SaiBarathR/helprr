@@ -36,6 +36,7 @@ import { DiscoverToolbar } from './_components/discover-toolbar';
 import { DiscoverHomeSections } from './_components/discover-home-sections';
 import { DiscoverResults } from './_components/discover-results';
 import { DiscoverFilterSheet } from './_components/discover-filter-sheet';
+import { useTmdbMissing } from '@/hooks/use-tmdb-missing';
 import { PullToRefresh } from '@/components/ui/pull-to-refresh';
 import { PageTitle } from '@/components/layout/page-title';
 
@@ -175,6 +176,7 @@ export default function DiscoverPage() {
   const hasNextPage = gridQuery.hasNextPage;
   const loadingItems = gridIsLoading;
   const loadingMore = isFetchingNextPage;
+  const tmdbMissing = useTmdbMissing(gridMode ? gridQuery.error : sectionsQuery.error);
 
   // TMDB rate-limit banner, derived from query state (replaces the rateLimitInfo
   // useState + applyRateLimit + per-fetch set/clear). Any discover query carrying
@@ -453,6 +455,7 @@ export default function DiscoverPage() {
         unavailable={!gridMode && !rateLimitInfo && unavailable.length > 0
           ? { names: unavailable, onRetry: retryUnavailable, retrying: retryingUnavailable }
           : null}
+        tmdbMissing={gridMode ? null : tmdbMissing}
       />
 
       <ActiveFilterBar filters={activeFilters} onClearAll={clearAllFilters} />
@@ -490,6 +493,7 @@ export default function DiscoverPage() {
           hasNextPage={hasNextPage}
           sentinelRef={sentinelRef}
           loadingMore={loadingMore}
+          tmdbMissing={tmdbMissing}
         />
       )}
 

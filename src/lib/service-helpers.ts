@@ -3,7 +3,7 @@ import type { Tagged } from '@/lib/discover';
 import type { QBittorrentTorrent, RadarrMovie, SonarrSeries } from '@/types';
 import { prisma } from '@/lib/db';
 import { readJellyfinToken } from '@/lib/jellyfin-token';
-import { ConfigurationError } from '@/lib/config-error';
+import { ConfigurationError, TmdbNotConfiguredError } from '@/lib/config-error';
 import { sha256Hex, stableStringify } from '@/lib/cache/keys';
 import { SonarrClient } from '@/lib/sonarr-client';
 import { RadarrClient } from '@/lib/radarr-client';
@@ -323,7 +323,7 @@ export async function getTMDBClient(): Promise<TmdbClient> {
   });
 
   if (!connection) {
-    throw new ConfigurationError('TMDB is not configured. Please add a TMDB connection in Settings.');
+    throw new TmdbNotConfiguredError();
   }
 
   return new TmdbClient(connection.url, connection.apiKey);
