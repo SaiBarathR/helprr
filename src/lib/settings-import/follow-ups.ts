@@ -153,7 +153,7 @@ export async function runImportFollowUps(plan: ImportFollowUpPlan): Promise<Impo
               });
               if (instanceId) alert = await prisma.scheduledAlert.update({ where: { id: alert.id }, data: { instanceId } });
             }
-            const { candidates, resolved } = await resolveAlertOccurrencesResult(alert, ctx);
+            const { candidates, resolved } = await resolveAlertOccurrencesResult(alert, user, ctx);
             await upsertOccurrencesForAlert(alert, candidates, { resolved });
             // Unresolved: a source it needs did not answer and nothing was found.
             if (!resolved) unresolved.push(alert.id);

@@ -314,7 +314,10 @@ planned again once the owner has it back; a custom-date reminder is checked only
 when due, so one cancelled then is not sent later. Previewing, creating and
 editing such an alert answer with that library's titles and dates, so they are
 refused (403) without it too, and an imported one gets no reminders
-(`maySeeAlertLibrary` is the one rule for all of these). TMDB, TVDB and AniList alerts need none.
+(`maySeeAlertLibrary` is the one rule for all of these). TMDB, TVDB
+and AniList alerts need none: a TMDB or TVDB alert takes its dates from the
+library copy only while its owner may see that library, and from TMDB otherwise,
+without reading Radarr or Sonarr.
 
 Stored service API keys and custom header values never leave the server; the
 settings API returns a mask. A mask sent back means "keep the stored value", and

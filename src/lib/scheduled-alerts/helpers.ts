@@ -45,7 +45,8 @@ export async function pinMusicInstance(draft: ScheduledAlertDraft): Promise<Sche
 /**
  * An alert on a Sonarr, Radarr or Lidarr title reads that library, so its owner
  * must still be allowed to see it. TMDB, TVDB and AniList alerts are about the
- * title itself, from Discover, the watchlist or Anime. The API also takes pairs
+ * title itself, from Discover, the watchlist or Anime: for an owner who may not
+ * see the library, a TMDB or TVDB one uses TMDB's dates (see the resolver). The API also takes pairs
  * no page makes: SONARR with a film and RADARR with a series read both apps, and
  * ANILIST with a series reads Sonarr by its own id (see the resolver).
  */

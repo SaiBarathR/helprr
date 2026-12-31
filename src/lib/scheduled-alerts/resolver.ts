@@ -25,6 +25,7 @@ import type {
   UpcomingAlbum,
 } from '@/lib/scheduled-alerts/types';
 import { defaultReleaseTypes, defaultScheduleMode, defaultScopeForDraft } from '@/lib/scheduled-alerts/constants';
+import { can, type PermissionUser } from '@/lib/permissions';
 import { getAppTimeZone, startOfLocalDay } from '@/lib/timezone';
 import type { MovieReleaseType } from '@/types';
 
@@ -228,6 +229,7 @@ async function getSonarrCalendarCached(
 
 export async function previewScheduledAlert(
   draft: ScheduledAlertDraft,
+  owner: PermissionUser,
   opts: {
     scheduleMode?: 'absolute' | 'release_relative';
     scope?: string;
@@ -263,6 +265,7 @@ export async function previewScheduledAlert(
       releaseTypes: kinds,
       offsetMinutes,
       timeZone,
+      owner,
       checkAired: true,
     },
   );
@@ -322,6 +325,8 @@ async function resolveReleaseCandidates(
     releaseTypes: ReleaseKind[];
     offsetMinutes: number;
     timeZone: string;
+    /** Whose alert it is: a title in a library they may not see is not looked for there. */
+    owner: PermissionUser;
     /** Ask Sonarr whether an episode off the calendar has aired: only a save or an edit needs that verdict. */
     checkAired?: boolean;
   },
@@ -348,10 +353,11 @@ async function resolveReleaseCandidates(
   // instance's else the first that has it, so a film in two Radarrs is
   // reminded of once.
   const idSource = externalIdSource(draft);
+  const maySeeLibrary = can(opts.owner, draft.mediaType === 'movie' ? 'movies.view' : 'series.view');
   let radarrTarget: { instanceId: string; id: string } | null = null;
   let sonarrTarget: { instanceId: string; id: string } | null = null;
   let libraryFailed = false;
-  if (idSource) {
+  if (idSource && maySeeLibrary) {
     try {
       const isMovie = draft.mediaType === 'movie';
       const [library, instances] = await Promise.all([libraryFor(ctx), isMovie ? getRadarrClients() : getSonarrClients()]);
@@ -392,7 +398,7 @@ async function resolveReleaseCandidates(
   }
   const useRadarr = needsRadarr(draft) || radarrTarget !== null;
   const useSonarr = sonarrTarget !== null || (needsSonarr(draft) && !idSource);
-  // Not in the library: TMDB's own dates.
+  // Not in the library, or in one the owner may not see: TMDB's own dates.
   const useTmdb = idSource !== null && !libraryFailed && (draft.mediaType === 'movie' ? radarrTarget : sonarrTarget) === null;
 
   const outcomes: SourceOutcomes = {
@@ -719,6 +725,7 @@ async function resolveReleaseCandidates(
 
 export async function resolveAlertOccurrencesResult(
   alert: ScheduledAlert,
+  owner: PermissionUser,
   ctx?: ResolverContext,
   options: { checkAired?: boolean } = {},
 ): Promise<ResolveResult> {
@@ -751,6 +758,7 @@ export async function resolveAlertOccurrencesResult(
       releaseTypes: releaseTypes.length ? releaseTypes : defaultReleaseTypes(alert.scope as never, alert.mediaType),
       offsetMinutes: alert.offsetMinutes,
       timeZone: alert.timeZone,
+      owner,
       checkAired: options.checkAired,
     },
     ctx,
@@ -760,8 +768,9 @@ export async function resolveAlertOccurrencesResult(
 /** @deprecated Prefer resolveAlertOccurrencesResult when stale cleanup depends on resolution status. */
 export async function resolveAlertOccurrences(
   alert: ScheduledAlert,
+  owner: PermissionUser,
   ctx?: ResolverContext,
 ): Promise<OccurrenceCandidate[]> {
-  const result = await resolveAlertOccurrencesResult(alert, ctx);
+  const result = await resolveAlertOccurrencesResult(alert, owner, ctx);
   return result.candidates;
 }

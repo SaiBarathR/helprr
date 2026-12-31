@@ -214,7 +214,7 @@ export async function refreshScheduledAlertOccurrences(): Promise<void> {
       // next refresh plans its reminders again.
       const maySee = maySeeAlertLibrary(user, alert);
       const { candidates, resolved, upcomingAlbums } = maySee
-        ? await resolveAlertOccurrencesResult(alert, ctx)
+        ? await resolveAlertOccurrencesResult(alert, user, ctx)
         : { candidates: [], resolved: true, upcomingAlbums: undefined };
       // Unresolved means a release source it needs did not answer.
       if (!resolved) noteJobFailure(new Error('A release source for a scheduled alert did not answer'));
