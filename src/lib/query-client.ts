@@ -1,6 +1,7 @@
 import { QueryClient, QueryCache, MutationCache, isServer } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { OFFLINE_MESSAGE, OfflineError } from '@/lib/network-error';
+import { afterOverlayHistory } from '@/lib/overlay-history';
 import { ApiError } from '@/lib/query-fetch';
 import { SESSION_ENDED_HEADER } from '@/lib/session-policy';
 import { hasUnsavedInput, trackTypedInput } from '@/lib/unsaved-input';
@@ -119,7 +120,8 @@ export function watchForEndedSession(): void {
 }
 
 const SESSION_ENDED_TOAST = 'session-ended';
-let askedToSignIn = false;
+/** The message that is up, or null. */
+let askedToSignIn: string | number | null = null;
 
 /**
  * An open dialog or drawer turns every tap outside it off, or takes it as Close,
@@ -134,17 +136,20 @@ function redirectToLogin() {
   if (redirectingToLogin || /^\/(login|setup|invite)(\/|$)/.test(window.location.pathname)) return;
   // Leaving would lose what the person entered: say so once, and let them choose when.
   if (hasUnsavedInput()) {
-    if (askedToSignIn) return;
-    askedToSignIn = true;
+    if (askedToSignIn !== null) return;
     window.addEventListener('pointerdown', keepTapFromOpenDialog, true);
-    toast.warning('Your session has ended', {
-      id: SESSION_ENDED_TOAST,
+    askedToSignIn = toast.warning('Your session has ended', {
       className: SESSION_ENDED_TOAST,
       style: { pointerEvents: 'auto' },
       description: 'What you entered here cannot be saved. Copy what you need, then sign in again.',
       duration: Infinity,
       // On a phone it can cover what was typed. The next refused request brings it back.
-      onDismiss: () => { askedToSignIn = false; },
+      // A new one each time (no id of its own): Sonner is still taking the closed one away then.
+      onDismiss: ({ id }) => {
+        if (id !== askedToSignIn) return;
+        askedToSignIn = null;
+        redirectingToLogin = false;
+      },
       action: {
         label: 'Sign in',
         onClick: (event) => {
@@ -163,10 +168,11 @@ function redirectToLogin() {
 export function dismissSessionEndedMessage(): void {
   // "Stay" on a page's "Leave site?" question kept this set.
   redirectingToLogin = false;
-  if (!askedToSignIn) return;
-  askedToSignIn = false;
+  if (askedToSignIn === null) return;
+  const message = askedToSignIn;
+  askedToSignIn = null;
   window.removeEventListener('pointerdown', keepTapFromOpenDialog, true);
-  toast.dismiss(SESSION_ENDED_TOAST);
+  toast.dismiss(message);
 }
 
 function openLogin() {
@@ -174,10 +180,12 @@ function openLogin() {
   // Preserve the full location (path + query + hash) so the user lands back on
   // the exact view — filters/state live in search/hash, not just the pathname.
   const next = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+  // Not before open dialogs have left the browser's history: one that closes on the
+  // refused request goes a step back, which would stop a page load under way.
   // A full document load on purpose: this runs outside React (no router), and a
   // dead session must drop every cached query and in-memory store with it.
   // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-  window.location.assign(`/login?next=${encodeURIComponent(next)}`);
+  afterOverlayHistory(() => window.location.assign(`/login?next=${encodeURIComponent(next)}`));
 }
 
 /**
@@ -193,7 +201,7 @@ export function holdLoginRedirect(): void {
 /** For tests that run several cases in one module: forget redirects, holds and deferrals. */
 export function resetLoginRedirect(): void {
   redirectingToLogin = false;
-  askedToSignIn = false;
+  askedToSignIn = null;
   loginRedirectDeferrals = 0;
   deferredLoginRedirect = false;
 }

@@ -252,7 +252,10 @@ marks it with the `x-helprr-session-ended` header. The signed-in shell wraps
 `window.fetch` once (`watchForEndedSession`), so any request that gets a marked 401
 opens Login with the current page as `next`; new code needs nothing for that. A 401
 without the mark (a wrong password, an API token) and an outage (5xx, no answer) end
-nothing. While a page is dirty or a field someone typed into is still on screen, a
+nothing. Overlay entries leave the browser's history first (`afterOverlayHistory`): a
+dialog closing on the refused request steps back, which would stop the page load. Pages
+opened with a dead session go through `redirectToSignIn`, which reads the path the proxy
+puts on the request. While a page is dirty or a field someone typed into is still on screen, a
 message with a Sign in button is shown instead. `ended-session-source.test.ts` lists
 every other 401 with its meaning.
 

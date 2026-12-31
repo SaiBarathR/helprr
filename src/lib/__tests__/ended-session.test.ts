@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, createElement } from 'react';
+import { createRoot } from 'react-dom/client';
 import { sessionEndedResponse } from '@/lib/server/session-ended-response';
 
 const { warning, dismiss } = vi.hoisted(() => ({ warning: vi.fn(), dismiss: vi.fn() }));
@@ -29,6 +31,8 @@ function type(html: string, value: string): HTMLInputElement {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  let shown = 0;
+  warning.mockImplementation(() => (shown += 1));
   document.body.innerHTML = '';
   answer = async () => sessionEndedResponse();
 });
@@ -65,6 +69,27 @@ describe('watchForEndedSession', () => {
     expect(assign).not.toHaveBeenCalled();
   });
 
+  it('leaves once a dialog that closes on the refused request has left the history', async () => {
+    await load();
+    const { useCloseOnBack } = await import('@/lib/overlay-history');
+    let open = true;
+    const Dialog = () => { useCloseOnBack(open, () => {}); return null; };
+    const root = createRoot(document.createElement('div'));
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+    const back = vi.spyOn(window.history, 'go');
+    await act(async () => root.render(createElement(Dialog)));
+    await fetch('/api/x');
+    open = false;
+    await act(async () => root.render(createElement(Dialog)));
+    // A step back after this would stop the page load.
+    await vi.waitFor(() => expect(assign).toHaveBeenCalledOnce());
+    expect(back).toHaveBeenCalledOnce();
+    expect(back.mock.invocationCallOrder[0]).toBeLessThan(assign.mock.invocationCallOrder[0]);
+    await new Promise((done) => setTimeout(done, 50));
+    expect(back).toHaveBeenCalledOnce();
+    await act(async () => root.unmount());
+  });
+
   it.each(['/login', '/setup', '/invite'])('never leaves %s', async (path) => {
     await load(path);
     await fetch('/api/settings');
@@ -91,10 +116,15 @@ describe('something entered on the page', () => {
     await load();
     type('<input type="text">', 'My rule');
     await fetch('/api/x');
-    warning.mock.calls[0][1].onDismiss();
+    const { action, onDismiss } = warning.mock.calls[0][1];
+    // Sign in, then "Stay" on the page's "Leave site?", then closed (Sonner says so twice).
+    action.onClick({ preventDefault: vi.fn() });
+    onDismiss({ id: 1 });
+    await fetch('/api/x');
+    onDismiss({ id: 1 });
     await fetch('/api/x');
     expect(warning).toHaveBeenCalledTimes(2);
-    expect(assign).not.toHaveBeenCalled();
+    expect(assign).toHaveBeenCalledOnce();
   });
 
   it('leaves once the form is closed or emptied', async () => {
@@ -161,6 +191,6 @@ describe('something entered on the page', () => {
     type('<input type="text">', 'My rule');
     await fetch('/api/x');
     client.dismissSessionEndedMessage();
-    expect(dismiss).toHaveBeenCalledWith('session-ended');
+    expect(dismiss).toHaveBeenCalledWith(1);
   });
 });

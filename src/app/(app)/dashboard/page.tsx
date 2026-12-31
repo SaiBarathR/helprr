@@ -2,6 +2,7 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { seedInitialLayouts, getActiveLayoutForUser } from '@/lib/dashboard-layouts';
 import { getCurrentUser } from '@/lib/auth';
+import { redirectToSignIn } from '@/lib/page-guard';
 import { prisma } from '@/lib/db';
 import { can } from '@/lib/permissions';
 import { NAV_ITEMS, navItemCapabilities } from '@/lib/nav-config';
@@ -17,8 +18,7 @@ export default async function DashboardPage() {
   const cookieValue = cookieStore.get(DEVICE_COOKIE)?.value;
   const device: 'desktop' | 'mobile' = cookieValue === 'mobile' ? 'mobile' : 'desktop';
 
-  const user = await getCurrentUser();
-  if (!user) redirect('/login');
+  const user = (await getCurrentUser()) ?? await redirectToSignIn();
 
   if (!can(user, 'dashboard.view')) {
     // App entry (/, PWA launch) hardcodes /dashboard as its fallback without

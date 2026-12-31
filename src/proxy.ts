@@ -3,6 +3,7 @@ import type { NextRequest } from 'next/server';
 import { jwtVerify } from 'jose';
 import { getJwtSecret } from '@/lib/jwt-secret';
 import { sessionEndedResponse } from '@/lib/server/session-ended-response';
+import { PAGE_PATH_HEADER } from '@/lib/session-policy';
 import { trustedSessionStillVouched } from '@/lib/trusted-session';
 
 const COOKIE_NAME = 'helprr-session';
@@ -95,19 +96,15 @@ export async function proxy(request: NextRequest) {
   // stamps the nonce onto its own inline scripts, and the root layout reads
   // x-nonce for the theme bootstrap script.
   let csp = DEV_CSP;
-  let requestHeaders: Headers | undefined;
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set(PAGE_PATH_HEADER, `${pathname}${request.nextUrl.search}`);
   if (!IS_DEV) {
     const nonce = btoa(crypto.randomUUID());
     csp = buildProdCsp(nonce);
-    requestHeaders = new Headers(request.headers);
     requestHeaders.set('x-nonce', nonce);
     requestHeaders.set('content-security-policy', csp);
   }
-  const pass = () =>
-    addSecurityHeaders(
-      requestHeaders ? NextResponse.next({ request: { headers: requestHeaders } }) : NextResponse.next(),
-      csp
-    );
+  const pass = () => addSecurityHeaders(NextResponse.next({ request: { headers: requestHeaders } }), csp);
 
   // Before every other rule, so no public path or session can carry a token elsewhere.
   if (API_TOKEN_HEADER.test(request.headers.get('authorization') ?? '')) {
