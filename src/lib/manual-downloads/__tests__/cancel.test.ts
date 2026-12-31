@@ -77,6 +77,11 @@ describe('cancelling a manual download', () => {
     expect(mocks.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ status: 'CANCELLED' }) }));
   });
 
+  it('does not promise that a blocklisted torrent stays: Radarr may delete it itself', async () => {
+    expect(await cancelManualDownload(download(), { ...none, blocklist: true }, actor))
+      .toContain('the torrent stays in the download client unless Radarr deletes it itself, and the release is blocklisted');
+  });
+
   it('removes the torrent and data, and the film it added while it has no files', async () => {
     const message = await cancelManualDownload(download(), { removeFromClient: true, blocklist: true, removeTitle: true }, actor);
 

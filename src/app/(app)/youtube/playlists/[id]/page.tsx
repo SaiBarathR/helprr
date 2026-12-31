@@ -12,6 +12,7 @@ import type { ContextActionGroup } from '@/components/ui/quick-context-menu';
 import { ActionsMenu } from '@/components/creators/actions-menu';
 import { BellSwitch } from '@/components/creators/bell';
 import { ClampedText } from '@/components/creators/clamped-text';
+import { uniqueRows } from '@/components/creators/feed-cache';
 import { LoadMore } from '@/components/creators/load-more';
 import { followedBy, showUnfollowNotice, type UnfollowResult } from '@/components/creators/unfollow-notice';
 import type { CreatorVideoPage } from '@/components/creators/types';
@@ -65,7 +66,7 @@ export default function YoutubePlaylistPage({ params }: { params: Promise<{ id: 
     getNextPageParam: (last: CreatorVideoPage) => (last.page * last.pageSize < last.total ? last.page + 1 : undefined),
   });
   const failure = loadFailure(videos, "Couldn't load the videos");
-  const rows = videos.data?.pages.flatMap((page) => page.videos) ?? [];
+  const rows = uniqueRows(videos.data?.pages.flatMap((page) => page.videos) ?? [], (video) => video.id);
   const actions = useVideoActions(rows);
   const selection = useVideoSelection(rows, actions);
 
