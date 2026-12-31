@@ -1820,9 +1820,9 @@ export function JellyfinPlaybackProvider({ children }: { children: ReactNode }) 
         // Release whatever the failed attempt opened, or Jellyfin is left with
         // an orphaned transcode for the lifetime of its idle timeout.
         const failedSession = streamRef.current?.playSessionId;
-        await releaseEncodings(failedSession, AbortSignal.timeout(10_000));
-        if (superseded()) return;
         try {
+          await releaseEncodings(failedSession, AbortSignal.timeout(10_000));
+          if (superseded()) return;
           await startItem(nextItem, {
             ...request,
             enableDirectPlay: false,
