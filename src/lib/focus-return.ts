@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useRef } from 'react';
-import { opensKeyboard } from '@/lib/keyboard-fit';
+import { isTextField, opensKeyboard } from '@/lib/keyboard-fit';
 
 // Gives focus back when a sheet or dialog closes. Radix hands it to the
 // dialog's own trigger, but most of ours are opened from code (a menu row, a
@@ -29,6 +29,11 @@ if (typeof document !== 'undefined') {
   document.addEventListener('focusin', remember, true);
   document.addEventListener('click', remember, true);
   document.addEventListener('keydown', () => { lastInput = 'key'; }, true);
+  // A text field matches :focus-visible after a tap or click too, so mark that
+  // focus as the tabs do: `focus-key:` is then for the keyboard alone.
+  document.addEventListener('focusin', ({ target }) => {
+    if (isTextField(target)) target.toggleAttribute('data-pointer-focus', lastInput !== 'key');
+  }, true);
   // Android's TalkBack presses as a mouse without pressure; it needs focus back.
   document.addEventListener('pointerdown', (event) => {
     lastInput = event.pointerType === 'mouse' && event.pressure > 0 ? 'mouse' : 'touch';

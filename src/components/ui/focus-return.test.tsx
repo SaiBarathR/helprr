@@ -10,6 +10,7 @@ import { Drawer, DrawerContent, DrawerTitle } from './drawer';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './dropdown-menu';
 import { Sheet, SheetContent, SheetTitle } from './sheet';
 import { Tabs, TabsList, TabsTrigger } from './tabs';
+import { Input } from './input';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './tooltip';
 import { skipAutoFocusOnTouch } from '@/lib/touch-autofocus';
 
@@ -162,4 +163,24 @@ it('a dialog that keeps the keyboard down on a phone takes the focus itself', as
     </>,
   );
   await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('dialog')));
+});
+
+describe('a text field', () => {
+  it('is marked when a tap or click focused it, so only a keyboard gets the stronger ring', async () => {
+    const user = userEvent.setup();
+    render(<><button>Before</button><Input aria-label="Search" /></>);
+    const field = screen.getByRole('textbox');
+    const press = new MouseEvent('pointerdown', { bubbles: true });
+    Object.assign(press, { pointerType: 'touch', pressure: 1 });
+    field.dispatchEvent(press);
+    field.focus();
+    expect(field.hasAttribute('data-pointer-focus')).toBe(true);
+    // Typing in it does not bring the ring up.
+    await user.keyboard('a');
+    expect(field.hasAttribute('data-pointer-focus')).toBe(true);
+    await user.tab({ shift: true });
+    await user.tab();
+    expect(document.activeElement).toBe(field);
+    expect(field.hasAttribute('data-pointer-focus')).toBe(false);
+  });
 });
