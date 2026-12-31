@@ -157,7 +157,9 @@ as for quiet hours). Recipients are the users delivery could reach
 send and one history row, and one instant is one broadcast. A send's row keeps
 its recipients, so a zone change does not send it again; quiet hours hold the
 push but the row still claims it, as for every event
-(`src/lib/polling/upcoming.ts`). Episodes count down to their airing.
+(`src/lib/polling/upcoming.ts`). Episodes count down to their airing. The daily
+"Upcoming" digest goes out on the first poll at or after its hour, once per app and
+day: Redis keeps which apps it has had, and without Redis it keeps to its hour.
 Service reachability (`src/lib/polling/service-reachability.ts`) keeps
 `PollingState.lastReachable` as the state the alerts last reported: a failing
 probe flips it to down, with a `serviceDown` alert, only after the service has
@@ -2096,7 +2098,9 @@ The section below describes the engine through Twitch. YouTube differs as follow
   together cannot lose a count or pass a limit. `search.list` has its own daily bucket.
 - **Discovery:** one unit per channel for its uploads list, then `videos.list` only for new
   ids and streams that have not ended. A playlist spends one unit on its item count, and
-  reads its items only when that moved. Titles come free with the list.
+  reads its items only when that moved. Titles come free with the list. A video a sweep adds
+  is `pending` on its playlist row until its alert is out and its download is queued, so a
+  sweep that stops halfway repeats it; a list's first sweep marks nothing.
 - **`FORMATS` jobs:** a small lane with one reserved slot, so a person is never kept waiting
   by long downloads. Only format ids, picture sizes, codecs and byte sizes are stored, never a
   format link, and the job row is removed when it finishes.
@@ -2199,7 +2203,8 @@ Invariants:
   checked under an advisory lock, and `clientRequestId` makes a repeat harmless.
 - The worker claims with `FOR UPDATE SKIP LOCKED` and a 60 s lease renewed every 20 s.
   A write back is conditional on still owning the lease, so a takeover wins. A
-  shutdown requeues what was running.
+  shutdown requeues what was running and gives its attempt back. A worker that dies
+  does not, and a job whose sixth attempt ends that way is failed (`workerStopped`).
 - Child processes lead their own process group and are killed as a group, or
   ffmpeg outlives yt-dlp. Arguments are arrays with no shell; tokens are mode-600
   files, never argv; yt-dlp's JSON holds signed URLs and stays out of errors.

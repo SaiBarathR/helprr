@@ -8,7 +8,7 @@ import { YOUTUBE } from '@/lib/youtube/platform';
 import { decideForYoutubeVideo, optionsFromPolicy, POLICY_VIDEO, settleTime } from '@/lib/youtube/policy';
 import { reconcileYoutubeJobs } from '@/lib/youtube/reconcile';
 import { sweepWatchedVideos } from '@/lib/youtube/cleanup';
-import { syncPlaylist } from '@/lib/youtube/playlists';
+import { settlePlaylistVideo, syncPlaylist } from '@/lib/youtube/playlists';
 import { getYoutubeSettings } from '@/lib/youtube/settings';
 import { syncChannelVideos } from '@/lib/youtube/sync';
 import { errorMessage, notifyAndLog } from './shared';
@@ -54,11 +54,11 @@ export async function pollYoutube(now = new Date()): Promise<void> {
       try {
         const { newVideoIds } = await syncChannelVideos(channel, now);
         await notifyNewVideos(channel.id, newVideoIds);
-        await autoEnqueue(newVideoIds, now);
-        // Last: a sweep that stopped before this finds the same videos new again, and an alert that
-        // went out is not repeated (its dedupe key). Stamped earlier, their downloads were never queued.
-        if (newVideoIds.length > 0) {
-          await prisma.creatorVideo.updateMany({ where: { id: { in: newVideoIds } }, data: { notifiedAt: now } });
+        for (const id of newVideoIds) {
+          await queueThenSettle(id, async () => {
+            await autoEnqueue(id, now);
+            await prisma.creatorVideo.updateMany({ where: { id }, data: { notifiedAt: now } });
+          });
         }
       } catch (error) {
         // Neither gets better on the next channel, and each try would cost another call.
@@ -82,7 +82,12 @@ export async function pollYoutube(now = new Date()): Promise<void> {
       try {
         const { newVideoIds } = await syncPlaylist(list, now);
         await notifyListVideos(list.id, list.title, newVideoIds);
-        await autoEnqueue(newVideoIds, now, list.id);
+        for (const id of newVideoIds) {
+          await queueThenSettle(id, async () => {
+            await autoEnqueue(id, now, list.id);
+            await settlePlaylistVideo(list.id, id);
+          });
+        }
       } catch (error) {
         if (error instanceof YoutubeQuotaError || error instanceof YoutubeKeyRejectedError) throw error;
         noteJobFailure(error);
@@ -95,23 +100,33 @@ export async function pollYoutube(now = new Date()): Promise<void> {
   }
 }
 
+// Settled last: a video whose download could not be queued is found new again, and an alert that
+// went out is not repeated (its dedupe key). One by one, so it holds up no other.
+async function queueThenSettle(videoId: string, run: () => Promise<void>): Promise<void> {
+  try {
+    await run();
+  } catch (error) {
+    noteJobFailure(error);
+    logger.warn('YouTube download could not be queued', { videoId, error: errorMessage(error) }, { scope: 'polling' });
+  }
+}
+
 // The same key as a channel alert, so someone following both hears once.
 // Only what a sweep just found, so a deleted video never comes back by itself.
-async function autoEnqueue(videoIds: string[], now: Date, playlistId?: string): Promise<void> {
-  if (videoIds.length === 0) return;
-  const videos = await prisma.creatorVideo.findMany({ where: { id: { in: videoIds } }, select: POLICY_VIDEO });
-  for (const video of videos) {
-    const { policy, trace, autoDownloadReason } = await decideForYoutubeVideo(video, { playlistId });
-    if (!policy.autoDownload) continue;
-    await enqueueDownload({
-      platform: YOUTUBE,
-      videoId: video.id,
-      source: 'RULE',
-      options: optionsFromPolicy(policy),
-      trace: { ...trace, reason: autoDownloadReason },
-      runAfter: settleTime(video, policy, now),
-    });
-  }
+async function autoEnqueue(videoId: string, now: Date, playlistId?: string): Promise<void> {
+  const video = await prisma.creatorVideo.findUnique({ where: { id: videoId }, select: { ...POLICY_VIDEO, mediaFiles: { select: { id: true }, take: 1 } } });
+  // Someone may have downloaded it while it waited for another try.
+  if (!video || video.mediaFiles.length > 0) return;
+  const { policy, trace, autoDownloadReason } = await decideForYoutubeVideo(video, { playlistId });
+  if (!policy.autoDownload) return;
+  await enqueueDownload({
+    platform: YOUTUBE,
+    videoId: video.id,
+    source: 'RULE',
+    options: optionsFromPolicy(policy),
+    trace: { ...trace, reason: autoDownloadReason },
+    runAfter: settleTime(video, policy, now),
+  });
 }
 
 async function notifyListVideos(playlistId: string, listTitle: string, videoIds: string[]): Promise<void> {
