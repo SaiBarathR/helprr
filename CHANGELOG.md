@@ -64,8 +64,9 @@ take this release's scripts before you update (see **For admins**).
   router is down, qBittorrent doesn't say so, and strikes go on.
 - **Requests waiting for approval:** asking for the same thing twice no longer makes a
   second request or push, and a member can have at most 50 waiting. A member can only
-  choose a server, quality profile, folder and tags that Seerr offers. If one is gone when
-  you approve, the sheet shows it and asks for another.
+  choose a server, quality profile, folder and tags that Seerr offers. When you approve, the
+  sheet marks a choice that is gone, to replace or remove first; a request for a server that
+  is gone goes to the default one.
 - **YouTube no longer offers "Keep the latest" and "Delete after"**, which its cleanup never
   ran, or shows files as due because of them. Twitch keeps both.
 - **yt-dlp 2026.12.12** for Twitch and YouTube, which solves YouTube's current challenge. A
@@ -84,7 +85,8 @@ take this release's scripts before you update (see **For admins**).
 
 - **A video you downloaded again could be cleared at once**, because Jellyfin still had the
   old copy's watched date. A watch from before the download no longer counts.
-- Downloading over a saved video keeps Keep forever on and the files saved beside it.
+- Downloading over a saved video keeps Keep forever on, and deleting the video later also
+  removes files the new download added beside it.
 - **"Your spare account needs signing in"** is no longer sent when a download failed for
   another reason. The setting says "Not confirmed yet" while Helprr can't tell.
 - The worker keeps running through a short database outage, and when a tool can't be
@@ -196,8 +198,9 @@ take this release's scripts before you update (see **For admins**).
 - **Hidden libraries stay hidden.** A member without View series or View movies still saw
   that library's titles in Activity, the Calendar and its feeds, the status API, the random
   pick, Recommendations, search, release alerts, manual downloads and watchlist links.
-  Members have both unless you turned one off. Discover, Anime and requests still say
-  whether a title is in the library.
+  Searching, grabbing and renaming in Sonarr or Radarr need that permission now too, besides
+  Manage queue. Members have both unless you turned one off. Discover, Anime and requests
+  still say whether a title is in the library.
 - **A member who may add titles could place one outside the root folders**, in any folder
   Sonarr, Radarr or Lidarr can write to; deleting it with its files then removed that
   folder. Only admins can send a folder of their own now.
@@ -242,8 +245,8 @@ take this release's scripts before you update (see **For admins**).
   `cookies.txt` once more to clear that.
 - If Seerr has never answered since you connected it, up to 50 older requests may be
   announced once.
-- The worker moves an older yt-dlp up to 2026.12.12 when it starts, unless you pinned a
-  version for Twitch.
+- The worker moves an older yt-dlp up to 2026.12.12 when it starts. A version you pinned for
+  Twitch stays; YouTube has its own yt-dlp, which moves up either way.
 - The images use Node.js 24.24.0. In-app backups keep the PostgreSQL 16 client, which
   matches the bundled database.
 
