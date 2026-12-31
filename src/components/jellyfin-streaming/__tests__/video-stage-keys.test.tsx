@@ -76,6 +76,17 @@ describe('the player keyboard shortcuts', () => {
     }
   });
 
+  it('leave Escape to the queue opened from the now-playing bar', async () => {
+    await render(false, { queue: [{ Id: 'a' }], queueOpen: true });
+    await press(' ');
+    expect(spy('togglePause')).not.toHaveBeenCalled();
+    await press('Escape');
+    expect(spy('setQueueOpen')).toHaveBeenCalledExactlyOnceWith(false);
+    await render(false, { queue: [{ Id: 'a' }] });
+    await press('Escape');
+    expect(spy('setQueueOpen')).toHaveBeenCalledTimes(1);
+  });
+
   it('are bound once while it is expanded, and unbound when it collapses', async () => {
     await render(true);
     await press(' ');

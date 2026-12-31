@@ -74,6 +74,23 @@ describe('Live TV listing', () => {
     const body = await (await liveGet(new NextRequest('http://helprr.test/api/jellyfin/catalog/live'))).json();
     expect(body.channels).toEqual([{ Id: 'ch-1', Type: 'TvChannel' }]);
   });
+
+  it('gives every channel its next shows, however many another channel has', async () => {
+    mocks.liveTv.mockResolvedValue(true);
+    const show = (ChannelId: string, n: number) => ({
+      Id: `${ChannelId}-${n}`, Name: `Show ${n}`, Type: 'Program', ChannelId, Overview: 'Long text',
+      StartDate: new Date(n * 300_000).toISOString(), EndDate: new Date((n + 1) * 300_000).toISOString(),
+    });
+    // Like Jellyfin: soonest first, cut at the limit that was asked for.
+    const guide = [...Array.from({ length: 500 }, (_, n) => show('busy', n)), show('calm', 600), show('calm', 700)];
+    mocks.programs.mockImplementation(async (params: { Limit: number }) => ({ Items: guide.slice(0, params.Limit) }));
+    const body = await (await liveGet(new NextRequest('http://helprr.test/api/jellyfin/catalog/live'))).json();
+    expect(body.programs.map((program: { Id: string }) => program.Id)).toEqual(['busy-0', 'busy-1', 'busy-2', 'busy-3', 'calm-600', 'calm-700']);
+    expect(body.programs[0].Overview).toBeUndefined();
+    const asked = mocks.programs.mock.calls[0][0];
+    expect(asked).toMatchObject({ HasAired: false, SortBy: 'StartDate', EnableImages: false });
+    expect(Date.parse(asked.MaxStartDate)).toBeGreaterThan(Date.now());
+  });
 });
 
 describe('Jellyfin search', () => {

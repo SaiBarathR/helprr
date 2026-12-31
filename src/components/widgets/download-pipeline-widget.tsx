@@ -11,6 +11,7 @@ import { DaysPill } from './widget-filter-controls';
 import { useWidgetFilter } from './use-widget-filter';
 import { InsightsWidgetFrame, INSIGHTS_DAYS_OPTIONS, daysToRange, gridColumns } from './insights-widget-frame';
 import { Stat, fmtWait } from '@/components/insights/insights-shared';
+import { insightsRangeQuery } from '@/lib/insights';
 import { fetchOrOffline } from '@/lib/network-error';
 
 const PipelineHourChart = dynamic(
@@ -20,7 +21,7 @@ const PipelineHourChart = dynamic(
 
 async function fetchPipeline(days: number, signal?: AbortSignal): Promise<InsightsPipelineResponse> {
   const { from, to } = daysToRange(days);
-  const res = await fetchOrOffline(`/api/insights/pipeline?from=${from}&to=${to}`, { signal });
+  const res = await fetchOrOffline(`/api/insights/pipeline?${insightsRangeQuery(from, to)}`, { signal });
   if (!res.ok) throw new ApiError(res.status, 'Request failed');
   return res.json();
 }

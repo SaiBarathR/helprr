@@ -53,6 +53,19 @@ it('pull to refresh refetches the insights cards', async () => {
   ]);
 });
 
+it('moves on to the new day when the app was left open overnight', () => {
+  vi.useFakeTimers({ now: new Date('2026-10-31T22:00:00'), toFake: ['Date'] });
+  try {
+    const { container } = render(<QueryClientProvider client={new QueryClient()}><InsightsPage /></QueryClientProvider>);
+    expect(container.textContent).toContain('Sat Oct 31 2026');
+    vi.setSystemTime(new Date('2026-11-01T08:00:00'));
+    act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+    expect(container.textContent).toContain('Sun Nov 01 2026');
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it('opens without a mismatch when the server is still on the day before', () => {
   vi.useFakeTimers({ now: new Date('2026-10-31T23:30:00'), toFake: ['Date'] });
   try {

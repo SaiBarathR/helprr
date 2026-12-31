@@ -1,6 +1,7 @@
 'use client';
 
 import type { WidgetProps } from '@/lib/widgets/types';
+import { failedQueryCount, queryCount } from '@/lib/prowlarr-stats';
 import { ProwlarrChartWidgetShell } from './prowlarr-stats-shared';
 
 export function ProwlarrFailureRateWidget({ refreshInterval, editMode = false, narrow = false }: WidgetProps) {
@@ -10,10 +11,10 @@ export function ProwlarrFailureRateWidget({ refreshInterval, editMode = false, n
       title="Failure Rate"
       selectData={(stats) =>
         stats.indexers
-          .filter((i) => i.numberOfFailedQueries > 0 || i.numberOfFailedRssQueries > 0)
+          .filter((i) => failedQueryCount(i) > 0)
           .map((i) => {
-            const total = Math.max(i.numberOfQueries + i.numberOfRssQueries, 1);
-            const failed = i.numberOfFailedQueries + i.numberOfFailedRssQueries;
+            const total = Math.max(queryCount(i), 1);
+            const failed = failedQueryCount(i);
             return {
               name: i.indexerName,
               // Two decimals so a rare failure (1 in 5,000) doesn't read as 0%.

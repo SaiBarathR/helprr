@@ -5,6 +5,7 @@ import { can } from '@/lib/permissions';
 import {
   getCachedTaggedLibrary,
   emptyTaggedLibrary,
+  noLibraryAnswered,
   type Tagged,
   type TaggedLibraryResult,
 } from '@/lib/cache/tagged-library';
@@ -76,6 +77,10 @@ async function getHandler(): Promise<NextResponse> {
         })
       : Promise.resolve(emptyTaggedLibrary<LidarrArtist>()),
   ]);
+
+  if (noLibraryAnswered([movieLib, seriesLib, musicLib])) {
+    return NextResponse.json({ error: 'No app answered' }, { status: 502 });
+  }
 
   const movies = summarize(
     movieLib,

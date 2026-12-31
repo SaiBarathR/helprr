@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { DownloadSuccessCard } from './download-success-card';
+import { JellyfinLibrariesCard } from './jellyfin-libraries-card';
 import { TopIndexersCard } from './top-indexers-card';
 import { WatchStatsSection } from './watch-stats-section';
 
@@ -35,4 +36,24 @@ it('keeps the plain empty text for an app that was never added', async () => {
   show(<TopIndexersCard range={range} />);
   expect(await screen.findByText('No Prowlarr indexer activity for this range.')).toBeTruthy();
   expect(screen.queryByRole('alert')).toBeNull();
+});
+
+it('says which Jellyfin library could not be counted', async () => {
+  const lib = { type: 'movies', paths: [], enabled: true };
+  respond = () => Response.json({ totalItems: 12, libraries: [
+    { ...lib, id: 'a', name: 'Films', itemCount: 12, metrics: [{ label: 'Movies', value: 12 }] },
+    { ...lib, id: 'b', name: 'Shows', itemCount: null, metrics: [] },
+  ] });
+  show(<JellyfinLibrariesCard />);
+  expect(await screen.findByText('12 movies')).toBeTruthy();
+  expect(screen.getAllByText("Couldn't count this library")).toHaveLength(1);
+});
+
+it('asks Prowlarr for the days of this device, not of UTC', async () => {
+  vi.stubEnv('TZ', 'Asia/Kolkata');
+  respond = () => Response.json({ indexers: [] });
+  show(<TopIndexersCard range={range} />);
+  await screen.findByText('No Prowlarr indexer activity for this range.');
+  expect(vi.mocked(fetch).mock.calls[0][0]).toContain(encodeURIComponent('2026-11-30T18:30:00.000Z'));
+  vi.unstubAllEnvs();
 });

@@ -46,11 +46,12 @@ function typePlan(collectionType: string | undefined): {
 }
 
 // Recursive TotalRecordCount for a library, optionally narrowed to one item type.
+// Null when Jellyfin refuses it or doesn't answer: unknown, not 0.
 async function countItems(
   client: JellyfinClient,
   parentId: string,
   includeItemType: string | null
-): Promise<number> {
+): Promise<number | null> {
   try {
     const res = await client.queryItems({
       ParentId: parentId,
@@ -62,7 +63,7 @@ async function countItems(
     });
     return res.TotalRecordCount ?? 0;
   } catch {
-    return 0;
+    return null;
   }
 }
 
@@ -97,14 +98,15 @@ async function getHandler() {
       const distinctTypes = Array.from(
         new Set<string | null>([plan.leaf, ...plan.metrics.map((m) => m.type)])
       );
-      const counts = new Map<string | null, number>();
+      const counts = new Map<string | null, number | null>();
       await Promise.all(
         distinctTypes.map(async (t) => {
           counts.set(t, await countItems(client, folder.ItemId, t));
         })
       );
 
-      const metrics: JellyfinLibraryMetric[] = plan.metrics.map((m) => ({
+      const counted = [...counts.values()].every((count) => count !== null);
+      const metrics: JellyfinLibraryMetric[] = !counted ? [] : plan.metrics.map((m) => ({
         label: m.label,
         value: counts.get(m.type) ?? 0,
       }));
@@ -115,14 +117,18 @@ async function getHandler() {
         type: folder.CollectionType ?? 'mixed',
         paths: folder.Locations ?? [],
         enabled: folder.LibraryOptions?.Enabled !== false,
-        itemCount: counts.get(plan.leaf) ?? 0,
+        itemCount: counted ? counts.get(plan.leaf)! : null,
         metrics,
       };
     })
   );
 
-  libraries.sort((a, b) => b.itemCount - a.itemCount);
-  const totalItems = libraries.reduce((sum, lib) => sum + lib.itemCount, 0);
+  if (libraries.length > 0 && libraries.every((lib) => lib.itemCount === null)) {
+    return NextResponse.json({ error: 'Jellyfin gave no counts' }, { status: 502 });
+  }
+
+  libraries.sort((a, b) => (b.itemCount ?? -1) - (a.itemCount ?? -1));
+  const totalItems = libraries.reduce((sum, lib) => sum + (lib.itemCount ?? 0), 0);
 
   return NextResponse.json({ libraries, totalItems } satisfies JellyfinLibrariesResponse);
 }

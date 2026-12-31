@@ -17,7 +17,8 @@ const TOP_N = 8;
 
 export function TopIndexersCard({ range }: { range: InsightsRange }) {
   // Prowlarr's indexerstats accepts only startDate; the range's `from` drives it.
-  const startDate = `${range.from}T00:00:00.000Z`;
+  // Midnight here, not in UTC: the range is in this device's days.
+  const startDate = new Date(`${range.from}T00:00:00`).toISOString();
   const { data, loading, failure } = useInsightsResource<ProwlarrStats>(
     `/api/prowlarr/stats?startDate=${encodeURIComponent(startDate)}`
   );
