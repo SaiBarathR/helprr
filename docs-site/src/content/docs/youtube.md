@@ -152,9 +152,20 @@ notification asks for a new export, because repeated failed logins could harm it
 | Not in Jellyfin | Jellyfin has not scanned the file yet | Wait a minute. A new library gets a full scan by itself |
 | Age-restricted | The video needs the spare account | Add one, as above, then retry |
 | Blocked, or too many requests | YouTube is limiting this server | Nothing. Downloads retry slowly, by the hour |
-| YouTube downloads are paused | Several downloads failed the same way, so YouTube probably changed something | Helprr tries a new yt-dlp by itself. Twitch is not affected |
+| YouTube downloads are paused | Several downloads failed the same way, so YouTube probably changed something | Helprr tries a new yt-dlp by itself, unless you pinned a version. Twitch is not affected |
 | Quota is used up | The daily API limit was reached | It resets at midnight Pacific time. Polling slows at 80% and stops at 95% |
 | Cleanup paused | Over the limit, or Jellyfin could not be read | Read the reason in Settings, check your rules, then turn it on again |
+
+### Go back to an older yt-dlp
+
+If downloads broke after a yt-dlp update, go to **Settings → YouTube → Tool version** and
+type the version that worked, such as `2026.12.12`. Helprr installs it once no download is
+running. If it cannot, it keeps the version it has and says so there.
+
+A pinned version stays until you clear the field. Until then the **Update** button and
+automatic updates do not change YouTube's yt-dlp. When you clear it, Helprr keeps the
+version if it is newer than the one it was tested with, and moves to the tested one if it is
+older. Twitch has its own yt-dlp and its own pin.
 
 YouTube can change how downloads work at any time, and that can break them until yt-dlp
 catches up. Downloading from YouTube is against its terms, and doing so is your choice.
