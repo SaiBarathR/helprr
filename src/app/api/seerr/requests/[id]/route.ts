@@ -3,6 +3,7 @@ import { getSeerrClient } from '@/lib/service-helpers';
 import { requireUserCapability } from '@/lib/auth';
 import { withApiLogging } from '@/lib/api-logger';
 import { upstreamErrorResponse } from '@/lib/api-error';
+import { ownSeerrRequest } from '@/lib/seerr-own-request';
 
 function parseId(raw: string): number | null {
   if (!/^\d+$/.test(raw)) return null;
@@ -47,6 +48,7 @@ async function getHandler(
       if (!Number.isInteger(own) || ownerId !== own) {
         return NextResponse.json({ error: 'Not found' }, { status: 404 });
       }
+      return NextResponse.json(ownSeerrRequest(data));
     }
     return NextResponse.json(data);
   } catch (error) {

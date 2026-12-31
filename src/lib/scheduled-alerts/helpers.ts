@@ -42,9 +42,23 @@ export async function pinMusicInstance(draft: ScheduledAlertDraft): Promise<Sche
   return connection ? { ...draft, instanceId: connection.id } : draft;
 }
 
-/** A Lidarr alert reads the music library, so it needs music.view as well (fail closed). */
-export function musicAlertForbidden(user: PermissionUser, source: string): NextResponse | null {
-  if (source !== 'LIDARR' || can(user, 'music.view')) return null;
+/**
+ * An alert on a Sonarr, Radarr or Lidarr title reads that library, so its owner
+ * must still be allowed to see it. TMDB, TVDB and AniList alerts are about the
+ * title itself, from Discover, the watchlist or Anime. The API also takes pairs
+ * no page makes: SONARR with a film and RADARR with a series read both apps, and
+ * ANILIST with a series reads Sonarr by its own id (see the resolver).
+ */
+export function maySeeAlertLibrary(user: PermissionUser, { source, mediaType }: { source: string; mediaType: string }): boolean {
+  if (source === 'LIDARR') return can(user, 'music.view');
+  const readsSonarr = source === 'SONARR' || (mediaType === 'series' && (source === 'RADARR' || source === 'ANILIST'));
+  const readsRadarr = source === 'RADARR' || (mediaType === 'movie' && source === 'SONARR');
+  return (!readsSonarr || can(user, 'series.view')) && (!readsRadarr || can(user, 'movies.view'));
+}
+
+/** 403 for an alert on a library the user may not see: previewing or saving it answers with that library's titles and dates. */
+export function alertLibraryForbidden(user: PermissionUser, alert: { source: string; mediaType: string }): NextResponse | null {
+  if (maySeeAlertLibrary(user, alert)) return null;
   return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
 }
 

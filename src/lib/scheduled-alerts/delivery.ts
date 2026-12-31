@@ -2,12 +2,11 @@ import { prisma } from '@/lib/db';
 import { logger } from '@/lib/logger';
 import { notifyEvent } from '@/lib/notification-service';
 import { MAX_REMINDER_ATTEMPTS } from '@/lib/scheduled-alerts/constants';
-import { resolveHref } from '@/lib/scheduled-alerts/helpers';
+import { maySeeAlertLibrary, resolveHref } from '@/lib/scheduled-alerts/helpers';
 import { createResolverContext, resolveAlertOccurrencesResult } from '@/lib/scheduled-alerts/resolver';
 import type { OccurrenceCandidate, ScheduledAlertMetadata, UpcomingAlbum } from '@/lib/scheduled-alerts/types';
 import type { ScheduledAlert, Prisma } from '@prisma/client';
 import { noteJobFailure, noteJobSkipped } from '@/lib/polling-job-report';
-import { can, type PermissionUser } from '@/lib/permissions';
 
 type DbClient = Prisma.TransactionClient | typeof prisma;
 
@@ -179,20 +178,6 @@ export async function announceNewAlbums(
   await (db === prisma ? prisma.$transaction(write) : write(db));
 }
 
-/**
- * An alert on a Sonarr, Radarr or Lidarr title reads that library, so its owner
- * must still be allowed to see it. TMDB, TVDB and AniList alerts are about the
- * title itself, from Discover, the watchlist or Anime. The API also takes pairs
- * no page makes: SONARR with a film and RADARR with a series read both apps, and
- * ANILIST with a series reads Sonarr by its own id (see the resolver).
- */
-function ownerMaySee({ source, mediaType, user }: Pick<ScheduledAlert, 'source' | 'mediaType'> & { user: PermissionUser }): boolean {
-  if (source === 'LIDARR') return can(user, 'music.view');
-  const readsSonarr = source === 'SONARR' || (mediaType === 'series' && (source === 'RADARR' || source === 'ANILIST'));
-  const readsRadarr = source === 'RADARR' || (mediaType === 'movie' && source === 'SONARR');
-  return (!readsSonarr || can(user, 'series.view')) && (!readsRadarr || can(user, 'movies.view'));
-}
-
 const OWNER_PERMISSIONS = { select: { role: true, template: true, permissions: true } } as const;
 
 // How long a refreshed alert is left alone before it's re-resolved. Each
@@ -227,7 +212,7 @@ export async function refreshScheduledAlertOccurrences(): Promise<void> {
       // An owner who lost the library's view gets no more reminders from it, and
       // the app is not asked. The alert stays active: once they have it back, the
       // next refresh plans its reminders again.
-      const maySee = ownerMaySee({ ...alert, user });
+      const maySee = maySeeAlertLibrary(user, alert);
       const { candidates, resolved, upcomingAlbums } = maySee
         ? await resolveAlertOccurrencesResult(alert, ctx)
         : { candidates: [], resolved: true, upcomingAlbums: undefined };
@@ -275,7 +260,7 @@ export async function checkScheduledAlerts(): Promise<void> {
 
   for (const occ of due) {
     const alert = occ.alert;
-    if (!ownerMaySee(alert)) {
+    if (!maySeeAlertLibrary(alert.user, alert)) {
       await prisma.scheduledAlertOccurrence.update({
         where: { id: occ.id },
         data: { status: 'cancelled', cancelledAt: now },

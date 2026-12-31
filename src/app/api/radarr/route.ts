@@ -4,6 +4,7 @@ import { resolveConnection } from '@/lib/arr-instances';
 import { getConnectionHeaders } from '@/lib/service-connection-secrets';
 import { RadarrClient } from '@/lib/radarr-client';
 import { requireUserCapability } from '@/lib/auth';
+import { guardLibraryAdd } from '@/lib/library-edit-guard';
 import type { RadarrMovie, RadarrMovieListItem } from '@/types';
 import { logApiDuration } from '@/lib/server-perf';
 import { withApiLogging } from '@/lib/api-logger';
@@ -135,6 +136,8 @@ async function postHandler(request: Request) {
 
   try {
     const body = await request.json();
+    const refused = guardLibraryAdd(auth.user, body);
+    if (refused) return refused;
     const instanceId = typeof body.instanceId === 'string' ? body.instanceId : undefined;
     const client = await getRadarrClient(instanceId);
     const result = await client.addMovie(body);
