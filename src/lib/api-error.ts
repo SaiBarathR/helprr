@@ -33,9 +33,11 @@ export function upstreamErrorResponse(error: unknown, fallback: string): NextRes
  * Jellyfin token, no identity link, or Jellyfin has stopped accepting the token. The player watches for this exact code and
  * shows the connect gate in place of the video.
  *
- * A 401/403 from Jellyfin means the token was revoked upstream (an admin
+ * A 401 from Jellyfin means the token was revoked upstream (an admin
  * deleting the device in Dashboard → Devices does it silently), so the stored
- * copy is dropped here — that revocation has no other signal.
+ * copy is dropped here — that revocation has no other signal. A 403 is a token
+ * Jellyfin knows and an account it will not serve now, such as one outside its
+ * access schedule: signing in again would not help, and is refused too.
  *
  * Returns null when the error is something else, so callers fall through to
  * their normal handling.
@@ -47,8 +49,11 @@ export async function jellyfinConnectGateResponse(
   const needsConnect =
     error instanceof JellyfinNotConnectedError || error instanceof JellyfinNotLinkedError;
 
-  const revoked =
-    isAxiosError(error) && (error.response?.status === 401 || error.response?.status === 403);
+  if (isAxiosError(error) && error.response?.status === 403) {
+    return NextResponse.json({ error: 'Jellyfin does not let your account watch right now.' }, { status: 403 });
+  }
+
+  const revoked = isAxiosError(error) && error.response?.status === 401;
 
   if (!needsConnect && !revoked) return null;
 
