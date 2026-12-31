@@ -12,6 +12,10 @@ export async function register() {
     net.setDefaultAutoSelectFamily(false);
     dns.setDefaultResultOrder('ipv4first');
 
+    // Before the first request: the media proxy's answers need their length.
+    const { restoreResponseLength } = await import('@/lib/response-length');
+    restoreResponseLength();
+
     // Configuration failures are permanent until the operator fixes the
     // environment. Validate before logging timers, bootstrap work, polling,
     // push initialization, or cleanup jobs start, and do not put these errors
