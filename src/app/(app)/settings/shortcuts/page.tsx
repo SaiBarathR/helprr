@@ -72,12 +72,16 @@ function RecipeRow({ recipe, origin }: { recipe: Recipe; origin: string }) {
   const [copied, setCopied] = useState(false);
   const url = `${origin}${recipe.path}`;
 
-  function copy() {
-    navigator.clipboard.writeText(url).then(() => {
+  async function copy() {
+    try {
+      // Throws over plain http too, where there is no clipboard API.
+      await navigator.clipboard.writeText(url);
       setCopied(true);
       toast.success('Link copied');
       setTimeout(() => setCopied(false), 1500);
-    }).catch(() => toast.error('Failed to copy'));
+    } catch {
+      toast.error('Failed to copy');
+    }
   }
 
   return (

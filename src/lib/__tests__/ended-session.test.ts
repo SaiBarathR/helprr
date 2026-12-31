@@ -69,6 +69,82 @@ describe('watchForEndedSession', () => {
     expect(assign).not.toHaveBeenCalled();
   });
 
+  describe('a proxy in front that asks for its own sign-in', () => {
+    const reload = vi.fn();
+    const send = vi.fn();
+    // The browser blocks the redirect to the proxy's own site, except when asked to stop at it.
+    const proxyAsks = async (url: string, init?: RequestInit) => {
+      send(url);
+      if (init?.redirect === 'manual') return { type: 'opaqueredirect', status: 0, headers: new Headers() } as Response;
+      throw new TypeError('Failed to fetch');
+    };
+    async function loadBehindProxy(answers: (url: string, init?: RequestInit) => Promise<Response>) {
+      await load();
+      vi.stubGlobal('location', { pathname: '/twitch', search: '', hash: '', assign, reload });
+      vi.stubGlobal('caches', { delete: vi.fn(async () => true) });
+      window.fetch = vi.fn(answers as typeof fetch);
+      vi.resetModules();
+      (await import('@/lib/query-client')).watchForEndedSession();
+    }
+    beforeEach(() => sessionStorage.clear());
+
+    it('loads the page again, past the saved copy, once', async () => {
+      await loadBehindProxy(proxyAsks);
+      await Promise.all(['/api/a', '/api/b'].map((url) => expect(fetch(url)).rejects.toThrow('Failed to fetch')));
+      await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce());
+      expect(caches.delete).toHaveBeenCalledExactlyOnceWith('pages');
+      expect(send.mock.calls.filter(([url]) => url === '/api/health')).toHaveLength(1);
+      expect(assign).not.toHaveBeenCalled();
+    });
+
+    it('does not reload forever behind a proxy that lets the page through', async () => {
+      await loadBehindProxy(proxyAsks);
+      await expect(fetch('/api/a')).rejects.toThrow();
+      await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce());
+      await loadBehindProxy(proxyAsks);
+      await expect(fetch('/api/a')).rejects.toThrow();
+      await new Promise((done) => setTimeout(done, 20));
+      expect(reload).toHaveBeenCalledOnce();
+    });
+
+    it('stays when only that request failed, or the browser is offline', async () => {
+      await loadBehindProxy(async (url) => {
+        if (url === '/api/health') return Response.json({ status: 'ok' });
+        throw new TypeError('Failed to fetch');
+      });
+      await expect(fetch('/api/a')).rejects.toThrow();
+      await loadBehindProxy(proxyAsks);
+      vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+      await expect(fetch('/api/a')).rejects.toThrow();
+      await new Promise((done) => setTimeout(done, 20));
+      expect(reload).not.toHaveBeenCalled();
+      vi.restoreAllMocks();
+    });
+
+    it('leaves a tapped link that is already loading its page alone', async () => {
+      await loadBehindProxy(async (url, init) => {
+        if (url === '/api/health') await new Promise((done) => setTimeout(done, 5));
+        return proxyAsks(url, init);
+      });
+      await expect(fetch('/series?_rsc=1')).rejects.toThrow();
+      window.dispatchEvent(new Event('beforeunload'));
+      await new Promise((done) => setTimeout(done, 20));
+      expect(reload).not.toHaveBeenCalled();
+      // The page that link opens may still lead to the proxy's sign-in.
+      expect(sessionStorage).toHaveLength(0);
+    });
+
+    it('asks first when something was entered', async () => {
+      await loadBehindProxy(proxyAsks);
+      type('<input type="text">', 'My rule');
+      await expect(fetch('/api/a')).rejects.toThrow();
+      await vi.waitFor(() => expect(warning).toHaveBeenCalledOnce());
+      expect(reload).not.toHaveBeenCalled();
+      warning.mock.calls[0][1].action.onClick({ preventDefault: vi.fn() });
+      await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce());
+    });
+  });
+
   it('leaves once a dialog that closes on the refused request has left the history', async () => {
     await load();
     const { useCloseOnBack } = await import('@/lib/overlay-history');

@@ -624,10 +624,14 @@ function HistoryRowCard({
           id: 'copy-hash',
           label: 'Copy torrent hash',
           icon: <Copy />,
-          onSelect: () => {
-            void navigator.clipboard.writeText(row.hash)
-              .then(() => toast.success('Torrent hash copied'))
-              .catch(() => toast.error('Could not copy torrent hash'));
+          onSelect: async () => {
+            try {
+              // Throws over plain http too, where there is no clipboard API.
+              await navigator.clipboard.writeText(row.hash);
+              toast.success('Torrent hash copied');
+            } catch {
+              toast.error('Could not copy torrent hash');
+            }
           },
         },
       ]}

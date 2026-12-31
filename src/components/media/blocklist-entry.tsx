@@ -92,10 +92,15 @@ export function BlocklistRow({
             id: 'copy-source-title',
             label: 'Copy source title',
             icon: <Copy className="h-4 w-4" />,
-            onSelect: () => void navigator.clipboard.writeText(item.sourceTitle).then(
-              () => toast.success('Source title copied'),
-              () => toast.error('Copy failed'),
-            ),
+            onSelect: async () => {
+              try {
+                // Throws over plain http too, where there is no clipboard API.
+                await navigator.clipboard.writeText(item.sourceTitle);
+                toast.success('Source title copied');
+              } catch {
+                toast.error('Copy failed');
+              }
+            },
           }],
         },
         ...(onRemove

@@ -130,7 +130,7 @@ applies the limit itself; Helprr applies it, by the viewer's address:
   remote whenever such a limit is set**, including viewers at home. With no limit set,
   nothing changes. Where Helprr's port is still open on your network (the Tailscale Serve
   and Caddy recipes leave it open at home), a viewer who opens it directly, not through the
-  proxy, sends no forwarded address and counts as remote too.
+  proxy, counts by the address the connection comes from.
 - Local means on Jellyfin's LAN networks (Dashboard → Networking → LAN networks; your
   private ranges when that list is empty, plus IPv6's link-local and unique-local ranges
   only if IPv6 is enabled there). A Tailscale address (`100.64.0.0/10`, or
@@ -281,6 +281,24 @@ Make the proxy ask for its sign-in on every Helprr address: a rule that lets som
 through without it (Authelia's `bypass`, for example) sends those requests with no user,
 and Helprr then treats a session made this way as signed out.
 
+Calendar apps and dashboards cannot pass that sign-in. If you use Helprr's calendar links
+or API tokens, let exactly those addresses through; each still needs its own link or
+token. In Authelia, above any other rule for this domain (the first match counts):
+
+```yaml
+access_control:
+  rules:
+    - domain: helprr.example.com
+      policy: bypass
+      resources:
+        - '^/api/calendar/feed\.ics([?].*)?$'
+        - '^/api/v1/(summary|queue)([?].*)?$'
+```
+
+Sonarr and Radarr cannot pass it either: to add torrents by `.torrent` file, set
+`ARR_CALLBACK_ORIGIN` to an address that does not go through the proxy (see
+[What Helprr needs from it](#what-helprr-needs-from-it)).
+
 Then, in `.env`, with a secret from `openssl rand -hex 32`:
 
 ```sh
@@ -367,6 +385,10 @@ are set here too (`X-Forwarded-For` replaced, not appended, as `TRUST_FORWARDED_
 needs):
 
 ```nginx
+# nginx allows 1 MB by default: too little for some torrents and backup files. Keep this
+# line outside the location, so that it counts for the sign-in check too.
+client_max_body_size 10m;
+
 location / {
   auth_request /internal/authelia/authz;
   auth_request_set $user $upstream_http_remote_user;
@@ -376,16 +398,19 @@ location / {
   proxy_set_header X-Forwarded-For $remote_addr;
   proxy_set_header X-Forwarded-Proto $scheme;
   proxy_pass http://127.0.0.1:3050;
+  # Without a sign-in, go to Authelia's page and come back.
+  auth_request_set $redirection_url $upstream_http_location;
+  error_page 401 =302 $redirection_url;
 }
 ```
 
 Cloudflare Access sends no username header Helprr can trust on its own, so it is not one
 of the proxies this works with yet.
 
-*Tested 2027-01-01 with the Caddy example (Caddy 2.11.9) and the nginx example (nginx
-1.27.5), with a small stand-in for Authelia: signing in and out, and an account Helprr does
-not know. The Traefik example, and a real Authelia or Authentik, follow their
-documentation as of 2026-11-07 and were not part of the test.*
+*Tested 2027-01-01 with Authelia 4.39.28 and all three examples (Caddy 2.11.9, Traefik
+3.8.3, nginx 1.27.5): signing in and out, a sign-in that ends at the proxy, disabled and
+unknown accounts, and the calendar and API token rule. Authentik follows its documentation
+as of 2026-11-07 and was not part of the test.*
 
 ## Keep it private
 
