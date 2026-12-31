@@ -56,6 +56,7 @@ let formatsBusy = false;
 let downloadsRunning = 0;
 let appliedPins = '';
 let toolsBusy = false;
+let checkingTools = false;
 let youtubeRepairAt = 0;
 let youtubeMounted = false;
 let youtubeToolTriedAt = 0;
@@ -525,6 +526,18 @@ async function checkTools(): Promise<void> {
   log('info', 'Tools checked', { updated, requested });
 }
 
+// On a slow link a check outlasts its interval. A second one would look everything up
+// again and replace a tool's files while the first is still installing them.
+async function checkToolsOnce(): Promise<void> {
+  if (checkingTools) return;
+  checkingTools = true;
+  try {
+    await checkTools();
+  } finally {
+    checkingTools = false;
+  }
+}
+
 interface PauseStore {
   clear(): Promise<unknown>;
   countFailure(): Promise<number>;
@@ -604,7 +617,7 @@ async function main(): Promise<void> {
   void housekeeping().catch((error) => log('warn', 'Housekeeping failed', { error: String(error) }));
   setInterval(() => void housekeeping().catch((error) => log('warn', 'Housekeeping failed', { error: String(error) })), HOUSEKEEPING_MS);
   setInterval(() => void checkDeletedFiles().catch((error) => log('warn', 'Deleted-file check failed', { error: String(error) })), DELETED_CHECK_MS);
-  setInterval(() => void checkTools().catch((error) => log('warn', 'Tool check failed', { error: String(error).slice(0, 300) })), HEARTBEAT_MS);
+  setInterval(() => void checkToolsOnce().catch((error) => log('warn', 'Tool check failed', { error: String(error).slice(0, 300) })), HEARTBEAT_MS);
   setInterval(() => void heartbeat().catch((error) => log('warn', 'Heartbeat failed', { error: String(error) })), HEARTBEAT_MS);
   log('info', 'Worker ready', { workerId, version: WORKER_VERSION });
   await Promise.all([networkLane(), cpuLane(), formatsLane()]);
