@@ -3,7 +3,7 @@
 import { readRouteScrollState, routeScrollKey } from '@/lib/route-scroll-state';
 import { useRouteViewState } from '@/lib/hooks/use-route-view-state';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import Link from '@/components/ui/app-link';
 import { ChevronLeft } from 'lucide-react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
@@ -99,6 +99,15 @@ function buildDayBuckets(weekStart: Date, entries: EntryWithLibrary[]): DayBucke
 const EMPTY_ENTRIES: EntryWithLibrary[] = [];
 
 export default function AnimeSchedulePage() {
+  // The server's day and language can differ from the browser's, so the server
+  // renders no dates at all, only what loading.tsx shows (as on Calendar).
+  const isClient = useSyncExternalStore(subscribeToNothing, () => true, () => false);
+  return isClient ? <AnimeSchedule /> : <PageSpinner />;
+}
+
+const subscribeToNothing = () => () => {};
+
+function AnimeSchedule() {
   const [weekStart, setWeekStart] = useRouteViewState<Date>('weekStart', () => startOfWeek(new Date()));
   const [now, setNow] = useState<number>(() => Math.floor(Date.now() / 1000));
   // Guards the open-time auto-scroll so the per-minute `now` tick can't re-fire it.

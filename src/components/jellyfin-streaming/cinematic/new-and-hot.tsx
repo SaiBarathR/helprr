@@ -12,6 +12,7 @@ import { toCachedImageSrc, type ImageServiceHint } from '@/lib/image';
 import type { CalendarEvent } from '@/types';
 import { calendarEventDate, compareCalendarEvents, mergeFilmReleaseDays } from '@/lib/release-day';
 import { getDeviceTimeZone } from '@/lib/timezone';
+import { formatDate } from '@/lib/date-format';
 import { cn } from '@/lib/utils';
 
 const MONTHS_AHEAD = 3;
@@ -45,8 +46,8 @@ function headline(event: CalendarEvent): string {
   const noun = event.type === 'movie' ? 'Coming' : 'New episode coming';
   if (days <= 0) return `${noun} today`;
   if (days === 1) return `${noun} tomorrow`;
-  if (days < 7) return `${noun} on ${date.toLocaleDateString([], { weekday: 'long' })}`;
-  return `${noun} ${date.toLocaleDateString([], { day: 'numeric', month: 'long' })}`;
+  if (days < 7) return `${noun} on ${formatDate(date, { weekday: 'long' })}`;
+  return `${noun} ${formatDate(date, { day: 'numeric', month: 'long' })}`;
 }
 
 /**
@@ -153,7 +154,7 @@ function FeedCard({ event }: { event: CalendarEvent }) {
       {/* Date gutter, as the app runs down the left of this screen. */}
       <div className="w-10 shrink-0 pt-1 text-center">
         <p className="text-[11px] font-semibold tracking-wide text-[#b3b3b3] uppercase">
-          {date.toLocaleDateString([], { month: 'short' })}
+          {formatDate(date, { month: 'short' })}
         </p>
         <p className="text-2xl font-bold text-white">{date.getDate()}</p>
       </div>

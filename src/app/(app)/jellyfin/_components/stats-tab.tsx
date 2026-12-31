@@ -15,6 +15,7 @@ import {
 import { ArrowUpDown } from 'lucide-react';
 import type { PlaybackBreakdownEntry, PlayActivityUser } from '@/types/jellyfin';
 import { formatDurationSeconds } from '@/lib/jellyfin-helpers';
+import { formatDate } from '@/lib/date-format';
 import { MAX_DAYS, PluginNotice, SectionHeader, ServerErrorState } from './shared';
 
 const DAY_RANGES = [1, 3, 7, 14, 30, 90, 0]; // 0 = All Time
@@ -421,8 +422,8 @@ function PlayActivityChart({ data }: { data: PlayActivityUser[] }) {
             {(i % labelInterval === 0 || i === aggregated.length - 1) ? (
               <span className="text-[8px] text-muted-foreground">
                 {isMonthly
-                  ? new Date(label + '-15').toLocaleDateString(undefined, { month: 'short', year: '2-digit' })
-                  : new Date(label + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+                  ? formatDate(new Date(label + '-15'), { month: 'short', year: '2-digit' })
+                  : formatDate(new Date(label + 'T12:00:00'), { month: 'short', day: 'numeric' })
                 }
               </span>
             ) : null}
