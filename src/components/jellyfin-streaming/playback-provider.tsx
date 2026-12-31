@@ -2264,6 +2264,13 @@ export function JellyfinPlaybackProvider({ children }: { children: ReactNode }) 
     cancelPendingSkip();
     const list = queueRef.current;
     const currentIndex = indexRef.current;
+    // A title followed by itself: `startItem` reports Stopped only when another
+    // one takes over, and without it Jellyfin never counts this play.
+    const following = repeat === 'RepeatOne' ? list[currentIndex] : list[currentIndex + 1] ?? (repeat === 'RepeatAll' ? list[0] : undefined);
+    const ended = streamRef.current;
+    if (ended && following?.Id === ended.item.Id && failedStopRef.current !== ended) {
+      void report('stopped', ended, stoppedReportFor(ended), AbortSignal.timeout(10_000));
+    }
     if (repeat === 'RepeatOne') {
       const current = list[currentIndex];
       if (current) await startItem(current, { startTimeTicks: 0 });
@@ -2282,7 +2289,7 @@ export function JellyfinPlaybackProvider({ children }: { children: ReactNode }) 
       return;
     }
     await stop();
-  }, [cancelPendingSkip, repeat, startItem, stop]);
+  }, [cancelPendingSkip, repeat, startItem, stop, stoppedReportFor]);
 
   const previous = useCallback(async () => {
     // Starting a title, even the same one again, ends a gathering run of skips.
