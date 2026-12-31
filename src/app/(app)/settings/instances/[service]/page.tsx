@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, use } from 'react';
+import { useEffect, useRef, useState, use } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, jsonFetcher } from '@/lib/query-fetch';
 import { handleAuthError } from '@/lib/query-client';
@@ -304,7 +304,10 @@ export default function ServiceDetailPage({ params }: { params: Promise<{ servic
     })();
   }, [isJellyfin, jfUrl, jfApiKey, jfSavedUser]);
 
+  // A new test replaces the last one's answer, which can stay up for 15 seconds.
+  const testToast = useRef<string | number | undefined>(undefined);
   const testMutation = useMutation({
+    onMutate: () => { if (testToast.current !== undefined) toast.dismiss(testToast.current); },
     mutationFn: async (vars: { url: string; apiKey: string; username: string }) => {
       const res = await fetch('/api/services/test', {
         method: 'POST',
@@ -352,7 +355,7 @@ export default function ServiceDetailPage({ params }: { params: Promise<{ servic
           setJellyfinUsers([]);
         }
         const help = isTroubleshootingSection(data.help) ? data.help : null;
-        toast.error(data.error || 'Connection failed', {
+        testToast.current = toast.error(data.error || 'Connection failed', {
           icon: <XCircle className="h-4 w-4 text-red-500" />,
           // Long enough to read the reason and reach the link.
           ...(help && {
