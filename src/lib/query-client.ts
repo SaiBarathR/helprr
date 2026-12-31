@@ -4,6 +4,7 @@ import { OFFLINE_MESSAGE, OfflineError } from '@/lib/network-error';
 import { afterOverlayHistory } from '@/lib/overlay-history';
 import { ApiError } from '@/lib/query-fetch';
 import { SESSION_ENDED_HEADER } from '@/lib/session-policy';
+import { mayOpenSignInProxy, openSignInProxy, signInProxyAsks } from '@/lib/sign-in-proxy';
 import { hasUnsavedInput, trackTypedInput } from '@/lib/unsaved-input';
 
 // Canonical App Router pattern: a fresh client per request on the server, a
@@ -103,7 +104,8 @@ let watchingForEndedSession = false;
  * the server says the session has ended. The server marks that 401
  * (sessionEndedResponse), so a wrong password or another app's refusal is left to
  * the caller, and an outage, which never carries the mark, ends nothing. The
- * caller still gets the response. Called by QueryProvider, before any page fetches.
+ * caller still gets the response. A fetch that fails because a proxy in front of
+ * Helprr wants its own sign-in leads there. Called by QueryProvider, before any page fetches.
  */
 export function watchForEndedSession(): void {
   if (watchingForEndedSession || typeof window === 'undefined') return;
@@ -111,7 +113,17 @@ export function watchForEndedSession(): void {
   trackTypedInput();
   const send = window.fetch;
   window.fetch = async (...args) => {
-    const response = await send.apply(window, args);
+    let response: Response;
+    try {
+      response = await send.apply(window, args);
+    } catch (error) {
+      if (error instanceof TypeError) {
+        void signInProxyAsks(send.bind(window)).then((asks) => {
+          if (asks && mayOpenSignInProxy()) redirectToLogin(openSignInProxy);
+        });
+      }
+      throw error;
+    }
     if (response.status === 401 && response.headers.has(SESSION_ENDED_HEADER)) {
       handleAuthError(new ApiError(401, 'Session ended'));
     }
@@ -131,7 +143,8 @@ function keepTapFromOpenDialog(event: PointerEvent) {
   if (event.target instanceof Element && event.target.closest(`.${SESSION_ENDED_TOAST}`)) event.stopPropagation();
 }
 
-function redirectToLogin() {
+/** `load` leaves the page: to Login, or to the sign-in of a proxy in front of Helprr. */
+function redirectToLogin(load: () => void = loadLogin) {
   // Already on a page for signed-out visitors (or mid-redirect) — don't loop.
   if (redirectingToLogin || /^\/(login|setup|invite)(\/|$)/.test(window.location.pathname)) return;
   // Leaving would lose what the person entered: say so once, and let them choose when.
@@ -155,7 +168,7 @@ function redirectToLogin() {
         onClick: (event) => {
           // Stays up: a page with its own "Leave site?" question may be kept.
           event.preventDefault();
-          openLogin();
+          leaveToSignIn(load);
         },
       },
     });
@@ -164,7 +177,7 @@ function redirectToLogin() {
   // A dialog that closes on the refused request goes a step back in the browser's
   // history, which would stop the page load: wait until open ones have left it.
   redirectingToLogin = true;
-  afterOverlayHistory(openLogin);
+  afterOverlayHistory(() => leaveToSignIn(load));
 }
 
 /** The app has left the screen without a page load (a link that led to Login): take the message above with it. */
@@ -178,10 +191,14 @@ export function dismissSessionEndedMessage(): void {
   toast.dismiss(message);
 }
 
-function openLogin() {
+function leaveToSignIn(load: () => void) {
   redirectingToLogin = true;
   // Still here then: something stopped the page load, so the next refused request may try again.
   setTimeout(() => { redirectingToLogin = false; }, 5000);
+  load();
+}
+
+function loadLogin() {
   // Preserve the full location (path + query + hash) so the user lands back on
   // the exact view — filters/state live in search/hash, not just the pathname.
   const next = `${window.location.pathname}${window.location.search}${window.location.hash}`;

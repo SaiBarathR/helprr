@@ -31,6 +31,25 @@ export function resetHealthTracking(): void {
   clearSince.clear();
 }
 
+const WARNING_TEXT_MAX = 200;
+
+/**
+ * The text of a "Health Warning": every problem is in it. When they do not all
+ * fit, the long ones are cut and the short ones leave them their spare room, so
+ * a long standing warning cannot hide the one that is new.
+ */
+export function healthWarningText(messages: string[]): string {
+  const texts = [...messages];
+  let room = WARNING_TEXT_MAX - 2 * (texts.length - 1);
+  const shortestFirst = texts.map((_, index) => index).sort((a, b) => texts[a].length - texts[b].length);
+  shortestFirst.forEach((index, done) => {
+    const share = Math.max(1, Math.floor(room / (texts.length - done)));
+    if (texts[index].length > share) texts[index] = `${texts[index].slice(0, share - 1).trimEnd()}…`;
+    room -= texts[index].length;
+  });
+  return texts.join('; ').slice(0, WARNING_TEXT_MAX);
+}
+
 export interface HealthDecision {
   notify: 'warning' | 'restored' | null;
   /** The hash to store for this cycle. */
@@ -100,7 +119,7 @@ export async function notifyArrHealth(args: {
     const sent = await notifyAndLog({
       eventType: 'healthWarning',
       title: instanceTitle(`${name} Health Warning`, instanceLabel, instanceCount),
-      body: health.map((h) => redactHealthMessage(h.message)).join('; ').slice(0, 200),
+      body: healthWarningText(health.map((h) => redactHealthMessage(h.message))),
       url,
       metadata,
     }, { service, instanceId, reason: 'health-changed', healthCount: health.length });

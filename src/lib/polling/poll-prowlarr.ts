@@ -8,7 +8,7 @@ import { logger } from '@/lib/logger';
 import { noteJobFailure } from '@/lib/polling-job-report';
 import { redactProwlarrText } from '@/lib/prowlarr-redact';
 import { notifyAndLog } from './shared';
-import { healthTransition } from './health-transition';
+import { healthTransition, healthWarningText } from './health-transition';
 
 export async function pollProwlarr() {
   let client;
@@ -46,7 +46,7 @@ export async function pollProwlarr() {
     const sent = await notifyAndLog({
       eventType: 'healthWarning',
       title: 'Prowlarr Health Warning',
-      body: messages.join('; ').slice(0, 200),
+      body: healthWarningText(messages),
       url: '/prowlarr',
       metadata: { source: 'prowlarr', redirect: '/prowlarr' },
       // updatedAt moves when the hash below is saved. If that save fails, the

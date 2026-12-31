@@ -29,17 +29,18 @@ vi.mock('@/lib/security-audit', () => ({ recordSettingsUpdated: mocks.audit }));
 vi.mock('@/lib/api-logger', () => ({ withApiLogging: (handler: unknown) => handler }));
 vi.mock('@/lib/db', () => {
   const prisma = {
-    appSettings: { upsert: mocks.appSettingsUpsert },
-    youtubeSettings: { update: mocks.youtubeUpdate },
-    archiveSettings: { update: mocks.archiveUpdate },
+    appSettings: { upsert: mocks.appSettingsUpsert, update: vi.fn(), findUniqueOrThrow: async () => ({ diskThresholds: [] }) },
+    youtubeSettings: { update: mocks.youtubeUpdate, findUniqueOrThrow: async () => ({ defaultPolicy: {}, typePolicies: {} }) },
+    archiveSettings: { update: mocks.archiveUpdate, findUniqueOrThrow: async () => ({ defaultPolicy: {}, typePolicies: {} }) },
     archiveJob: { findMany: vi.fn(async () => []) },
     creator: { findUnique: mocks.creatorFind },
-    creatorPolicy: { upsert: mocks.policyUpsert },
+    creatorPolicy: { upsert: mocks.policyUpsert, findUnique: async () => null },
     $executeRaw: vi.fn(),
     $transaction: (run: (tx: unknown) => unknown) => run(prisma),
   };
   return { prisma };
 });
+vi.mock('@/lib/app-settings', () => ({ getOrCreateAppSettings: vi.fn(async () => ({})) }));
 vi.mock('@/lib/youtube/settings', () => ({
   getYoutubeSettings: vi.fn(async () => ({ autoDownloadEnabled: true, pollVideosSecs: 900, defaultPolicy: {}, typePolicies: {} })),
 }));

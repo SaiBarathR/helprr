@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Loader2, AlertTriangle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { GroupedSection } from '@/components/settings/grouped-section';
 import { formatBytes } from '@/lib/format';
+import { toastSaveError } from '@/lib/toast-save-error';
 
 const GB = 1024 ** 3;
 
@@ -102,19 +103,22 @@ export function DiskLowSpaceAlerts({ onDirtyChange }: { onDirtyChange: (dirty: b
   const [rows, setRows] = useState<DiskRow[] | null>(null);
   const [saved, setSaved] = useState<DiskRow[] | null>(null);
   const [saving, setSaving] = useState(false);
+  // The thresholds the rows were built from, sent back with a save.
+  const loaded = useRef<ApiThreshold[]>([]);
 
   const load = useCallback(async () => {
     try {
       const res = await fetch('/api/settings/disk-thresholds');
       if (!res.ok) {
-        setRows([]);
-        setSaved([]);
+        setRows((current) => current ?? []);
+        setSaved((current) => current ?? []);
         toast.error('Failed to load low-space alerts');
         return;
       }
       const data = (await res.json()) as { thresholds?: ApiThreshold[]; disks?: ApiDisk[] };
       const thresholds = Array.isArray(data.thresholds) ? data.thresholds : [];
       const disks = Array.isArray(data.disks) ? data.disks : [];
+      loaded.current = thresholds;
       const tById = new Map(thresholds.map((t) => [t.diskId, t]));
       const next: DiskRow[] = disks.map((d) => {
         const t = tById.get(d.diskId);
@@ -147,8 +151,8 @@ export function DiskLowSpaceAlerts({ onDirtyChange }: { onDirtyChange: (dirty: b
       setRows(next);
       setSaved(next);
     } catch {
-      setRows([]);
-      setSaved([]);
+      setRows((current) => current ?? []);
+      setSaved((current) => current ?? []);
       toast.error('Failed to load low-space alerts');
     }
   }, []);
@@ -188,14 +192,17 @@ export function DiskLowSpaceAlerts({ onDirtyChange }: { onDirtyChange: (dirty: b
       const res = await fetch('/api/settings/disk-thresholds', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ thresholds }),
+        body: JSON.stringify({ thresholds, loaded: loaded.current }),
       });
       const payload = await res.json().catch(() => null);
       if (!res.ok) {
-        toast.error(payload?.error || 'Failed to save low-space alerts');
+        toastSaveError(res.status, payload?.error || 'Failed to save low-space alerts', () => void load());
         return;
       }
       toast.success('Low-space alerts saved');
+      // Reading them again below may fail.
+      loaded.current = payload.thresholds;
+      setSaved(rows);
       await load();
     } catch {
       toast.error('Failed to save low-space alerts');

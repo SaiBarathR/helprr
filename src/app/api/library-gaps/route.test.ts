@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   user: { id: 'u1', role: 'admin' as string, template: 'member', permissions: null as unknown },
   cached: null as unknown,
   setCached: vi.fn(),
+  sonarrDown: false,
   lidarrArtists: [] as Array<() => Promise<unknown>>,
 }));
 
@@ -21,8 +22,8 @@ vi.mock('@/lib/service-helpers', () => ({
   getSonarrClients: async () => [{
     connection: { id: 'son-1' },
     client: {
-      getSeries: async () => [{ id: 1, tvdbId: 11, title: 'Show', monitored: true, seasons: [], images: [], statistics: { episodeFileCount: 8, episodeCount: 10 } }],
-      getWantedMissing: async () => ({ records: [] }),
+      getSeries: async () => mocks.sonarrDown ? Promise.reject(new Error('down')) : [{ id: 1, tvdbId: 11, title: 'Show', monitored: true, seasons: [], images: [], statistics: { episodeFileCount: 8, episodeCount: 10 } }],
+      getWantedMissing: async () => mocks.sonarrDown ? Promise.reject(new Error('down')) : { records: [] },
     },
   }],
   getRadarrClients: async () => [],
@@ -44,6 +45,14 @@ beforeEach(() => {
   mocks.user = { id: 'u1', role: 'admin', template: 'member', permissions: null };
   mocks.cached = null;
   mocks.lidarrArtists = [];
+  mocks.sonarrDown = false;
+});
+
+it('lets the browser keep an answer, but not one without any app in it, so Retry asks again', async () => {
+  expect((await GET()).headers.get('Cache-Control')).toContain('max-age=30');
+  mocks.sonarrDown = true;
+  expect((await GET()).headers.get('Cache-Control')).toBe('private, no-store');
+  expect(mocks.setCached).toHaveBeenCalledTimes(1);
 });
 
 describe('GET /api/library-gaps — music completeness', () => {

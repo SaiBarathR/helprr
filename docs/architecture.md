@@ -272,6 +272,13 @@ puts on the request. While a page is dirty or a field someone typed into is stil
 message with a Sign in button is shown instead. `ended-session-source.test.ts` lists
 every other 401 with its meaning.
 
+A sign-in proxy in front (Authelia, Cloudflare Access) answers a fetch with a redirect to
+its own site once its session ends, which the browser reports as a network failure. So
+when a request fails that way, `signInProxyAsks` (`src/lib/sign-in-proxy.ts`) asks
+`/api/health` without following redirects; a redirect means the proxy wants a sign-in,
+and the page is loaded again, past the service worker's saved pages, so the proxy can ask
+for it. At most once a minute, so a proxy that keeps refusing cannot loop the page.
+
 This database reload means role, status, and capability changes take effect on
 the next request without waiting for the 30-day JWT to expire. The proxy in
 `src/proxy.ts` (Next.js 16's renamed middleware, on the Node.js runtime)
@@ -754,6 +761,21 @@ Responses are `no-store`. The request log never holds the header, and the logger
 redacts `Authorization` by key and any `hlp_…` string. Settings exports never
 include tokens.
 
+### Saves from an older page
+
+Some pages save their whole document, so one opened before somebody else's change would
+silently undo it. They send back what they were opened with as `loaded`, and the route
+compares it with what is stored and writes in one transaction with the row locked: when it
+differs the answer is 409 and nothing is written (`src/lib/stale-save.ts`). This covers
+member permissions, both cleaners with their rules, library cleanup, the bandwidth
+schedule, low-space alerts and the Twitch and YouTube rules. `loaded` must be the copy the
+unsaved edits started from, never one that a refetch brought in since. A client that sends
+no `loaded` is not checked and the last save wins, so a new page of this kind must send
+it. The upper part of the user dialog sends only the fields that were changed, and
+`PATCH /api/users/[id]` leaves a field it is not given alone: `null` clears a link, a
+missing one does not. Dashboard and Discover layouts are not checked on purpose: the dashboard saves itself
+after every move, and a lost arrangement is seen at once and harms nothing.
+
 ### What one member may add
 
 `takeUserQuota` (`src/lib/user-quota.ts`) counts what a signed-in user spends per
@@ -1081,7 +1103,8 @@ Interactive queue/download cleanup follows a two-stage protocol:
 Scheduled cleanup is a separate trusted background path and must not be forced
 through an interactive token. Scheduler locking prevents overlapping cycles of
 the same cleaner; the queue and download cleaners hold separate slots and can run
-at the same time. Every upstream call carries its own timeout, so a cycle always
+at the same time. A scheduled run waits for a preview that is still being computed and is
+skipped only for another real run. Every upstream call carries its own timeout, so a cycle always
 settles; the watchdog only logs one that runs past five minutes, and that
 cleaner's next cycle stays blocked until it does.
 

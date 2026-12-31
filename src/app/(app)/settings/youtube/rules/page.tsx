@@ -10,6 +10,8 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { ErrorState } from '@/components/ui/error-state';
 import { FloatingActionBar } from '@/components/ui/floating-action-bar';
 import { useLeaveConfirm, useUnsavedChangesGuard } from '@/lib/hooks/use-unsaved-changes-guard';
+import { ApiError } from '@/lib/query-fetch';
+import { toastSaveError } from '@/lib/toast-save-error';
 import type { PolicyLayer, TwitchPolicy } from '@/lib/archive/policy';
 
 interface GlobalPolicies {
@@ -40,10 +42,10 @@ export default function YoutubeGlobalRulesPage() {
       const res = await fetch('/api/youtube/policies', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ defaultPolicy: saved.base, typePolicies: saved.types }),
+        body: JSON.stringify({ defaultPolicy: saved.base, typePolicies: saved.types, loaded: saved.loaded }),
       });
       const data = await res.json().catch(() => null);
-      if (!res.ok) throw new Error(data?.error || 'Could not save');
+      if (!res.ok) throw new ApiError(res.status, data?.error || 'Could not save');
     },
     onSuccess: (_data, saved) => {
       toast.success('Rules saved');
@@ -53,11 +55,22 @@ export default function YoutubeGlobalRulesPage() {
         typePolicies: saved.types,
       });
       // An edit made while this was saving is still unsaved.
-      setRules((current) => (current === saved ? null : current));
+      setRules((current) => (current === saved || !current
+        ? null
+        : { ...current, loaded: { policy: saved.base, typePolicies: saved.types } }));
       void queryClient.invalidateQueries({ queryKey: ['youtube'] });
     },
-    onError: (error) => toast.error(error.message),
+    onError: (error) => toastSaveError(
+      error instanceof ApiError ? error.status : 0,
+      error.message,
+      () => void policies.refetch().then(({ isSuccess }) => { if (isSuccess) discard(); }),
+    ),
   });
+
+  function discard() {
+    setRules(null);
+    setRevision((current) => current + 1);
+  }
 
   return (
     <div className="animate-content-in">
@@ -85,7 +98,11 @@ export default function YoutubeGlobalRulesPage() {
       ) : (
         <RuleLayers
           key={revision}
-          value={rules ?? { base: policies.data.defaultPolicy, types: policies.data.typePolicies }}
+          value={rules ?? {
+            base: policies.data.defaultPolicy,
+            types: policies.data.typePolicies,
+            loaded: { policy: policies.data.defaultPolicy, typePolicies: policies.data.typePolicies },
+          }}
           footer="Dimmed settings use Helprr's default"
           onChange={setRules}
           variant="youtube"
@@ -100,10 +117,7 @@ export default function YoutubeGlobalRulesPage() {
             variant="ghost"
             size="sm"
             disabled={save.isPending}
-            onClick={() => {
-              setRules(null);
-              setRevision((current) => current + 1);
-            }}
+            onClick={discard}
           >
             Discard
           </Button>

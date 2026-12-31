@@ -1,4 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { NextRequest } from 'next/server';
 import type { PrismaClient } from '@prisma/client';
 
 // Runs the real settings import against a disposable PostgreSQL database that
@@ -17,6 +18,9 @@ vi.mock('@/lib/auth', () => ({
     user: { id: 'importer-admin', username: 'importer', displayName: 'Importer', role: 'admin', status: 'active', template: 'admin', permissions: {} },
   })),
 }));
+
+// So that a route's own error reaches the test, not a plain 500.
+vi.mock('@/lib/api-logger', () => ({ withApiLogging: (handler: unknown) => handler }));
 
 const IMPORTER_ID = 'importer-admin';
 const ENDPOINT = 'https://fcm.googleapis.com/fcm/send/import-test';
@@ -1030,6 +1034,44 @@ describe.skipIf(!url)('settings import against PostgreSQL', () => {
     // Its Jellyfin token was for the old server.
     expect((await prisma.user.findUniqueOrThrow({ where: { id: 'linked' } })).jellyfinToken).toBeNull();
   });
+
+  it.each(['save', 'reorder'] as const)('and a Download Cleaner rule %s at the same time wait for each other instead of deadlocking', async (what) => {
+    const [{ POST: saveAll }, { POST: reorder }] = await Promise.all([
+      import('@/app/api/cleanup/download/save-all/route'), import('@/app/api/cleanup/download/seeding-rules/reorder/route'),
+    ]);
+    await prisma.downloadCleanerConfig.create({ data: { id: 'singleton' } });
+    // On the page the second id comes first.
+    const rules = await Promise.all(['b', 'a'].map((id, priority) => prisma.seedingRule.create({
+      data: { id, name: id, enabled: true, priority, categories: ['radarr'], privacyType: 'both', maxRatio: 1 },
+    })));
+    const post = (body: unknown) => new NextRequest('http://localhost/', { method: 'POST', body: JSON.stringify(body) });
+    const change = () => (what === 'save'
+      ? saveAll(post({ config: { enabled: false, intervalMinutes: 60, autoRunMode: 'disabled' }, seedingRules: rules }))
+      : reorder(post({ orderedIds: ['b', 'a'] })));
+    const waiting = (count: number) => vi.waitFor(async () => {
+      const [{ n }] = await prisma.$queryRaw<{ n: bigint }[]>`
+        SELECT count(*) AS n FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`;
+      expect(Number(n)).toBe(count);
+    }, { timeout: 5_000 });
+
+    // Both start while a row they need is taken, the import first.
+    let pending!: Promise<unknown>[];
+    await prisma.$transaction(async (tx) => {
+      if (what === 'save') await tx.$executeRaw`SELECT 1 FROM "DownloadCleanerConfig" FOR UPDATE`;
+      else await tx.$executeRaw`SELECT 1 FROM "SeedingRule" WHERE "id" = 'a' FOR UPDATE`;
+      const imported = runImport.applySettingsImport({ cleanup: fullDocument().cleanup } as never, IMPORTER_ID);
+      imported.catch(() => {});
+      await waiting(1);
+      // The import replaced the rules it changes, so it may be refused; not for a deadlock.
+      const changed = change().then(() => 'changed', String);
+      await waiting(2);
+      pending = [imported, changed];
+    }, { timeout: 15_000 });
+
+    const [, changed] = await Promise.all(pending);
+    expect(changed).not.toMatch(/deadlock|40P01|P2034/i);
+    expect((await prisma.seedingRule.findMany()).map((row) => row.name)).toEqual(['Seeded']);
+  }, 30_000);
 
   it('imports as many user accounts as the document limits allow within the transaction timeout', async () => {
     const { validateSettingsImportComplexity } = await import('@/lib/settings-import-validation');

@@ -78,7 +78,7 @@ jobs:
 
       # Claim, takeover and platform isolation can only be proven against PostgreSQL.
       - name: Test the Twitch queue
-        run: npx prisma migrate deploy && npx vitest run --no-file-parallelism src/worker/archive/queue.integration.test.ts src/app/api/twitch/platform-isolation.integration.test.ts src/lib/youtube/quota.integration.test.ts src/lib/youtube/sync.integration.test.ts src/lib/youtube/playlists.integration.test.ts src/app/api/youtube/platform-isolation.integration.test.ts src/worker/archive/cleanup.integration.test.ts src/lib/archive/feed-groups.integration.test.ts src/lib/archive/file-groups.integration.test.ts src/lib/archive/new-videos.integration.test.ts src/lib/__tests__/notification-scope.integration.test.ts src/lib/__tests__/parallel-writes.integration.test.ts
+        run: npx prisma migrate deploy && npx vitest run --no-file-parallelism src/worker/archive/queue.integration.test.ts src/app/api/twitch/platform-isolation.integration.test.ts src/lib/youtube/quota.integration.test.ts src/lib/youtube/sync.integration.test.ts src/lib/youtube/playlists.integration.test.ts src/app/api/youtube/platform-isolation.integration.test.ts src/worker/archive/cleanup.integration.test.ts src/lib/archive/feed-groups.integration.test.ts src/lib/archive/file-groups.integration.test.ts src/lib/archive/new-videos.integration.test.ts src/lib/__tests__/notification-scope.integration.test.ts src/lib/__tests__/parallel-writes.integration.test.ts src/lib/__tests__/stale-saves.integration.test.ts
         env:
           FAIL_ON_SKIPPED_TESTS: '1'
           DATABASE_URL: postgresql://postgres:ci-migration-password@localhost:5432/helprr_migration_test

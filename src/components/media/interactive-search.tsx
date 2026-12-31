@@ -374,12 +374,14 @@ export function InteractiveSearch({
     overrideGrabMutation.mutate({ release: overrideRelease, clientId: selectedClientId });
   }
 
-  function copyToClipboard(url: string) {
-    navigator.clipboard.writeText(url).then(() => {
+  async function copyToClipboard(url: string) {
+    try {
+      // Throws over plain http too, where there is no clipboard API.
+      await navigator.clipboard.writeText(url);
       toast.success('Link copied');
-    }).catch(() => {
+    } catch {
       toast.error('Failed to copy');
-    });
+    }
   }
 
   function handleSort(key: SortKey) {

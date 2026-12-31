@@ -43,7 +43,7 @@ async function postHandler() {
           options: decision.options,
         })),
       };
-    });
+    }, { preview: true });
     return NextResponse.json(response);
   } catch {
     return NextResponse.json(

@@ -12,8 +12,10 @@ import { CAPABILITIES, isCapability } from '@/lib/capabilities';
 import { withApiLogging } from '@/lib/api-logger';
 import { recordSecurityEvent } from '@/lib/security-audit';
 import { confirmAdminStepUp } from '@/lib/server/confirm-password';
+import { isOutOfDate, staleSaveResponse } from '@/lib/stale-save';
 
 const TEMPLATES = new Set(['admin', 'member']);
+const STALE = "This user's permissions changed since you opened them, so nothing was saved. Check them and try again.";
 
 async function getHandler(
   _request: NextRequest,
@@ -79,6 +81,15 @@ async function putHandler(
     );
   }
 
+  // Overrides are written whole, so a page opened before another admin's change
+  // would put back what they took away. Asked before the step-up as well, so a
+  // code is not used up by a save that is refused anyway.
+  const outOfDate = (current: typeof user) => isOutOfDate(body.loaded, {
+    template: current.template,
+    effective: effectiveCapabilities(current),
+  });
+  if (outOfDate(user)) return staleSaveResponse(STALE);
+
   // The Admin template gives a member every capability (settings.instances
   // and backups among them), so it asks for the acting admin's password (and
   // code), as making them admin does: applying it, and reaching every
@@ -109,13 +120,16 @@ async function putHandler(
   // needed the step-up above depends on them. (Overrides are written whole, so
   // the result is always the set the check above saw.)
   const result = await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT 1 FROM "User" WHERE "id" = ${id} FOR UPDATE`;
+    const before = await tx.user.findUnique({ where: { id } });
+    if (before && outOfDate(before)) return 'stale';
     const updated = await tx.user.update({
       where: { id, role: user.role, template: user.template },
       data,
     });
     const feedRevoked = !can(updated, 'calendar.view')
       && (await tx.calendarFeedToken.deleteMany({ where: { userId: id } })).count > 0;
-    return { updated, feedRevoked };
+    return { before: before ?? user, updated, feedRevoked };
   }).catch((error: unknown) => {
     if (error && typeof error === 'object' && (error as { code?: string }).code === 'P2025') return null;
     throw error;
@@ -123,9 +137,10 @@ async function putHandler(
   if (!result) {
     return NextResponse.json({ error: 'This user changed while saving. Reload and try again.' }, { status: 409 });
   }
+  if (result === 'stale') return staleSaveResponse(STALE);
   const { updated, feedRevoked } = result;
   // The capabilities whose effective value changed, by name.
-  const before = effectiveCapabilities(user);
+  const before = effectiveCapabilities(result.before);
   const after = effectiveCapabilities(updated);
   const fields = [
     ...(updated.template !== user.template ? ['template'] : []),

@@ -4,6 +4,7 @@ import { widgetFetch } from '@/lib/widgets/widget-fetch';
 import * as React from 'react';
 import { ApiError } from '@/lib/query-fetch';
 import type { WidgetProps } from '@/lib/widgets/types';
+import { noGapsAnswered } from '@/lib/library-gaps';
 import type { LibraryGapsResponse } from '@/types';
 import { HPR } from './bento-primitives';
 import { InsightsWidgetFrame, gridColumns } from './insights-widget-frame';
@@ -20,7 +21,9 @@ async function fetchGaps(signal?: AbortSignal): Promise<LibraryGapsResponse> {
   // empty payload (permission gap) rather than the error boundary.
   if (res.status === 403) return { sections: [] };
   if (!res.ok) throw new ApiError(res.status, 'Request failed');
-  return res.json();
+  const gaps: LibraryGapsResponse = await res.json();
+  if (noGapsAnswered(gaps)) throw new ApiError(502, 'No app answered');
+  return gaps;
 }
 
 function gapsEmpty(d: LibraryGapsResponse | null): boolean {

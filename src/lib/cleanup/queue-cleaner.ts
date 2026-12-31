@@ -88,15 +88,15 @@ const SKIPPED_ROW_EVERY_MS = 24 * 60 * 60 * 1000;
 // keeping this low avoids surprise backpressure on self-hosted services.
 const CLEANUP_CONCURRENCY = 4;
 
-export async function loadQueueCleanerConfig(): Promise<QueueCleanerConfigShape> {
-  let row = await prisma.queueCleanerConfig.findUnique({ where: { id: 'singleton' } });
+export async function loadQueueCleanerConfig(db: Prisma.TransactionClient = prisma): Promise<QueueCleanerConfigShape> {
+  let row = await db.queueCleanerConfig.findUnique({ where: { id: 'singleton' } });
   if (!row) {
     // The page and the scheduler can both be first.
-    await prisma.queueCleanerConfig.createMany({
+    await db.queueCleanerConfig.createMany({
       data: [{ id: 'singleton', failedImport: DEFAULT_FAILED_IMPORT as unknown as object }],
       skipDuplicates: true,
     });
-    row = await prisma.queueCleanerConfig.findUniqueOrThrow({ where: { id: 'singleton' } });
+    row = await db.queueCleanerConfig.findUniqueOrThrow({ where: { id: 'singleton' } });
   }
   const failedImportRaw = (row.failedImport as Record<string, unknown> | null) ?? {};
   const failedImport: FailedImportConfig = {
@@ -121,8 +121,8 @@ export async function loadQueueCleanerConfig(): Promise<QueueCleanerConfigShape>
   };
 }
 
-export async function saveQueueCleanerConfig(input: QueueCleanerConfigShape): Promise<void> {
-  await prisma.queueCleanerConfig.upsert({
+export async function saveQueueCleanerConfig(input: QueueCleanerConfigShape, db: Prisma.TransactionClient = prisma): Promise<void> {
+  await db.queueCleanerConfig.upsert({
     where: { id: 'singleton' },
     create: {
       id: 'singleton',
@@ -156,8 +156,8 @@ export async function saveQueueCleanerConfig(input: QueueCleanerConfigShape): Pr
   });
 }
 
-export async function loadStallRules(): Promise<StallRuleShape[]> {
-  const rows = await prisma.stallRule.findMany({ orderBy: [{ priority: 'asc' }, { createdAt: 'asc' }] });
+export async function loadStallRules(db: Prisma.TransactionClient = prisma): Promise<StallRuleShape[]> {
+  const rows = await db.stallRule.findMany({ orderBy: [{ priority: 'asc' }, { createdAt: 'asc' }] });
   return rows.map((r) => ({
     id: r.id,
     name: r.name,
@@ -175,8 +175,8 @@ export async function loadStallRules(): Promise<StallRuleShape[]> {
   }));
 }
 
-export async function loadSlowRules(): Promise<SlowRuleShape[]> {
-  const rows = await prisma.slowRule.findMany({ orderBy: [{ priority: 'asc' }, { createdAt: 'asc' }] });
+export async function loadSlowRules(db: Prisma.TransactionClient = prisma): Promise<SlowRuleShape[]> {
+  const rows = await db.slowRule.findMany({ orderBy: [{ priority: 'asc' }, { createdAt: 'asc' }] });
   return rows.map((r) => ({
     id: r.id,
     name: r.name,

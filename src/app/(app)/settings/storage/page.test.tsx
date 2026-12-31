@@ -93,7 +93,8 @@ it('leaves at once when the saved low-space alerts could not be loaded again', a
   await screen.findByRole('switch', { name: 'Enable low-space alert for /media' });
   fetchMock.mockImplementation(async (_url, init) => Response.json({}, { status: init?.method === 'PUT' ? 200 : 500 }));
   await user.click(screen.getByRole('button', { name: 'Save low-space alerts' }));
-  await screen.findByText('No disks detected');
+  await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Failed to load low-space alerts'));
+  expect(screen.getByRole('switch', { name: 'Enable low-space alert for /media' })).toBeTruthy();
   await user.click(screen.getByRole('button', { name: 'Settings' }));
   expect(nav.push).toHaveBeenCalledWith('/settings');
 });

@@ -5,6 +5,7 @@ import { requireUserAnyCapability } from '@/lib/auth';
 import { withApiLogging } from '@/lib/api-logger';
 import { getOrCreateAppSettings } from '@/lib/app-settings';
 import { recordSettingsUpdated } from '@/lib/security-audit';
+import { isOutOfDate, staleSaveResponse } from '@/lib/stale-save';
 import { parseBandwidthSchedule } from '@/lib/bandwidth-scheduler/parse';
 import { pickActiveRule } from '@/lib/bandwidth-scheduler/active-rule';
 
@@ -85,11 +86,15 @@ async function putHandler(request: NextRequest): Promise<NextResponse> {
   }
 
   const persisted = parsed as unknown as Prisma.InputJsonValue;
-  await prisma.appSettings.upsert({
-    where: { id: 'singleton' },
-    update: { qbtBandwidthSchedule: persisted },
-    create: { id: 'singleton', qbtBandwidthSchedule: persisted },
+  await getOrCreateAppSettings();
+  const saved = await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT 1 FROM "AppSettings" WHERE "id" = 'singleton' FOR UPDATE`;
+    const { qbtBandwidthSchedule } = await tx.appSettings.findUniqueOrThrow({ where: { id: 'singleton' } });
+    if (isOutOfDate((body as { loaded?: unknown }).loaded, parseBandwidthSchedule(qbtBandwidthSchedule).rules)) return false;
+    await tx.appSettings.update({ where: { id: 'singleton' }, data: { qbtBandwidthSchedule: persisted } });
+    return true;
   });
+  if (!saved) return staleSaveResponse();
   await recordSettingsUpdated(request, auth.user, 'Bandwidth schedule', ['qbtBandwidthSchedule']);
 
   const settings = await getOrCreateAppSettings();

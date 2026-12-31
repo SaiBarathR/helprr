@@ -374,4 +374,17 @@ describe('Login page', () => {
       expect(mocks.replace).not.toHaveBeenCalled();
     });
   });
+
+  it('goes to the sign-in of a proxy in front when this page was only a saved copy', async () => {
+    const reload = vi.fn();
+    vi.stubGlobal('location', { pathname: '/login', search: '', reload });
+    vi.stubGlobal('caches', { delete: vi.fn(async () => true) });
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.redirect === 'manual') return { type: 'opaqueredirect' };
+      throw new TypeError('Failed to fetch');
+    }));
+    await openLogin();
+    await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce());
+    expect(caches.delete).toHaveBeenCalledWith('pages');
+  });
 });

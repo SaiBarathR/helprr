@@ -6,7 +6,7 @@ import { withApiLogging } from '@/lib/api-logger';
 import { setImageCacheGeneration, toCachedImageSrc, type ImageServiceHint } from '@/lib/image';
 import { getCacheGeneration } from '@/lib/cache/state';
 import { getCachedLibraryGaps, setCachedLibraryGaps } from '@/lib/cache/library-gaps-cache';
-import { searchUnits } from '@/lib/library-gaps';
+import { noGapsAnswered, searchUnits } from '@/lib/library-gaps';
 import type {
   MediaImage,
   SonarrSeries,
@@ -554,7 +554,10 @@ async function getHandler(): Promise<NextResponse> {
       await setCachedLibraryGaps(response);
     }
 
-    return NextResponse.json(forViewer(response, canViewMusic), { headers: LIBRARY_GAPS_CACHE_HEADERS });
+    return NextResponse.json(forViewer(response, canViewMusic), {
+      // Not kept by the browser, or Retry would read the failure again.
+      headers: noGapsAnswered(response) ? { 'Cache-Control': 'private, no-store' } : LIBRARY_GAPS_CACHE_HEADERS,
+    });
   } catch (error) {
     console.error('Failed to fetch library gaps:', error);
     return NextResponse.json({ error: 'Failed to fetch library gaps' }, { status: 500 });

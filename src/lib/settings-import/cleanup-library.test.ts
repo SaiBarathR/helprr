@@ -9,6 +9,7 @@ function fakeTx() {
   const tx = {
     queueCleanerConfig: { upsert: vi.fn() },
     downloadCleanerConfig: { upsert: vi.fn() },
+    $executeRaw: vi.fn(),
     libraryCleanupConfig: { upsert },
   } as unknown as Prisma.TransactionClient;
   return { tx, upsert };

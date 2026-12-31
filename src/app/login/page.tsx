@@ -14,6 +14,7 @@ import {
 } from '@/lib/client-cache';
 import { completeBrowserSignIn, setDeviceCookieFromMatchMedia } from '@/lib/client-sign-in';
 import { requestFailureMessage } from '@/lib/network-error';
+import { mayOpenSignInProxy, openSignInProxy, signInProxyAsks } from '@/lib/sign-in-proxy';
 import { SIGN_IN_HELP_URL } from '@/lib/docs-links';
 
 // Where to land after a successful login. The share-target fallback sends
@@ -56,6 +57,13 @@ function getPostLoginTarget(): string {
     return next;
   }
   return '/';
+}
+
+/** After a request that failed: true when the page is leaving for the sign-in of a proxy in front of Helprr. */
+async function leftForSignInProxy(error: unknown): Promise<boolean> {
+  if (!(error instanceof TypeError) || !(await signInProxyAsks()) || !mayOpenSignInProxy()) return false;
+  openSignInProxy();
+  return true;
 }
 
 export default function LoginPage() {
@@ -176,7 +184,7 @@ export default function LoginPage() {
         if (isActive() && typeof data.error === 'string') setError(data.error);
       }
     } catch (error) {
-      if (isActive()) setError(requestFailureMessage(error));
+      if (!(await leftForSignInProxy(error)) && isActive()) setError(requestFailureMessage(error));
     } finally {
       // Stays pending once signed in, so the button cannot sign in twice while the app loads.
       if (isActive() && !signedIn) setPending((current) => (current === 'trusted' ? null : current));
@@ -193,7 +201,11 @@ export default function LoginPage() {
       const state = await fetch('/api/auth/trusted', { cache: 'no-store' })
         .then((res) => (res.ok ? res.json() : null))
         .then((body: { enabled?: unknown; signedOut?: unknown } | null) => body)
-        .catch(() => null);
+        .catch(async (error: unknown) => {
+          // This page can be the service worker's saved copy, long after the proxy's own sign-in ended.
+          await leftForSignInProxy(error);
+          return null;
+        });
       if (!active || state?.enabled !== true) return;
       if (state.signedOut === true) {
         setSignedOut(true);
@@ -276,7 +288,7 @@ export default function LoginPage() {
       if (mfaExpired) leaveCodeStep();
       setError(message);
     } catch (error) {
-      setError(requestFailureMessage(error));
+      if (!(await leftForSignInProxy(error))) setError(requestFailureMessage(error));
     } finally {
       setPending(null);
     }

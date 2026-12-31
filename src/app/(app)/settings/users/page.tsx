@@ -309,11 +309,13 @@ function ExternalLinkFields({
   seerrUserId,
   onJellyfin,
   onSeerr,
+  disabled,
 }: {
   jellyfinUserId: string | null;
   seerrUserId: string | null;
   onJellyfin: (v: string | null) => void;
   onSeerr: (v: string | null) => void;
+  disabled?: boolean;
 }) {
   const { jellyfin, seerr } = useExternalUsers(true);
   return (
@@ -323,6 +325,7 @@ function ExternalLinkFields({
         <Select
           value={jellyfinUserId ?? NONE}
           onValueChange={(v) => onJellyfin(v === NONE ? null : v)}
+          disabled={disabled}
         >
           <SelectTrigger aria-label="Jellyfin account">
             <SelectValue placeholder="Not linked" />
@@ -345,7 +348,7 @@ function ExternalLinkFields({
       </div>
       <div className="space-y-2">
         <Label>Seerr account</Label>
-        <Select value={seerrUserId ?? NONE} onValueChange={(v) => onSeerr(v === NONE ? null : v)}>
+        <Select value={seerrUserId ?? NONE} onValueChange={(v) => onSeerr(v === NONE ? null : v)} disabled={disabled}>
           <SelectTrigger aria-label="Seerr account">
             <SelectValue placeholder="Not linked" />
           </SelectTrigger>
@@ -594,6 +597,13 @@ function CreateUserDialog({
   );
 }
 
+interface UserPermissions {
+  template: string;
+  effective: Partial<Record<Capability, boolean>>;
+}
+
+type UserDetails = Partial<Pick<SafeUser, 'username' | 'displayName' | 'role' | 'status' | 'jellyfinUserId' | 'seerrUserId'>>;
+
 function EditUserDialog({
   user,
   myTwoStep,
@@ -608,13 +618,16 @@ function EditUserDialog({
   onRequestDelete: (u: SafeUser) => void;
 }) {
   const queryClient = useQueryClient();
-  const [username, setUsername] = useState(user.username);
-  const [displayName, setDisplayName] = useState(user.displayName);
-  const [role, setRole] = useState<'admin' | 'member'>(user.role);
-  const [status, setStatus] = useState<'active' | 'pending' | 'disabled'>(user.status);
+  // Only what was changed here. The other fields show the list's copy and are
+  // not sent, so a page opened before another admin's save cannot undo it.
+  const [edits, setEdits] = useState<UserDetails>({});
+  const { username, displayName, role, status, jellyfinUserId, seerrUserId } = { ...user, ...edits };
+  const edit = <K extends keyof UserDetails>(key: K, value: SafeUser[K]) => setEdits((current) => {
+    const next: UserDetails = { ...current, [key]: value };
+    if (value === user[key]) delete next[key];
+    return next;
+  });
   const [password, setPassword] = useState('');
-  const [jellyfinUserId, setJellyfinUserId] = useState<string | null>(user.jellyfinUserId);
-  const [seerrUserId, setSeerrUserId] = useState<string | null>(user.seerrUserId);
   const passwordError = password ? localPasswordValidationError(password) : null;
   const [linkSectionKey, setLinkSectionKey] = useState(0);
   // A reset here revokes every session of the user, so editing yourself signs this device out too.
@@ -633,18 +646,16 @@ function EditUserDialog({
   // Permissions editor state. Seeded from the permissions query, then driven by
   // the template/toggle mutations (which return the authoritative effective set).
   const [template, setTemplate] = useState(user.template);
-  const [effective, setEffective] = useState<Partial<Record<Capability, boolean>> | null>(null);
-  // Mirror of `effective` read synchronously when building a toggle's payload, so
-  // two toggles fired in the same frame (before a re-render) each build on the
-  // previous one's change rather than the stale render-closure value.
-  const effectiveRef = useRef<Partial<Record<Capability, boolean>> | null>(null);
+  const [effective, setEffective] = useState<UserPermissions['effective'] | null>(null);
+  // What the server last said, read when a save is sent: the save is this plus
+  // the one change, and names it as `loaded`, so the server refuses it when
+  // another admin changed something since.
+  const loadedRef = useRef<UserPermissions | null>(null);
 
+  const permsKey = ['users', 'permissions', user.id];
   const permsQuery = useQuery({
-    queryKey: ['users', 'permissions', user.id],
-    queryFn: jsonFetcher<{
-      template: string;
-      effective: Partial<Record<Capability, boolean>>;
-    }>(`/api/users/${user.id}/permissions`),
+    queryKey: permsKey,
+    queryFn: jsonFetcher<UserPermissions>(`/api/users/${user.id}/permissions`),
   });
 
   useEffect(() => {
@@ -652,26 +663,48 @@ function EditUserDialog({
       // eslint-disable-next-line react-hooks/set-state-in-effect -- seed editable state from the permissions query
       setTemplate(permsQuery.data.template);
       setEffective(permsQuery.data.effective);
-      effectiveRef.current = permsQuery.data.effective;
+      loadedRef.current = permsQuery.data;
     }
   }, [permsQuery.data]);
+
+  async function putPermissions(change: Record<string, unknown>, failure: string): Promise<UserPermissions> {
+    // Read before anything is awaited, so it is the copy `change` was made from.
+    const loaded = loadedRef.current;
+    // A read still on its way would bring back what was there before this save.
+    await queryClient.cancelQueries({ queryKey: permsKey });
+    const res = await fetch(`/api/users/${user.id}/permissions`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...change, loaded: loaded ? { template: loaded.template, effective: loaded.effective } : undefined }),
+    });
+    if (!res.ok) {
+      const data = (await res.json().catch(() => ({}))) as { error?: string; needsStepUp?: boolean; needsCode?: boolean };
+      if (templateStepUp.onRefused(data, res.status)) throw new StepUpRefusal(data.error);
+      // Somebody changed them meanwhile: show what they are now.
+      if (res.status === 409) void queryClient.invalidateQueries({ queryKey: permsKey });
+      throw new ApiError(res.status, data.error ?? failure);
+    }
+    return (await res.json()) as UserPermissions;
+  }
+
+  function showSaved(saved: UserPermissions) {
+    setTemplate(saved.template);
+    setEffective(saved.effective);
+    loadedRef.current = saved;
+    queryClient.setQueryData<UserPermissions>(permsKey, saved);
+    // Whether their API tokens work follows api.tokens.
+    void queryClient.invalidateQueries({ queryKey: queryKeys.userApiTokens(user.id) });
+  }
 
   const isAdmin = role === 'admin';
 
   const saveIdentityMutation = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (sent: UserDetails) => {
       const res = await fetch(`/api/users/${user.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          username,
-          displayName,
-          role,
-          // Only a status the admin picked: the dialog's copy may be stale (an
-          // invite accepted since it opened), and the server refuses a stale one.
-          status: status !== user.status ? status : undefined,
-          jellyfinUserId,
-          seerrUserId,
+          ...sent,
           password: password || undefined,
           ...(needsStepUp ? stepUp.body() : {}),
         }),
@@ -681,13 +714,17 @@ function EditUserDialog({
         if (stepUp.onRefused(data, res.status)) throw new StepUpRefusal(data.error);
         throw new ApiError(res.status, data.error ?? 'Failed to save user');
       }
+      return (await res.json()) as Partial<SafeUser>;
     },
-    onSuccess: () => {
+    onSuccess: (saved, sent) => {
       toast.success('Saved');
       stepUp.clear();
       // A saved password or status, or making them admin, ends any link; drop one still on screen.
-      if (password || status !== user.status || promoting) setLinkSectionKey((key) => key + 1);
+      if (password || sent.status || sent.role === 'admin') setLinkSectionKey((key) => key + 1);
       setPassword('');
+      // What was saved is the list's copy now, so it is no longer a change.
+      queryClient.setQueryData<SafeUser[]>(queryKeys.users(), (list) => list?.map((u) => (u.id === user.id ? { ...u, ...saved } : u)));
+      setEdits({});
       onSaved();
       // Role change realigns template/overrides server-side; reload the editor.
       queryClient.invalidateQueries({
@@ -706,31 +743,15 @@ function EditUserDialog({
   const [pendingAdminTemplate, setPendingAdminTemplate] = useState(false);
 
   const applyTemplateMutation = useMutation({
-    mutationFn: async (next: string) => {
-      const res = await fetch(`/api/users/${user.id}/permissions`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ template: next, ...(next === 'admin' ? templateStepUp.body() : {}) }),
-      });
-      if (!res.ok) {
-        const data = (await res.json().catch(() => ({}))) as { error?: string; needsStepUp?: boolean; needsCode?: boolean };
-        if (templateStepUp.onRefused(data, res.status)) throw new StepUpRefusal(data.error);
-        throw new ApiError(res.status, data.error ?? 'Failed to apply template');
-      }
-      return (await res.json()) as {
-        template: string;
-        effective: Partial<Record<Capability, boolean>>;
-      };
-    },
+    mutationFn: (next: string) => putPermissions(
+      { template: next, ...(next === 'admin' ? templateStepUp.body() : {}) },
+      'Failed to apply template',
+    ),
     onSuccess: (data) => {
-      setTemplate(data.template);
-      setEffective(data.effective);
-      effectiveRef.current = data.effective;
+      showSaved(data);
       setPendingAdminTemplate(false);
       templateStepUp.clear();
       toast.success('Template applied');
-      // Whether their API tokens work follows api.tokens.
-      void queryClient.invalidateQueries({ queryKey: queryKeys.userApiTokens(user.id) });
     },
     onError: (err) => {
       if (!isStepUpRefusal(err)) toast.error(err instanceof Error ? err.message : 'Failed to apply template');
@@ -741,26 +762,18 @@ function EditUserDialog({
     // Serialize this user's permission writes so two fast toggles run in order and
     // an out-of-order response can't clobber the later one.
     scope: { id: `user-perms-${user.id}` },
-    mutationFn: async (next: Partial<Record<Capability, boolean>>) => {
-      const res = await fetch(`/api/users/${user.id}/permissions`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+    mutationFn: ({ cap, value }: { cap: Capability; value: boolean }) => putPermissions(
+      {
+        permissions: { ...loadedRef.current?.effective, [cap]: value },
         // Turning on every capability is the Admin template by another way: the
         // server asks for your password (and code), and the next toggle sends them.
-        body: JSON.stringify({ permissions: next, ...(templateStepUp.asked ? templateStepUp.body() : {}) }),
-      });
-      if (!res.ok) {
-        const data = (await res.json().catch(() => ({}))) as { error?: string; needsStepUp?: boolean; needsCode?: boolean };
-        if (templateStepUp.onRefused(data, res.status)) throw new StepUpRefusal(data.error);
-        throw new ApiError(res.status, data.error ?? 'Failed to update permission');
-      }
-      return (await res.json()) as { effective: Partial<Record<Capability, boolean>> };
-    },
+        ...(templateStepUp.asked ? templateStepUp.body() : {}),
+      },
+      'Failed to update permission',
+    ),
     onSuccess: (data) => {
-      setEffective(data.effective);
-      effectiveRef.current = data.effective;
+      showSaved(data);
       if (templateStepUp.asked) templateStepUp.clear();
-      void queryClient.invalidateQueries({ queryKey: queryKeys.userApiTokens(user.id) });
     },
   });
 
@@ -774,7 +787,7 @@ function EditUserDialog({
       toast.error(passwordError);
       return;
     }
-    saveIdentityMutation.mutate();
+    saveIdentityMutation.mutate(edits);
   }
 
   function applyTemplate(next: string) {
@@ -791,21 +804,13 @@ function EditUserDialog({
   }
 
   function toggleCap(cap: Capability, value: boolean) {
-    // Build from the freshest state (ref), not the render closure, so a second
-    // toggle in the same frame extends the first's change instead of overwriting it.
-    const base = effectiveRef.current ?? effective;
-    if (!base) return;
-    const next = { ...base, [cap]: value };
-    effectiveRef.current = next;
-    setEffective(next); // optimistic
-    toggleCapMutation.mutate(next, {
+    if (!effective) return;
+    setEffective((cur) => (cur ? { ...cur, [cap]: value } : cur)); // optimistic
+    toggleCapMutation.mutate({ cap, value }, {
       onError: (err) => {
         if (!isStepUpRefusal(err)) toast.error(err instanceof Error ? err.message : 'Failed to update permission');
         // Revert only this cap functionally so a failed toggle can't drop a
         // concurrent successful one.
-        effectiveRef.current = effectiveRef.current
-          ? { ...effectiveRef.current, [cap]: !value }
-          : effectiveRef.current;
         setEffective((cur) => (cur ? { ...cur, [cap]: !value } : cur));
       },
     });
@@ -820,19 +825,21 @@ function EditUserDialog({
           </DialogTitle>
         </DialogHeader>
 
-        <div className="space-y-4">
+        {/* Locked while a save runs: a field put back meanwhile would look unchanged.
+            A Radix select does not follow the fieldset, so each gets its own. */}
+        <fieldset disabled={busy} className="min-w-0 space-y-4">
           <div className="space-y-2">
             <Label htmlFor="eu-username">Username</Label>
-            <Input id="eu-username" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={username} onChange={(e) => setUsername(e.target.value)} />
+            <Input id="eu-username" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={username} onChange={(e) => edit('username', e.target.value)} />
           </div>
           <div className="space-y-2">
             <Label htmlFor="eu-name">Display name</Label>
-            <Input id="eu-name" value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
+            <Input id="eu-name" value={displayName} onChange={(e) => edit('displayName', e.target.value)} />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-2">
               <Label>Role</Label>
-              <Select value={role} onValueChange={(v) => setRole(v as 'admin' | 'member')}>
+              <Select value={role} onValueChange={(v) => edit('role', v as typeof role)} disabled={busy}>
                 <SelectTrigger aria-label="Role">
                   <SelectValue />
                 </SelectTrigger>
@@ -844,7 +851,7 @@ function EditUserDialog({
             </div>
             <div className="space-y-2">
               <Label>Status</Label>
-              <Select value={status} onValueChange={(v) => setStatus(v as typeof status)}>
+              <Select value={status} onValueChange={(v) => edit('status', v as typeof status)} disabled={busy}>
                 <SelectTrigger aria-label="Status">
                   <SelectValue />
                 </SelectTrigger>
@@ -888,8 +895,9 @@ function EditUserDialog({
           <ExternalLinkFields
             jellyfinUserId={jellyfinUserId}
             seerrUserId={seerrUserId}
-            onJellyfin={setJellyfinUserId}
-            onSeerr={setSeerrUserId}
+            onJellyfin={(v) => edit('jellyfinUserId', v)}
+            onSeerr={(v) => edit('seerrUserId', v)}
+            disabled={busy}
           />
           {needsStepUp && (
             <StepUpFields
@@ -905,7 +913,7 @@ function EditUserDialog({
             {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             Save details
           </Button>
-        </div>
+        </fieldset>
 
         <PasswordLinkSection key={linkSectionKey} user={user} isSelf={isSelf} myTwoStep={myTwoStep} />
 
