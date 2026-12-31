@@ -8,10 +8,10 @@ vi.mock('@/lib/db', () => ({
     $transaction: async (fn: (tx: unknown) => Promise<unknown>) => fn({ user: { count: mocks.txCount, create: mocks.create } }),
   },
 }));
-vi.mock('@/lib/bootstrap-admin', () => ({ BOOTSTRAP_ADMIN_ID: 'user-bootstrap-admin', attachOwnerlessRowsToAdmin: mocks.attach }));
+vi.mock('@/lib/bootstrap-admin', () => ({ BOOTSTRAP_ADMIN_ID: 'user-bootstrap-admin', attachOwnerlessRowsToAdmin: mocks.attach, bootstrapAdminUsername: () => process.env.HELPRR_ADMIN_USERNAME || 'admin' }));
 vi.mock('@/lib/password', () => ({ hashPassword: async () => 'scrypt$hash' }));
 
-import { claimFirstAdmin, FirstAdminBusyError, FirstAdminInputError, FirstAdminTakenError, needsFirstAdmin, resetClaimSlots, resetFirstAdminLatch } from '@/lib/first-admin';
+import { claimFirstAdmin, FirstAdminBusyError, FirstAdminInputError, FirstAdminTakenError, firstAdminProblem, needsFirstAdmin, resetClaimSlots, resetFirstAdminLatch } from '@/lib/first-admin';
 
 const good = { username: 'Owner', password: 'a-long-first-admin-password' };
 
@@ -68,5 +68,30 @@ describe('claimFirstAdmin', () => {
     mocks.count.mockResolvedValue(0);
     expect(await needsFirstAdmin()).toBe(false);
     expect(mocks.count).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('firstAdminProblem', () => {
+  it('says what is wrong with APP_PASSWORD or the username while nobody can sign in', async () => {
+    vi.stubEnv('APP_PASSWORD', 'short');
+    expect(await firstAdminProblem()).toBe('APP_PASSWORD must be at least 15 characters');
+    vi.stubEnv('APP_PASSWORD', good.password);
+    vi.stubEnv('HELPRR_ADMIN_USERNAME', 'x'.repeat(65));
+    expect(await firstAdminProblem()).toBe('HELPRR_ADMIN_USERNAME must be at most 64 characters');
+  });
+
+  it('says nothing about an install someone can sign in to, and stops asking', async () => {
+    vi.stubEnv('APP_PASSWORD', 'short');
+    mocks.count.mockResolvedValue(1);
+    expect(await firstAdminProblem()).toBeNull();
+    mocks.count.mockResolvedValue(0);
+    expect(await firstAdminProblem()).toBeNull();
+    expect(mocks.count).toHaveBeenCalledTimes(1);
+  });
+
+  it('says nothing without APP_PASSWORD, or with a good one', async () => {
+    expect(await firstAdminProblem()).toBeNull();
+    vi.stubEnv('APP_PASSWORD', good.password);
+    expect(await firstAdminProblem()).toBeNull();
   });
 });

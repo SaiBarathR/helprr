@@ -60,14 +60,14 @@ const goodDocker = [
   'esac',
 ].join('\n');
 
-function install(args: string[], options: { docker?: string; extraStubs?: Record<string, string>; releaseDir?: string } = {}) {
+function install(args: string[], options: { docker?: string; extraStubs?: Record<string, string>; releaseDir?: string; env?: Record<string, string> } = {}) {
   const work = tempDir('helprr-install-');
   const bin = stubs({ docker: options.docker ?? goodDocker, ...(options.extraStubs ?? {}) });
   const base = `file://${options.releaseDir ?? release()}`;
   const result = spawnSync('/bin/sh', [path.join(repoRoot, 'scripts/install.sh'), '--yes', '--asset-base', base, ...args], {
     cwd: work,
     encoding: 'utf8',
-    env: { ...process.env, PATH: `${bin}:${process.env.PATH ?? ''}` },
+    env: { ...process.env, PATH: `${bin}:${process.env.PATH ?? ''}`, ...options.env },
   });
   return { ...result, work };
 }
@@ -161,6 +161,35 @@ describe('install.sh', () => {
     const { status, stderr } = install(['--tz', '../etc', '--no-start']);
     expect(status).toBe(1);
     expect(stderr).toContain('is not a timezone name');
+  });
+
+  // A folder standing in for the computer's list of zones.
+  function zones(names: string[], links = ''): string {
+    const dir = tempDir('helprr-zones-');
+    for (const name of names) {
+      mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
+      writeFileSync(path.join(dir, name), 'TZif');
+    }
+    if (links) writeFileSync(path.join(dir, 'tzdata.zi'), links);
+    return dir;
+  }
+  const KNOWN = ['Europe/Berlin', 'America/New_York'];
+
+  it('refuses a mistyped timezone before it makes anything', () => {
+    const { status, stderr, work } = install(['--tz', 'Europe/Berln', '--no-start'], { env: { TZDIR: zones(KNOWN, 'L America/Los_Angeles US/Pacific\n') } });
+    expect(status).toBe(1);
+    expect(stderr).toContain('There is no timezone "Europe/Berln". Check the spelling');
+    expect(existsSync(path.join(work, 'helprr'))).toBe(false);
+  });
+
+  it.each([
+    ['an old name Debian only lists', 'US/Pacific', () => zones(KNOWN, 'L America/Los_Angeles US/Pacific\n')],
+    ['no tzdata at all', 'Europe/Berln', () => zones([])],
+    ['a list with no old names to check against', 'US/Pacific', () => zones(KNOWN)],
+  ])('goes on with %s', (_what, zone, dir) => {
+    const { status, work } = install(['--tz', zone, '--no-start'], { env: { TZDIR: dir() } });
+    expect(status).toBe(0);
+    expect(readFileSync(path.join(work, 'helprr', '.env'), 'utf8')).toContain(`\nTZ=${zone}\n`);
   });
 
   it('shows its options', () => {

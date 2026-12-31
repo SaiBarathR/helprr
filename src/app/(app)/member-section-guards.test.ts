@@ -4,6 +4,9 @@ const { assertPageCapability, assertPageAnyCapability, assertPageAdmin } = vi.ho
   assertPageCapability: vi.fn(), assertPageAnyCapability: vi.fn(), assertPageAdmin: vi.fn(),
 }));
 vi.mock('@/lib/page-guard', () => ({ assertPageCapability, assertPageAnyCapability, assertPageAdmin }));
+// The Watch layout's chrome brings the whole player with it, which took seconds to load.
+vi.mock('@/components/jellyfin-streaming/cinematic/watch-modal', () => ({ WatchModalProvider: () => null }));
+vi.mock('@/components/jellyfin-streaming/cinematic/cinematic-header', () => ({ CinematicHeader: () => null, CinematicPageHeading: () => null }));
 
 // The pages' API routes are the boundary; these guards give a member without
 // the capability a 404 instead of a page of failed requests.

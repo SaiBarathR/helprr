@@ -15,6 +15,16 @@ import { BOOTSTRAP_ADMIN_ID } from '@/lib/bootstrap-admin-id';
 export { BOOTSTRAP_ADMIN_ID };
 
 /**
+ * The admin's login username is configurable; defaults to 'admin'. Strips stray
+ * surrounding quotes (a common mistake when set via docker-compose `environment:`).
+ */
+export function bootstrapAdminUsername(): string {
+  return normalizeLocalUsername(
+    process.env.HELPRR_ADMIN_USERNAME?.trim().replace(/^["']|["']$/g, '').trim() || 'admin',
+  );
+}
+
+/**
  * Idempotently ensure the bootstrap admin exists and can log in with APP_PASSWORD.
  *
  * - Migration path: the admin row already exists with passwordHash NULL → hash
@@ -37,11 +47,7 @@ export async function ensureBootstrapAdmin(): Promise<void> {
   }
 
   const forceReset = process.env.HELPRR_ADMIN_PASSWORD_RESET === 'true';
-  // The admin's login username is configurable; defaults to 'admin'. Strip stray
-  // surrounding quotes (a common mistake when set via docker-compose `environment:`).
-  const adminUsername = normalizeLocalUsername(
-    process.env.HELPRR_ADMIN_USERNAME?.trim().replace(/^["']|["']$/g, '').trim() || 'admin',
-  );
+  const adminUsername = bootstrapAdminUsername();
   const usernameError = localUsernameValidationError(adminUsername);
   if (usernameError) {
     throw new Error(
