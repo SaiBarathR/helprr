@@ -88,6 +88,16 @@ describe('the player keyboard shortcuts', () => {
     expect(spy('next')).not.toHaveBeenCalled();
   });
 
+  // Next at the end of the queue stops playback, which would close a lone film.
+  it('go to the next title only when there is one', async () => {
+    await render(true, { repeat: 'RepeatNone', queue: [{ Id: 'item1' }] });
+    await press('n');
+    expect(spy('next')).not.toHaveBeenCalled();
+    await render(true, { repeat: 'RepeatNone', queue: [{ Id: 'item1' }, { Id: 'item2' }] });
+    await press('n');
+    expect(spy('next')).toHaveBeenCalledTimes(1);
+  });
+
   it('leave browser shortcuts to the browser', async () => {
     await render(true);
     for (const init of [{ key: '5', ctrlKey: true }, { key: 'p', metaKey: true }, { key: 'ArrowLeft', altKey: true }]) {
