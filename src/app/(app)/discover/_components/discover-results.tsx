@@ -2,6 +2,7 @@
 
 import type { RefObject } from 'react';
 import { Button } from '@/components/ui/button';
+import { ErrorState } from '@/components/ui/error-state';
 import { MediaGridSkeleton } from '@/components/ui/media-grid-skeleton';
 import { Loader2, Search, User, X } from 'lucide-react';
 import type { DiscoverItem } from '@/types';
@@ -26,6 +27,7 @@ export function DiscoverResults({
   hasNextPage,
   sentinelRef,
   loadingMore,
+  tmdbMissing,
 }: {
   shownPerson: DiscoverView['person'];
   searchQuery: string;
@@ -41,6 +43,7 @@ export function DiscoverResults({
   hasNextPage: boolean;
   sentinelRef: RefObject<HTMLDivElement | null>;
   loadingMore: boolean;
+  tmdbMissing: string | null;
 }) {
   return (
     <div className="space-y-3">
@@ -98,6 +101,8 @@ export function DiscoverResults({
 
       {loadingItems ? (
         <MediaGridSkeleton gridClassName={gridClassName} />
+      ) : items.length === 0 && tmdbMissing ? (
+        <ErrorState message={tmdbMissing} />
       ) : items.length === 0 ? (
         <div className="rounded-xl border border-border/60 bg-card p-8 text-center space-y-2">
           <Search className="h-6 w-6 mx-auto text-muted-foreground" />

@@ -11,3 +11,16 @@ export class ConfigurationError extends Error {
     this.name = 'ConfigurationError';
   }
 }
+
+/** TMDB has no connection yet: its routes answer 409, which nothing retries, not a server error. */
+export class TmdbNotConfiguredError extends ConfigurationError {
+  constructor() {
+    super('TMDB is not configured. Please add a TMDB connection in Settings.');
+    this.name = 'TmdbNotConfiguredError';
+  }
+}
+
+/** What a page says then. Only an admin can open the settings. */
+export function tmdbMissingMessage(isAdmin: boolean): string {
+  return isAdmin ? 'TMDB is not connected. Add it in Settings.' : 'TMDB is not connected. Ask an admin to add it.';
+}

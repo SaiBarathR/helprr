@@ -56,6 +56,11 @@ function renderFlow(service: 'radarr' | 'sonarr') {
 }
 
 describe('Manage files: edition', () => {
+  it('counts one file as one file', async () => {
+    renderFlow('radarr');
+    expect(await screen.findByText('1 file')).toBeTruthy();
+  });
+
   it("sets a picked edition on a library file and sends only that change", async () => {
     const user = renderFlow('radarr');
     await user.click(await screen.findByTestId('manage-file-card'));

@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { recordBrowseFreshness } from '@/lib/browse-freshness';
+import { onBrowseReload, recordBrowseFreshness } from '@/lib/browse-freshness';
 import { getDeviceTimeZone } from '@/lib/timezone';
 import type { CalendarEvent } from '@/types';
 
@@ -86,6 +86,8 @@ export function useCalendar({ start, end, type, includeScheduled }: UseCalendarP
   }, [fetchEvents]);
 
   const refetch = useCallback(() => fetchEvents(true), [fetchEvents]);
+  // The saved-data notice's Try again, and its own check once the server is back.
+  useEffect(() => onBrowseReload(() => void refetch()), [refetch]);
 
   return { events, loading, error, refetch };
 }

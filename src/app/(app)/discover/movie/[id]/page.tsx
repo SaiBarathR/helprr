@@ -23,6 +23,7 @@ import { loadFailure } from '@/lib/network-error';
 import { isFinalClientError } from '@/lib/query-client';
 import { jsonFetcher } from '@/lib/query-fetch';
 import { queryKeys } from '@/lib/query-keys';
+import { useTmdbMissing } from '@/hooks/use-tmdb-missing';
 import { isProtectedApiImageSrc, toCachedImageSrc } from '@/lib/image';
 import type { DiscoverMovieFullDetail } from '@/types';
 
@@ -40,7 +41,8 @@ export default function DiscoverMovieDetailPage() {
 
   const movie = detailQuery.data ?? null;
   const loading = validId && detailQuery.isLoading;
-  const error = validId ? loadFailure(detailQuery, 'Failed to load movie') : 'Invalid movie ID';
+  const tmdbMissing = useTmdbMissing(detailQuery.error);
+  const error = validId ? loadFailure(detailQuery, tmdbMissing ?? 'Failed to load movie') : 'Invalid movie ID';
 
   const infoRows = useMemo(() => {
     if (!movie) return [];

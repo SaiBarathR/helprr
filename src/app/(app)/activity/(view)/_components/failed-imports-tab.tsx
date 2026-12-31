@@ -155,7 +155,7 @@ function RecentFailures({ filterBy, instanceFilter }: { filterBy: string[]; inst
  */
 export function FailedImportsTab({ filterBy, instanceFilter }: { filterBy: string[]; instanceFilter: string }) {
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 pt-2">
       <RecentFailures filterBy={filterBy} instanceFilter={instanceFilter} />
       <section>
         <SectionHeading>Needs import</SectionHeading>

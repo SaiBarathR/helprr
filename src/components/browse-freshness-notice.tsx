@@ -1,13 +1,55 @@
 'use client';
-import { useCallback, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 import { usePathname } from 'next/navigation';
 import { getBrowseFreshness, subscribeBrowseFreshness } from '@/lib/browse-freshness';
 import { formatTime } from '@/lib/date-format';
-export function BrowseFreshnessNotice({ onRetry }: { onRetry: () => void }) {
+
+const RECOVERY_CHECK_MS = 10_000;
+// A slow app's data can stay a saved copy while the server is fine: do not ask for
+// a page's data over and over.
+const RECOVERY_PAUSE_MS = 5 * 60_000;
+
+export function BrowseFreshnessNotice({ onRetry, onRecovered }: { onRetry: () => void; onRecovered: () => void }) {
   // Only the open page's saved copies; the pathname re-reads them on navigation.
   const pathname = usePathname();
   const getSnapshot = useCallback(() => getBrowseFreshness(pathname ?? undefined), [pathname]);
   const at = useSyncExternalStore(subscribeBrowseFreshness, getSnapshot, () => 0);
+  const shown = at > 0;
+  const recovered = useRef(onRecovered);
+  const lastRecovery = useRef<{ pathname: string | null; at: number }>({ pathname: null, at: 0 });
+  useEffect(() => { recovered.current = onRecovered; }, [onRecovered]);
+  // A server that was only restarting (an update) fires no `online` event, so an
+  // open page kept its saved data until someone touched it. Once the server answers,
+  // ask again. Not on an edit page: new data would replace what is being typed.
+  useEffect(() => {
+    if (!shown || pathname?.endsWith('/edit')) return;
+    let stopped = false;
+    let request: AbortController | undefined;
+    let timer: ReturnType<typeof setTimeout>;
+    const check = async () => {
+      let up = false;
+      if (navigator.onLine && document.visibilityState !== 'hidden') {
+        request = new AbortController();
+        const limit = setTimeout(() => request?.abort(), 5_000);
+        up = await fetch('/api/health', { cache: 'no-store', signal: request.signal }).then((res) => res.ok, () => false);
+        clearTimeout(limit);
+      }
+      if (stopped) return;
+      if (up) {
+        lastRecovery.current = { pathname, at: Date.now() };
+        recovered.current();
+      }
+      timer = setTimeout(() => void check(), up ? RECOVERY_PAUSE_MS : RECOVERY_CHECK_MS);
+    };
+    const last = lastRecovery.current;
+    const pause = last.pathname === pathname ? last.at + RECOVERY_PAUSE_MS - Date.now() : 0;
+    timer = setTimeout(() => void check(), Math.max(RECOVERY_CHECK_MS, pause));
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+      request?.abort();
+    };
+  }, [shown, pathname]);
   if (!at) return null;
   return <BrowseFreshnessBanner at={at} onRetry={onRetry} />;
 }

@@ -50,7 +50,7 @@ import { invalidateAfterLibraryRemove } from '@/lib/query-invalidation';
 import { queryKeys } from '@/lib/query-keys';
 import { jsonFetcher, ensureArray } from '@/lib/query-fetch';
 import { isQueryOffline } from '@/lib/network-error';
-import { bulkFanOut, itemsOnSucceededInstances, reportBulk } from '@/lib/bulk-fan-out';
+import { bulkFanOut, itemsOnSucceededInstances, reportBulk, reportBulkMonitoring } from '@/lib/bulk-fan-out';
 import { useUnionTags } from '@/lib/hooks/use-reference-data';
 import { type ContextActionGroup } from '@/components/ui/quick-context-menu';
 import { MediaDeleteConfirmDialog } from '@/components/media/media-delete-confirm-dialog';
@@ -407,7 +407,7 @@ export default function MoviesPage() {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ids, monitored }),
       }));
-    reportBulk(monitored ? 'Monitoring' : 'Unmonitoring', ok, fail, { noun: 'movie', pluralNoun: 'movies', reason: firstError });
+    reportBulkMonitoring(monitored, ok, fail, { noun: 'movie', pluralNoun: 'movies', reason: firstError });
     await refetchMovies();
     if (fail === 0 && leaveSelection) exit();
     return fail === 0;

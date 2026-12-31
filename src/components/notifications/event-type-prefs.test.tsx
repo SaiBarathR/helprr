@@ -32,6 +32,17 @@ describe('EventTypePrefs', () => {
     expect(Boolean(screen.queryByText('Jellyfin'))).toBe(offered);
   });
 
+  it.each(['member', 'admin'])('offers a %s no Watchlist Reminder, which nothing sends any more, even with one saved', async (role) => {
+    me.role = role;
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => Response.json(
+      url.startsWith('/api/jellyfin') ? { users: [] } : [{ id: 'p1', subscriptionId: 's1', eventType: 'watchlistReminder', enabled: true, tagFilter: null, qualityFilter: null, mutedUserFilter: null }],
+    )));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}><EventTypePrefs subscriptionEndpoint="https://push.example/1" /></QueryClientProvider>);
+    expect(await screen.findByRole('switch', { name: 'Now in Your Library' })).toBeTruthy();
+    expect(screen.queryByRole('switch', { name: 'Watchlist Reminder' })).toBeNull();
+  });
+
   it('offers a member without Series no switch for an alert that needs it', async () => {
     me.role = 'member';
     me.denied = ['series.view'];

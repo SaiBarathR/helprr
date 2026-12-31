@@ -29,6 +29,7 @@ vi.mock('next/navigation', () => ({
   },
 }));
 
+import { TmdbNotConfiguredError } from '@/lib/config-error';
 import { TmdbRateLimitError } from '@/lib/tmdb-client';
 import { GET } from '@/app/api/discover/collection/[id]/route';
 import DiscoverCollectionPage from '@/app/(app)/discover/collection/[id]/page';
@@ -110,6 +111,13 @@ describe('Discover collection page', () => {
     const element = await DiscoverCollectionPage({ params: Promise.resolve({ id: '10' }) });
     expect(JSON.stringify(element)).toContain('Not found');
     expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it.each([['admin', 'Add it in Settings.'], ['member', 'Ask an admin to add it.']])('tells a %s that TMDB is not connected', async (role, step) => {
+    mocks.getCurrentUser.mockResolvedValue({ id: 'u1', role });
+    mocks.getTMDBClient.mockRejectedValueOnce(new TmdbNotConfiguredError());
+    const element = await DiscoverCollectionPage({ params: Promise.resolve({ id: '10' }) });
+    expect(JSON.stringify(element)).toContain(`TMDB is not connected. ${step}`);
   });
 });
 

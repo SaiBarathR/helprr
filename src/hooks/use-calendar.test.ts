@@ -38,7 +38,7 @@ it('refetch reloads the range in the background and settles once the new events 
 });
 
 it('reports an offline snapshot from the service worker to the shared saved-data notice', async () => {
-  const { getBrowseFreshness } = await import('@/lib/browse-freshness');
+  const { getBrowseFreshness, reloadBrowsePages } = await import('@/lib/browse-freshness');
   const savedAt = Date.now() - 60_000;
   vi.stubGlobal('fetch', vi.fn(async () => Response.json([{ id: 'e1' }], {
     headers: { 'x-helprr-stale': '1', 'x-helprr-snapshot-at': String(savedAt) },
@@ -49,9 +49,12 @@ it('reports an offline snapshot from the service worker to the shared saved-data
   expect(result.current.events).toHaveLength(1);
   expect(getBrowseFreshness()).toBe(savedAt);
 
-  // A live answer for the same range clears it again.
-  vi.stubGlobal('fetch', vi.fn(async () => Response.json([{ id: 'e1' }])));
-  await act(async () => { await result.current.refetch(); });
+  // The notice's Try again asks for this range too, and a live answer clears it.
+  const live = vi.fn(async () => Response.json([{ id: 'e1' }]));
+  vi.stubGlobal('fetch', live);
+  await act(async () => { reloadBrowsePages(); });
   expect(getBrowseFreshness()).toBe(0);
   unmount();
+  reloadBrowsePages();
+  expect(live).toHaveBeenCalledOnce();
 });

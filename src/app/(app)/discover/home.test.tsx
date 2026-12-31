@@ -491,3 +491,36 @@ describe('Discover home pull to refresh', () => {
     expect(sectionTitles()).toContain('Popular Movies');
   });
 });
+
+describe('Discover without TMDB', () => {
+  const missing = 'TMDB is not connected. Ask an admin to add it.';
+  beforeEach(() => {
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => (String(input).includes('discover-layout')
+      ? Response.json(LAYOUT)
+      : Response.json({ error: 'TMDB is not configured.' }, { status: 409 }))));
+  });
+
+  it('says so on the home, with no Retry', async () => {
+    renderHome();
+    expect(await screen.findByText(missing)).toBeTruthy();
+    expect(screen.queryByText(/Some of Discover/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  });
+
+  it('says so when only the sections still come from the cache', async () => {
+    const missingFetch = fetch;
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => (/mode=sections/.test(String(input))
+      ? Response.json({ sections: SECTIONS })
+      : missingFetch(input))));
+    renderHome();
+    expect(await screen.findByText(missing)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  });
+
+  it('says so in the results, not that nothing matched', async () => {
+    renderHome();
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Popular' }));
+    expect((await screen.findByRole('alert')).textContent).toBe(missing);
+    expect(screen.queryByText('No matches found')).toBeNull();
+  });
+});

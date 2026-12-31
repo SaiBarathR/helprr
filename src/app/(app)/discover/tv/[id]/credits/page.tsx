@@ -7,6 +7,7 @@ import { useQuery } from '@tanstack/react-query';
 import { CreditsListPage, type CreditPerson } from '@/components/media/credits-list-page';
 import { jsonFetcher } from '@/lib/query-fetch';
 import { queryKeys } from '@/lib/query-keys';
+import { useTmdbMissing } from '@/hooks/use-tmdb-missing';
 import type { DiscoverTvFullDetail } from '@/types';
 
 const EMPTY_CREDITS: CreditPerson[] = [];
@@ -24,6 +25,7 @@ export default function DiscoverTvCreditsPage() {
   });
   const { data } = creditsQuery;
   const initialError = creditsQuery.isError && data === undefined;
+  const tmdbMissing = useTmdbMissing(creditsQuery.error);
 
   const cast = useMemo<CreditPerson[]>(
     () =>
@@ -56,8 +58,8 @@ export default function DiscoverTvCreditsPage() {
       cacheService="tmdb"
       loading={creditsQuery.isLoading && data === undefined}
       initialTab={initialTab}
-      errorMessage={initialError ? "Couldn't load credits. Try again." : null}
-      onRetry={() => void creditsQuery.refetch()}
+      errorMessage={initialError ? tmdbMissing ?? "Couldn't load credits. Try again." : null}
+      onRetry={tmdbMissing ? undefined : () => void creditsQuery.refetch()}
       retrying={creditsQuery.isFetching}
     />
   );

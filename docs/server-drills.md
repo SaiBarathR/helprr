@@ -12,13 +12,14 @@ installation.
   `fresh-` container names on host port `3059`. The stable stack uses `3050` and
   the isolated development stack `3051`; if `3059` is taken (`ss -ltn`), pick
   another free port.
-- **Own image-cache and secrets volumes.** The stable Compose file gives two volumes
-  fixed names, `helprr-image-cache` and `helprr-secrets`, so a scratch copy started
-  from it would share the real installation's image cache and generated secrets.
-  Rename both in the copy before `up`, and never run `down -v` against a file that
-  still names either: losing `helprr-secrets` ends every session, and on an install
-  without `.env` it locks the app out of its database. The database, Redis, and log
-  volumes are already per-project.
+- **Own image-cache, secrets and backups volumes.** The stable Compose file gives three
+  volumes fixed names, `helprr-image-cache`, `helprr-secrets` and `helprr-backups`, so a
+  scratch copy started from it would share the real installation's image cache,
+  generated secrets and the backups made in Helprr. Rename all three in the copy before
+  `up`, and never run `down -v` against a file that still names any of them: losing
+  `helprr-secrets` ends every session, and on an install without `.env` it locks the app
+  out of its database; losing `helprr-backups` deletes those backups. The database,
+  Redis, and log volumes are already per-project.
 - **No network for real data.** A restored copy holds the real installation's
   service connections, cleaner rules, and push subscriptions, and its background
   jobs would act on them. Restore only into a copy whose network is
@@ -51,25 +52,27 @@ curl -fsSL -o scripts/setup-env.sh "$HELPRR_ASSET_BASE/setup-env.sh"
 curl -fsSL -o scripts/backup.sh "$HELPRR_ASSET_BASE/backup.sh"
 curl -fsSL -o scripts/update.sh "$HELPRR_ASSET_BASE/update.sh"
 chmod 700 scripts/setup-env.sh scripts/backup.sh scripts/update.sh
-./scripts/setup-env.sh
+./scripts/setup-env.sh --admin-password
 sed -i "s/^#\? *HELPRR_VERSION=.*/HELPRR_VERSION=${HELPRR_RELEASE#v}/" .env
 grep '^HELPRR_VERSION=' .env
 ```
 
-Give the copy its own names, port, and image-cache and secrets volumes, then check
-the rendered file before starting anything:
+Give the copy its own names, port, and image-cache, secrets and backups volumes, then
+check the rendered file before starting anything:
 
 ```bash
 sed -i -e 's/container_name: helprr/container_name: fresh-helprr/' \
   -e 's/^\( *name:\) helprr-image-cache$/\1 helprr-fresh-image-cache/' \
   -e 's/^\( *name:\) helprr-secrets$/\1 helprr-fresh-secrets/' \
+  -e 's/^\( *name:\) helprr-backups$/\1 helprr-fresh-backups/' \
   docker-compose.yml
 echo HELPRR_PORT=3059 >> .env
 docker compose -p helprr-fresh config | grep -E 'container_name|published|name: helprr'
 ```
 
 Every container name must start with `fresh-`, the published port must be
-`3059`, and the volumes must be `helprr-fresh-image-cache` and `helprr-fresh-secrets`.
+`3059`, and the volumes must be `helprr-fresh-image-cache`, `helprr-fresh-secrets` and
+`helprr-fresh-backups`.
 
 ```bash
 docker compose -p helprr-fresh pull
@@ -133,14 +136,14 @@ docker compose exec -T helprr-db psql -U postgres -d helprr -tAc "$q"
 ```
 
 Clean up from the copy's directory. `down -v` is safe there only because the copy's
-fixed-name volumes were renamed; afterwards `helprr-image-cache` and `helprr-secrets`
-must still be listed:
+fixed-name volumes were renamed; afterwards `helprr-image-cache`, `helprr-secrets` and
+`helprr-backups` must still be listed:
 
 ```bash
 cd /tmp/helprr-fresh
 docker compose -p helprr-fresh down -v
 cd / && rm -rf /tmp/helprr-fresh
-docker volume ls -q | grep -x -e helprr-image-cache -e helprr-secrets
+docker volume ls -q | grep -x -e helprr-image-cache -e helprr-secrets -e helprr-backups
 ```
 
 The scratch `.env` held generated secrets and is removed with the directory. The
@@ -151,7 +154,8 @@ hashes.
 
 After Drills 0–2 pass, update as in the guides' Update (`docs-site/src/content/docs/maintain/update.md`), from the real
 installation's directory, with `HELPRR_VERSION` set to the new release.
-`update.sh` takes a validated backup first and replaces only the app container:
+`update.sh` takes a validated backup first, then replaces the app container and, when its
+profile is on, the worker:
 
 ```bash
 cd /path/to/helprr
@@ -162,6 +166,7 @@ By hand, after `./scripts/backup.sh`:
 
 ```bash
 docker compose pull helprr
+docker compose run --rm --no-deps helprr-init
 docker compose up -d --no-build --no-deps --wait helprr
 docker compose ps helprr
 curl -fsS http://localhost:3050/api/health
