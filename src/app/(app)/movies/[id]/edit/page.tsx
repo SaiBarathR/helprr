@@ -24,6 +24,7 @@ import { toast } from 'sonner';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/query-keys';
 import { usePinInstance } from '@/lib/hooks/use-pin-instance';
+import { useEditedValue } from '@/lib/hooks/use-edited-value';
 import { invalidateMovies } from '@/lib/query-invalidation';
 import { useQualityProfiles, useRootFolders } from '@/lib/hooks/use-reference-data';
 import { useCan } from '@/components/permission-provider';
@@ -54,26 +55,14 @@ export default function MovieEditPage() {
   const { data: rootFolders = [] } = useRootFolders('radarr', instance, canChangePath);
 
   // Edit form state
-  const [qualityProfileId, setQualityProfileId] = useState<number>(0);
-  const [minimumAvailability, setMinimumAvailability] = useState('');
-  const [rootFolder, setRootFolder] = useState('');
-  const [folderName, setFolderName] = useState('');
-  const [selectedTags, setSelectedTags] = useState<number[]>([]);
+  const [qualityProfileId, setQualityProfileId] = useEditedValue(movieId, movie?.qualityProfileId ?? 0);
+  const [minimumAvailability, setMinimumAvailability] = useEditedValue(movieId, movie?.minimumAvailability ?? '');
+  const [rootFolder, setRootFolder] = useEditedValue(movieId, movie?.path ? parentPath(movie.path) : '');
+  const [folderName, setFolderName] = useEditedValue(movieId, movie?.path ? lastPathSegment(movie.path) : '');
+  const [selectedTags, setSelectedTags] = useEditedValue(movieId, movie?.tags ?? []);
   // Without a move Radarr points the movie at a folder its files are not in.
   const [moveFiles, setMoveFiles] = useState(true);
   const [confirmMove, setConfirmMove] = useState(false);
-
-  // Seed the form once per movie, so a background refetch (which yields a fresh
-  // `movie` object) can't reset unsaved edits. Guarded during render.
-  const [seededMovieId, setSeededMovieId] = useState<number | null>(null);
-  if (movie && movie.id !== seededMovieId) {
-    setSeededMovieId(movie.id);
-    setQualityProfileId(movie.qualityProfileId);
-    setMinimumAvailability(movie.minimumAvailability);
-    setSelectedTags([...movie.tags]);
-    setRootFolder(movie.path ? parentPath(movie.path) : '');
-    setFolderName(movie.path ? lastPathSegment(movie.path) : '');
-  }
 
   const saveMutation = useMutation({
     mutationFn: async ({ updatedMovie, move }: { updatedMovie: RadarrMovie; move: boolean }) => {

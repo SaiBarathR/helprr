@@ -76,6 +76,19 @@ describe('a background refresh', () => {
     expect(rootFolderSelect().value).toBe(FOLDERS[1]);
     expect((screen.getByLabelText('Folder') as HTMLInputElement).value).toBe('Renamed');
   });
+
+  it('takes in what changed elsewhere, so an untouched form does not save the old values', async () => {
+    const { client } = renderPage();
+    await waitFor(() => expect(rootFolderSelect().value).toBe('/music'));
+    await act(async () => {
+      client.setQueryData(queryKeys.detail('lidarr', 7, 'inst-2'), { ...ITEM, qualityProfileId: 9, tags: [3], path: '/music2/Band' });
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await waitFor(() => expect(puts).toHaveLength(1));
+    expect(puts[0].url).toBe('/api/lidarr/7?instanceId=inst-2');
+    expect(puts[0].body).toEqual(expect.objectContaining({ qualityProfileId: 9, tags: [3], path: '/music2/Band' }));
+  });
 });
 
 describe('edit page root folder', () => {

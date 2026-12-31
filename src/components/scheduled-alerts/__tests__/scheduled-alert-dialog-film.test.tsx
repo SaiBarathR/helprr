@@ -77,6 +77,26 @@ describe('the scheduled alert dialog for a film', () => {
     expect(vi.mocked(fetch).mock.calls.filter(([url]) => url === '/api/scheduled-alerts/preview')).toHaveLength(1);
   });
 
+  it('keeps the choices made when the title\'s date comes in later', async () => {
+    const client = new QueryClient();
+    const dialog = (draft: ScheduledAlertDraft) => (
+      <QueryClientProvider client={client}>
+        <ScheduledAlertDialog open onOpenChange={() => {}} draft={draft} />
+      </QueryClientProvider>
+    );
+    const view = render(dialog(filmDraft));
+    const user = userEvent.setup();
+    await screen.findByText(/date in the next/);
+    await user.click(screen.getByRole('button', { name: 'More options' }));
+    await user.click(screen.getByRole('button', { name: 'Cinema release' }));
+
+    view.rerender(dialog({ ...filmDraft, releaseDate: '2030-01-01' }));
+    const previews = () => vi.mocked(fetch).mock.calls.filter(([url]) => url === '/api/scheduled-alerts/preview');
+    await vi.waitFor(() => expect(previews()).toHaveLength(2));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.getByRole('button', { name: 'Cinema release' }).getAttribute('aria-pressed')).toBe('true');
+  });
+
   it('gives no hint for an episode, whose date Sonarr\'s calendar may leave out', async () => {
     renderDialog({ draft: { ...filmDraft, source: 'SONARR', mediaType: 'series', externalId: '3', episodeId: 11, seasonNumber: 1 } });
     await vi.waitFor(() => expect(fetch).toHaveBeenCalled());

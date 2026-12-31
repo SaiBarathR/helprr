@@ -90,11 +90,12 @@ export function WatchlistAddDialog({ open, onOpenChange, draft: draftProp, initi
   const titleRef = useRef<HTMLInputElement>(null);
   const queryClient = useQueryClient();
 
-  // Reset the form whenever the dialog opens (or its draft/tags change while
-  // open). Guarded during render.
-  const [prev, setPrev] = useState<{ open: boolean; draft: WatchlistDraft | null; initialTags?: string[] } | null>(null);
-  if (!prev || prev.open !== open || prev.draft !== draft || prev.initialTags !== initialTags) {
-    setPrev({ open, draft, initialTags });
+  // Reset the form whenever the dialog opens (or is given another title or other
+  // tags while open; not when the page learns the title's date). Guarded during render.
+  const draftKey = draft ? `${draft.source}:${draft.externalId}` : null;
+  const [prev, setPrev] = useState<{ open: boolean; draftKey: string | null; initialTags?: string[] } | null>(null);
+  if (!prev || prev.open !== open || prev.draftKey !== draftKey || prev.initialTags !== initialTags) {
+    setPrev({ open, draftKey, initialTags });
     if (open && draft) {
       setTitle(draft.title);
       setSelected(Array.from(new Set((initialTags ?? []).map(normalizeTagName).filter(Boolean))));
