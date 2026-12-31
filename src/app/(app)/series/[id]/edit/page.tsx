@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { arrMutationFetch } from '@/lib/query-fetch';
 import { handleAuthError } from '@/lib/query-client';
 import { useParams, useSearchParams } from 'next/navigation';
@@ -20,6 +20,7 @@ import { toast } from 'sonner';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/query-keys';
 import { usePinInstance } from '@/lib/hooks/use-pin-instance';
+import { useEditedValue } from '@/lib/hooks/use-edited-value';
 import { invalidateSeries } from '@/lib/query-invalidation';
 import { useQualityProfiles, useRootFolders } from '@/lib/hooks/use-reference-data';
 import { useCan } from '@/components/permission-provider';
@@ -31,6 +32,7 @@ export default function SeriesEditPage() {
   const router = useRouter();
   const instance = useSearchParams().get('instance') ?? undefined;
   const queryClient = useQueryClient();
+  const seriesId = Number(id);
   const detailHref = `/series/${id}${instance ? `?instance=${encodeURIComponent(instance)}` : ''}`;
 
   // Shares queryKeys.detail with the series detail page (gcTime → no refetch when
@@ -54,14 +56,14 @@ export default function SeriesEditPage() {
   const [saving, setSaving] = useState(false);
 
   // Edit form state
-  const [qualityProfileId, setQualityProfileId] = useState<number>(0);
-  const [seriesType, setSeriesType] = useState('');
-  const [seasonFolder, setSeasonFolder] = useState(true);
-  const [monitorNewItems, setMonitorNewItems] = useState<'all' | 'none'>('all');
-  const [rootFolder, setRootFolder] = useState('');
+  const [qualityProfileId, setQualityProfileId] = useEditedValue(seriesId, series?.qualityProfileId ?? 0);
+  const [seriesType, setSeriesType] = useEditedValue(seriesId, series?.seriesType ?? '');
+  const [seasonFolder, setSeasonFolder] = useEditedValue(seriesId, series?.seasonFolder ?? true);
+  const [monitorNewItems, setMonitorNewItems] = useEditedValue<'all' | 'none'>(seriesId, series?.monitorNewItems ?? 'all');
+  const [rootFolder, setRootFolder] = useEditedValue(seriesId, series?.path ? parentPath(series.path) : '');
   const [rootFolderTouched, setRootFolderTouched] = useState(false);
-  const [folderName, setFolderName] = useState('');
-  const [selectedTags, setSelectedTags] = useState<number[]>([]);
+  const [folderName, setFolderName] = useEditedValue(seriesId, series?.path ? lastPathSegment(series.path) : '');
+  const [selectedTags, setSelectedTags] = useEditedValue(seriesId, series?.tags ?? []);
   // Without a move Sonarr points the series at a folder its files are not in.
   const [moveFiles, setMoveFiles] = useState(true);
   const [confirmMove, setConfirmMove] = useState(false);
@@ -69,21 +71,6 @@ export default function SeriesEditPage() {
   useEffect(() => {
     if (seriesQuery.isError) toast.error('Failed to load series data');
   }, [seriesQuery.isError]);
-
-  // Seed the form once per series — guard with a ref so a background refetch
-  // (which yields a fresh `series` object reference) can't reset unsaved edits.
-  const seededSeriesIdRef = useRef<number | null>(null);
-  useEffect(() => {
-    if (!series || seededSeriesIdRef.current === series.id) return;
-    seededSeriesIdRef.current = series.id;
-    setQualityProfileId(series.qualityProfileId);
-    setSeriesType(series.seriesType);
-    setSeasonFolder(series.seasonFolder);
-    setMonitorNewItems(series.monitorNewItems ?? 'all');
-    setSelectedTags([...series.tags]);
-    setRootFolder(series.path ? parentPath(series.path) : '');
-    setFolderName(series.path ? lastPathSegment(series.path) : '');
-  }, [series]);
 
   // A rename keeps the title in its root folder, so it needs one the instance lists:
   // a title in a sub-folder of one picks a root folder first.

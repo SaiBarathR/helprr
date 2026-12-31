@@ -5,12 +5,13 @@ import { jsonFetcher } from '@/lib/query-fetch';
 import type { DownloadClient } from '@/types';
 
 const CHECK_TIMEOUT_MS = 10_000;
-const APP = { SONARR: 'Sonarr', RADARR: 'Radarr' } as const;
+const APP = { SONARR: 'Sonarr', RADARR: 'Radarr', LIDARR: 'Lidarr' } as const;
+const API = { SONARR: 'sonarr', RADARR: 'radarr', LIDARR: 'lidarr' } as const;
 const names = new Intl.ListFormat('en', { type: 'conjunction' });
 
 /** Where a torrent is: the app that queued it, and the name that app gives its download client. */
 export interface ArrDownload {
-  service: 'SONARR' | 'RADARR';
+  service: keyof typeof APP;
   instanceId?: string | null;
   instanceLabel?: string;
   client?: string | null;
@@ -32,7 +33,7 @@ export function useArrDeletesData(downloads: ArrDownload[], enabled: boolean) {
   const queries = useQueries({
     queries: instances.map(({ service, instanceId }) => ({
       queryKey: ['arr-deletes-data', service, instanceId ?? null],
-      queryFn: () => jsonFetcher<DownloadClient[]>(`/api/${service === 'RADARR' ? 'radarr' : 'sonarr'}/downloadclient`, instanceId ?? undefined)({ signal: AbortSignal.timeout(CHECK_TIMEOUT_MS) }),
+      queryFn: () => jsonFetcher<DownloadClient[]>(`/api/${API[service]}/downloadclient`, instanceId ?? undefined)({ signal: AbortSignal.timeout(CHECK_TIMEOUT_MS) }),
       enabled,
       retry: false,
       staleTime: 0,

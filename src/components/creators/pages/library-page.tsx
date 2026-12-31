@@ -16,6 +16,7 @@ import {
 import { ErrorState } from '@/components/ui/error-state';
 import { ListSkeleton } from '@/components/ui/list-skeleton';
 import { PullToRefresh } from '@/components/ui/pull-to-refresh';
+import { uniqueRows } from '@/components/creators/feed-cache';
 import { FileGroups } from '@/components/creators/file-groups';
 import { DeletedRow, FileRow } from '@/components/creators/file-row';
 import type { DeletedFile, FileGroupPage, LibrarySummary, ArchiveFile } from '@/components/creators/file-types';
@@ -129,7 +130,7 @@ export function CreatorLibraryPage() {
     refetchInterval: (query) => (query.state.data?.pages.some((page) => page.files?.some((file) => file.activeJob)) ? 3_000 : false),
     refetchIntervalInBackground: false,
   });
-  const rows = useMemo(() => files.data?.pages.flatMap((page) => page.files ?? []) ?? [], [files.data]);
+  const rows = useMemo(() => uniqueRows(files.data?.pages.flatMap((page) => page.files ?? []) ?? [], (file) => file.id), [files.data]);
   // Under 'files' too, so keep forever and refreshes reach it the same way.
   const groupsQuery = useRestorableInfiniteQuery({
     queryKey: [platform.id, 'files', 'groups', params],
@@ -142,7 +143,7 @@ export function CreatorLibraryPage() {
     ),
     refetchIntervalInBackground: false,
   });
-  const groups = useMemo(() => groupsQuery.data?.pages.flatMap((page) => page.groups) ?? [], [groupsQuery.data]);
+  const groups = useMemo(() => uniqueRows(groupsQuery.data?.pages.flatMap((page) => page.groups) ?? [], (group) => group.creator.id), [groupsQuery.data]);
   const [opened, setOpened] = useState<Record<string, ArchiveFile[]>>({});
   const onOpened = useCallback((creatorId: string, files: ArchiveFile[] | null) => setOpened((before) => {
     if ((before[creatorId] ?? null) === files) return before;
@@ -171,7 +172,7 @@ export function CreatorLibraryPage() {
     initialPageParam: 1,
     getNextPageParam: nextPage,
   });
-  const deletions = useMemo(() => history.data?.pages.flatMap((page) => page.deletions ?? []) ?? [], [history.data]);
+  const deletions = useMemo(() => uniqueRows(history.data?.pages.flatMap((page) => page.deletions ?? []) ?? [], (file) => file.id), [history.data]);
 
   // The same check as Settings' preview, so the two can never disagree.
   const cleanup = useQuery({
