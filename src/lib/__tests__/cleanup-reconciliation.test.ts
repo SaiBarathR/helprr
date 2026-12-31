@@ -198,7 +198,7 @@ describe('cleanup result reconciliation', () => {
   });
 
   it('says in the audit and the history why a magnet of unknown privacy was removed', async () => {
-    let listed = [{ hash: 'ABC123' }];
+    let listed = [{ hash: 'ABC123', state: 'metaDL', private: null }];
     mocks.getQBittorrentClient.mockResolvedValue({ deleteTorrent: vi.fn(async () => { listed = []; }), getTorrents: vi.fn(async () => listed) });
     const reason = "Stuck on metadata. qBittorrent can't tell yet whether it is private; settings allow removing it.";
     const outcome = await executeQueueCleanerRemoval({
@@ -208,6 +208,23 @@ describe('cleanup result reconciliation', () => {
     }, auto);
     expect(outcome.status).toBe('succeeded');
     expect(auditRows()[0]).toMatchObject({ operation: 'DELETE_TORRENT', success: true, details: { reason, private: null } });
+  });
+
+  it('asks no second app to delete a magnet that turned out private after the first call', async () => {
+    let isPrivate: boolean | null = null;
+    mocks.getQBittorrentClient.mockResolvedValue({ deleteTorrent: vi.fn(), getTorrents: vi.fn(async () => [{ hash: 'ABC123', state: 'metaDL', private: isPrivate }]) });
+    const first = vi.fn(async () => { isPrivate = true; throw new Error('timeout'); });
+    const second = vi.fn(async () => {});
+    mocks.getSonarrClient.mockResolvedValue({ deleteQueueItem: first, getQueue: vi.fn().mockResolvedValue({ records: [], totalRecords: 0 }) });
+    mocks.getRadarrClient.mockResolvedValue({ deleteQueueItem: second, getQueue: vi.fn().mockResolvedValue({ records: [], totalRecords: 0 }) });
+    const links = [queueLink('s1', 1), queueLink('r1', 2, 'radarr')];
+    await executeQueueCleanerRemoval({
+      torrent: { ...torrent(), private: null } as unknown as QueueDecision['torrent'],
+      strikeType: 'downloadingMetadata', ruleId: null, ruleName: null, strikeCount: 3, maxStrikes: 3, reason: 'Stuck', linked: links[0], linkedAll: links,
+      options: { changeCategory: false, deletePrivate: false, deleteUnknownPrivacy: true, reSearch: false },
+    }, auto);
+    expect(first).toHaveBeenCalledWith(1, expect.objectContaining({ removeFromClient: true }));
+    expect(second).toHaveBeenCalledWith(2, expect.objectContaining({ removeFromClient: false }));
   });
 
   it('says a skipped torrent of unknown privacy is not known to be private', async () => {

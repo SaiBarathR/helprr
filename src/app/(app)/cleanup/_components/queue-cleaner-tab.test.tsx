@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -46,8 +46,14 @@ it('offers removing magnets of unknown privacy, off by default, with the risk in
   expect(saved[0].config.removeUnknownPrivacyMetadata).toBe(true);
 });
 
-it('is unavailable while the metadata rule itself is off', async () => {
+it('can still be turned off while the metadata rule itself is off, but not on', async () => {
   current = { ...config, downloadingMetadataMaxStrikes: 0 };
   show();
   expect((await screen.findByRole('switch', { name: NAME }) as HTMLButtonElement).disabled).toBe(true);
+  cleanup();
+  current = { ...current, removeUnknownPrivacyMetadata: true };
+  show();
+  const toggle = await screen.findByRole('switch', { name: NAME });
+  await userEvent.click(toggle);
+  expect(toggle.getAttribute('aria-checked')).toBe('false');
 });

@@ -1203,6 +1203,21 @@ async function inspectQbit(torrent: CleanupTorrent): Promise<{ state: 'present' 
   }
 }
 
+/**
+ * A last look right before a delete that only the unknown-privacy setting allows:
+ * the metadata may have arrived since the check before it, and with it the news
+ * that the torrent is private. Anything but a sure answer means no.
+ */
+async function stillStuckWithoutPrivacy(torrent: CleanupTorrent): Promise<boolean> {
+  try {
+    const qbit = await getQBittorrentClient(torrent.qbitInstanceId);
+    const [now, ...others] = await qbit.getTorrents(undefined, undefined, undefined, undefined, torrent.hash);
+    return Boolean(now) && others.length === 0 && isMetadataState(now.state) && isTorrentPrivate(now) !== true;
+  } catch {
+    return false;
+  }
+}
+
 async function inspectQueueLink(link: LinkedArr): Promise<{ state: 'present' | 'absent' | 'unknown'; errorMessage?: string }> {
   try {
     const client = await getArrClient(link);
@@ -1328,6 +1343,16 @@ export async function executeQueueCleanerRemoval(
     return outcome;
   }
 
+  const onlyBySetting = shouldDeleteFromClient && !d.options.deletePrivate && isTorrentPrivate(d.torrent) === null;
+  if (onlyBySetting && !(await stillStuckWithoutPrivacy(d.torrent))) {
+    return recordQueueRevalidationOutcome(d, {
+      ok: false,
+      status: 'stale',
+      message: 'Skipped: the torrent changed right before its removal',
+      errorMessage: 'It is gone, has its metadata now, is private, or could not be checked',
+    }, run);
+  }
+
   // Every row this removal writes to the operation audit, one per upstream
   // call that could delete something, each written once that target is
   // reconciled: success means its intended final state was observed.
@@ -1344,7 +1369,9 @@ export async function executeQueueCleanerRemoval(
   let removedFromClientObserved = false;
   if (links.length > 0) {
     for (const link of links) {
-      const removeFromClient = !d.options.changeCategory && shouldDeleteFromClient && !removedFromClientObserved;
+      const removeFromClient = !d.options.changeCategory && shouldDeleteFromClient && !removedFromClientObserved
+        // The first call was just checked above; an earlier one may have taken long.
+        && (!onlyBySetting || link === links[0] || await stillStuckWithoutPrivacy(d.torrent));
       const options = {
         removeFromClient,
         blocklist: !d.options.changeCategory && d.options.reSearch,

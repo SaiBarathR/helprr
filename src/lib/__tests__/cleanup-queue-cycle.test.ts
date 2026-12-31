@@ -228,6 +228,43 @@ describe('queue cleaner cycle', () => {
       const [slowed] = (await run()).decisions;
       expect(slowed.strikeType).toBe('slow');
       expect(mayDeleteTorrent(slowed)).toBe(false);
+
+      mocks.slowFindMany.mockResolvedValue([]);
+      mocks.configFindUnique.mockResolvedValue({ ...baseConfig, downloadingMetadataMaxStrikes: 3, removeUnknownPrivacyMetadata: true, processNoContentId: true, failedImport: { ...failedImportDefaults, maxStrikes: 3 } });
+      mocks.strikeFindMany.mockResolvedValue([strikeRecord('failedImport', null)]);
+      setSonarrQueue([queue()]);
+      const [failed] = (await run()).decisions;
+      expect(failed.strikeType).toBe('failedImport');
+      expect(mayDeleteTorrent(failed)).toBe(false);
+    });
+
+    /** A real run over one magnet; `reads` answers each look at the torrent in turn, the last one from then on. */
+    async function realRun(reads: Array<Partial<QBittorrentTorrent>>) {
+      setConfig(true);
+      let deleted = false;
+      const deleteTorrent = vi.fn(async () => { deleted = true; });
+      const left = [...reads];
+      const getTorrents = vi.fn(async () => (deleted ? [] : [magnet(left.length > 1 ? left.shift() : left[0])]));
+      // This cycle's strike is on record by the check before removal.
+      mocks.strikeFindMany.mockImplementation(async () => [strikeRecord('downloadingMetadata', null, getTorrents.mock.calls.length > 1 ? 3 : 2)]);
+      mocks.getQBittorrentClient.mockResolvedValue({ getTorrents, getTorrentTrackers: vi.fn().mockResolvedValue([]), deleteTorrent });
+      const result = await runQueueCleanerCycle({ dryRun: false, triggeredBy: 'auto', actor: scheduler });
+      return { deleteTorrent, outcome: result.outcomes[0] };
+    }
+
+    it('removes the magnet in a real run', async () => {
+      const { deleteTorrent, outcome } = await realRun([{}]);
+      expect(deleteTorrent).toHaveBeenCalledTimes(1);
+      expect(outcome.status).toBe('succeeded');
+    });
+
+    it('leaves it when it turns out private, or gets its metadata, right before the removal', async () => {
+      for (const last of [{ private: true }, { state: 'downloading', private: false }]) {
+        // The cycle's look, the check before removal, then the last look.
+        const { deleteTorrent, outcome } = await realRun([{}, {}, last]);
+        expect(deleteTorrent).not.toHaveBeenCalled();
+        expect(outcome).toMatchObject({ status: 'stale', message: 'Skipped: the torrent changed right before its removal' });
+      }
     });
 
     it('deletes nothing when the setting was turned off after the preview', async () => {

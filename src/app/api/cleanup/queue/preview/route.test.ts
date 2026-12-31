@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   runQueueCleanerCycle: vi.fn(),
   deleteTorrent: vi.fn(async () => {}),
   deleteQueueItem: vi.fn(async () => {}),
+  listed: {} as Record<string, unknown>,
 }));
 
 vi.mock('@/lib/auth', () => ({ requireUserCapability: async () => ({ ok: true, user: { id: 'u1', username: 'owner' } }) }));
@@ -22,7 +23,7 @@ vi.mock('@/lib/db', () => ({
   },
 }));
 vi.mock('@/lib/service-helpers', () => ({
-  getQBittorrentClient: async () => ({ deleteTorrent: mocks.deleteTorrent, getTorrents: async () => [] }),
+  getQBittorrentClient: async () => ({ deleteTorrent: mocks.deleteTorrent, getTorrents: async () => (mocks.deleteTorrent.mock.calls.length + mocks.deleteQueueItem.mock.calls.length > 0 ? [] : [mocks.listed]) }),
   getSonarrClient: async () => ({ deleteQueueItem: mocks.deleteQueueItem, getQueue: async () => ({ records: [], totalRecords: 0 }) }),
 }));
 // The run's own removal, so the preview is held to what it really does.
@@ -56,6 +57,7 @@ async function preview(d: QueueDecision) {
 
 /** What the run did, in the preview's words. */
 async function run(d: QueueDecision) {
+  mocks.listed = { ...d.torrent, state: 'metaDL' };
   const outcome = await executeQueueCleanerRemoval(d, { triggeredBy: 'manual', actor: { id: 'u1', username: 'owner' } });
   if (outcome.status === 'skipped') return 'skip';
   const [, sent] = (mocks.deleteQueueItem.mock.calls[0] ?? []) as unknown as [number?, { removeFromClient: boolean; changeCategory: boolean }?];
