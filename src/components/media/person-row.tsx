@@ -34,7 +34,7 @@ export function PersonRow({
 
   const meta: string[] = [];
   if (department) meta.push(department);
-  if (episodeCount) meta.push(`${episodeCount} episodes`);
+  if (episodeCount) meta.push(`${episodeCount} ${episodeCount === 1 ? 'episode' : 'episodes'}`);
 
   return (
     <Link

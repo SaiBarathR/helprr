@@ -61,8 +61,9 @@ const sameItemId = (id: string) => id.toLowerCase().replace(/-/g, '');
 
 // Jellyfin is away or dropped the connection: its fault and worth another try, unlike a 500.
 function connectionLost(request: NextRequest, error: unknown): Response {
-  // The viewer went away, so there is no one to answer.
-  if (request.signal.aborted) throw error;
+  // The viewer went away (a seek, a closed tab), so there is no one to answer.
+  // Not thrown: Next logs what a route throws as an error.
+  if (request.signal.aborted) return new NextResponse(null, { status: 499 });
   // fetch only says "fetch failed"; the reason, like ECONNREFUSED, is its cause's code.
   const cause = error instanceof Error ? (error.cause as { code?: string } | undefined) : undefined;
   console.error('[api] Jellyfin dropped a media request:', error instanceof Error ? error.message : error, cause?.code ?? '');

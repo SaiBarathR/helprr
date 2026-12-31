@@ -541,7 +541,7 @@ export default function ArtistDetailPage() {
                   <div className="flex items-center gap-1 mt-2">
                     <Star className="h-3 w-3 text-yellow-500 fill-yellow-500" />
                     <span className="text-sm font-semibold">{rating.toFixed(1)}</span>
-                    {artist.ratings?.votes ? <span className="text-[10px] text-muted-foreground">{artist.ratings.votes} votes</span> : null}
+                    {artist.ratings?.votes ? <span className="text-[10px] text-muted-foreground">{artist.ratings.votes} {artist.ratings.votes === 1 ? 'vote' : 'votes'}</span> : null}
                   </div>
                 )}
               </div>
@@ -577,7 +577,7 @@ export default function ArtistDetailPage() {
                 <div className="flex items-center gap-1 mt-2">
                   <Star className="h-3 w-3 text-yellow-500 fill-yellow-500" />
                   <span className="text-sm font-semibold">{rating.toFixed(1)}</span>
-                  {artist.ratings?.votes ? <span className="text-[10px] text-muted-foreground">{artist.ratings.votes} votes</span> : null}
+                  {artist.ratings?.votes ? <span className="text-[10px] text-muted-foreground">{artist.ratings.votes} {artist.ratings.votes === 1 ? 'vote' : 'votes'}</span> : null}
                 </div>
               )}
             </div>

@@ -54,10 +54,13 @@ describe('Jellyfin 12 media authorization', () => {
     mocks.fetch.mockResolvedValueOnce(new Response(cut, { status: 200, headers: { 'Content-Type': 'application/x-mpegURL' } }));
     expect((await GET(request(), context)).status).toBe(502);
   });
-  it('answers nothing for a viewer who left', async () => {
+  it('is no error when the viewer left: nothing thrown, which Next would log, and nothing written', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    log.mockClear();
     const left = new AbortController();
     mocks.fetch.mockImplementationOnce(async () => { left.abort(); throw new DOMException('aborted', 'AbortError'); });
-    await expect(GET(new NextRequest(request(), { signal: left.signal }), context)).rejects.toThrow('aborted');
+    expect((await GET(new NextRequest(request(), { signal: left.signal }), context)).status).toBe(499);
+    expect(log).not.toHaveBeenCalled();
   });
   it('does not substitute the API key for a disconnected member', async () => {
     mocks.token.mockReturnValue(null);

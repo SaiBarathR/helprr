@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import { useInsertionEffect, type ComponentProps, type ReactNode } from 'react';
+import { renderToString } from 'react-dom/server';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -527,4 +528,19 @@ it.each(['agenda', 'week', 'month'] as const)('names the instance on %s rows onl
   expect(screen.getAllByText('anime (Sonarr)')).toHaveLength(1);
   // The only Radarr keeps a plain row.
   expect(screen.queryByText('Radarr')).toBeNull();
+});
+
+it('opens without a mismatch, and never on the wrong day, when the server is still on the day before', () => {
+  calendar.events = [];
+  vi.setSystemTime(new Date('2026-10-31T23:30:00'));
+  const container = document.createElement('div');
+  container.innerHTML = renderToString(<CalendarPage />);
+  expect(container.textContent).not.toContain('October');
+  document.body.append(container);
+
+  vi.setSystemTime(new Date('2026-11-01T05:00:00'));
+  const onRecoverableError = vi.fn();
+  render(<CalendarPage />, { container, hydrate: true, onRecoverableError });
+  expect(onRecoverableError).not.toHaveBeenCalled();
+  expect(screen.getByText('November 2026')).toBeTruthy();
 });

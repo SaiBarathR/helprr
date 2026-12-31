@@ -191,7 +191,7 @@ export const MediaOverviewItem = memo(function MediaOverviewItem({
             <Badge variant="outline" className="max-w-full text-[10px] px-1.5 py-0"><span className="truncate">{artistType}</span></Badge>
           )}
           {show('albumCount') && albumCount !== undefined && albumCount > 0 && (
-            <Badge variant="outline" className="text-[10px] px-1.5 py-0">{albumCount} albums</Badge>
+            <Badge variant="outline" className="text-[10px] px-1.5 py-0">{albumCount} {albumCount === 1 ? 'album' : 'albums'}</Badge>
           )}
           {show('trackProgress') && trackProgress && (
             <Badge variant="secondary" className="text-[10px] px-1.5 py-0">{trackProgress}</Badge>

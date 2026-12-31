@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -30,6 +30,7 @@ vi.mock('@/components/ui/select', () => ({
 }));
 
 import MovieEditPage from './page';
+import { queryKeys } from '@/lib/query-keys';
 
 const ITEM = { id: 7, title: 'Film', qualityProfileId: 4, minimumAvailability: 'released', monitored: false, tags: [], path: '/movies/Film (2020)' };
 const FOLDERS = ['/movies', '/movies2'];
@@ -61,12 +62,43 @@ afterEach(() => {
 
 function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={client}><MovieEditPage /></QueryClientProvider>);
+  return { client, ...render(<QueryClientProvider client={client}><MovieEditPage /></QueryClientProvider>) };
 }
 
 const rootFolderSelect = () =>
   screen.getAllByRole('combobox').find((select) =>
     Array.from((select as HTMLSelectElement).options, (o) => o.value).join() === FOLDERS.join()) as HTMLSelectElement;
+
+describe('a background refresh', () => {
+  it('keeps the unsaved changes', async () => {
+    const { client } = renderPage();
+    await waitFor(() => expect(rootFolderSelect().value).toBe(FOLDERS[0]));
+    fireEvent.change(rootFolderSelect(), { target: { value: FOLDERS[1] } });
+    fireEvent.change(screen.getByLabelText('Folder'), { target: { value: 'Renamed' } });
+
+    const key = queryKeys.detail('radarr', 7, 'inst-2');
+    // What a refetch brings when something else about the title changed.
+    await act(async () => {
+      client.setQueryData(key, { ...ITEM, statistics: { sizeOnDisk: 5 } });
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(rootFolderSelect().value).toBe(FOLDERS[1]);
+    expect((screen.getByLabelText('Folder') as HTMLInputElement).value).toBe('Renamed');
+  });
+
+  it('takes in what changed elsewhere, so an untouched form does not save the old values', async () => {
+    const { client } = renderPage();
+    await waitFor(() => expect(rootFolderSelect().value).toBe('/movies'));
+    await act(async () => {
+      client.setQueryData(queryKeys.detail('radarr', 7, 'inst-2'), { ...ITEM, qualityProfileId: 9, tags: [3], path: '/movies2/Film (2020)' });
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await waitFor(() => expect(puts).toHaveLength(1));
+    expect(puts[0].url).toBe('/api/radarr/7?instanceId=inst-2');
+    expect(puts[0].body).toEqual(expect.objectContaining({ qualityProfileId: 9, tags: [3], path: '/movies2/Film (2020)' }));
+  });
+});
 
 describe('edit page root folder', () => {
   it('moves the files to a new root folder only after a confirmation', async () => {
