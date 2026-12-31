@@ -296,7 +296,9 @@ capabilities. The activity digest is one such: the full digest lists the
 libraries its window has rows from, and active users who may not see all of
 them get a digest built without the hidden ones instead, one per combination
 (dedupe key such as `…-without-music` or `…-without-series-movies`, targeted at
-those users). A scheduled alert on a Sonarr, Radarr or Lidarr title needs the
+those users). Admin-only events in the window work the same way: the full digest
+is then marked `includesAdminEvents` and goes to admins only, and members get one
+without them (`…-without-admin-events`). A scheduled alert on a Sonarr, Radarr or Lidarr title needs the
 same capability when it is refreshed and when it is due: without it the
 reminder is cancelled and the alert stays active. Later release reminders are
 planned again once the owner has it back; a custom-date reminder is checked only
@@ -1746,7 +1748,13 @@ asking GitHub) and
 `securityAlert` (an admin's sign-in from a user agent family, versions
 stripped, not among their last 200 sign-ins; 10 failed sign-ins
 in 10 minutes, two-step sign-in turned off; raised from the security audit
-writes without being awaited) are admin-only events for push and channels.
+writes without being awaited) are admin-only events for push and channels, and so
+is `jellyfinPlaybackStart`, which names who is watching what. A member never sees
+an event of `ADMIN_ONLY_EVENT_TYPES`, whatever they were granted: the preferences
+and channel APIs leave them out and refuse or drop them on save, and
+`historyScope` keeps them out of their list, badge and search, although a
+playback row is stamped with the person streaming. A choice a member saved
+earlier stays stored without effect.
 
 ## Persistence, Migrations, and Retention
 

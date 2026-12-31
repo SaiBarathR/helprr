@@ -134,7 +134,8 @@ export async function pollJellyfin() {
             redirect: '/jellyfin',
           },
           url: '/jellyfin',
-          // Everyone but the streamer; an empty list (sole-user instance)
+          // Everyone but the streamer, of whom only admins receive it
+          // (ADMIN_ONLY_EVENT_TYPES); an empty list (sole-user instance)
           // still suppresses the self-push while the history row is kept.
           userIds: ownerId ? activeUserIds.filter((id) => id !== ownerId) : undefined,
           ownerUserId: ownerId,

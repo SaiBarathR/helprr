@@ -8,11 +8,10 @@ import { isChannelType } from '@/lib/notification-channels/catalog';
 import {
   decryptSecrets,
   encryptSecrets,
-  serializeChannel,
   toFieldMap,
   validateChannelInput,
 } from '@/lib/notification-channels/config';
-import { parseChannelEvents, parseChannelName } from '@/lib/notification-channels/requests';
+import { parseChannelEvents, parseChannelName, serializeOwnChannel } from '@/lib/notification-channels/requests';
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -70,7 +69,7 @@ async function patchHandler(request: NextRequest, { params }: RouteContext): Pro
     }
 
     const row = await prisma.notificationChannel.update({ where: { id: existing.id }, data });
-    return NextResponse.json(serializeChannel(row));
+    return NextResponse.json(serializeOwnChannel(user, row));
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
       return NextResponse.json({ error: 'You already have a channel with this name' }, { status: 409 });

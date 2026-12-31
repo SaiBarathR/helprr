@@ -26,6 +26,8 @@ describe.skipIf(!url || !url.endsWith('/helprr_migration_test'))('whose notifica
       await db.notificationHistory.create({ data: { userId: user.id, eventType: 'youtubeVideoNew', title: `scope video for ${user.id}`, body: 'b' } });
     }
     await db.notificationHistory.create({ data: { userId: MEMBER.id, eventType: 'requestApproved', title: 'scope member request', body: 'b' } });
+    // The Jellyfin poller stamps a playback with the person streaming.
+    await db.notificationHistory.create({ data: { userId: MEMBER.id, eventType: 'jellyfinPlaybackStart', title: 'scope playback', body: 'b' } });
     await db.notificationHistory.create({ data: { userId: null, eventType: 'youtubeDownloadFailed', title: 'scope worker issue', body: 'b' } });
   });
   afterAll(async () => {
@@ -39,10 +41,10 @@ describe.skipIf(!url || !url.endsWith('/helprr_migration_test'))('whose notifica
   });
 
   it('still shows an admin a member\'s requests and the alerts nobody owns', async () => {
-    expect(await titles(ADMIN)).toEqual(expect.arrayContaining(['scope member request', 'scope worker issue']));
+    expect(await titles(ADMIN)).toEqual(expect.arrayContaining(['scope member request', 'scope playback', 'scope worker issue']));
   });
 
-  it('shows a member only their own', async () => {
+  it('shows a member only their own, without admin-only events', async () => {
     expect((await titles(MEMBER)).filter((title) => title.startsWith('scope '))).toEqual(['scope member request', 'scope video for scope-member']);
   });
 

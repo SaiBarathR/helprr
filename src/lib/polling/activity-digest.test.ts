@@ -127,6 +127,31 @@ describe('activity digest and the music library', () => {
     ]);
   });
 
+  it('leaves admin-only events, such as someone else watching, out of the digest members get', async () => {
+    const playback = row('jellyfinPlaybackStart', 'Ann is watching Dune', 'jellyfin');
+    mocks.rows = [...LIDARR_ROWS, playback, row('torrentCompleted', 'C', 'qbittorrent')];
+    await checkActivityDigest(context);
+
+    const key = 'activity-digest-daily-2026-11-13';
+    expect(mocks.sent.map((e) => [e.dedupeKey, e.userIds, e.metadata?.sourceCounts])).toEqual([
+      [`${key}-without-admin-events`, ['member'], { lidarr: 4, qbittorrent: 1 }],
+      [`${key}-without-music-admin-events`, ['no-music'], { qbittorrent: 1 }],
+      [key, undefined, { lidarr: 4, jellyfin: 1, qbittorrent: 1 }],
+    ]);
+    for (const partial of mocks.sent.slice(0, 2)) {
+      expect(partial.body).not.toMatch(/Jellyfin|Ann|Dune/);
+      expect(partial.metadata).not.toHaveProperty('includesAdminEvents');
+    }
+    expect(mocks.sent[2].body).toContain('1 Jellyfin');
+    expect(mocks.sent[2].metadata).toMatchObject({ includesAdminEvents: true });
+  });
+
+  it('sends members no digest when only admin-only events happened', async () => {
+    mocks.rows = [row('jellyfinPlaybackStart', 'Ann is watching Dune', 'jellyfin')];
+    await checkActivityDigest(context);
+    expect(mocks.sent.map((e) => [e.dedupeKey, e.metadata?.includesAdminEvents])).toEqual([['activity-digest-daily-2026-11-13', true]]);
+  });
+
   it('does not build a separate digest for a library nothing happened in', async () => {
     mocks.rows = [SONARR_ROWS[0]];
     await checkActivityDigest(context); // 'no-music' may see everything it names

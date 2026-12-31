@@ -1,4 +1,5 @@
 import type { Prisma } from '@prisma/client';
+import { ADMIN_ONLY_EVENT_TYPES } from './capabilities';
 import type { NotificationEventType } from './notification-events';
 
 /**
@@ -15,8 +16,12 @@ export const FOLLOWER_EVENT_TYPES: NotificationEventType[] = [
   'tonightPickInvite',
 ];
 
-/** What a person's list, badge, mark-read and delete cover: members their own, admins all but others' follower copies. */
+/**
+ * What a person's list, badge, mark-read and delete cover: members their own, admins all but
+ * others' follower copies. A playback row is stamped with the person streaming, but is for
+ * admins only, so a member's own leaves admin-only events out.
+ */
 export function historyScope(user: { id: string; role: string }): Prisma.NotificationHistoryWhereInput {
-  if (user.role !== 'admin') return { userId: user.id };
+  if (user.role !== 'admin') return { userId: user.id, eventType: { notIn: [...ADMIN_ONLY_EVENT_TYPES] } };
   return { OR: [{ eventType: { notIn: FOLLOWER_EVENT_TYPES } }, { userId: user.id }, { userId: null }] };
 }

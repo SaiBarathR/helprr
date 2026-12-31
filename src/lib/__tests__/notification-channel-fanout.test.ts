@@ -112,6 +112,19 @@ describe('channel fan-out', () => {
     expect(dispatchedIds()).toEqual(['a']);
   });
 
+  it('sends "Playback Started" to admins only, on a channel a member had set to it too', async () => {
+    const granted = { ...member, id: 'granted', permissions: { 'notify.jellyfin': true, 'jellyfin.sessions': true } };
+    mocks.findChannels.mockResolvedValue([channel('a', admin), channel('m', member), channel('g', granted)]);
+    await notifyEvent({ eventType: 'jellyfinPlaybackStart', title: 'Playback Started', body: 'Ann is watching Dune', metadata: { source: 'jellyfin' }, userIds: ['admin', 'member', 'granted'] });
+    expect(dispatchedIds()).toEqual(['a']);
+  });
+
+  it('sends a digest that counts admin-only events to admins only', async () => {
+    mocks.findChannels.mockResolvedValue([channel('a', admin), channel('m', member)]);
+    await notifyEvent({ eventType: 'activityDigest', title: 'T', body: 'via 1 Jellyfin', metadata: { source: 'digest', includesAdminEvents: true } });
+    expect(dispatchedIds()).toEqual(['a']);
+  });
+
   it('holds back a channel during its owner\'s quiet hours, except for critical alerts', async () => {
     mocks.findChannels.mockResolvedValue([channel('a', admin), channel('s', sleepyMember)]);
     await notifyEvent({ eventType: 'imported', title: 'T', body: 'B' });
