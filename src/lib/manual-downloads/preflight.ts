@@ -85,7 +85,7 @@ export function resolveArrCallbackOrigin(): string | null {
   return app ? parseBareOrigin(app, false) : null;
 }
 
-type LibraryFields = { id?: number | null; monitored?: boolean; tags?: number[]; hasFile?: boolean; secondaryYear?: number | null };
+type LibraryFields = { id?: number | null; monitored?: boolean; tags?: number[]; movieFileId?: number; secondaryYear?: number | null };
 
 export function arrClientFor(service: ManualDownloadService, connection: ServiceConnection): RadarrClient | SonarrClient {
   const headers = getConnectionHeaders(connection);
@@ -275,7 +275,8 @@ export async function preflightManualDownload(input: PreflightInput): Promise<Pr
       if (input.monitorTarget) warn('TARGET_WILL_BE_MONITORED', `${found.title} is not monitored; it will be monitored so Radarr accepts the release.`);
       else error('TARGET_UNMONITORED', `${found.title} is not monitored, and Radarr only accepts releases for monitored movies.`);
     }
-    if (existingId && found.hasFile) warn('TARGET_HAS_FILE', `${found.title} already has a file; Radarr only takes the release if it is an upgrade.`);
+    // Radarr's lookup names the file by id only; it leaves hasFile out.
+    if (existingId && found.movieFileId) warn('TARGET_HAS_FILE', `${found.title} already has a file; Radarr only takes the release if it is an upgrade.`);
   } else if (parse) {
     const sonarr = parse as Awaited<ReturnType<SonarrClient['parseTitle']>>;
     const info = sonarr.parsedEpisodeInfo;

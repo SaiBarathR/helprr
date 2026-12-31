@@ -1178,6 +1178,7 @@ export default function SeriesPage() {
       {selectionMode && (
         <BulkActionBar
           count={selectedCount}
+          hiddenCount={selectedSeries.length - filtered.filter((item) => selectedKeys.has(keyOf(item))).length}
           allSelected={allFilteredSelected}
           onToggleSelectAll={toggleSelectAll}
           onCancel={exit}

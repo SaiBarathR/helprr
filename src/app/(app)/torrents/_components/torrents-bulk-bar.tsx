@@ -9,6 +9,7 @@ import type { DeleteDrawerState } from './torrent-delete-drawer';
 /** Actions on the selected torrents, shown while any are selected. */
 export function TorrentsBulkBar({
   selectedTorrents,
+  hiddenCount,
   canManageTorrents,
   bulkAction,
   canBandwidthTorrents,
@@ -20,6 +21,8 @@ export function TorrentsBulkBar({
   setSelectedTorrents,
 }: {
   selectedTorrents: Set<string>;
+  /** How many of them the search or a filter hides. */
+  hiddenCount: number;
   canManageTorrents: boolean;
   bulkAction: (action: string, extra?: Record<string, unknown>) => Promise<boolean>;
   canBandwidthTorrents: boolean;
@@ -93,6 +96,7 @@ export function TorrentsBulkBar({
               hash: hashes,
               name: `${selectedTorrents.size} ${selectedTorrents.size === 1 ? 'torrent' : 'torrents'}`,
               deleteFiles: false,
+              hidden: hiddenCount,
             });
           }}
           aria-label="Delete"

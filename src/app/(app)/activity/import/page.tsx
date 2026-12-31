@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useRef, useState, useMemo } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { useAppRouter as useRouter } from '@/components/layout/navigation-provider';
+import { goBackOr, useAppRouter as useRouter } from '@/components/layout/navigation-provider';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { jsonFetcher, ensureArray, withInstanceQuery } from '@/lib/query-fetch';
 import { queryKeys } from '@/lib/query-keys';
@@ -396,7 +396,7 @@ function ManualImportContent() {
           commandId: command?.id,
           title: itemTitle,
         });
-        router.back();
+        goBackOr(router, '/activity');
       } else {
         // 409: the *arr no longer lists a submitted file for this download.
         const data = res.status === 409 ? ((await res.json().catch(() => null)) as { error?: string } | null) : null;
@@ -549,7 +549,6 @@ function ManualImportContent() {
         title="Manual Import"
         // No title in the link: skip the subtitle rather than repeat "Manual Import".
         subtitle={searchParams.get('title') || undefined}
-        onBack={() => router.back()}
       />
 
       <div>

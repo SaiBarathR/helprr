@@ -8,6 +8,7 @@ import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from '@/components/u
 import { Copy, Info, Trash2 } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import { formatDateTime } from '@/lib/date-format';
+import { formatDownloadProtocol } from '@/lib/format';
 import { toast } from 'sonner';
 import { withAppName } from '@/components/instance-filter';
 import type { BlocklistItem } from '@/types';
@@ -131,7 +132,7 @@ export function BlocklistRow({
               <Badge variant="outline" className="text-[9px] px-1.5 py-0">{item.indexer}</Badge>
             )}
             {item.protocol && item.protocol !== 'unknown' && (
-              <Badge variant="outline" className="text-[9px] px-1.5 py-0">{item.protocol}</Badge>
+              <Badge variant="outline" className="text-[9px] px-1.5 py-0">{formatDownloadProtocol(item.protocol)}</Badge>
             )}
             <Badge variant="outline" className="text-[9px] px-1.5 py-0">{item.source}</Badge>
           </div>
@@ -182,7 +183,7 @@ export function BlocklistDrawer({
                 <div className="space-y-0 rounded-lg border divide-y">
                   <InfoRow label="Quality" value={item.quality?.quality?.name || '-'} />
                   <InfoRow label="Indexer" value={item.indexer || '-'} />
-                  <InfoRow label="Protocol" value={item.protocol || '-'} />
+                  <InfoRow label="Protocol" value={item.protocol ? formatDownloadProtocol(item.protocol) : '-'} />
                   <InfoRow
                     label="Date"
                     value={date && !Number.isNaN(date.getTime()) ? `${formatDateTime(date)} (${timeAgo(item.date)})` : '-'}

@@ -5,9 +5,13 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ search: new URLSearchParams(), back: vi.fn(), track: vi.fn() }));
+const mocks = vi.hoisted(() => ({ search: new URLSearchParams(), back: vi.fn(), replace: vi.fn(), track: vi.fn() }));
 vi.mock('next/navigation', () => ({ useSearchParams: () => mocks.search, usePathname: () => '/activity/import' }));
-vi.mock('@/components/layout/navigation-provider', () => ({ useAppRouter: () => ({ push: vi.fn(), back: mocks.back }) }));
+// The real goBackOr, which goes Back only when this tab has an earlier in-app page.
+vi.mock('@/components/layout/navigation-provider', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/components/layout/navigation-provider')>(),
+  useAppRouter: () => ({ push: vi.fn(), back: mocks.back, replace: mocks.replace }),
+}));
 vi.mock('@/lib/manual-import-tracker', () => ({ trackManualImport: mocks.track }));
 import ManualImportPage from '../page';
 
@@ -81,7 +85,9 @@ describe('Lidarr manual import', () => {
     expect(mocks.track).toHaveBeenCalledWith(expect.anything(), {
       service: 'lidarr', instanceId: 'lid-1', downloadId: 'D', commandId: 9, title: 'The Band - First Album',
     });
-    expect(mocks.back).toHaveBeenCalled();
+    // Opened from a link: there is no earlier page to go back to.
+    expect(mocks.replace).toHaveBeenCalledWith('/activity');
+    expect(mocks.back).not.toHaveBeenCalled();
   });
 
   it('lets the user choose the artist and album when Lidarr matched none', async () => {

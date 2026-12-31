@@ -16,6 +16,9 @@ describe('section page guards', () => {
     ['calendar', 'calendar.view'],
     ['insights', 'insights.view'],
     ['torrents/linked', 'activity.view'],
+    ['torrents/add', 'torrents.add'],
+    ['movies/[id]/manage', 'movies.manageFiles'],
+    ['series/[id]/manage', 'series.manageFiles'],
     ['twitch', 'twitch.view'],
     ['settings/twitch', 'twitch.manage'],
     // Only the lists: a title page says itself which access is missing.
@@ -31,6 +34,12 @@ describe('section page guards', () => {
     const { default: Layout } = await import(`./${section}/layout`);
     await Layout({ children: null });
     expect(assertPageCapability).toHaveBeenLastCalledWith(capability);
+  });
+
+  it.each(['movies', 'series', 'music'])('/%s/[id]/edit requires one of the rights that show Edit', async (section) => {
+    const { default: Layout } = await import(`./${section}/[id]/edit/layout`);
+    await Layout({ children: null });
+    expect(assertPageAnyCapability).toHaveBeenLastCalledWith([`${section}.editMonitoring`, `${section}.editTags`, `${section}.changePath`]);
   });
 
   it('/library-gaps requires both series.view and movies.view, as its API does', async () => {

@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { useAppRouter as useRouter } from '@/components/layout/navigation-provider';
+import { goBackOr, useAppRouter as useRouter } from '@/components/layout/navigation-provider';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, ChevronRight, Loader2, Pencil, RefreshCw, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -117,6 +117,8 @@ export function ManageMediaFlow({ service, mediaId, mediaTitle, instanceId }: Ma
   const router = useRouter();
   const queryClient = useQueryClient();
   const isSonarr = service === 'sonarr';
+  const detailHref = `${isSonarr ? '/series' : '/movies'}/${mediaId}${instanceId ? `?instance=${encodeURIComponent(instanceId)}` : ''}`;
+  const leave = () => goBackOr(router, detailHref);
   const canDelete = useCan(isSonarr ? 'series.delete' : 'movies.delete');
   const canImportFiles = useCan('activity.manage');
 
@@ -325,7 +327,7 @@ export function ManageMediaFlow({ service, mediaId, mediaTitle, instanceId }: Ma
           // claim success. Surface it and let the user track it in Activity.
           toast.warning('Import is still running — check Activity for the result.', { id: 'manage-commit' });
           invalidateAfter();
-          router.back();
+          leave();
           return;
         }
         if (status !== 'completed') throw new ApiError(500, 'Import failed');
@@ -333,7 +335,7 @@ export function ManageMediaFlow({ service, mediaId, mediaTitle, instanceId }: Ma
       const total = existingEdits.length + importFiles.length;
       toast.success(`Updated ${total} file${total === 1 ? '' : 's'}`, { id: 'manage-commit' });
       invalidateAfter();
-      router.back();
+      leave();
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'Failed to apply changes';
       if (editsApplied) {
@@ -415,9 +417,9 @@ export function ManageMediaFlow({ service, mediaId, mediaTitle, instanceId }: Ma
       <PageHeader
         title={isSonarr ? 'Manage Episodes' : 'Manage Files'}
         subtitle={mediaTitle}
-        onBack={() => router.back()}
+        backHref={detailHref}
         rightContent={
-          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => refetch()} disabled={isRefetching}>
+          <Button variant="ghost" size="icon" className="relative touch-target h-8 w-8" onClick={() => refetch()} disabled={isRefetching} aria-label="Scan again">
             {isRefetching ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
           </Button>
         }
@@ -442,6 +444,11 @@ export function ManageMediaFlow({ service, mediaId, mediaTitle, instanceId }: Ma
       <div className="pb-4">
         {isLoading ? (
           <PageSpinner />
+        ) : isError && files.length === 0 ? (
+          <div className="py-16 text-center text-sm text-muted-foreground">
+            <p>Couldn&apos;t scan the folder.</p>
+            <Button variant="outline" size="sm" className="mt-3" onClick={() => refetch()} disabled={isRefetching}>Retry</Button>
+          </div>
         ) : files.length === 0 ? (
           <div className="py-16 text-center text-sm text-muted-foreground">No files found in the folder.</div>
         ) : (

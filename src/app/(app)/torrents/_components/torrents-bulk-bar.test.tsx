@@ -23,6 +23,7 @@ function renderBar() {
   return render(
     <TorrentsBulkBar
       selectedTorrents={new Set(['a', 'b'])}
+      hiddenCount={0}
       canManageTorrents
       bulkAction={vi.fn()}
       canBandwidthTorrents
