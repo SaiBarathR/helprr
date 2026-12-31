@@ -656,9 +656,12 @@ export function VideoStage({ mediaContainer }: { mediaContainer: HTMLDivElement 
       <Button variant="ghost" size="icon" className="text-white" onClick={() => setPanel(panel === 'quality' ? 'none' : 'quality')} aria-label="Quality">
         <Gauge />
       </Button>
-      <Button variant="ghost" size="sm" className="text-white" onClick={() => setPanel(panel === 'speed' ? 'none' : 'speed')}>
-        {playback.playbackRate}x
-      </Button>
+      {/* Faster than the broadcast only runs it dry. */}
+      {!live && (
+        <Button variant="ghost" size="sm" className="text-white" onClick={() => setPanel(panel === 'speed' ? 'none' : 'speed')}>
+          {playback.playbackRate}x
+        </Button>
+      )}
       <Button
         variant="ghost"
         size="icon"
@@ -1377,9 +1380,16 @@ function AudioLyrics({ itemId, positionSeconds }: { itemId: string; positionSeco
   });
   const lines = useMemo(() => normalizeJellyfinLyrics(query.data?.lyrics), [query.data?.lyrics]);
   const active = activeLyricIndex(lines, positionSeconds);
+  const boxRef = useRef<HTMLDivElement>(null);
+  // The box shows about nine lines: keep the one being sung in its middle.
+  useEffect(() => {
+    const box = boxRef.current;
+    const line = box?.children[active] as HTMLElement | undefined;
+    if (box && line) box.scrollTop = line.offsetTop - (box.clientHeight - line.offsetHeight) / 2;
+  }, [active, lines]);
   if (lines.length === 0) return null;
   return (
-    <div className="max-h-48 w-full max-w-md overflow-y-auto text-center">
+    <div ref={boxRef} className="relative max-h-48 w-full max-w-md overflow-y-auto text-center">
       {lines.map((line, index) => (
         <p
           key={`${line.text}-${index}`}

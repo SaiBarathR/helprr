@@ -17,10 +17,10 @@ export interface PreviewSource {
  * folder — a box set, an album, a playlist — has no single representative and
  * keeps its artwork. Callers need this answer *before* the resolver, because
  * only one card at a time may hold the hover-preview slot and claiming it
- * stands the billboard down.
+ * stands the billboard down. A channel is out too: its preview would open a tuner.
  */
 export function canPreviewItem(item: JellyfinItem | null | undefined): boolean {
-  if (!item) return false;
+  if (!item || item.Type === 'TvChannel') return false;
   return !item.IsFolder || item.Type === 'Series' || item.Type === 'Season';
 }
 

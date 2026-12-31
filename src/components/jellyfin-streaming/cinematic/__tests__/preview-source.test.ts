@@ -29,6 +29,10 @@ describe('canPreviewItem', () => {
     expect(canPreviewItem(item({ Type: 'MusicAlbum', IsFolder: true }))).toBe(false);
   });
 
+  it('does not open a tuner for a hovered channel', () => {
+    expect(canPreviewItem(item({ Type: 'TvChannel', IsFolder: false }))).toBe(false);
+  });
+
   it('previews nothing when there is no item', () => {
     expect(canPreviewItem(undefined)).toBe(false);
     expect(canPreviewItem(null)).toBe(false);
