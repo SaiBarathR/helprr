@@ -155,6 +155,12 @@ take this release's scripts before you update (see **For admins**).
 
 - **Downloads and torrents are no longer announced again** after Sonarr, Radarr, Lidarr or
   qBittorrent restarts and briefly reports an empty list.
+- **"Download Failed" now arrives** when Sonarr, Radarr or Lidarr gives up on a download
+  itself. Before, it hardly ever did. You get one for each download, and none for a release
+  someone marked as failed.
+- **Apps are no longer called unreachable while they run** because the internet's name
+  service (DNS) doesn't answer. Pages that need Sonarr, Jellyfin or another local app could
+  also take up to 30 seconds or fail then; now they stay fast.
 - **Health Restored** is sent only for a problem you were warned about.
 - A deleted notification is not sent again while its event is still due.
 - Pushes about two apps, instances or groups no longer replace each other on the device,
@@ -196,6 +202,10 @@ take this release's scripts before you update (see **For admins**).
   name the other torrent.
 - The Queue Cleaner's preview shows what a run will really do: which torrents it would skip,
   only take out of the queue or only move to another category, and why.
+- **A torrent the Queue Cleaner leaves alone on purpose**, such as a private one, no longer
+  brings a "Cleanup: action failed" alert every half hour. It counts as skipped, with one
+  history row a day instead of one at every run, also for torrents waiting for an app that
+  doesn't answer. The first-strike alert counts torrents, not strikes.
 - A bandwidth rule that ended while Helprr was down is lifted at the next start, and the
   cleaners start even when the database wasn't ready at first.
 - Add Torrent starts on "Add to qBittorrent only" when neither Sonarr nor Radarr is
@@ -304,6 +314,9 @@ VoiceOver on an iPhone.
   settings API, the apps' addresses in health errors, the Seerr admin's account and other
   people's requests in answers about requests, or lyrics from a Jellyfin library hidden
   from them.
+- Alerts about an unreachable app or a failed cleanup no longer contain the app's address.
+  The activity digest leaves out health warnings for people who don't get health alerts, and
+  who requested a title.
 - Members' request options are checked against what Seerr offers, also for those who may
   request without approval, and "New request to approve" takes the title from Seerr, not
   from the member's request.
@@ -335,6 +348,9 @@ VoiceOver on an iPhone.
 - The Compose file and environment variables are unchanged since 1.19.1.
 - **A page left open during this update may show saved data for a minute**, on Calendar until
   you touch it. Reload it.
+- **You may see more "Download Failed" alerts than before**, because they now arrive. Each
+  person can turn them off for each device or channel in **Settings → Notifications**.
+- Helprr needs about 30 MB more memory, to stay fast while the name service is down.
 - If your spare YouTube account was wrongly marked "Needs signing in again", add its
   `cookies.txt` once more to clear that.
 - If Seerr has never answered since you connected it, up to 50 older requests may be
