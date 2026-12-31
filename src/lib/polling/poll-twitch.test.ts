@@ -177,6 +177,19 @@ describe('pollTwitch', () => {
     });
   });
 
+  it('takes a video as new again when its download could not be queued', async () => {
+    dueStreamers([{ id: 's1' }]);
+    mocks.syncStreamerVideos.mockResolvedValue({ rateLimit, newVideoIds: ['v1'] });
+    mocks.video.findMany.mockResolvedValue([{ id: 'v1', externalId: '555', title: 'T', type: 'ARCHIVE', creator: { displayName: 'N' } }]);
+    mocks.decideForVideo.mockResolvedValue({ policy: { notify: true, autoDownload: true }, trace: {}, autoDownloadReason: 'on' });
+    mocks.enqueueDownload.mockRejectedValueOnce(new Error("Can't reach database server"));
+
+    await pollTwitch(now);
+
+    expect(mocks.enqueueDownload).toHaveBeenCalledTimes(1);
+    expect(mocks.video.updateMany).not.toHaveBeenCalled();
+  });
+
   it('raises the priority of queued jobs close to expiry, and queues nothing itself', async () => {
     dueStreamers([]);
     await pollTwitch(now);
