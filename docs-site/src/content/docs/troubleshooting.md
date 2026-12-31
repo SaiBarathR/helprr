@@ -160,8 +160,8 @@ While no one has signed in, the last lines Helprr logs as it starts
   `APP_PASSWORD`. See [First run](/helprr/first-run/).
 - **No admin can sign in yet: set APP_PASSWORD**: users exist but none is an admin. Set
   `APP_PASSWORD` in `.env` and run that command.
-- **APP_PASSWORD did not create one**: the warning above it and the sign-in page say why,
-  usually a password under 15 characters. Fix it in `.env` and run that command.
+- **APP_PASSWORD did not create one**: the warning above it says why, usually a password
+  under 15 characters (on a new install the sign-in page says it too). Fix it in `.env` and run that command.
 - **Forgot the admin password**: set `APP_PASSWORD` to a new one (at least 15
   characters) and `HELPRR_ADMIN_PASSWORD_RESET=true`, run that command, sign in, then
   remove `HELPRR_ADMIN_PASSWORD_RESET` and run it again.

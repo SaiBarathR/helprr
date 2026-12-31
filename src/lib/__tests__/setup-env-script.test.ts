@@ -271,7 +271,7 @@ describe('setup-env.sh friendlier defaults', () => {
     const result = runSetup(root, [], env({ HELPRR_SETUP_TZ: 'Europe/Berln', TZDIR: zones }));
     expect(result.status).toBe(0);
     expect(parseEnv(readFileSync(path.join(root, '.env'), 'utf8')).TZ).toBe('Etc/UTC');
-    expect(result.stdout).toContain('Timezone: Etc/UTC, from the default; there is no timezone "Europe/Berln".');
+    expect(result.stdout).toContain('Timezone: Etc/UTC, from the default; this computer knows no timezone "Europe/Berln".');
   });
 
   it('makes the library folder the worker can write to, readable by Jellyfin', () => {

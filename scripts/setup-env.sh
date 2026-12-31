@@ -94,9 +94,9 @@ unknown_timezone() {
   zones=${TZDIR:-/usr/share/zoneinfo}
   [ -f "$zones/Europe/Berlin" ] && [ -f "$zones/America/New_York" ] || return 1
   [ ! -f "$zones/$1" ] || return 1
-  # Debian and Ubuntu keep old names such as US/Pacific out of the folder, but list them here.
+  # Debian and Ubuntu keep names such as US/Pacific out of the folder, but list them here.
   [ -f "$zones/US/Pacific" ] || [ -r "$zones/tzdata.zi" ] || return 1
-  ! grep -q "^L [^ ]* $1\$" "$zones/tzdata.zi" 2>/dev/null
+  ! grep -q -e "^L [^ ]* $1\$" -e "^Z $1 " "$zones/tzdata.zi" 2>/dev/null
 }
 
 # This computer's IANA timezone, or Etc/UTC, and where it came from.
@@ -122,7 +122,7 @@ case "$timezone" in
     ;;
 esac
 if [ -n "${HELPRR_SETUP_TZ:-}" ] && unknown_timezone "$timezone"; then
-  timezone_source="the default; there is no timezone \"$timezone\""
+  timezone_source="the default; this computer knows no timezone \"$timezone\""
   timezone=Etc/UTC
 fi
 

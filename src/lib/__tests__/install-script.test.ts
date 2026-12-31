@@ -178,12 +178,13 @@ describe('install.sh', () => {
   it('refuses a mistyped timezone before it makes anything', () => {
     const { status, stderr, work } = install(['--tz', 'Europe/Berln', '--no-start'], { env: { TZDIR: zones(KNOWN, 'L America/Los_Angeles US/Pacific\n') } });
     expect(status).toBe(1);
-    expect(stderr).toContain('There is no timezone "Europe/Berln". Check the spelling');
+    expect(stderr).toContain('This computer knows no timezone "Europe/Berln". Check the spelling');
     expect(existsSync(path.join(work, 'helprr'))).toBe(false);
   });
 
   it.each([
     ['an old name Debian only lists', 'US/Pacific', () => zones(KNOWN, 'L America/Los_Angeles US/Pacific\n')],
+    ['a zone it only lists', 'America/Coyhaique', () => zones(KNOWN, 'L America/Los_Angeles US/Pacific\nZ America/Coyhaique -4:48:16 - LMT 1890\n')],
     ['no tzdata at all', 'Europe/Berln', () => zones([])],
     ['a list with no old names to check against', 'US/Pacific', () => zones(KNOWN)],
   ])('goes on with %s', (_what, zone, dir) => {
