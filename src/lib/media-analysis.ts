@@ -282,6 +282,7 @@ async function sweepSonarrFiles(): Promise<SonarrSweepResult> {
   const queue = lib.items.filter((s) => (s.statistics?.episodeFileCount ?? 1) > 0);
   const rows: MediaAnalysisFile[] = [];
   let failed = false;
+  let answered = false;
   let next = 0;
 
   async function worker(): Promise<void> {
@@ -294,6 +295,7 @@ async function sweepSonarrFiles(): Promise<SonarrSweepResult> {
       }
       try {
         const files = await client.getEpisodeFiles(series.id);
+        answered = true;
         for (const file of files) {
           rows.push(
             finishRow(
@@ -320,6 +322,8 @@ async function sweepSonarrFiles(): Promise<SonarrSweepResult> {
   await Promise.all(
     Array.from({ length: Math.min(SONARR_SWEEP_CONCURRENCY, queue.length) }, () => worker()),
   );
+  // The series list can come from the cache while Sonarr itself is down.
+  if (failed && !answered) return { rows: [], available: false, failedInstanceIds: instances.map(({ connection }) => connection.id), partial: false };
   return { rows, available: true, failedInstanceIds: [], partial: failed };
 }
 

@@ -48,3 +48,12 @@ it('says which Jellyfin library could not be counted', async () => {
   expect(await screen.findByText('12 movies')).toBeTruthy();
   expect(screen.getAllByText("Couldn't count this library")).toHaveLength(1);
 });
+
+it('asks Prowlarr for the days of this device, not of UTC', async () => {
+  vi.stubEnv('TZ', 'Asia/Kolkata');
+  respond = () => Response.json({ indexers: [] });
+  show(<TopIndexersCard range={range} />);
+  await screen.findByText('No Prowlarr indexer activity for this range.');
+  expect(vi.mocked(fetch).mock.calls[0][0]).toContain(encodeURIComponent('2026-11-30T18:30:00.000Z'));
+  vi.unstubAllEnvs();
+});

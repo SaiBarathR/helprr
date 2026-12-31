@@ -80,3 +80,13 @@ it('says Storage and Analysis could not be loaded when no app answers', async ()
   expect((await storage()).status).toBe(200);
   expect((await files(request())).status).toBe(200);
 });
+
+it('says so too when Sonarr stopped after its series list was kept', async () => {
+  mocks.sonarr = [{ ...alive, getEpisodeFiles: down }];
+  expect((await analysis(request())).status).toBe(502);
+  expect((await files(request())).status).toBe(502);
+  // One series that fails leaves the others.
+  let calls = 0;
+  mocks.sonarr = [{ ...alive, getSeries: async () => [{ id: 1 }, { id: 2 }], getEpisodeFiles: async () => { if (calls++) throw new Error('timeout'); return []; } }];
+  expect((await analysis(request())).status).toBe(200);
+});
