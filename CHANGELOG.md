@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- axios is updated to 1.23.0 (CVE-2026-139876) and es-toolkit, which the charts use, to
+  1.54.0 (CVE-2026-144776).
+- The arm64 image takes Alpine's fixed BusyBox too (1.37.0-r35 or newer, CVE-2026-38754
+  and CVE-2026-124747), as amd64 did in 1.19.1.
+
 ## [1.19.1] - 2026-12-18
 
 A patch release: "Request Available" is no longer repeated for old requests, Health
