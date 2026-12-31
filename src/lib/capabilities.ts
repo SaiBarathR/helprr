@@ -324,6 +324,8 @@ const EVENT_TYPE_ALSO_NEEDS_ANY: Partial<Record<NotificationEventType, readonly 
  * anything. `may` answers for one capability. Delivery makes its own checks.
  */
 export function canReceiveEvent(type: NotificationEventType, isAdmin: boolean, may: (cap: Capability) => boolean): boolean {
+  // Nothing sends it since scheduled alerts took over. The type stays: saved preferences, channels and old history name it.
+  if (type === 'watchlistReminder') return false;
   if (isAdmin) return true;
   // New requests go to the admins, who approve them; so do the database backup's alerts.
   if (type === 'requestCreated' || type === 'databaseBackup' || ADMIN_ONLY_EVENT_TYPES.has(type)) return false;

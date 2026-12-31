@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireUserCapability } from '@/lib/auth';
 import { withApiLogging } from '@/lib/api-logger';
 import { prisma } from '@/lib/db';
+import { can } from '@/lib/permissions';
 import { activeDownloadVideoIds, enqueueDownload, isClientRequestId, type DownloadOptions } from '@/lib/archive/jobs';
 import { serializeJob, JOB_SELECT } from '@/lib/archive/serialize-job';
 import { CODECS, QUALITIES, SPONSORBLOCK_MODES } from '@/lib/youtube/formats';
@@ -60,15 +61,16 @@ function readOptions(value: unknown, defaults: DownloadOptions): DownloadOptions
 }
 
 /** Why nothing could run this now, in words a person can act on. */
-async function whyNotReady(): Promise<string | null> {
+async function whyNotReady(canManage: boolean): Promise<string | null> {
   const heartbeat = await prisma.archiveWorkerHeartbeat.findFirst({
     orderBy: { lastSeenAt: 'desc' },
     select: { platforms: true, lastSeenAt: true },
   });
   // Long enough to ride out a restart, so an update does not refuse a download.
-  if (!heartbeat || Date.now() - heartbeat.lastSeenAt.getTime() > WORKER_STALE_MS) return 'The worker is offline. Start it, then try again.';
+  if (!heartbeat || Date.now() - heartbeat.lastSeenAt.getTime() > WORKER_STALE_MS) return canManage ? 'The worker is offline. Start it, then try again.' : 'The worker is offline. Ask an admin to start it.';
   const ready = Array.isArray(heartbeat.platforms) && heartbeat.platforms.includes('YOUTUBE');
-  return ready ? null : 'The worker has no YouTube folder yet. Finish setup in Settings → YouTube.';
+  if (ready) return null;
+  return `The worker has no YouTube folder yet. ${canManage ? 'Finish setup in Settings → YouTube.' : 'Ask an admin to finish the setup.'}`;
 }
 
 // A pasted link may name a video Helprr has not seen. Only its id is ever used.
@@ -92,7 +94,7 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: 'Invalid clientRequestId' }, { status: 400 });
   }
   // Queued now, it could wait forever with nothing to tell the person why.
-  const notReady = await whyNotReady();
+  const notReady = await whyNotReady(can(auth.user, 'youtube.manage'));
   if (notReady) return NextResponse.json({ error: notReady }, { status: 409 });
 
   let videoId: string | null = null;

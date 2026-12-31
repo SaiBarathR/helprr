@@ -37,6 +37,8 @@ vi.mock('@/components/seerr/seerr-request-modal', () => ({ SeerrRequestModal: ()
 vi.mock('@/components/watchlist/watchlist-button', () => ({ WatchlistButton: () => null }));
 vi.mock('@/components/scheduled-alerts/scheduled-alert-dialog', () => ({ ScheduledAlertButton: () => null }));
 vi.mock('@/hooks/use-is-mobile', () => ({ useIsMobile: () => true }));
+// jsdom has no layout, so no card would count as near the screen.
+vi.mock('@/components/jellyfin-streaming/windowed-rail-items', () => ({ WindowedRailItems: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
 vi.mock('@/components/hero-carousel', () => ({ HeroCarousel: ({ slides }: { slides: React.ReactNode[] }) => <div aria-label="Hero">{slides}</div> }));
 vi.mock('@/components/ui/sheet', () => ({
   Sheet: ({ open, children }: { open: boolean; children: React.ReactNode }) => (open ? <div role="dialog" aria-label="Advanced Filters">{children}</div> : null),
@@ -487,5 +489,38 @@ describe('Discover home pull to refresh', () => {
     expect(count('/api/discover', 'sections')).toBe(before.sections + 1);
     expect(count('/api/settings/discover-layout')).toBe(before.layout + 1);
     expect(sectionTitles()).toContain('Popular Movies');
+  });
+});
+
+describe('Discover without TMDB', () => {
+  const missing = 'TMDB is not connected. Ask an admin to add it.';
+  beforeEach(() => {
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => (String(input).includes('discover-layout')
+      ? Response.json(LAYOUT)
+      : Response.json({ error: 'TMDB is not configured.' }, { status: 409 }))));
+  });
+
+  it('says so on the home, with no Retry', async () => {
+    renderHome();
+    expect(await screen.findByText(missing)).toBeTruthy();
+    expect(screen.queryByText(/Some of Discover/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  });
+
+  it('says so when only the sections still come from the cache', async () => {
+    const missingFetch = fetch;
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => (/mode=sections/.test(String(input))
+      ? Response.json({ sections: SECTIONS })
+      : missingFetch(input))));
+    renderHome();
+    expect(await screen.findByText(missing)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  });
+
+  it('says so in the results, not that nothing matched', async () => {
+    renderHome();
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Popular' }));
+    expect((await screen.findByRole('alert')).textContent).toBe(missing);
+    expect(screen.queryByText('No matches found')).toBeNull();
   });
 });

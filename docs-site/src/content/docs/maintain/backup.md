@@ -233,10 +233,16 @@ restore, and set them again right after it, as in the example under
 
 ## Move to a new machine, or recover from a lost one
 
-Restore onto a fresh host:
+Restore onto a fresh host, before Helprr has started there: with
+[the installer](/helprr/install/one-command/), add `--no-start`; with
+[Step by step](/helprr/install/manual/), stop before **Start**. If it has started
+already on this new machine, and holds nothing you need, delete what it made with
+`docker compose down -v` first (it deletes Helprr's database, its secrets and the backups
+made in Helprr; never run it on an install you want to keep): restored under a running Helprr, the database misses the newer version's changes,
+and the new install's own passwords no longer match the restored ones.
 
 ```bash
-# 1. Set up the deployment files and .env as in the quick start. Reuse the old
+# 1. Set up the deployment files and .env, as above. Reuse the old
 #    install's JWT_SECRET (or sessions are invalidated and stored tokens are
 #    unreadable), VAPID keys (or devices must re-subscribe), and
 #    HELPRR_ADMIN_USERNAME if it was set — on boot the bootstrap admin is renamed

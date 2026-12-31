@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useState } from 'react';
+import { useCloseOnBack } from '@/lib/overlay-history';
 
 // Ephemeral multi-select state for the library list pages. Keys are composite
 // `${instanceId}:${id}` strings (matching the React keys the lists already use) so
@@ -56,6 +57,8 @@ export function useBulkSelection(): BulkSelection {
     setSelectionMode(false);
     setSelectedKeys(new Set());
   }, []);
+  // Back leaves selection first: it used to leave the page, and the picks with it.
+  useCloseOnBack(selectionMode, exit);
 
   return {
     selectionMode,

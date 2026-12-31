@@ -10,6 +10,8 @@ import type { WidgetDefinition, WidgetInstance, WidgetProps } from '@/lib/widget
 const mocks = vi.hoisted(() => ({
   getWidgetComponent: vi.fn(),
   getWidgetDefinition: vi.fn(),
+  hasWidgetCode: vi.fn(),
+  loadWidgetCode: vi.fn(),
   resetWidgetComponent: vi.fn(),
 }));
 
@@ -22,6 +24,8 @@ vi.mock('@/lib/widgets/registry', () => ({
 }));
 vi.mock('./widget-loaders', () => ({
   getWidgetComponent: mocks.getWidgetComponent,
+  hasWidgetCode: mocks.hasWidgetCode,
+  loadWidgetCode: mocks.loadWidgetCode,
   resetWidgetComponent: mocks.resetWidgetComponent,
 }));
 
@@ -59,6 +63,7 @@ beforeEach(() => {
     defaultOptions: { queries: { retry: false } },
   });
   mocks.getWidgetDefinition.mockReturnValue(definition);
+  mocks.hasWidgetCode.mockReturnValue(true);
 });
 
 afterEach(async () => {
@@ -104,6 +109,23 @@ describe('WidgetRenderer lazy states', () => {
     const skeleton = document.querySelector('[data-slot="skeleton"]');
     expect(skeleton).not.toBeNull();
     expect(skeleton?.className).toContain('h-[280px]');
+  });
+
+  it('waits for the code outside Suspense, then shows the widget at once', async () => {
+    let arrive = () => {};
+    mocks.hasWidgetCode.mockReturnValue(false);
+    mocks.loadWidgetCode.mockReturnValue(new Promise<void>((resolve) => { arrive = resolve; }));
+    mocks.getWidgetComponent.mockReturnValue(() => createElement('div', null, 'Arrived widget'));
+
+    await renderWidget();
+    expect(mocks.loadWidgetCode).toHaveBeenCalledExactlyOnceWith('stats-grid');
+    expect(document.querySelector('[data-slot="skeleton"]')?.className).toContain('h-[280px]');
+    // A lazy component rendered now would suspend, and React would hold its placeholder for 300 ms.
+    expect(mocks.getWidgetComponent).not.toHaveBeenCalled();
+
+    await act(async () => arrive());
+    expect(document.body.textContent).toContain('Arrived widget');
+    expect(document.querySelector('[data-slot="skeleton"]')).toBeNull();
   });
 
   it('renders a successfully loaded widget', async () => {

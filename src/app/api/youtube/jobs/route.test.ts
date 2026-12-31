@@ -6,9 +6,10 @@ const mocks = vi.hoisted(() => ({
   video: vi.fn(),
   enqueue: vi.fn(),
   store: vi.fn(),
+  user: { id: 'u', username: 'admin', role: 'admin', template: 'admin', permissions: {} as Record<string, boolean> },
 }));
 
-vi.mock('@/lib/auth', () => ({ requireUserCapability: vi.fn(async () => ({ ok: true, user: { id: 'u', username: 'admin' } })) }));
+vi.mock('@/lib/auth', () => ({ requireUserCapability: vi.fn(async () => ({ ok: true, user: mocks.user })) }));
 vi.mock('@/lib/api-logger', () => ({ withApiLogging: <T,>(handler: T) => handler }));
 vi.mock('@/lib/db', () => ({
   prisma: {
@@ -56,6 +57,18 @@ describe('queuing a YouTube download', () => {
     expect(response.status).toBe(409);
     expect((await response.json()).error).toContain('offline');
     expect(mocks.enqueue).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['has no YouTube folder', { platforms: ['TWITCH'], lastSeenAt: new Date() }],
+    ['is offline', null],
+  ])('sends someone who cannot open the settings to an admin when the worker %s', async (_case, heartbeat) => {
+    mocks.heartbeat.mockResolvedValue(heartbeat);
+    mocks.user = { ...mocks.user, role: 'member', template: 'member', permissions: { 'youtube.download': true } };
+    const { error } = await (await post({ videoId: 'v' })).json();
+    mocks.user = { ...mocks.user, role: 'admin', template: 'admin', permissions: {} };
+    expect(error).toContain('Ask an admin');
+    expect(error).not.toContain('Settings');
   });
 
   it('rides out a worker restart', async () => {

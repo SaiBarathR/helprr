@@ -50,7 +50,7 @@ import { invalidateAfterLibraryRemove } from '@/lib/query-invalidation';
 import { queryKeys } from '@/lib/query-keys';
 import { jsonFetcher, ensureArray } from '@/lib/query-fetch';
 import { isQueryOffline } from '@/lib/network-error';
-import { bulkFanOut, itemsOnSucceededInstances, parseSeriesSearchTallies, reportBulk } from '@/lib/bulk-fan-out';
+import { bulkFanOut, itemsOnSucceededInstances, parseSeriesSearchTallies, reportBulk, reportBulkMonitoring } from '@/lib/bulk-fan-out';
 import { useUnionTags } from '@/lib/hooks/use-reference-data';
 import { type ContextActionGroup } from '@/components/ui/quick-context-menu';
 import { MediaDeleteConfirmDialog } from '@/components/media/media-delete-confirm-dialog';
@@ -425,7 +425,7 @@ export default function SeriesPage() {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ids, monitored }),
       }));
-    reportBulk(monitored ? 'Monitoring' : 'Unmonitoring', ok, fail, { noun: 'series', pluralNoun: 'series', reason: firstError });
+    reportBulkMonitoring(monitored, ok, fail, { noun: 'series', pluralNoun: 'series', reason: firstError });
     await refetchSeries();
     if (fail === 0 && leaveSelection) exit();
     return fail === 0;

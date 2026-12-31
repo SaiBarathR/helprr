@@ -5,6 +5,8 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/navigation', () => ({ useParams: () => ({ id: '603' }), useSearchParams: () => new URLSearchParams(), usePathname: () => '/' }));
+const me = vi.hoisted(() => ({ role: 'admin' }));
+vi.mock('@/components/permission-provider', async (original) => ({ ...(await original<object>()), useMe: () => ({ id: 'u', role: me.role, capabilities: {} }) }));
 vi.mock('@/components/layout/page-header', () => ({ PageHeader: ({ title }: { title: string }) => <header>{title}</header> }));
 vi.mock('@/lib/hooks/use-route-view-state', async () => {
   const { useState } = await import('react');
@@ -38,5 +40,12 @@ describe.each([['Movie', MoviePage], ['TV Show', TvPage], ['Person', PersonPage]
     show(Page);
     await screen.findByRole('alert');
     expect(screen.queryByRole('button', { name: 'Retry' }) !== null).toBe(retry);
+  });
+
+  it.each([['admin', 'Add it in Settings.'], ['member', 'Ask an admin to add it.']])('tells a %s that TMDB is not connected, without a Retry', async (role, help) => {
+    me.role = role;
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ error: 'TMDB is not configured.' }, { status: 409 })));
+    show(Page);
+    expect((await screen.findByRole('alert')).textContent).toBe(`TMDB is not connected. ${help}`);
   });
 });

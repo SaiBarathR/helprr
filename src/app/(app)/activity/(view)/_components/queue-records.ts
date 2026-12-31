@@ -1,4 +1,5 @@
 import type { QueueItem } from '@/types';
+import type { ArrDownload } from '@/components/torrents/arr-deletes-data';
 import { classifyQueueIssue, isHeldRelease } from '@/lib/queue-state';
 
 export function statusColor(status: string, tracked?: string) {
@@ -206,6 +207,13 @@ export function torrentHashes(items: QueueRecord[]): string[] {
   return [...new Set(items.flatMap((item) => (
     item.protocol === 'torrent' && /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i.test(item.downloadId ?? '') ? [item.downloadId] : []
   )))].sort();
+}
+
+/** Sonarr's and Radarr's torrents among these records, with where each one is. */
+export function arrTorrents(items: QueueRecord[]): ArrDownload[] {
+  return items.flatMap((item) => (item.source !== 'lidarr' && torrentHashes([item]).length > 0
+    ? [{ service: item.source === 'radarr' ? 'RADARR' as const : 'SONARR' as const, instanceId: item.instanceId, instanceLabel: item.instanceLabel, client: item.downloadClient }]
+    : []));
 }
 
 /** Badge delta for removing a whole download: total = record count, attention = flagged subset. */

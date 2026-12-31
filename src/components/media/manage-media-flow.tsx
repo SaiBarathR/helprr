@@ -436,7 +436,7 @@ export function ManageMediaFlow({ service, mediaId, mediaTitle, instanceId }: Ma
             aria-label="Select all"
           />
           <span className="text-xs uppercase tracking-wider text-muted-foreground">
-            {selected.size > 0 ? `${selected.size} of ${files.length} selected` : `${files.length} files`}
+            {selected.size > 0 ? `${selected.size} of ${files.length} selected` : `${files.length} ${files.length === 1 ? 'file' : 'files'}`}
           </span>
         </div>
       )}

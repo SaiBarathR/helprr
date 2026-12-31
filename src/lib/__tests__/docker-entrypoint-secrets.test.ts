@@ -121,3 +121,15 @@ describe('docker-entrypoint.sh and generated secrets', () => {
     expect(result.stdout).toBe('');
   });
 });
+
+describe('docker-entrypoint.sh and a failed migration', () => {
+  it('does not start the server, and says where the way out is described', () => {
+    const setup = app(generated);
+    writeFileSync(path.join(setup.root, 'node_modules/.bin/prisma'), '#!/bin/sh\necho "Error: P3009" >&2\nexit 1\n', { mode: 0o755 });
+    const result = run(setup);
+    expect(result.status).toBe(1);
+    expect(result.stdout).toBe('');
+    expect(result.stderr).toContain('P3009');
+    expect(result.stderr).toContain('/maintain/update/#if-an-update-is-cut-off');
+  });
+});

@@ -39,6 +39,9 @@ vi.mock('@/components/media/credits-list-page', () => ({
   },
 }));
 
+vi.mock('@/components/permission-provider', () => ({ useMe: () => ({ role: 'member' }) }));
+
+import { ApiError } from '@/lib/query-fetch';
 import DiscoverMovieCreditsPage from '@/app/(app)/discover/movie/[id]/credits/page';
 import DiscoverTvCreditsPage from '@/app/(app)/discover/tv/[id]/credits/page';
 import MovieCreditsPage from '@/app/(app)/movies/[id]/credits/page';
@@ -152,4 +155,12 @@ describe.each(routes)('$name query states', ({ Page, cachedData }) => {
 
     expect(props?.retrying).toBe(true);
   });
+});
+
+// A library title's credits come from its own app, so only Discover's need TMDB.
+it.each(routes.filter((route) => route.name.startsWith('discover')))('$name say that TMDB is not connected, with nothing to retry', async ({ Page }) => {
+  const props = await renderRoute(Page, queryResult({ isError: true, error: new ApiError(409, 'x') }));
+
+  expect(props?.errorMessage).toBe('TMDB is not connected. Ask an admin to add it.');
+  expect(props?.onRetry).toBeUndefined();
 });

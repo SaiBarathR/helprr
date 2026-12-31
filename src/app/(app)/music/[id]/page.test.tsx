@@ -83,14 +83,14 @@ describe('album monitoring', () => {
     mocks.caps = new Set(['music.editMonitoring']);
     albums = [1, 2, 3].map((id) => ({ ...(albums[0] as object), id, title: `Album ${id}` }));
     renderPage();
-    const switches = () => screen.getAllByRole<HTMLButtonElement>('button', { name: /^(Unmonitor|Monitor) album$/ });
+    const switches = () => screen.getAllByRole<HTMLButtonElement>('button', { name: /^(Unmonitor|Monitor) album: / });
     await waitFor(() => expect(switches()).toHaveLength(3));
     for (const button of switches()) fireEvent.click(button);
     // Each one waits for its own answer.
     expect(switches().map((button) => button.disabled)).toEqual([true, true, true]);
     await waitFor(() => expect(mocks.answers).toHaveLength(3));
     for (const answer of mocks.answers) await act(async () => answer());
-    await waitFor(() => expect(switches().map((button) => button.getAttribute('aria-label'))).toEqual(['Monitor album', 'Monitor album', 'Monitor album']));
+    await waitFor(() => expect(switches().map((button) => button.getAttribute('aria-label'))).toEqual(['Monitor album: Album 1', 'Monitor album: Album 2', 'Monitor album: Album 3']));
     expect(switches().some((button) => button.disabled)).toBe(false);
   });
 });

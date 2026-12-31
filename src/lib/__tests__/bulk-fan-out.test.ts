@@ -3,7 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('@/lib/query-client', () => ({ handleAuthError: vi.fn() }));
 
-import { bulkFanOut, itemsOnSucceededInstances } from '@/lib/bulk-fan-out';
+import { toast } from 'sonner';
+import { bulkFanOut, itemsOnSucceededInstances, reportBulkMonitoring } from '@/lib/bulk-fan-out';
 
 describe('bulkFanOut failed groups', () => {
   it('names the instances whose request failed or threw', async () => {
@@ -32,5 +33,12 @@ describe('bulkFanOut failed groups', () => {
     expect(itemsOnSucceededInstances(items, ['b']).map((i) => i.id)).toEqual([1, 3, 4]);
     expect(itemsOnSucceededInstances(items, [undefined, 'a']).map((i) => i.id)).toEqual([2]);
     expect(itemsOnSucceededInstances(items, [])).toEqual(items);
+  });
+});
+
+describe('reportBulkMonitoring', () => {
+  it.each([[true, 'Now monitoring 2 movies'], [false, 'Stopped monitoring 2 movies']])('says that it is done (%s)', (monitored, text) => {
+    reportBulkMonitoring(monitored, 2, 0, { noun: 'movie' });
+    expect(vi.mocked(toast.success).mock.lastCall?.[0]).toBe(text);
   });
 });

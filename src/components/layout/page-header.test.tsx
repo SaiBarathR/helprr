@@ -20,6 +20,7 @@ vi.mock('@/components/layout/navigation-provider', () => ({
 }));
 import { PageHeader } from './page-header';
 import { useUIStore } from '@/lib/store';
+import { resetOverlayHistoryForTests, useCloseOnBack } from '@/lib/overlay-history';
 
 let root: Root;
 
@@ -101,5 +102,27 @@ describe('PageHeader Back', () => {
     expect(onBack).toHaveBeenCalledTimes(1);
     expect(mocks.back).not.toHaveBeenCalled();
     expect(mocks.push).not.toHaveBeenCalled();
+  });
+
+  // Selecting several rows (Blocklist, a creator's page) holds an entry too.
+  it('does not take an open selection for an earlier page', async () => {
+    resetOverlayHistoryForTests();
+    const start = window.history.length;
+    let above = 0;
+    const push = window.history.pushState.bind(window.history);
+    vi.spyOn(window.history, 'pushState').mockImplementation((...args) => { above++; mocks.canGoBack = true; push(...args); });
+    const go = window.history.go.bind(window.history);
+    vi.spyOn(window.history, 'go').mockImplementation((delta = 0) => { above += delta; mocks.canGoBack = above > 0; go(delta); });
+    mocks.canGoBack = false;
+    function Selecting() {
+      useCloseOnBack(true, () => {});
+      return <PageHeader title="Blocklist" backHref="/activity" />;
+    }
+    await act(async () => root.render(<Selecting />));
+    await vi.waitFor(() => expect(window.history.length).toBe(start + 1));
+    await act(async () => (document.querySelector('[aria-label="Go back"]') as HTMLButtonElement).click());
+    await vi.waitFor(() => expect(mocks.push).toHaveBeenCalledWith('/activity'));
+    expect(mocks.back).not.toHaveBeenCalled();
+    vi.restoreAllMocks();
   });
 });

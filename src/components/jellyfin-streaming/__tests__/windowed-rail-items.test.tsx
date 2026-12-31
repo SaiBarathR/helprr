@@ -110,6 +110,17 @@ describe('windowed rail items', () => {
     expect(viewportRef.current?.dataset.railArrived).toBe('true');
   });
 
+  it('keeps its cards when the parent renders again in the middle of a swipe', async () => {
+    const { slots, vertical } = await mount(50);
+    await vertical.emit([{ target: viewportRef.current!, isIntersecting: true }]);
+    const card = slots[0].firstElementChild;
+    expect(card).not.toBeNull();
+    await mount(50);
+    // The next scroll event comes before any observer reports again.
+    await act(async () => viewportRef.current!.dispatchEvent(new Event('scroll')));
+    expect(slots[0].firstElementChild).toBe(card);
+  });
+
   it('mounts new artwork during transform paging without a native scroll event', async () => {
     const frames = new Map<number, FrameRequestCallback>();
     let id = 0;

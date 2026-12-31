@@ -22,6 +22,10 @@ export function recordBrowseFreshness(path: string, response: Response): void {
   notifyAll();
 }
 export const subscribeBrowseFreshness = (notify: () => void) => { subscribers.add(notify); return () => { subscribers.delete(notify); }; };
+// A page that loads without TanStack Query (Calendar) is asked again here.
+const reloaders = new Set<() => void>();
+export const onBrowseReload = (reload: () => void) => { reloaders.add(reload); return () => { reloaders.delete(reload); }; };
+export const reloadBrowsePages = () => reloaders.forEach((reload) => reload());
 /** The oldest saved copy loaded on this page (by default the one open now), or 0. */
 export function getBrowseFreshness(page = currentPage()): number {
   let oldest = 0;

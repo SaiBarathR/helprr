@@ -45,6 +45,13 @@ again.
   (Docker Desktop: **Apply & restart**). Restarting Docker stops every container; only
   those set to restart by themselves come back.
 
+### Helprr restarts again and again after an update
+
+If `docker compose logs helprr` shows `P3009` or "failed migrations in the target
+database", the update was cut off while it changed the database:
+[If an update is cut off](/helprr/maintain/update/#if-an-update-is-cut-off) says how to
+go on.
+
 ## Connecting an app
 
 When **Test** fails, Helprr says why in plain words and links to the matching section

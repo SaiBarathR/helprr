@@ -26,6 +26,7 @@ import { toast } from 'sonner';
 import { useRestorableInfiniteQuery as useInfiniteQuery } from '@/lib/hooks/use-restorable-infinite-query';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { ApiError, jsonFetcher } from '@/lib/query-fetch';
+import { useCloseOnBack } from '@/lib/overlay-history';
 import { queryKeys } from '@/lib/query-keys';
 import { useCan } from '@/components/permission-provider';
 import { useVisibleArr } from '@/components/use-visible-arr';
@@ -199,6 +200,7 @@ export function WantedTab({ type, filterBy, instanceFilter, showUnmonitored = fa
     setSelectionMode(false);
     setSelectedKeys(new Set());
   }
+  useCloseOnBack(selectionMode, exitSelection);
 
   function toggleSelected(key: string) {
     setSelectedKeys((prev) => {

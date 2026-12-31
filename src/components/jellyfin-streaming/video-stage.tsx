@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import dynamic from 'next/dynamic';
+import { usePathname } from 'next/navigation';
 import { flushSync } from 'react-dom';
 const JellyfinConnectForm = dynamic(() => import('@/components/settings/jellyfin-connect-form').then((module) => module.JellyfinConnectForm));
 import {
@@ -35,6 +36,7 @@ import { Button } from '@/components/ui/button';
 import { RadioGroup } from '@/components/ui/radio-group';
 import {
   audioStreams,
+  hasNextItem,
   playMethodLabel,
   repeatLabel,
   subtitleStreams,
@@ -319,17 +321,28 @@ export function VideoStage({ mediaContainer }: { mediaContainer: HTMLDivElement 
   }, []);
 
   // The system Back closes the player's own layers before it minimizes the
-  // player, one Back each, as Escape does: the queue (drawn over the player)
-  // and an open panel each hold an overlay history entry while they are up.
-  // The panel's goes once the player minimizes or closes, since it is hidden
-  // then.
+  // player, one Back each, as Escape does: the queue (drawn over the player),
+  // an open panel and the player itself each hold an overlay history entry
+  // while they are up. The panel's goes once the player minimizes or closes,
+  // since it is hidden then. The player's own one is what keeps that Back on
+  // the page the player was opened from, and in the app when that page is the
+  // first in its history. Not on the watch link's route, which replaces itself
+  // as it starts the player: that navigation would take the entry off and
+  // minimize the player with it.
+  // The queue can be open before the player expands (from the mini player, then
+  // a pick): it takes its entry off and puts one up again above the player's.
+  const onWatchLink = usePathname()?.startsWith('/jellyfin/library/watch/') ?? false;
   const closePanel = useCallback(() => {
     setPanel('none');
     // Back to the button that opened it, rather than lost to <body>.
     panelOpenerRef.current?.focus();
   }, []);
+  const queueShown = playback.queueOpen && playback.queue.length > 0;
+  const closeQueue = () => playback.setQueueOpen(false);
+  useCloseOnBack(queueShown && !expanded, closeQueue);
+  useCloseOnBack(expanded && !onWatchLink, () => playback.setVideoExpanded(false));
   useCloseOnBack(expanded && panel !== 'none', closePanel);
-  useCloseOnBack(playback.queueOpen && playback.queue.length > 0, () => playback.setQueueOpen(false));
+  useCloseOnBack(queueShown && expanded, closeQueue);
 
   // The player covers the page: while it does, focus starts in the player and
   // the page behind is out of reach, or Tab and VoiceOver went on through it.
@@ -418,7 +431,7 @@ export function VideoStage({ mediaContainer }: { mediaContainer: HTMLDivElement 
       }
       if (event.key === 'm') p.setMuted(!p.muted);
       if (event.key === 'f') toggleFullscreen(document.documentElement, mediaRef.current);
-      if (event.key === 'n') void p.next();
+      if (event.key === 'n' && hasNextItem(p)) void p.next();
       if (event.key === 'p') void p.previous();
       if (event.key >= '0' && event.key <= '9' && p.durationSeconds > 0) {
         p.seek((Number(event.key) / 10) * p.durationSeconds);
@@ -693,7 +706,8 @@ export function VideoStage({ mediaContainer }: { mediaContainer: HTMLDivElement 
         }}
         className={cn(
           // hpr-on-dark: a light palette's accent comes back as picked on the black player.
-          'hpr-on-dark overflow-hidden bg-black outline-none',
+          'hpr-on-dark overflow-hidden bg-black',
+          'outline-none',
           !isVideo && !sheet.present && 'pointer-events-none fixed h-px w-px opacity-0',
           // Sits above the now-playing bar rather than on top of it — at
           // md:bottom-4 it used to cover Pause/Next/Repeat/Queue/Stop.
@@ -1327,7 +1341,7 @@ export function VideoStage({ mediaContainer }: { mediaContainer: HTMLDivElement 
               <Button size="icon-lg" onClick={playback.togglePause} aria-label={transportShowsPlay(playback.status) ? 'Play' : 'Pause'}>
                 {transportShowsPlay(playback.status) ? <Play className="fill-current" /> : <Pause />}
               </Button>
-              <Button variant="ghost" size="icon" onClick={() => void playback.next()} aria-label="Next"><SkipForward /></Button>
+              <Button variant="ghost" size="icon" onClick={() => void playback.next()} disabled={!hasNextItem(playback)} aria-label="Next"><SkipForward /></Button>
               {/* The now-playing bar drops Repeat on a phone, so it has to be here. */}
               <Button
                 variant="ghost"

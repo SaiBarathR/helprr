@@ -647,4 +647,46 @@ describe('VAPID key rotation recovery', () => {
     await enabling;
     expect(subscribeBrowser).not.toHaveBeenCalled();
   });
+
+  // The phone's settings are another app: this one stays open behind them.
+  it('notices on return that the permission was taken away, and given back', async () => {
+    getSubscription.mockResolvedValue(newSubscription);
+    await remount(true);
+    await vi.waitFor(() => expect(latest.isSubscribed).toBe(true));
+    const comeBackWith = (permission: NotificationPermission) => act(async () => {
+      (Notification as unknown as { permission: NotificationPermission }).permission = permission;
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+
+    getSubscription.mockResolvedValue(null);
+    await comeBackWith('denied');
+    await vi.waitFor(() => expect(latest.isSubscribed).toBe(false));
+    expect(latest.permissionDenied).toBe(true);
+    expect(screen.getByText('Notifications stopped on this device')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Re-enable' })).toBeNull();
+
+    await comeBackWith('granted');
+    expect(latest.permissionDenied).toBe(false);
+    expect(screen.getByRole('button', { name: 'Re-enable' })).toBeTruthy();
+  });
+
+  // The service worker subscribes too when notifications are allowed again.
+  it('waits for the service worker to finish registering this device', async () => {
+    let release = () => {};
+    const workerDone = new Promise<void>((resolve) => { release = resolve; });
+    vi.stubGlobal('navigator', Object.assign(Object.create(navigator), {
+      locks: { request: vi.fn(async (_name: string, task: () => Promise<unknown>) => { await workerDone; return task(); }) },
+    }));
+    let result: Promise<{ success: boolean }>;
+    await act(async () => {
+      result = latest.subscribe();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(subscribeBrowser).not.toHaveBeenCalled();
+    await act(async () => {
+      release();
+      expect((await result).success).toBe(true);
+    });
+    expect(subscribeBrowser).toHaveBeenCalledTimes(1);
+  });
 });

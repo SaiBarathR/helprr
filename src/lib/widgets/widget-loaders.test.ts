@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { STATIC_WIDGET_LOADER_IDS, getWidgetComponent, preloadWidgetCode } from '@/components/widgets/widget-loaders';
+import { describe, expect, it, vi } from 'vitest';
+import { STATIC_WIDGET_LOADER_IDS, getWidgetComponent, hasWidgetCode, loadWidgetCode, preloadWidgetCode, resetWidgetComponent } from '@/components/widgets/widget-loaders';
 import { ALL_WIDGET_DEFINITIONS } from './definitions';
 import {
   DEFAULT_DESKTOP_LAYOUT,
@@ -64,5 +64,33 @@ describe('preloadWidgetCode', () => {
     expect(() => preloadWidgetCode('constructor')).not.toThrow();
     expect(getWidgetComponent('constructor')).toBeUndefined();
     expect(getWidgetComponent('toString')).toBeUndefined();
+  });
+
+  it('gives the plain component once the code is here, and never swaps one already in use', async () => {
+    expect(hasWidgetCode('settings-users')).toBe(false);
+    await preloadWidgetCode('settings-users');
+    expect(hasWidgetCode('settings-users')).toBe(true);
+    const plain = getWidgetComponent('settings-users');
+    expect(plain).toBeTypeOf('function');
+    await preloadWidgetCode('settings-users');
+    expect(getWidgetComponent('settings-users')).toBe(plain);
+
+    const lazy = getWidgetComponent('settings-status');
+    expect(lazy).toBeTypeOf('object');
+    await preloadWidgetCode('settings-status');
+    expect(getWidgetComponent('settings-status')).toBe(lazy);
+  });
+
+  it('keeps a failure only for a widget on screen, until Retry clears it', async () => {
+    vi.doMock('@/components/widgets/watchlist-widget', () => { throw new Error('chunk failed'); });
+    // Fetched ahead: the network may be back by the time the widget is shown.
+    await preloadWidgetCode('watchlist');
+    expect(hasWidgetCode('watchlist')).toBe(false);
+
+    await loadWidgetCode('watchlist');
+    expect(hasWidgetCode('watchlist')).toBe(true);
+    resetWidgetComponent('watchlist');
+    expect(hasWidgetCode('watchlist')).toBe(false);
+    vi.doUnmock('@/components/widgets/watchlist-widget');
   });
 });
