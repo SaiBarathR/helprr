@@ -20,6 +20,13 @@ function isDeviceProfile(value: unknown): value is JellyfinDeviceProfile {
     && Array.isArray(profile.SubtitleProfiles);
 }
 
+// Jellyfin's PlaybackErrorCode, said for the viewer: the player shows this text.
+const PLAYBACK_ERRORS: Record<string, string> = {
+  NotAllowed: 'Jellyfin does not let your account play this title.',
+  NoCompatibleStream: 'This device cannot play this title as it is, and Jellyfin cannot convert it for your account.',
+  RateLimitExceeded: 'Your account is already playing on as many devices as Jellyfin allows.',
+};
+
 async function postHandler(request: NextRequest): Promise<NextResponse> {
   const auth = await requireUserCapability('jellyfin.view');
   if (!auth.ok) return auth.response;
@@ -97,7 +104,7 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
       startTimeTicks,
     });
     if ('error' in stream) {
-      return NextResponse.json({ error: stream.error }, { status: 409 });
+      return NextResponse.json({ error: PLAYBACK_ERRORS[stream.error] ?? 'Jellyfin cannot play this title right now.' }, { status: 409 });
     }
     if (stream.liveStreamId) await bindLiveStream(auth.user.id, stream.liveStreamId, itemId);
     if (stream.playSessionId) await bindPlaySession(auth.user.id, stream.playSessionId, itemId);

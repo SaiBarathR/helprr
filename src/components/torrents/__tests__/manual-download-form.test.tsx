@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   send: [] as Array<() => Response | Promise<Response>>,
   bodies: [] as Array<{ url: string; request: Record<string, unknown>; torrent: unknown }>,
   year: 1968 as number | undefined,
+  instances: [] as unknown[],
 }));
 vi.mock('@/components/permission-provider', () => ({ useCan: (cap: string) => mocks.caps.has(cap) }));
 vi.mock('@/components/layout/navigation-provider', () => ({ useAppRouter: () => ({ push: mocks.push, replace: mocks.push }) }));
@@ -42,13 +43,14 @@ beforeEach(() => {
   mocks.send = [];
   mocks.bodies = [];
   mocks.year = 1968;
+  mocks.instances = [{ id: 'r1', type: 'RADARR', label: 'radarr-4k', isDefault: true }, { id: 's1', type: 'SONARR', label: 'sonarr', isDefault: true }];
   vi.stubGlobal('fetch', vi.fn(async (input: string, init?: RequestInit) => {
     const url = String(input);
     if (init?.body instanceof FormData) {
       mocks.bodies.push({ url, request: JSON.parse(String(init.body.get('request'))), torrent: init.body.get('torrent') });
       return (url.endsWith('/preflight') ? mocks.preflight.shift()! : mocks.send.shift()!)();
     }
-    if (url.startsWith('/api/instances')) return json([{ id: 'r1', type: 'RADARR', label: 'radarr-4k', isDefault: true }, { id: 's1', type: 'SONARR', label: 'sonarr', isDefault: true }]);
+    if (url.startsWith('/api/instances')) return json(mocks.instances);
     if (/\/api\/(radarr|sonarr)\/qualityprofiles/.test(url)) return json([{ id: 4, name: 'HD-1080p' }]);
     if (/\/api\/(radarr|sonarr)\/rootfolders/.test(url)) return json([{ path: '/data/Movies' }]);
     if (/\/api\/(radarr|sonarr)\/lookup/.test(url)) return json([{ title: 'Night of the Living Dead', year: mocks.year, tmdbId: 10331, tvdbId: 10331, library: { exists: false } }]);
@@ -275,6 +277,16 @@ describe('sending a release to Sonarr/Radarr', () => {
     expect(await screen.findByText('Night of the Living Dead is not monitored.')).toBeTruthy();
     expect(screen.queryByRole('checkbox', { name: /Monitor/ })).toBeNull();
     expect(screen.getByText(/this account may not change monitoring/)).toBeTruthy();
+  });
+
+  it('asks nothing of an app that is not connected', async () => {
+    mocks.instances = [{ id: 's1', type: 'SONARR', label: 'sonarr', isDefault: true }];
+    renderForm();
+    expect(await screen.findByText('No Radarr instance is connected.')).toBeTruthy();
+    expect(vi.mocked(fetch).mock.calls.map(([url]) => String(url)).filter((url) => url.includes('/api/radarr/'))).toEqual([]);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Series (Sonarr)' }));
+    await waitFor(() => expect(vi.mocked(fetch).mock.calls.map(([url]) => String(url))).toContain('/api/sonarr/qualityprofiles?instanceId=s1'));
   });
 
   it('asks for the release before anything can be checked', async () => {

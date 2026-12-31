@@ -88,6 +88,14 @@ describe('the player keyboard shortcuts', () => {
     expect(spy('next')).not.toHaveBeenCalled();
   });
 
+  it('leave browser shortcuts to the browser', async () => {
+    await render(true);
+    for (const init of [{ key: '5', ctrlKey: true }, { key: 'p', metaKey: true }, { key: 'ArrowLeft', altKey: true }]) {
+      await act(async () => window.dispatchEvent(new KeyboardEvent('keydown', init)));
+    }
+    for (const name of ['seek', 'previous', 'skip']) expect(spy(name), name).not.toHaveBeenCalled();
+  });
+
   it('Escape closes the top-most layer first: the queue, then an open panel, then the player', async () => {
     state.video = document.createElement('video');
     await render(true, { queueOpen: true, queue: [{ Id: 'item1' }, { Id: 'item2' }] });

@@ -136,6 +136,7 @@ describe('migration readiness', () => {
     expect(names).toContain('20261126120000_calendar_monitored_defaults');
     expect(names).toContain('20261231120000_new_video_count_settings');
     expect(names).toContain('20261231130000_queue_cleaner_unknown_privacy');
-    expect(names).toHaveLength(53);
+    expect(names).toContain('20261231140000_playlist_video_pending');
+    expect(names).toHaveLength(54);
   });
 });

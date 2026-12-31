@@ -76,11 +76,16 @@ export async function pollTwitch(now = new Date()): Promise<void> {
       try {
         const { rateLimit, newVideoIds } = await syncStreamerVideos(streamer, now);
         await notifyNewVideos(streamer.id, newVideoIds);
-        await autoEnqueue(newVideoIds);
-        // Last: a sweep that stopped before this finds the same videos new again, and an alert that
-        // went out is not repeated (its dedupe key). Stamped earlier, their downloads were never queued.
-        if (newVideoIds.length > 0) {
-          await prisma.creatorVideo.updateMany({ where: { id: { in: newVideoIds } }, data: { notifiedAt: now } });
+        for (const id of newVideoIds) {
+          try {
+            await autoEnqueue(id);
+            // Last: a video whose download could not be queued is found new again, and an alert that
+            // went out is not repeated (its dedupe key). One by one, so it holds up no other.
+            await prisma.creatorVideo.updateMany({ where: { id }, data: { notifiedAt: now } });
+          } catch (error) {
+            noteJobFailure(error);
+            logger.warn('Twitch download could not be queued', { videoId: id, error: errorMessage(error) }, { scope: 'polling' });
+          }
         }
         if (rateLimited(rateLimit)) return;
       } catch (error) {
@@ -167,24 +172,23 @@ async function markJellyfinBusy(
   }
 }
 
-async function autoEnqueue(videoIds: string[]): Promise<void> {
-  if (videoIds.length === 0) return;
-  const videos = await prisma.creatorVideo.findMany({
-    where: { id: { in: videoIds } },
-    select: { id: true, title: true, type: true, category: true, creatorId: true, durationSeconds: true },
+async function autoEnqueue(videoId: string): Promise<void> {
+  const video = await prisma.creatorVideo.findUnique({
+    where: { id: videoId },
+    select: { id: true, title: true, type: true, category: true, creatorId: true, durationSeconds: true, mediaFiles: { select: { id: true }, take: 1 } },
   });
-  for (const video of videos) {
-    const { policy, trace, autoDownloadReason } = await decideForVideo(video);
-    if (!policy.autoDownload) continue;
-    const { quality, chat, chapters, reencode, keepForever } = policy;
-    await enqueueDownload({
-      platform: TWITCH,
-      videoId: video.id,
-      source: 'RULE',
-      options: { quality, chat, chapters, reencode, keepForever },
-      trace: { ...trace, reason: autoDownloadReason },
-    });
-  }
+  // Someone may have downloaded it while it waited for another try.
+  if (!video || video.mediaFiles.length > 0) return;
+  const { policy, trace, autoDownloadReason } = await decideForVideo(video);
+  if (!policy.autoDownload) return;
+  const { quality, chat, chapters, reencode, keepForever } = policy;
+  await enqueueDownload({
+    platform: TWITCH,
+    videoId: video.id,
+    source: 'RULE',
+    options: { quality, chat, chapters, reencode, keepForever },
+    trace: { ...trace, reason: autoDownloadReason },
+  });
 }
 
 // Moves what is already queued up the queue. It never queues anything itself.

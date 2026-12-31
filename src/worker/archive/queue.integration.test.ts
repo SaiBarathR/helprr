@@ -9,6 +9,7 @@ vi.mock('@/lib/db', () => ({ get prisma() { return prisma; } }));
 import { enqueueDownload, DEFAULT_DOWNLOAD_OPTIONS, DEFAULT_YOUTUBE_OPTIONS, retryJob } from '@/lib/archive/jobs';
 import { REENCODE_NOW_PRIORITY } from '@/lib/archive/reencode-window';
 import { claimJob, LEASE_MS } from './claim';
+import { forgetOldHeartbeats } from './heartbeats';
 
 // Needs a migrated, disposable PostgreSQL; skipped without one.
 describe.skipIf(!url || !url.endsWith('/helprr_migration_test'))('Twitch queue against PostgreSQL', () => {
@@ -127,6 +128,75 @@ describe.skipIf(!url || !url.endsWith('/helprr_migration_test'))('Twitch queue a
 
     expect(taken?.leaseOwner).toBe('second');
     expect(taken?.attempts).toBe(2);
+  });
+
+  describe('a job whose worker keeps dying', () => {
+    const dies = (jobId: string) => db.archiveJob.update({ where: { id: jobId }, data: { leaseUntil: new Date(Date.now() - 1000) } });
+
+    it('is failed with the reason once its attempts are used up, and can be retried', async () => {
+      const { jobId } = await enqueueDownload(request());
+      for (let attempt = 1; attempt <= 6; attempt += 1) {
+        expect((await claimJob(db, `worker-${attempt}`, ['DOWNLOAD'], ['TWITCH']))?.attempts).toBe(attempt);
+        await dies(jobId);
+      }
+
+      expect(await claimJob(db, 'worker-7', ['DOWNLOAD'], ['TWITCH'])).toBeNull();
+
+      const job = await db.archiveJob.findUniqueOrThrow({ where: { id: jobId }, include: { events: true } });
+      expect(job).toMatchObject({ state: 'FAILED', attempts: 6, errorClass: 'workerStopped', leaseOwner: null, leaseUntil: null });
+      expect(job.finishedAt).not.toBeNull();
+      expect(job.lastError).toMatch(/worker stopped/i);
+      expect(job.events).toMatchObject([{ level: 'error', message: job.lastError }]);
+      expect(await retryJob(jobId, { id: 'u', username: 'u' }, 'TWITCH')).toBe('retried');
+      expect((await claimJob(db, 'worker-8', ['DOWNLOAD'], ['TWITCH']))?.attempts).toBe(1);
+    });
+
+    it('is left alone on its last attempt while its worker is alive', async () => {
+      const { jobId } = await enqueueDownload(request());
+      await claimJob(db, 'first', ['DOWNLOAD'], ['TWITCH']);
+      await db.archiveJob.update({ where: { id: jobId }, data: { attempts: 6 } });
+
+      expect(await claimJob(db, 'second', ['DOWNLOAD'], ['TWITCH'])).toBeNull();
+      expect(await db.archiveJob.findUniqueOrThrow({ where: { id: jobId } })).toMatchObject({ state: 'RUNNING', leaseOwner: 'first' });
+    });
+
+    it('is still taken over when it died while swapping files, which only a takeover can repair', async () => {
+      const dead = { platform: 'TWITCH' as const, kind: 'REENCODE' as const, videoId, state: 'RUNNING' as const, attempts: 6, leaseUntil: new Date(0) };
+      const swapping = await db.archiveJob.create({ data: { ...dead, stage: 'swapping' } });
+      const encoding = await db.archiveJob.create({ data: { ...dead, stage: 'encoding' } });
+      const early = await db.archiveJob.create({ data: dead });
+
+      expect((await claimJob(db, 'next', ['REENCODE'], ['TWITCH']))?.id).toBe(swapping.id);
+      const states = await db.archiveJob.findMany({ where: { id: { in: [encoding.id, early.id] } }, select: { state: true } });
+      expect(states).toEqual([{ state: 'FAILED' }, { state: 'FAILED' }]);
+    });
+
+    it('is removed when it was a format lookup, like any other failed one', async () => {
+      const job = await db.archiveJob.create({
+        data: { platform: 'YOUTUBE', kind: 'FORMATS', videoId, state: 'RUNNING', attempts: 6, leaseUntil: new Date(0) },
+      });
+      expect(await claimJob(db, 'next', ['FORMATS'], ['YOUTUBE'])).toBeNull();
+      expect(await db.archiveJob.count({ where: { id: job.id } })).toBe(0);
+    });
+  });
+
+  it('keeps the heartbeats of the last 30 days, and always the newest', async () => {
+    const day = 86_400_000;
+    const seen = (workerId: string, daysAgo: number) => db.archiveWorkerHeartbeat.create({
+      data: { workerId, version: '1', lastSeenAt: new Date(Date.now() - daysAgo * day) },
+    });
+    const left = async () => (await db.archiveWorkerHeartbeat.findMany({ orderBy: { lastSeenAt: 'desc' } })).map((row) => row.workerId);
+    await db.archiveWorkerHeartbeat.deleteMany();
+    await seen('ancient', 90);
+    await seen('stopped', 40);
+    expect(await forgetOldHeartbeats(db)).toBe(1);
+    expect(await left()).toEqual(['stopped']);
+
+    await seen('recent', 29);
+    await seen('live', 0);
+    expect(await forgetOldHeartbeats(db)).toBe(1);
+    expect(await left()).toEqual(['live', 'recent']);
+    await db.archiveWorkerHeartbeat.deleteMany();
   });
 
   it('runs higher priority first and honours runAfter', async () => {

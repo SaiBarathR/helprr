@@ -105,3 +105,24 @@ describe('player chrome in every theme', () => {
     expect(topBar.className).toContain('z-30');
   });
 });
+
+describe('the button over the credits', () => {
+  const overCredits = (queue: Array<Record<string, unknown>>) => render(true, {
+    queue, item: queue[0], stream: { item: queue[0], mediaSource: { Id: 'source', MediaStreams: [] }, subtitleTracks: [] },
+    segments: [{ Type: 'Outro', StartTicks: 0, EndTicks: 9_000_000_000 }], positionSeconds: 10,
+  });
+  const button = () => [...document.querySelectorAll('button')].find((entry) => /^Next( episode)?$/.test(entry.textContent ?? ''));
+  const episode = (Id: string) => ({ Id, Type: 'Episode', MediaType: 'Video' });
+
+  it('offers the next episode, and nothing when there is none: it closed the player', async () => {
+    await overCredits([episode('one'), episode('two')]);
+    expect(button()?.textContent).toBe('Next episode');
+    await overCredits([episode('one')]);
+    expect(button()).toBeUndefined();
+  });
+
+  it('does not call a film an episode', async () => {
+    await overCredits([{ Id: 'film', Type: 'Movie', MediaType: 'Video' }, { Id: 'sequel', Type: 'Movie', MediaType: 'Video' }]);
+    expect(button()?.textContent).toBe('Next');
+  });
+});

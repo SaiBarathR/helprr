@@ -124,6 +124,12 @@ describe('Jellyfin 12 media authorization', () => {
     expect(response.status).toBe(404);
     expect(mocks.fetch).not.toHaveBeenCalled();
   });
+  it('keeps the member signed in when Jellyfin will not serve the account now', async () => {
+    mocks.fetch.mockResolvedValue(new Response(null, { status: 403 }));
+    expect((await GET(request(), context)).status).toBe(403);
+    expect(mocks.invalidate).not.toHaveBeenCalled();
+  });
+
   it('invalidates a revoked member token instead of retrying with the admin key', async () => {
     mocks.fetch.mockResolvedValue(new Response(null, { status: 401 }));
     expect((await GET(request(), context)).status).toBe(409);

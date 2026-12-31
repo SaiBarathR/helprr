@@ -78,7 +78,7 @@ export function readJellyfinToken(user: Pick<User, 'jellyfinToken'>): string | n
 /**
  * Drop a token Jellyfin has stopped accepting. A Jellyfin admin deleting the
  * device in Dashboard → Devices revokes it silently, so the only signal is a
- * 401/403 on a playback call.
+ * 401 on a playback call.
  *
  * `failedStoredValue` is the `jellyfinToken` column value the failing request
  * read, and the token is cleared only while the column still holds it. A member

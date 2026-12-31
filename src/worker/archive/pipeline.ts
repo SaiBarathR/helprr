@@ -3,7 +3,7 @@ import path from 'node:path';
 import { sanitizeInfoJson } from '@/lib/twitch/chapters';
 import type { DownloadContext, EpisodeLayout, PlatformAdapter, Sidecar } from './adapter';
 import { FFMPEG, FFPROBE, libraryFor } from './env';
-import { run } from './process';
+import { JobCancelledError, run } from './process';
 
 // Sponsor cuts remove minutes, not most of a video.
 const MIN_SHARE_AFTER_CUTS = 0.5;
@@ -58,8 +58,8 @@ async function fetchArtwork(adapter: PlatformAdapter, url: string, signal: Abort
     const res = await fetch(url, { signal, redirect: 'error' });
     if (!res.ok || !res.headers.get('content-type')?.startsWith('image/')) return null;
     return Buffer.from(await res.arrayBuffer());
-  } catch (error) {
-    if (signal.aborted) throw error;
+  } catch {
+    if (signal.aborted) throw new JobCancelledError();
     return null;
   }
 }

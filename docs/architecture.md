@@ -157,7 +157,9 @@ as for quiet hours). Recipients are the users delivery could reach
 send and one history row, and one instant is one broadcast. A send's row keeps
 its recipients, so a zone change does not send it again; quiet hours hold the
 push but the row still claims it, as for every event
-(`src/lib/polling/upcoming.ts`). Episodes count down to their airing.
+(`src/lib/polling/upcoming.ts`). Episodes count down to their airing. The daily
+"Upcoming" digest goes out on the first poll at or after its hour, once per app and
+day: Redis keeps which apps it has had, and without Redis it keeps to its hour.
 Service reachability (`src/lib/polling/service-reachability.ts`) keeps
 `PollingState.lastReachable` as the state the alerts last reported: a failing
 probe flips it to down, with a `serviceDown` alert, only after the service has
@@ -1055,8 +1057,10 @@ cross-seed): `src/lib/cleanup/shared-files.ts` compares content paths, then file
 at preview and again right before removal. The torrent goes and its files stay, and the
 reason names the other torrent; when all of them are due, the last one takes the files,
 unless one's rule keeps files: then they stay for all. An Arr deletes the files whenever it
-removes a torrent, also for a blocklisted item with its client's Remove Failed on, so
-Helprr removes the torrent first and asks the Arr only once it is gone. A torrent whose
+removes a torrent. For a blocklisted item it does so by itself only with its client's Remove
+Failed and Remove Completed on, and only once the torrent has stopped after finishing and
+reached its seed limit (`CanBeRemoved` in the qBittorrent client of Sonarr, Radarr and Lidarr).
+Helprr doesn't rely on that: it removes the torrent first and asks the Arr only once it is gone. A torrent whose
 files can't be compared is skipped with a warning.
 
 While a qBittorrent reports `connection_status: disconnected`, or can't say, the Queue
@@ -2072,10 +2076,13 @@ The section below describes the engine through Twitch. YouTube differs as follow
 
 - **Tools:** YouTube has its own yt-dlp (`ytdlpYoutube`), so updating it cannot move Twitch's
   tested version. `extractorFailures` and `toolsPausedAt` are per platform, and `claimJob`
-  takes the platforms it may claim. A failed YouTube install or smoke test never stops Twitch:
-  YouTube keeps the version it has, is off only without one, and the worker tries again every
-  30 minutes. The heartbeat's `tools.ytdlpYoutubeFailed` names the version it could not install,
-  which the YouTube settings show. `main.ts` cannot be unit tested, because it starts on import.
+  takes the platforms it may claim. A failed install or smoke test never stops the worker or the
+  other platform: each tool keeps the version it has, a platform's downloads wait only without
+  one, and the worker tries again every 30 minutes. `PlatformTools` (`platform-tools.ts`) holds
+  that state per platform, apart from `main.ts`, which cannot be unit tested because it starts
+  on import. The heartbeat's `tools.ytdlpFailed`, `tdFailed` and `ytdlpYoutubeFailed` name the
+  version that could not be installed: the queue pages show them, and the YouTube
+  settings show the last.
   `KNOWN_GOOD` in `tools.ts` is the least a tool may be: a start installs it over an older
   version, which also ends a pause, and keeps a newer one that an update or a repair installed.
   So a restart no longer undoes a bad update. A pin wins, up or down, and stops updates
@@ -2091,7 +2098,9 @@ The section below describes the engine through Twitch. YouTube differs as follow
   together cannot lose a count or pass a limit. `search.list` has its own daily bucket.
 - **Discovery:** one unit per channel for its uploads list, then `videos.list` only for new
   ids and streams that have not ended. A playlist spends one unit on its item count, and
-  reads its items only when that moved. Titles come free with the list.
+  reads its items only when that moved. Titles come free with the list. A video a sweep adds
+  is `pending` on its playlist row until its alert is out and its download is queued, so a
+  sweep that stops halfway repeats it; a list's first sweep marks nothing.
 - **`FORMATS` jobs:** a small lane with one reserved slot, so a person is never kept waiting
   by long downloads. Only format ids, picture sizes, codecs and byte sizes are stored, never a
   format link, and the job row is removed when it finishes.
@@ -2194,7 +2203,8 @@ Invariants:
   checked under an advisory lock, and `clientRequestId` makes a repeat harmless.
 - The worker claims with `FOR UPDATE SKIP LOCKED` and a 60 s lease renewed every 20 s.
   A write back is conditional on still owning the lease, so a takeover wins. A
-  shutdown requeues what was running.
+  shutdown requeues what was running and gives its attempt back. A worker that dies
+  does not, and a job whose sixth attempt ends that way is failed (`workerStopped`).
 - Child processes lead their own process group and are killed as a group, or
   ffmpeg outlives yt-dlp. Arguments are arrays with no shell; tokens are mode-600
   files, never argv; yt-dlp's JSON holds signed URLs and stays out of errors.

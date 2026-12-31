@@ -28,15 +28,15 @@ const TABS: { key: TabKey; label: string }[] = [
 export default function JellyfinPage() {
   const pageQueryClient = useQueryClient();
   const [tab, setTab] = useRouteViewState<TabKey>('JellyfinPage:tab', 'overview');
-  // Users (sessions) and Stats are admin analytics; members keep Overview and
-  // their own per-user History.
+  // A tab is shown only to someone its routes answer: Users reads the sessions
+  // and the playback analytics, History and Stats the analytics alone.
   const canSessions = useCan('jellyfin.sessions');
   const canStats = useCan('jellyfin.stats');
   const visibleTabs = useMemo(
     () =>
       TABS.filter((t) => {
-        if (t.key === 'users') return canSessions;
-        if (t.key === 'stats') return canStats;
+        if (t.key === 'users') return canSessions && canStats;
+        if (t.key === 'history' || t.key === 'stats') return canStats;
         return true;
       }),
     [canSessions, canStats]
@@ -64,8 +64,8 @@ export default function JellyfinPage() {
 
         <div className="page-bleed flex-1 pt-3 pb-4">
           <TabsContent value="overview"><OverviewTab /></TabsContent>
-          {canSessions && <TabsContent value="users"><UsersTab /></TabsContent>}
-          <TabsContent value="history"><HistoryTab /></TabsContent>
+          {canSessions && canStats && <TabsContent value="users"><UsersTab /></TabsContent>}
+          {canStats && <TabsContent value="history"><HistoryTab /></TabsContent>}
           {canStats && <TabsContent value="stats"><StatsTab /></TabsContent>}
         </div>
       </Tabs>

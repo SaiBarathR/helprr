@@ -24,7 +24,7 @@ import {
   ChevronDown,
 } from 'lucide-react';
 import type { CustomHistoryItem } from '@/types/jellyfin';
-import { CustomHistoryRow, PluginNotice, toDateStr } from './shared';
+import { CustomHistoryRow, PluginNotice, ServerErrorState, toDateStr } from './shared';
 import { formatDate } from '@/lib/date-format';
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -192,6 +192,8 @@ export function HistoryTab() {
       {/* History list */}
       {loading ? (
         <PageSpinner />
+      ) : historyQuery.isError && items.length === 0 ? (
+        <ServerErrorState onRetry={() => void historyQuery.refetch()} />
       ) : items.length === 0 ? (
         <div className="text-center py-16 text-muted-foreground"><Clock className="h-8 w-8 mx-auto mb-2 opacity-40" /><p className="text-sm">No plays found</p></div>
       ) : (

@@ -21,7 +21,7 @@ vi.mock('./process', async (original) => ({ ...await original<typeof import('./p
 
 import { twitchAdapter } from './adapters/twitch';
 import { DiskGuardError, runDownload as runPipeline, validateDuration, WaitForRecordingError } from './pipeline';
-import { ProcessFailedError } from './process';
+import { JobCancelledError, ProcessFailedError } from './process';
 
 const runDownload = (ctx: Parameters<typeof runPipeline>[0]) => runPipeline(ctx, twitchAdapter);
 
@@ -236,6 +236,15 @@ describe('runDownload', () => {
     await runDownload(context({ assertLease }));
     expect(await readdir(paths.staging)).toEqual([]);
     expect(assertLease).toHaveBeenCalledTimes(2);
+  });
+
+  it('counts as cancelled when it is stopped while fetching artwork, not as a failed attempt', async () => {
+    const abort = new AbortController();
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, { signal }: { signal: AbortSignal }) => {
+      abort.abort();
+      signal.throwIfAborted();
+    }));
+    await expect(runDownload(context({ signal: abort.signal }))).rejects.toBeInstanceOf(JobCancelledError);
   });
 
   it('pads the square avatar into a poster and fetches it only once', async () => {

@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   posts: [] as Array<{ url: string; body: unknown }>,
   sent: [] as Array<{ url: string; method: string; body: unknown }>,
   refusePassword: false,
+  taskStatus: 'completed',
 }));
 vi.mock('@/components/permission-provider', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/components/permission-provider')>()),
@@ -57,6 +58,7 @@ beforeEach(() => {
   mocks.posts = [];
   mocks.sent = [];
   mocks.refusePassword = false;
+  mocks.taskStatus = 'completed';
   // vaul captures the pointer on a press inside the sheet; jsdom has no pointer capture.
   Element.prototype.setPointerCapture ??= () => {};
   Element.prototype.releasePointerCapture ??= () => {};
@@ -112,7 +114,7 @@ function systemResponse(url: string, init?: RequestInit): Response {
   if (url.startsWith('/api/admin/arr-system/backups')) return new Response(JSON.stringify(BACKUPS));
   if (url.startsWith('/api/admin/arr-system/status')) return new Response(JSON.stringify(SYSTEM[instance] ?? {}));
   if (url.startsWith('/api/admin/arr-system/tasks/')) {
-    return new Response(JSON.stringify({ id: 9, name: 'CheckHealth', status: 'completed' }));
+    return new Response(JSON.stringify({ id: 9, name: 'CheckHealth', status: mocks.taskStatus }));
   }
   if (url.startsWith('/api/admin/arr-system/tasks')) {
     if (init?.method === 'POST') {
@@ -242,6 +244,8 @@ describe('Service status, for admins: versions, tasks and logs', () => {
 
   it('keeps a run going across tabs, so it cannot be started twice', async () => {
     mocks.statuses = withProwlarr;
+    // Still going when the first poll asks: a slow test would find it finished, and the button enabled again.
+    mocks.taskStatus = 'started';
     renderPage();
     await userEvent.click(await screen.findByRole('button', { name: /Prowlarr.*update available/ }));
     const sheet = await screen.findByRole('dialog');
@@ -253,6 +257,7 @@ describe('Service status, for admins: versions, tasks and logs', () => {
     expect((button as HTMLButtonElement).disabled).toBe(true);
     await userEvent.click(button);
     expect(mocks.posts).toHaveLength(1);
+    mocks.taskStatus = 'completed';
   });
 
   it('pages through the log, and asks for errors only when switched', async () => {
@@ -308,23 +313,38 @@ describe('Service status, for admins: restart, shut down and backups', () => {
     ]));
   });
 
-  it('deletes a backup only with the typed word and the password, and shows a wrong password under it', async () => {
+  // One flow per test here: each opens the sheet and types, and several in one test is
+  // what ran past the 5 s limit when the CPU was shared.
+  async function openBackups() {
     const sheet = await openSheet();
     await userEvent.click(within(sheet).getByRole('tab', { name: 'Backups' }));
     expect(await within(sheet).findByText('Manual backup')).toBeTruthy();
     expect(within(sheet).getByText('Scheduled backup')).toBeTruthy();
+    return sheet;
+  }
+  async function openBackupDelete() {
+    const sheet = await openBackups();
     await userEvent.click(within(sheet).getAllByRole('button', { name: /^Actions for the manual backup/ })[0]);
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Delete' }));
+    return sheet;
+  }
 
+  it('deletes a backup only with the typed word and the password', async () => {
+    const sheet = await openBackupDelete();
     const submit = within(sheet).getByRole('button', { name: 'Delete' }) as HTMLButtonElement;
     expect(submit.disabled).toBe(true);
     await userEvent.type(within(sheet).getByPlaceholderText('DELETE'), 'delete');
     expect(submit.disabled).toBe(true);
     await userEvent.type(within(sheet).getByLabelText('Your current password'), 'pw');
     expect(submit.disabled).toBe(false);
+  });
 
+  it('shows a wrong password under it, and deletes once it is right', async () => {
+    const sheet = await openBackupDelete();
+    await userEvent.type(within(sheet).getByPlaceholderText('DELETE'), 'DELETE');
+    await userEvent.type(within(sheet).getByLabelText('Your current password'), 'pw');
     mocks.refusePassword = true;
-    await userEvent.click(submit);
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Delete' }));
     expect(await within(sheet).findByRole('alert')).toHaveProperty('textContent', 'Current password is incorrect');
     expect(mocks.sent).toEqual([
       { url: '/api/admin/arr-system/backups/222?instanceId=son-2', method: 'DELETE', body: { currentPassword: 'pw', confirm: 'DELETE' } },
@@ -338,14 +358,15 @@ describe('Service status, for admins: restart, shut down and backups', () => {
     expect(mocks.sent).toHaveLength(2);
   });
 
-  it('restores from a picked zip with the word and password, and turns away other files in the browser', async () => {
-    const sheet = await openSheet();
-    await userEvent.click(within(sheet).getByRole('tab', { name: 'Backups' }));
-    await within(sheet).findByText('Manual backup');
-    const input = within(sheet).getByLabelText('Backup file to restore') as HTMLInputElement;
-    await userEvent.upload(input, new File(['hello'], 'notes.txt', { type: 'text/plain' }), { applyAccept: false });
+  it('turns away a file that is not a zip in the browser', async () => {
+    const sheet = await openBackups();
+    await userEvent.upload(within(sheet).getByLabelText('Backup file to restore'), new File(['hello'], 'notes.txt', { type: 'text/plain' }), { applyAccept: false });
     expect(within(sheet).queryByText('Restore from this file?')).toBeNull();
+  });
 
+  it('restores from a picked zip with the word and password', async () => {
+    const sheet = await openBackups();
+    const input = within(sheet).getByLabelText('Backup file to restore') as HTMLInputElement;
     await userEvent.upload(input, new File(['PK'], 'sonarr_backup.zip', { type: 'application/zip' }));
     expect(await within(sheet).findByText('Restore from this file?')).toBeTruthy();
     await userEvent.type(within(sheet).getByPlaceholderText('RESTORE'), 'RESTORE');
