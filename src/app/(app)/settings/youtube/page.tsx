@@ -49,13 +49,19 @@ interface Worker {
   toolFailed?: string | null;
 }
 
-/** What became of a pin: nothing to say once the worker runs that version. */
-function pinStatus(pin: string | null, worker: Worker | undefined): { text: string; failed: boolean } | null {
-  const active = worker?.tools?.ytdlp ?? null;
-  if (!pin || !worker || active === pin) return null;
+/** What became of the version wanted: nothing to say once the worker runs it. */
+function pinStatus(pin: string | null, worker: Worker | undefined, mounted: boolean): { text: string; failed: boolean } | null {
+  if (!worker) return null;
+  const active = worker.tools?.ytdlp ?? null;
+  const failed = worker.toolFailed ?? null;
   const now = active ? `Helprr keeps using ${active}.` : 'YouTube downloads wait until one is installed.';
-  if (worker.toolFailed === pin) return { text: `Could not install ${pin}. ${now} Check the version, or clear the field.`, failed: true };
+  // Without a pin, this is the tested version that a cleared one should have moved to.
+  if (failed && (!pin || failed === pin)) {
+    return { text: `Could not install ${failed}. ${now}${pin ? ' Check the version, or clear the field.' : ' It tries again by itself.'}`, failed: true };
+  }
+  if (!pin || active === pin) return null;
   if (!worker.online) return { text: `The worker is off. It installs ${pin} when it is back.`, failed: false };
+  if (!mounted) return { text: `The worker installs ${pin} once it has a YouTube folder.`, failed: false };
   return { text: `Installs ${pin} once no download is running. ${now}`, failed: false };
 }
 
@@ -106,7 +112,7 @@ export default function YoutubeSettingsPage() {
     const pinnedYtdlp = value.trim() || null;
     if (pinnedYtdlp !== (settings.data?.pinnedYtdlp ?? null)) save.mutate({ pinnedYtdlp });
   };
-  const pin = settings.data ? pinStatus(settings.data.pinnedYtdlp, worker.data) : null;
+  const pin = settings.data ? pinStatus(settings.data.pinnedYtdlp, worker.data, data?.library.mounted ?? true) : null;
 
   return (
     <div className="animate-content-in">

@@ -68,7 +68,7 @@ async function putHandler(request: NextRequest): Promise<NextResponse> {
   }
 
   const pins = body.pinnedTools as Record<string, unknown> | null | undefined;
-  if (pins !== undefined && (!pins || typeof pins !== 'object' || !Object.entries(pins).every(isTwitchPin))) return bad('pinnedTools');
+  if (pins !== undefined && (!pins || typeof pins !== 'object' || Array.isArray(pins) || !Object.entries(pins).every(isTwitchPin))) return bad('pinnedTools');
 
   await getTwitchSettings();
   await prisma.$transaction(async (tx) => {

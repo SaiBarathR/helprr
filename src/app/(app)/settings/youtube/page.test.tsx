@@ -12,12 +12,15 @@ import YoutubeSettingsPage from './page';
 
 const puts: unknown[] = [];
 
-function show(pinnedYtdlp: string | null, worker: unknown) {
+function show(pinnedYtdlp: string | null, worker: unknown, mounted = true) {
   puts.length = 0;
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
     if (init?.method === 'PUT') puts.push(JSON.parse(String(init.body)));
     if (url.endsWith('/worker')) return Response.json(worker);
     if (url.endsWith('/settings')) return Response.json({ autoDownloadEnabled: false, pollVideosSecs: 600, pinnedYtdlp });
+    if (url.endsWith('/setup')) {
+      return Response.json({ apiKey: true, quota: { used: 0, limit: 1, searches: 0, searchLimit: 1 }, worker: { online: true, supportsYoutube: mounted }, library: { mounted, jellyfinLibrary: true }, account: false, cleanup: false });
+    }
     return new Response(null, { status: 500 });
   }));
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><YoutubeSettingsPage /></QueryClientProvider>);
@@ -46,6 +49,16 @@ describe('the YouTube yt-dlp pin', () => {
   ])('says when the version %s', async (_label, worker, text) => {
     await show('2020.1.1', worker);
     expect((await screen.findByRole('status')).textContent).toContain(text);
+  });
+
+  it('says when a cleared pin could not move to the tested version', async () => {
+    await show(null, { online: true, tools: { ytdlp: '2026.10.26' }, toolFailed: '2026.12.12' });
+    expect((await screen.findByRole('status')).textContent).toBe('Could not install 2026.12.12. Helprr keeps using 2026.10.26. It tries again by itself.');
+  });
+
+  it('says when the worker has no YouTube folder to install it for', async () => {
+    await show('2026.10.26', { online: true, tools: { ytdlp: null }, toolFailed: null }, false);
+    expect((await screen.findByText(/once it has a YouTube folder/)).textContent).toContain('2026.10.26');
   });
 
   it('says nothing once the worker runs the version', async () => {

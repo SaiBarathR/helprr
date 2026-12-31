@@ -124,6 +124,9 @@ describe.skipIf(!url || !url.endsWith('/helprr_migration_test'))('a Twitch row s
     expect(await stored()).toEqual({ td: '1.56.4', ytdlpYoutube: youtube });
     expect((await putTwitchSettings(put({ pinnedTools: { ytdlpYoutube: '1' } }))).status).toBe(400);
 
+    // An array would turn the whole column into one.
+    expect((await putTwitchSettings(put({ pinnedTools: [] }))).status).toBe(400);
+
     await putSettings(put({ autoDownloadEnabled: false }));
     expect((await (await getSettings()).json()).pinnedYtdlp).toBe(youtube);
     await putSettings(put({ pinnedYtdlp: null }));

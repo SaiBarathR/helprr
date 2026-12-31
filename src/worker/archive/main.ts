@@ -56,6 +56,9 @@ let formatsBusy = false;
 let downloadsRunning = 0;
 let appliedPins = '';
 let toolsBusy = false;
+/** YouTube's own tool is being swapped, so only YouTube waits. */
+let youtubeToolBusy = false;
+let toolCheckRunning = false;
 let youtubeRepairAt = 0;
 let youtubeMounted = false;
 let youtubeToolTriedAt = 0;
@@ -306,7 +309,7 @@ async function forgetFormatsJob(job: ArchiveJob): Promise<void> {
 async function readyPlatforms(settings: { toolsPausedAt: Date | null } | null): Promise<ArchivePlatform[]> {
   const youtube = await prisma.youtubeSettings.findUnique({ where: { id: 'singleton' }, select: { toolsPausedAt: true } });
   const paused = { TWITCH: settings?.toolsPausedAt, YOUTUBE: youtube?.toolsPausedAt };
-  return PLATFORMS.filter((platform) => !paused[platform]);
+  return PLATFORMS.filter((platform) => !paused[platform] && !(platform === 'YOUTUBE' && youtubeToolBusy));
 }
 
 async function claimNetworkJob(held: boolean, ready: ArchivePlatform[]): Promise<ArchiveJob | null> {
@@ -454,12 +457,12 @@ async function repairYoutubeTools(pins: Partial<Record<ToolName, string>>): Prom
   const youtube = await prisma.youtubeSettings.findUnique({ where: { id: 'singleton' }, select: { toolsPausedAt: true } });
   if (!youtube?.toolsPausedAt || Date.now() - youtubeRepairAt < TOOL_CHECK_MS) return;
   youtubeRepairAt = Date.now();
-  toolsBusy = true;
+  youtubeToolBusy = true;
   try {
     await prepareSmokeVideos();
     if (await updateTools(pins, YOUTUBE_TOOLS)) await pauseStores.YOUTUBE.clear();
   } finally {
-    toolsBusy = false;
+    youtubeToolBusy = false;
   }
 }
 
@@ -476,13 +479,15 @@ async function checkTools(): Promise<void> {
   const youtubeRetryDue = youtubeToolFailed !== null && Date.now() - youtubeToolTriedAt > YOUTUBE_TOOL_RETRY_MS;
   if (youtubeMounted && downloadsRunning === 0 && (youtubePinMoved || youtubeRetryDue)) {
     appliedYoutubePin = pins.ytdlpYoutube;
-    toolsBusy = true;
+    // The day's repair does nothing under a pin, so a cleared one gets its own.
+    if (youtubePinMoved) youtubeRepairAt = 0;
+    youtubeToolBusy = true;
     try {
       await prepareSmokeVideos();
       // A pin can be the cure for a pause, so the tool gets another go.
       if (await ensureYoutubeTool(pins) && youtubePinMoved) await pauseStores.YOUTUBE.clear();
     } finally {
-      toolsBusy = false;
+      youtubeToolBusy = false;
     }
   }
   await repairYoutubeTools(pins)
@@ -621,7 +626,14 @@ async function main(): Promise<void> {
   void housekeeping().catch((error) => log('warn', 'Housekeeping failed', { error: String(error) }));
   setInterval(() => void housekeeping().catch((error) => log('warn', 'Housekeeping failed', { error: String(error) })), HOUSEKEEPING_MS);
   setInterval(() => void checkDeletedFiles().catch((error) => log('warn', 'Deleted-file check failed', { error: String(error) })), DELETED_CHECK_MS);
-  setInterval(() => void checkTools().catch((error) => log('warn', 'Tool check failed', { error: String(error).slice(0, 300) })), HEARTBEAT_MS);
+  // One at a time: two installs side by side would leave whichever ends last, not the one wanted.
+  setInterval(() => {
+    if (toolCheckRunning) return;
+    toolCheckRunning = true;
+    void checkTools()
+      .catch((error) => log('warn', 'Tool check failed', { error: String(error).slice(0, 300) }))
+      .finally(() => { toolCheckRunning = false; });
+  }, HEARTBEAT_MS);
   setInterval(() => void heartbeat().catch((error) => log('warn', 'Heartbeat failed', { error: String(error) })), HEARTBEAT_MS);
   log('info', 'Worker ready', { workerId, version: WORKER_VERSION });
   await Promise.all([networkLane(), cpuLane(), formatsLane()]);
