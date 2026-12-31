@@ -20,7 +20,8 @@ import { deleteExpiredOriginals, probeGpu, runReencode } from './reencode';
 import { assertSeparateRoots, isMountedFolder } from './library-paths';
 import { DeferJobError, JobCancelledError, LeaseLostError } from './process';
 import { classifyYoutubeError, noteAccount, readAccountFailure } from './youtube-account';
-import { activeVersion, ensureTools, KNOWN_GOOD, latestVersion, setSmokeVideo, TWITCH_TOOLS, updateTools, YOUTUBE_TOOLS, type ToolName } from './tools';
+import { PlatformTools } from './platform-tools';
+import { activeVersion, latestVersion, setSmokeVideo, TWITCH_TOOLS, updateTools, YOUTUBE_TOOLS, type ToolName } from './tools';
 import { TWITCH } from '@/lib/twitch/platform';
 import { withoutSignedLinks } from '@/lib/archive/redact-links';
 
@@ -34,7 +35,6 @@ const REQUIRED_MIGRATION = '20261101150000_youtube_real_formats';
 const CPU_POLL_MS = 30_000;
 const DELETED_CHECK_MS = 2 * 60_000;
 const TOOL_CHECK_MS = 24 * 3_600_000;
-const YOUTUBE_TOOL_RETRY_MS = 30 * 60_000;
 const EXTRACTOR_FAILURE_LIMIT = 3;
 const DISK_RECHECK_MS = 15 * 60_000;
 const HOUSEKEEPING_MS = 60 * 60_000;
@@ -54,17 +54,9 @@ let gpuAvailable = false;
 let cpuBusy = false;
 let formatsBusy = false;
 let downloadsRunning = 0;
-let appliedPins = '';
-let toolsBusy = false;
-/** YouTube's own tool is being swapped, so only YouTube waits. */
-let youtubeToolBusy = false;
 let toolCheckRunning = false;
 let youtubeRepairAt = 0;
 let youtubeMounted = false;
-let youtubeToolTriedAt = 0;
-/** The version YouTube should have and could not get, until a later try works. */
-let youtubeToolFailed: string | null = null;
-let appliedYoutubePin: string | undefined;
 
 function log(level: 'info' | 'warn' | 'error', message: string, extra: Record<string, unknown> = {}) {
   // Errors here can quote a tool's output, so every line loses signed links, like the job records.
@@ -286,7 +278,14 @@ async function heartbeat(): Promise<void> {
   const [ytdlp, td, ytdlpYoutube] = await Promise.all([activeVersion('ytdlp'), activeVersion('td'), activeVersion('ytdlpYoutube')]);
   const data = {
     version: WORKER_VERSION,
-    tools: { ytdlp, td, ytdlpYoutube, ytdlpYoutubeFailed: youtubeToolFailed },
+    tools: {
+      ytdlp,
+      td,
+      ytdlpYoutube,
+      ytdlpFailed: platformTools.TWITCH.failed.ytdlp ?? null,
+      tdFailed: platformTools.TWITCH.failed.td ?? null,
+      ytdlpYoutubeFailed: platformTools.YOUTUBE.failed.ytdlpYoutube ?? null,
+    },
     gpuAvailable,
     diskFreeBytes: stats ? BigInt(stats.bavail) * BigInt(stats.bsize) : null,
     diskTotalBytes: stats ? BigInt(stats.blocks) * BigInt(stats.bsize) : null,
@@ -314,7 +313,9 @@ async function forgetFormatsJob(job: ArchiveJob): Promise<void> {
 async function readyPlatforms(settings: { toolsPausedAt: Date | null } | null): Promise<ArchivePlatform[]> {
   const youtube = await prisma.youtubeSettings.findUnique({ where: { id: 'singleton' }, select: { toolsPausedAt: true } });
   const paused = { TWITCH: settings?.toolsPausedAt, YOUTUBE: youtube?.toolsPausedAt };
-  return PLATFORMS.filter((platform) => !paused[platform] && !(platform === 'YOUTUBE' && youtubeToolBusy));
+  // Twitch stays in PLATFORMS without its tools, since its files still need looking after.
+  const twitchUsable = await platformTools.TWITCH.usable();
+  return PLATFORMS.filter((platform) => !paused[platform] && !platformTools[platform].busy && (platform !== 'TWITCH' || twitchUsable));
 }
 
 async function claimNetworkJob(held: boolean, ready: ArchivePlatform[]): Promise<ArchiveJob | null> {
@@ -328,7 +329,7 @@ async function networkLane(): Promise<void> {
     if (running.size - (cpuBusy ? 1 : 0) - (formatsBusy ? 1 : 0) < (settings?.maxConcurrentDownloads ?? 2)) {
       // Nothing new uses the tools while they are about to be swapped, and a platform whose
       // tools are broken stops alone. File housekeeping needs no tools.
-      const held = Boolean(toolsBusy || settings?.toolUpdateRequestedAt);
+      const held = Boolean(settings?.toolUpdateRequestedAt);
       const job = await readyPlatforms(settings).then((ready) => claimNetworkJob(held, ready)).catch((error) => {
         log('error', 'Claim failed', { error: String(error) });
         return null;
@@ -347,7 +348,7 @@ async function formatsLane(): Promise<void> {
   while (!stopping) {
     const settings = await prisma.archiveSettings.findUnique({ where: { id: 'singleton' } }).catch(() => null);
     const ready = (await readyPlatforms(settings).catch(() => [])).filter((platform) => platform === 'YOUTUBE');
-    const held = toolsBusy || settings?.toolUpdateRequestedAt;
+    const held = settings?.toolUpdateRequestedAt;
     const job = held ? null : await claimJob(prisma, workerId, ['FORMATS'], ready).catch(() => null);
     if (job) {
       formatsBusy = true;
@@ -433,27 +434,16 @@ async function prepareSmokeVideos(): Promise<void> {
   if (!youtube && PLATFORMS.includes('YOUTUBE')) log('info', 'No YouTube video to smoke test with');
 }
 
-// Apart from Twitch's, because a bad YouTube release or a slow GitHub must never stop Twitch
-// from starting. A version that cannot be installed leaves the one in place at work; with none,
-// YouTube waits. Either way a later tool check tries again.
-async function ensureYoutubeTool(pins: Partial<Record<ToolName, string>>): Promise<boolean> {
-  if (!youtubeMounted) return false;
-  youtubeToolTriedAt = Date.now();
-  try {
-    // A pause ends on new tools, also when a start or a new image brought them.
-    if (await ensureTools(pins, YOUTUBE_TOOLS)) await pauseStores.YOUTUBE.clear();
-    youtubeToolFailed = null;
-  } catch (error) {
-    youtubeToolFailed = pins.ytdlpYoutube ?? KNOWN_GOOD.ytdlpYoutube;
-    log('error', "YouTube's yt-dlp could not be installed", { version: youtubeToolFailed, error: String(error).slice(0, 300) });
-  }
-  const usable = (await activeVersion('ytdlpYoutube')) !== null;
+// Without any yt-dlp YouTube waits, and a later tool check tries again.
+async function ensureYoutubeTool(pins: Partial<Record<ToolName, string>>): Promise<void> {
+  if (!youtubeMounted) return;
+  await platformTools.YOUTUBE.ensure(pins);
+  const usable = await platformTools.YOUTUBE.usable();
   if (usable && !PLATFORMS.includes('YOUTUBE')) PLATFORMS.push('YOUTUBE');
   if (!usable) {
     PLATFORMS.splice(0, PLATFORMS.length, ...PLATFORMS.filter((platform) => platform !== 'YOUTUBE'));
     log('error', 'YouTube is off: it has no yt-dlp');
   }
-  return youtubeToolFailed === null;
 }
 
 // Straight away, not at the next daily check: YouTube breaks often and is often fixed the same day.
@@ -462,16 +452,14 @@ async function repairYoutubeTools(pins: Partial<Record<ToolName, string>>): Prom
   const youtube = await prisma.youtubeSettings.findUnique({ where: { id: 'singleton' }, select: { toolsPausedAt: true } });
   if (!youtube?.toolsPausedAt || Date.now() - youtubeRepairAt < TOOL_CHECK_MS) return;
   youtubeRepairAt = Date.now();
-  youtubeToolBusy = true;
+  platformTools.YOUTUBE.busy = true;
   try {
     await prepareSmokeVideos();
     if (await updateTools(pins, YOUTUBE_TOOLS)) await pauseStores.YOUTUBE.clear();
   } finally {
-    youtubeToolBusy = false;
+    platformTools.YOUTUBE.busy = false;
   }
 }
-
-const twitchPinsKey = (pins: Partial<Record<ToolName, string>>) => JSON.stringify(TWITCH_TOOLS.map((tool) => pins[tool] ?? null));
 
 // Daily: learn what is newest, and install it only if the current tools have stopped working.
 // A request from the owner installs at once. Either way, a running download keeps its tool.
@@ -479,38 +467,32 @@ async function checkTools(): Promise<void> {
   const settings = await prisma.archiveSettings.findUnique({ where: { id: 'singleton' } });
   if (!settings) return;
   const pins = (settings.pinnedTools ?? {}) as Partial<Record<ToolName, string>>;
-  const youtubePinMoved = pins.ytdlpYoutube !== appliedYoutubePin;
-  // Not every tick: GitHub allows 60 lookups an hour, and Twitch's updates need them too.
-  const youtubeRetryDue = youtubeToolFailed !== null && Date.now() - youtubeToolTriedAt > YOUTUBE_TOOL_RETRY_MS;
-  if (youtubeMounted && downloadsRunning === 0 && (youtubePinMoved || youtubeRetryDue)) {
-    appliedYoutubePin = pins.ytdlpYoutube;
+  const { TWITCH: twitch, YOUTUBE: youtube } = platformTools;
+  // A running download keeps its tool. A platform without one has none running, so it need not
+  // wait for the other's.
+  const free = async (tools: PlatformTools) => downloadsRunning === 0 || !(await tools.usable());
+  if (youtubeMounted && youtube.due(pins) && await free(youtube)) {
     // The day's repair does nothing under a pin, so a cleared one gets its own.
-    if (youtubePinMoved) youtubeRepairAt = 0;
-    youtubeToolBusy = true;
+    if (youtube.pinMoved(pins)) youtubeRepairAt = 0;
+    youtube.busy = true;
     try {
       await prepareSmokeVideos();
-      // A pin can be the cure for a pause, so the tool gets another go.
-      if (await ensureYoutubeTool(pins) && youtubePinMoved) await pauseStores.YOUTUBE.clear();
+      await ensureYoutubeTool(pins);
     } finally {
-      youtubeToolBusy = false;
+      youtube.busy = false;
     }
   }
   await repairYoutubeTools(pins)
     .catch((error) => log('warn', 'YouTube tool repair failed', { error: String(error).slice(0, 300) }));
 
-  // A new pin is tried once, so a mistyped version is not fetched every few seconds.
   // YouTube's is handled above, on its own, so neither platform's bad pin can hold up the other.
-  const pinned = twitchPinsKey(pins);
-  if (pinned !== appliedPins && downloadsRunning === 0) {
-    appliedPins = pinned;
-    toolsBusy = true;
+  if (twitch.due(pins) && await free(twitch)) {
+    twitch.busy = true;
     try {
       await prepareSmokeVideos();
-      await ensureTools(pins, TWITCH_TOOLS);
-      // A pin can be the cure for a pause, so the tools get another go.
-      await pauseStores.TWITCH.clear();
+      await twitch.ensure(pins);
     } finally {
-      toolsBusy = false;
+      twitch.busy = false;
     }
   }
   const requested = settings.toolUpdateRequestedAt !== null;
@@ -529,6 +511,8 @@ async function checkTools(): Promise<void> {
     await prepareSmokeVideos();
     toolLatest = { ytdlp: await latestVersion('ytdlp'), td: await latestVersion('td') };
     if ((requested || settings.toolsPausedAt) && downloadsRunning === 0) updated = await updateTools(pins, TWITCH_TOOLS);
+    // Also retries a version that failed before, and drops the report of one that no longer matters.
+    if (requested && downloadsRunning === 0) await twitch.ensure(pins);
     // Last and on its own, so a failed YouTube smoke test cannot stop a Twitch repair.
     if (requested && PLATFORMS.includes('YOUTUBE')) {
       youtubeRepairAt = 0;
@@ -587,6 +571,12 @@ const pauseStores: Record<ArchivePlatform, PauseStore> = {
   },
 };
 
+const toolError = (message: string, details: Record<string, unknown>) => log('error', message, details);
+const platformTools: Record<ArchivePlatform, PlatformTools> = {
+  TWITCH: new PlatformTools(TWITCH_TOOLS, pauseStores.TWITCH.clear, toolError),
+  YOUTUBE: new PlatformTools(YOUTUBE_TOOLS, pauseStores.YOUTUBE.clear, toolError),
+};
+
 // Several videos failing the same way points at the tools, not the videos.
 async function noteExtractorResult(platform: ArchivePlatform, failed: boolean): Promise<void> {
   const store = pauseStores[platform];
@@ -625,9 +615,7 @@ async function main(): Promise<void> {
 
   const settings = await prisma.archiveSettings.findUnique({ where: { id: 'singleton' } });
   const pins = (settings?.pinnedTools ?? {}) as Partial<Record<ToolName, string>>;
-  appliedPins = twitchPinsKey(pins);
-  appliedYoutubePin = pins.ytdlpYoutube;
-  if (await ensureTools(pins, TWITCH_TOOLS)) await pauseStores.TWITCH.clear();
+  await platformTools.TWITCH.ensure(pins);
   await ensureYoutubeTool(pins);
 
   gpuAvailable = await probeGpu();

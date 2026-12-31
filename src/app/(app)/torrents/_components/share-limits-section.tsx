@@ -110,7 +110,7 @@ export function ShareLimitsSection({
   readOnly = false,
   allowGlobal = true,
   title = 'Share Limits',
-  footer = 'What qBittorrent does when a torrent reaches a limit (stop it or remove it) is set with the global limits, in qBittorrent Settings.',
+  footer = 'What qBittorrent does when a torrent reaches a limit (stop it or remove it) is set with the global limits. From qBittorrent 5.2, a torrent or its category can have its own choice, set in qBittorrent.',
   onSave,
 }: {
   /** null where the torrents being edited disagree. */

@@ -60,7 +60,8 @@ interface Job {
 interface WorkerStatus {
   online: boolean;
   seen: boolean;
-  tools?: { ytdlp?: string | null; td?: string | null };
+  /** The failed ones name the version the worker last tried and could not install. */
+  tools?: { ytdlp?: string | null; td?: string | null; ytdlpFailed?: string | null; tdFailed?: string | null };
   toolLatest?: { ytdlp?: string; td?: string };
   toolsPaused?: boolean;
   toolUpdatePending?: boolean;
@@ -256,6 +257,12 @@ export function CreatorQueuePage() {
     (worker.toolLatest.ytdlp && worker.toolLatest.ytdlp !== worker.tools.ytdlp)
     || (worker.toolLatest.td && worker.toolLatest.td !== worker.tools.td)
   ));
+  const tools = [
+    { label: 'yt-dlp', active: worker?.tools?.ytdlp, failed: worker?.tools?.ytdlpFailed },
+    { label: 'TwitchDownloader', active: worker?.tools?.td, failed: worker?.tools?.tdFailed },
+  ];
+  // One with an older version still works, so only the worker's details name that failure.
+  const missing = tools.filter((tool) => tool.failed && !tool.active);
   const updateTools = useMutation({
     mutationFn: async () => {
       const res = await fetch(`${platform.api}/worker/tools`, { method: 'POST' });
@@ -351,6 +358,16 @@ export function CreatorQueuePage() {
         </div>
       )}
 
+      {worker?.online && missing.length > 0 && (
+        <div className="flex items-center gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2.5 text-sm text-amber-300">
+          <AlertTriangle className="h-4 w-4 shrink-0" />
+          <p className="min-w-0 flex-1">
+            Downloads wait: could not install {missing.map((tool) => `${tool.label} ${tool.failed}`).join(' and ')}. Helprr tries again every half hour.
+            {canManage && ` If you pinned a version, check it in ${platform.name} settings.`}
+          </p>
+        </div>
+      )}
+
       {jobsQuery.isLoading ? (
         <ListSkeleton count={5} />
       ) : jobsQuery.isError ? (
@@ -383,8 +400,14 @@ export function CreatorQueuePage() {
             <div className="grouped-section-content overflow-hidden">
               <WorkerRow label="Status" value={workerLabel} tone={worker?.online ? 'text-green-400' : 'text-red-400'} />
               {worker?.diskFreeBytes != null && <WorkerRow label="Free on the library disk" value={diskSize(worker.diskFreeBytes)} />}
-              {worker?.tools?.ytdlp && <WorkerRow label="yt-dlp" value={worker.tools.ytdlp} />}
-              {worker?.tools?.td && <WorkerRow label="TwitchDownloader" value={worker.tools.td} />}
+              {tools.map(({ label, active, failed }) => (active || failed) && (
+                <WorkerRow
+                  key={label}
+                  label={label}
+                  value={!failed ? active! : active ? `${active}, could not install ${failed}` : `Could not install ${failed}`}
+                  tone={failed ? 'text-amber-400' : undefined}
+                />
+              ))}
               {worker?.seen && <WorkerRow label="Graphics" value={worker.gpuAvailable ? 'Intel GPU ready' : 'No GPU'} />}
               {worker?.reencodeWindow && (
                 <WorkerRow label="Re-encode" value={worker.reencodeWindow.open ? 'Window open' : `From ${worker.reencodeWindow.start}`} />

@@ -1055,8 +1055,10 @@ cross-seed): `src/lib/cleanup/shared-files.ts` compares content paths, then file
 at preview and again right before removal. The torrent goes and its files stay, and the
 reason names the other torrent; when all of them are due, the last one takes the files,
 unless one's rule keeps files: then they stay for all. An Arr deletes the files whenever it
-removes a torrent, also for a blocklisted item with its client's Remove Failed on, so
-Helprr removes the torrent first and asks the Arr only once it is gone. A torrent whose
+removes a torrent. For a blocklisted item it does so by itself only with its client's Remove
+Failed and Remove Completed on, and only once the torrent has stopped after finishing and
+reached its seed limit (`CanBeRemoved` in the qBittorrent client of Sonarr, Radarr and Lidarr).
+Helprr doesn't rely on that: it removes the torrent first and asks the Arr only once it is gone. A torrent whose
 files can't be compared is skipped with a warning.
 
 While a qBittorrent reports `connection_status: disconnected`, or can't say, the Queue
@@ -2072,10 +2074,13 @@ The section below describes the engine through Twitch. YouTube differs as follow
 
 - **Tools:** YouTube has its own yt-dlp (`ytdlpYoutube`), so updating it cannot move Twitch's
   tested version. `extractorFailures` and `toolsPausedAt` are per platform, and `claimJob`
-  takes the platforms it may claim. A failed YouTube install or smoke test never stops Twitch:
-  YouTube keeps the version it has, is off only without one, and the worker tries again every
-  30 minutes. The heartbeat's `tools.ytdlpYoutubeFailed` names the version it could not install,
-  which the YouTube settings show. `main.ts` cannot be unit tested, because it starts on import.
+  takes the platforms it may claim. A failed install or smoke test never stops the worker or the
+  other platform: each tool keeps the version it has, a platform's downloads wait only without
+  one, and the worker tries again every 30 minutes. `PlatformTools` (`platform-tools.ts`) holds
+  that state per platform, apart from `main.ts`, which cannot be unit tested because it starts
+  on import. The heartbeat's `tools.ytdlpFailed`, `tdFailed` and `ytdlpYoutubeFailed` name the
+  version that could not be installed: the queue pages show them, and the YouTube
+  settings show the last.
   `KNOWN_GOOD` in `tools.ts` is the least a tool may be: a start installs it over an older
   version, which also ends a pause, and keeps a newer one that an update or a repair installed.
   So a restart no longer undoes a bad update. A pin wins, up or down, and stops updates

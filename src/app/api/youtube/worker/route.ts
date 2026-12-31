@@ -27,7 +27,7 @@ async function getHandler(): Promise<NextResponse> {
     lastSeenAt: heartbeat.lastSeenAt,
     version: heartbeat.version,
     // The page shows one yt-dlp, and on this platform that is YouTube's own.
-    tools: { ytdlp: tools?.ytdlpYoutube ?? null },
+    tools: { ytdlp: tools?.ytdlpYoutube ?? null, ytdlpFailed: tools?.ytdlpYoutubeFailed ?? null },
     /** The version the worker last tried and could not install. */
     toolFailed: tools?.ytdlpYoutubeFailed ?? null,
     toolLatest: { ytdlp: (settings?.toolLatest as { ytdlp?: string } | null)?.ytdlp },

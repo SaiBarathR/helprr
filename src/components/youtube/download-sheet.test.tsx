@@ -109,6 +109,18 @@ describe('YoutubeDownloadSheet', () => {
     expect(screen.getByRole('radio', { checked: true }).textContent).toContain('AV1');
   });
 
+  it('picks a codec with the arrow keys, and Tab enters the list once', async () => {
+    answers.formats = summarizeFormats(mkbhd);
+    mountSheet();
+    await screen.findByRole('tab', { name: '4K' });
+    const rows = screen.getAllByRole('radio');
+    expect(rows.map((row) => row.tabIndex)).toEqual([0, -1, -1]);
+    act(() => rows[0].focus());
+    await userEvent.keyboard('{ArrowDown}');
+    expect(document.activeElement).toBe(rows[1]);
+    expect(screen.getByRole('radio', { checked: true }).textContent).toContain('VP9');
+  });
+
   it('sends what was chosen', async () => {
     answers.formats = summarizeFormats(mkbhd);
     mountSheet();
