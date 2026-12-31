@@ -7,8 +7,9 @@ import { CinematicHeader, CinematicPageHeading } from '@/components/jellyfin-str
  *
  * The skin is a CSS scope rather than a prop threaded through eight pages:
  * `data-watch-skin` is stamped on <html> pre-paint (THEME_BOOTSTRAP_SCRIPT),
- * and `.hpr-watch` says *where* it applies. Both halves are present in the
- * server-rendered HTML, so the skin is correct on first paint.
+ * and the root-mark says *where* it applies (root-marks.ts). Both halves are
+ * there when the server-rendered HTML is parsed, so the skin is correct on
+ * first paint.
  *
  * The header lives here rather than in the pages so it is the first thing on
  * every route. Pages used to render it themselves, which on the home page put
@@ -18,6 +19,7 @@ export default async function WatchLayout({ children }: { children: React.ReactN
   await assertPageCapability('jellyfin.view');
   return (
     <div className="hpr-watch">
+      <root-mark name="watch" />
       <WatchModalProvider>
         <CinematicHeader />
         <CinematicPageHeading />

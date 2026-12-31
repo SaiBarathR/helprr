@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { BottomNav } from '@/components/layout/bottom-nav';
 import { PushReenableBanner } from '@/components/notifications/push-reenable-banner';
 import { useUIStore } from '@/lib/store';
@@ -11,6 +11,7 @@ import { getQueryClient } from '@/lib/query-client';
 import { RouteScrollRestoration } from '@/components/layout/route-scroll-restoration';
 import { DemoBanner } from '@/components/layout/demo-banner';
 import { followPageKeyboard } from '@/lib/keyboard-fit';
+import { restoreRootMarks } from '@/lib/root-marks';
 
 export function AppShell({ children, demo = false }: { children: React.ReactNode; demo?: boolean }) {
   const mainRef = useRef<HTMLElement>(null);
@@ -52,6 +53,9 @@ export function AppShell({ children, demo = false }: { children: React.ReactNode
   useEffect(() => {
     document.documentElement.dataset.watchSkin = watchSkin;
   }, [watchSkin]);
+
+  // The marks' own stamps are gone if React just mounted <html> afresh.
+  useLayoutEffect(restoreRootMarks, []);
 
   return (
     <div className="flex-1 flex flex-col min-h-screen min-w-0">
