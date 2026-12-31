@@ -20,7 +20,7 @@ import { CreatorVideoCard } from '@/components/creators/video-card';
 import { CreatorVideoList, CreatorVideoSkeleton } from '@/components/creators/video-list';
 import { useCreatorPlatform } from '@/components/creators/platform';
 import { whileDownloading, type CreatorVideoPage } from '@/components/creators/types';
-import { fetchFeedPage, releaseFeed } from '@/components/creators/feed-cache';
+import { fetchFeedPage, releaseFeed, uniqueRows } from '@/components/creators/feed-cache';
 import { useFeedView } from '@/components/creators/use-feed-view';
 import { useMarkAllSeen } from '@/components/creators/use-mark-all-seen';
 import { ScrolledVideo, useSeenOnScroll } from '@/components/creators/use-seen-on-scroll';
@@ -142,9 +142,9 @@ export function CreatorFeedPage() {
     refetchIntervalInBackground: false,
     enabled: grouped,
   });
-  const groups = useMemo(() => groupsQuery.data?.pages.flatMap((page) => page.groups) ?? [], [groupsQuery.data]);
+  const groups = useMemo(() => uniqueRows(groupsQuery.data?.pages.flatMap((page) => page.groups) ?? [], (group) => group.creator.id), [groupsQuery.data]);
   const videos = useMemo(
-    () => (grouped ? groups.flatMap((group) => group.videos) : feed.data?.pages.flatMap((page) => page.videos) ?? []),
+    () => (grouped ? groups.flatMap((group) => group.videos) : uniqueRows(feed.data?.pages.flatMap((page) => page.videos) ?? [], (video) => video.id)),
     [grouped, groups, feed.data],
   );
   const active = grouped ? groupsQuery : feed;

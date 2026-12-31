@@ -1,6 +1,6 @@
 import { InfiniteQueryObserver, QueryClient } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fetchFeedPage, markedByHand, markScrolled, releaseFeed } from './feed-cache';
+import { fetchFeedPage, markedByHand, markScrolled, uniqueRows, releaseFeed } from './feed-cache';
 import type { CreatorVideoPage } from './types';
 
 const KEY = ['youtube', 'feed', 'segment=new'];
@@ -79,6 +79,11 @@ describe('the list held as it was loaded', () => {
     await loading;
     await vi.waitFor(() => expect(client.getQueryData(KEY)).toMatchObject({ pages: [{ videos: [{ id: 'a', seen: true, isNew: false }] }, { videos: [{ id: 'b', seen: false, isNew: true }] }] }));
     stop();
+  });
+
+  it('shows a row once when a new video pushed it onto the next page too', () => {
+    const rows = ['new', 'a', 'b', 'b', 'c'].map((id) => ({ id }));
+    expect(uniqueRows(rows, ({ id }) => id).map(({ id }) => id)).toEqual(['new', 'a', 'b', 'c']);
   });
 
   it('keeps the rows scrolled past, as seen, and takes them off "N new"', () => {

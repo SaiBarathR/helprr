@@ -17,6 +17,7 @@ import { ActionsMenu } from '@/components/creators/actions-menu';
 import { BellSwitch } from '@/components/creators/bell';
 import { ClampedText } from '@/components/creators/clamped-text';
 import { CreatorAvatar } from '@/components/creators/creator-avatar';
+import { uniqueRows } from '@/components/creators/feed-cache';
 import { CreatorVideoCard } from '@/components/creators/video-card';
 import { CreatorVideoList, CreatorVideoSkeleton } from '@/components/creators/video-list';
 import { useCreatorPlatform } from '@/components/creators/platform';
@@ -86,7 +87,7 @@ export function CreatorPage({ params }: { params: Promise<{ id: string }> }) {
     refetchInterval: whileDownloading,
     refetchIntervalInBackground: false,
   });
-  const rows = useMemo(() => videos.data?.pages.flatMap((page) => page.videos) ?? [], [videos.data]);
+  const rows = useMemo(() => uniqueRows(videos.data?.pages.flatMap((page) => page.videos) ?? [], (video) => video.id), [videos.data]);
   const actions = useVideoActions(rows);
   const selection = useVideoSelection(rows, actions);
 
