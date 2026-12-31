@@ -761,9 +761,9 @@ The version-tag push causes Docker publish to:
 1. Build the exact commit natively for amd64 and arm64.
 2. Create the multi-architecture `ghcr.io/saibarathr/helprr:$VERSION` manifest.
 3. Create a draft GitHub release.
-4. Attach `docker-compose.yml`, `env.example`, `setup-env.sh`, `backup.sh`, and
-   `update.sh` from that exact tag. These are the complete no-clone install, backup,
-   and update assets.
+4. Attach `docker-compose.yml`, `env.example`, `setup-env.sh`, `backup.sh`, `update.sh`,
+   `install.sh`, and `proxmox-lxc.sh` from that exact tag, with their `SHA256SUMS`. These
+   are the complete no-clone install, backup, and update assets.
 
 At this point `stable` still points to the previous qualified release.
 
@@ -804,6 +804,9 @@ exactly these assets from the tagged commit:
 - `setup-env.sh`
 - `backup.sh`
 - `update.sh`
+- `install.sh`
+- `proxmox-lxc.sh`
+- `SHA256SUMS`
 
 Do not publish the draft merely to make its asset URLs public. Production qualification
 comes first.
@@ -833,8 +836,8 @@ awk -F= '$1 == "HELPRR_VERSION" {print "HELPRR_VERSION=" $2}' .env
 ```
 
 Do not run full `docker compose config` in copied logs because it renders environment
-values. The stable result must contain only `helprr`, `helprr-db`, and `helprr-redis`,
-plus `helprr-twitch-worker` if and only if `COMPOSE_PROFILES` in `.env` has `twitch` or `youtube`,
+values. The stable result must contain only `helprr`, `helprr-init`, `helprr-db`, and
+`helprr-redis`, plus `helprr-worker-init` and `helprr-twitch-worker` if and only if `COMPOSE_PROFILES` in `.env` has `twitch` or `youtube`,
 with stable volumes/network. If any `helprr-dev-*` name appears, stop. Record the
 PostgreSQL and Redis start times so they can be compared after the app update.
 
@@ -966,6 +969,18 @@ Readiness must report `database`, `redis`, and `migrations` as `ok`. PostgreSQL 
 start times must match the pre-update values. Re-run the baseline count command and
 confirm users and service connections are unchanged while the migration count is the
 expected current value.
+
+When `COMPOSE_PROFILES` in `.env` has `twitch` or `youtube`, replace the worker too, now
+that the app is ready. The job it was running is requeued. Check its digest first, with
+`EXPECTED_WORKER_DIGEST` copied from `$WORKER_DIGEST` in Part 6:
+
+```bash
+EXPECTED_WORKER_DIGEST=sha256:replace-with-qualified-worker-digest
+docker compose pull helprr-twitch-worker
+docker image inspect "$IMAGE-twitch-worker:$VERSION" --format '{{json .RepoDigests}}' \
+  | grep -Fq "$IMAGE-twitch-worker@$EXPECTED_WORKER_DIGEST" &&
+  docker compose up -d --no-build --no-deps helprr-twitch-worker
+```
 
 Also verify:
 
@@ -1195,7 +1210,7 @@ The normal completed state is:
 - The exact version and stable aliases resolve to the qualified digest.
 - The production deployment remains pinned to the exact version used for the smoke
   test.
-- The GitHub release is public and all four matching deployment assets work through
+- The GitHub release is public and all its matching deployment assets work through
   unauthenticated exact-version URLs.
 - Stable and isolated-development liveness/readiness pass, and neither data-service
   pair was recreated during its application refresh.
@@ -1326,14 +1341,14 @@ a new release.
 - [ ] Annotated `vX.Y.Z` tag points to the intended commit.
 - [ ] Exact multi-arch image build succeeds.
 - [ ] Qualified manifest digest recorded.
-- [ ] Draft release contains all four exact-tag assets.
+- [ ] Draft release contains all the exact-tag assets listed in Part 6.
 - [ ] Stable Compose services/images/volumes/networks inspected before mutation.
 - [ ] Protected production backup created and validated.
 - [ ] Pulled exact image resolves to the qualified digest before replacement.
-- [ ] Exact version deployed app-only; production liveness/readiness and smoke tests pass.
+- [ ] Exact version deployed, app first and then the worker if it is on; production liveness/readiness and smoke tests pass.
 - [ ] Stable PostgreSQL/Redis were not recreated and data baselines are preserved.
 - [ ] Tested digest promoted to minor, major, and `stable` aliases.
-- [ ] Draft GitHub release reviewed and published with all four deployment assets.
+- [ ] Draft GitHub release reviewed and published with all its deployment assets.
 - [ ] Public assets match tagged files and downloaded Compose renders successfully.
 - [ ] Runtipi app store written for the release and pushed.
 - [ ] Isolated `edge` refreshed app-only; development liveness/readiness pass.
