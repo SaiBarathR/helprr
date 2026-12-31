@@ -291,7 +291,7 @@ function SectionTile({
           {section.available ? section.count : '—'}
         </span>
       </div>
-      <p className="mt-1.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground leading-tight">
+      <p className={cn('mt-1.5 text-[10px] font-medium uppercase tracking-wide leading-tight', active ? 'text-foreground' : 'text-muted-foreground')}>
         {meta.title}
       </p>
       {!section.available && (
