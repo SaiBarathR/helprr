@@ -6,7 +6,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/components/layout/page-header', () => ({ PageHeader: ({ title }: { title: ReactNode }) => <header>{title}</header> }));
 vi.mock('@/components/ui/app-link', () => ({ default: (props: React.ComponentProps<'a'>) => <a {...props} /> }));
-vi.mock('@/components/creators/use-file-actions', () => ({ useFileActions: () => ({ groupsFor: () => [], sheet: null }) }));
+vi.mock('@/components/creators/use-file-actions', () => ({
+  useFileActions: () => ({
+    groupsFor: () => [], sheet: null, canReencode: () => false, canManage: true, idle: () => true,
+    canDelete: () => false, marks: { actionFor: () => ({ label: 'Mark as watched', icon: null, run: () => {} }), canWatch: () => false },
+  }),
+}));
 
 import { getQueryClient } from '@/lib/query-client';
 import { CreatorPlatformProvider } from '@/components/creators/platform';
@@ -54,4 +59,21 @@ describe('CreatorFilePage retries (the app rule)', () => {
     expect(await screen.findByText("Couldn't load this file", {}, { timeout: 4_000 })).toBeTruthy();
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
+});
+
+it('offers the kept original of a video that was downloaded again, which is not re-encoded itself', async () => {
+  const at = '2026-12-01T10:00:00.000Z';
+  const file = {
+    id: 'f1', videoId: 'v1', externalId: 'x1', type: 'UPLOAD', title: 'A video', thumbnailUrl: null, streamedAt: at,
+    creator: { id: 'c1', displayName: 'Someone', profileImageUrl: null }, sizeBytes: 1000, durationSeconds: 60,
+    videoCodec: 'h264', width: 1920, height: 1080, downloadedAt: at, keepForever: false, jellyfinItemId: null, watchedAt: null,
+    seen: false, hiddenInJellyfin: false, chatArchived: false, reencodedAt: null, reencodeQuality: null, reencodeSkippedAt: null,
+    reencodeSkippedBytes: null, originalKept: true, originalDeleteAfter: null, originalDeletedAt: null, originalSizeBytes: 2000,
+    originalVideoCodec: 'h264', activeJob: null, typicalSaving: null, timeline: { jobs: [], deletions: [] },
+    cleanup: { keepLatest: null, deleteAfterDays: null, deleteAfterWatchedDays: null, deleteAfter: null, reason: null },
+  };
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json(file)));
+  await renderWithAppClient();
+  expect(await screen.findByText('Restore original')).toBeTruthy();
+  expect(screen.getByText('Delete original now')).toBeTruthy();
 });

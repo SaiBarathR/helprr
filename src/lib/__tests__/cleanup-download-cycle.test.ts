@@ -87,6 +87,17 @@ function setRemovableTorrents(...torrents: QBittorrentTorrent[]) {
   return deleteTorrent;
 }
 
+// Two or more torrents of one download, as qBittorrent lists a cross-seed.
+function setCrossSeed(torrents: Array<QBittorrentTorrent & { content_path: string }>, files: (hash: string) => string[] = () => ['Movie/movie.mkv']) {
+  const deleteTorrent = setRemovableTorrents(...torrents);
+  const client = mocks.getQBittorrentClient.getMockImplementation()!;
+  const getTorrentFiles = vi.fn(async (hash: string) => files(hash).map((name) => ({ name })));
+  mocks.getQBittorrentClient.mockImplementation(async () => Object.assign(await client(), { getTorrentFiles }));
+  return { deleteTorrent, getTorrentFiles };
+}
+const seed = (hash: string, overrides: Partial<QBittorrentTorrent> = {}) =>
+  ({ ...torrent({ hash, name: `Movie ${hash}`, save_path: '/data', ...overrides }), content_path: '/data/Movie' });
+
 const run = () => runDownloadCleanerCycle({ dryRun: true, triggeredBy: 'dryRun', actor: owner });
 
 describe('download cleaner cycle', () => {
@@ -360,5 +371,54 @@ describe('download cleaner cycle', () => {
 
   it('returns no warnings for a normal run', async () => {
     expect((await run()).warnings).toEqual([]);
+  });
+
+  describe('a download another torrent uses too', () => {
+    const manual = (binding: Awaited<ReturnType<typeof run>>['binding']) =>
+      runDownloadCleanerCycle({ dryRun: false, triggeredBy: 'manual', actor: owner, expectedBinding: binding, previewId: 'preview-1' });
+
+    it('removes the torrent but leaves the files, and says so', async () => {
+      mocks.ruleFindMany.mockResolvedValue([rule()]);
+      const { deleteTorrent } = setCrossSeed([seed('aaa'), seed('bbb', { ratio: 0.1 })]);
+      const preview = await run();
+      expect(preview.decisions).toMatchObject([{ sharedWith: 'Movie bbb', reason: expect.stringContaining('files stay: "Movie bbb" uses them too') }]);
+
+      const result = await manual(preview.binding);
+      expect(deleteTorrent.mock.calls).toEqual([['aaa', false]]);
+      expect(result.outcomes).toMatchObject([{ status: 'succeeded', filesDeleted: false, message: expect.stringContaining('its files stay') }]);
+      expect(mocks.historyCreate.mock.calls[0][0].data).toMatchObject({ action: 'removedFromClient', filesDeleted: false });
+      expect(mocks.auditCreate.mock.calls[0][0].data).toMatchObject({ filesDeleted: false, details: { filesSharedWith: 'Movie bbb' } });
+    });
+
+    it('deletes the files with the last of them when all are due', async () => {
+      mocks.ruleFindMany.mockResolvedValue([rule()]);
+      const { deleteTorrent } = setCrossSeed([seed('bbb'), seed('aaa')]);
+      const result = await manual((await run()).binding);
+      expect(deleteTorrent.mock.calls).toEqual([['aaa', false], ['bbb', true]]);
+      expect(result.outcomes.map((outcome) => outcome.filesDeleted)).toEqual([false, true]);
+    });
+
+    it('refuses the run when the other torrent went after the preview, instead of deleting more than it showed', async () => {
+      mocks.ruleFindMany.mockResolvedValue([rule()]);
+      setCrossSeed([seed('aaa'), seed('bbb', { ratio: 0.1 })]);
+      const { binding } = await run();
+      const { deleteTorrent } = setCrossSeed([seed('aaa')]);
+      await expect(manual(binding)).rejects.toBeInstanceOf(StaleCleanupPreviewError);
+      expect(deleteTorrent).not.toHaveBeenCalled();
+    });
+
+    it('still deletes files when the other torrent only has the same folder', async () => {
+      mocks.ruleFindMany.mockResolvedValue([rule()]);
+      const { deleteTorrent } = setCrossSeed([seed('aaa'), seed('bbb', { ratio: 0.1 })], (hash) => [`Movie/${hash}.mkv`]);
+      await manual((await run()).binding);
+      expect(deleteTorrent.mock.calls).toEqual([['aaa', true]]);
+    });
+
+    it('leaves the torrent alone when qBittorrent cannot say', async () => {
+      mocks.ruleFindMany.mockResolvedValue([rule()]);
+      const { getTorrentFiles } = setCrossSeed([seed('aaa'), seed('bbb', { ratio: 0.1 })]);
+      getTorrentFiles.mockRejectedValue(new Error('offline'));
+      await expect(run()).resolves.toMatchObject({ decisions: [], warnings: [expect.stringContaining('uses the same files')] });
+    });
   });
 });

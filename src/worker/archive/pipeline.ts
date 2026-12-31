@@ -139,14 +139,36 @@ async function publish(
 
   const relativePath = path.relative(root, path.join(seasonDir, videoName));
   const { size } = await stat(path.join(seasonDir, videoName));
+  const where = { platform_relativePath: { platform: video.platform, relativePath } };
+  const sidecarPaths = sidecars.map((name) => path.relative(root, path.join(seasonDir, name)));
+  // Downloaded over a saved copy: what that one left beside it still belongs to the video.
+  const saved = await prisma.archiveMediaFile.findUnique({ where, select: { sidecars: true } });
+  const savedSidecars = Array.isArray(saved?.sidecars) ? saved.sidecars.filter((entry): entry is string => typeof entry === 'string') : [];
   await prisma.archiveMediaFile.upsert({
-    where: { platform_relativePath: { platform: video.platform, relativePath } },
-    update: { sizeBytes: BigInt(size), durationSeconds: Math.round(probed.duration), videoCodec: probed.videoCodec, width: probed.width, height: probed.height, keepForever: options.keepForever },
+    where,
+    update: {
+      sidecars: [...new Set([...savedSidecars, ...sidecarPaths])],
+      sizeBytes: BigInt(size),
+      durationSeconds: Math.round(probed.duration),
+      videoCodec: probed.videoCodec,
+      width: probed.width,
+      height: probed.height,
+      // Its days count from now, and a watch of the copy it replaced does not clear it.
+      createdAt: new Date(),
+      clearsAt: null,
+      // Only a person takes Keep forever off, on the file itself.
+      ...(options.keepForever && { keepForever: true }),
+      // This copy has not been re-encoded. A parked original keeps its own fields, so it still expires.
+      reencodedAt: null,
+      reencodeQuality: null,
+      reencodeSkippedAt: null,
+      reencodeSkippedBytes: null,
+    },
     create: {
       platform: video.platform,
       videoId: video.id,
       relativePath,
-      sidecars: sidecars.map((name) => path.relative(root, path.join(seasonDir, name))),
+      sidecars: sidecarPaths,
       sizeBytes: BigInt(size),
       durationSeconds: Math.round(probed.duration),
       videoCodec: probed.videoCodec,
@@ -163,10 +185,7 @@ async function publish(
   // Twitch sends H.264 only. YouTube can arrive as AV1 or VP9, and nobody asks for this by accident.
   const convertible = probed.videoCodec === 'h264' || (ctx.video.platform === 'YOUTUBE' && probed.videoCodec !== 'hevc');
   if (options.reencode && ctx.reencodeEnabled && convertible) {
-    const { id: mediaFileId } = await prisma.archiveMediaFile.findUniqueOrThrow({
-      where: { platform_relativePath: { platform: video.platform, relativePath } },
-      select: { id: true },
-    });
+    const { id: mediaFileId } = await prisma.archiveMediaFile.findUniqueOrThrow({ where, select: { id: true } });
     await prisma.archiveJob.create({
       data: { platform: video.platform, kind: 'REENCODE', videoId: video.id, mediaFileId, source: job.source, requestedByUserId: job.requestedByUserId, requestedByUsername: job.requestedByUsername },
     });

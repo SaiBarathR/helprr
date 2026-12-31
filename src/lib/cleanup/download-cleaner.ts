@@ -40,6 +40,7 @@ import { duplicateHashWarning, fetchCleanupTrackerDomains, listCleanupTorrents }
 
 const VALID_PRIVACY_TYPES: PrivacyType[] = ['public', 'private', 'both'];
 import { processWithLimit } from './concurrency';
+import { createSharedFilesCheck, keepFilesFor, markSharedFiles, sharedFilesUnknownWarning } from './shared-files';
 import { resetFailureNotify, shouldNotifyFailure } from './notify-throttle';
 import {
   assertExecutionBinding,
@@ -231,7 +232,7 @@ export async function runDownloadCleanerCycle(opts: RunOptions): Promise<Downloa
   const { torrents } = source;
 
   const trackerDomains = await fetchCleanupTrackerDomains(source.clients, torrents);
-  const decisions: DownloadDecision[] = [];
+  let decisions: DownloadDecision[] = [];
   const warnings: string[] = [];
   const duplicates = duplicateHashWarning(source.duplicateNames);
   if (duplicates) warnings.push(duplicates);
@@ -363,6 +364,10 @@ export async function runDownloadCleanerCycle(opts: RunOptions): Promise<Downloa
     warnings.push(`${skippedTrackerUnknown} torrent${skippedTrackerUnknown === 1 ? '' : 's'} skipped: tracker data could not be read while tracker-based matching is configured`);
   }
 
+  const marked = await markSharedFiles(decisions, (d) => d.rule.deleteSourceFiles, source.clients, source.listed);
+  decisions = marked.decisions;
+  if (marked.unknown > 0) warnings.push(sharedFilesUnknownWarning(marked.unknown));
+
   const binding = buildExecutionBinding(
     'download',
     configFingerprint,
@@ -425,7 +430,8 @@ export async function runDownloadCleanerCycle(opts: RunOptions): Promise<Downloa
       }
     }
   } else {
-    await processWithLimit(decisions, CLEANUP_CONCURRENCY, async (d) => {
+    // One at a time when files are shared: each removal looks at what the last one left.
+    await processWithLimit(decisions, decisions.some((d) => d.sharedWith) ? 1 : CLEANUP_CONCURRENCY, async (d) => {
       try {
         const revalidation = await revalidateDownloadDecision(d, configFingerprint, scopeFingerprint);
         const outcome = revalidation.ok
@@ -678,7 +684,8 @@ async function revalidateDownloadDecision(
     }
 
     // The qBittorrent the preview found it in, never another one.
-    const qbit = await getQBittorrentClient(expected.torrent.qbitInstanceId);
+    const { qbitInstanceId } = expected.torrent;
+    const qbit = await getQBittorrentClient(qbitInstanceId);
     const torrents = await qbit.getTorrents(undefined, undefined, undefined, undefined, expected.torrent.hash);
     if (torrents.length !== 1) {
       return { ok: false, status: 'stale', message: 'Torrent is no longer present', errorMessage: 'Torrent disappeared after preview' };
@@ -719,7 +726,13 @@ async function revalidateDownloadDecision(
     if (downloadCandidateBinding(decision).removalKind !== downloadCandidateBinding(expected).removalKind) {
       return { ok: false, status: 'stale', message: 'Cleanup action changed after preview', errorMessage: 'Removal mode changed after preview' };
     }
-    return { ok: true, decision };
+    // Files stay when the preview said so, and when a torrent using them has turned up since.
+    let { sharedWith } = expected;
+    if (!sharedWith && rule.deleteSourceFiles) {
+      const listed = (await qbit.getTorrents()).map((other) => ({ ...other, qbitInstanceId }));
+      sharedWith = await createSharedFilesCheck(new Map([[qbitInstanceId, qbit]]), listed)(torrent) ?? undefined;
+    }
+    return { ok: true, decision: sharedWith ? keepFilesFor(decision, sharedWith) : decision };
   } catch (error) {
     const errorMessage = formatError(error);
     return { ok: false, status: 'failed', message: 'Could not revalidate the torrent safely', errorMessage };
@@ -749,7 +762,7 @@ export async function executeDownloadCleanerRemoval(
   run: CleanupRunContext,
 ): Promise<DownloadRemovalOutcome> {
   const hashLc = d.torrent.hash.toLowerCase();
-  const intendedFilesDeleted = d.rule.deleteSourceFiles;
+  const intendedFilesDeleted = d.rule.deleteSourceFiles && !d.sharedWith;
   let deleteError: string | null = null;
   let qbit;
   const startedAt = new Date();
@@ -778,7 +791,7 @@ export async function executeDownloadCleanerRemoval(
       status: 'succeeded',
       action: 'removedFromClient',
       filesDeleted: intendedFilesDeleted,
-      message: deleteError ? 'Torrent removal confirmed after an upstream error' : 'Torrent removal confirmed',
+      message: `${deleteError ? 'Torrent removal confirmed after an upstream error' : 'Torrent removal confirmed'}${d.sharedWith ? `; its files stay, "${d.sharedWith}" uses them` : ''}`,
       errorMessage: null,
       targets: [{ target: 'qbittorrent', instanceId: d.torrent.qbitInstanceId, attempted: true, before: 'present', after, ...(deleteError ? { errorMessage: deleteError } : {}) }],
     };
@@ -822,6 +835,7 @@ export async function executeDownloadCleanerRemoval(
       hash: hashLc,
       rule: { id: d.rule.id, name: d.rule.name },
       deleteFiles: intendedFilesDeleted,
+      ...(d.sharedWith && { filesSharedWith: d.sharedWith }),
       before: 'present',
       after,
       callError: deleteError,
