@@ -24,6 +24,7 @@ import { formatDistanceToNowSafe } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { ErrorState } from '@/components/ui/error-state';
 import {
   QuickContextMenu,
   type ContextAction,
@@ -263,6 +264,9 @@ export function RequestsListWidget({
   const [extraPages, setExtraPages] = useState<EnrichedSeerrRequest[]>([]);
   const [loadingMore, setLoadingMore] = useState(false);
   const [exhausted, setExhausted] = useState(false);
+  // The end of the list is still in view after a failure, so without this it
+  // would ask (and show an error) again without end.
+  const [moreFailed, setMoreFailed] = useState(false);
 
   // Independent cursor — advances by the size of the fetched page, not by how
   // many rows we ended up rendering. If the upstream window shifts (a new
@@ -275,6 +279,7 @@ export function RequestsListWidget({
     // eslint-disable-next-line react-hooks/set-state-in-effect -- discard accumulated pages and reset the cursor when request query filters change
     setExtraPages([]);
     setExhausted(false);
+    setMoreFailed(false);
     skipRef.current = 0;
   }, [filter, take, requestedBy, sort, sortDirection, serverMediaType]);
 
@@ -316,6 +321,7 @@ export function RequestsListWidget({
     }
 
     setLoadingMore(true);
+    setMoreFailed(false);
     try {
       const next = await fetchRequestsPage(
         filter,
@@ -344,8 +350,8 @@ export function RequestsListWidget({
       if (next.results.length === 0 || appended === 0) {
         setExhausted(true);
       }
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : 'Failed to load more');
+    } catch {
+      setMoreFailed(true);
     } finally {
       setLoadingMore(false);
     }
@@ -358,7 +364,7 @@ export function RequestsListWidget({
   // observer on mount and chains every page in without user interaction.
   const sentinelRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
-    if (!unbounded || !hasMore) return;
+    if (!unbounded || !hasMore || moreFailed) return;
     const sentinel = sentinelRef.current;
     if (!sentinel) return;
     const observer = new IntersectionObserver(
@@ -374,7 +380,7 @@ export function RequestsListWidget({
     );
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [unbounded, hasMore, loadMore]);
+  }, [unbounded, hasMore, moreFailed, loadMore]);
 
   const [busy, setBusy] = useState<Set<number>>(new Set());
   // Approve/edit open the full Seerr modal (overrides, seasons, Request As).
@@ -781,6 +787,8 @@ export function RequestsListWidget({
               <>
                 <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading more…
               </>
+            ) : moreFailed ? (
+              <ErrorState message="Couldn't load more requests." onRetry={() => void loadMore()} compact />
             ) : (
               <span>Scroll for more · {typeFilteredItems.length}/{totalResults}</span>
             )}

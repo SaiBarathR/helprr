@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import Link from '@/components/ui/app-link';
 import { useRestorableInfiniteQuery as useInfiniteQuery } from '@/lib/hooks/use-restorable-infinite-query';
 import { History, Loader2, Search, X } from 'lucide-react';
+import { ErrorState } from '@/components/ui/error-state';
 import { Input } from '@/components/ui/input';
 import { jsonFetcher } from '@/lib/query-fetch';
 import { useCloseOnBack } from '@/lib/overlay-history';
@@ -58,7 +59,7 @@ export function AnimeSearchOverlay({
 
   const searchActive = debouncedQuery.length >= 3;
 
-  const { data, isLoading, isFetchingNextPage, hasNextPage, fetchNextPage } = useInfiniteQuery({
+  const { data, isLoading, isError, isFetching, isFetchingNextPage, isFetchNextPageError, hasNextPage, fetchNextPage, refetch } = useInfiniteQuery({
     queryKey: ['anime', 'list', 'search', debouncedQuery],
     queryFn: ({ pageParam, signal }) =>
       jsonFetcher<ListResponse>(
@@ -112,7 +113,7 @@ export function AnimeSearchOverlay({
     if (!el) return;
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries[0]?.isIntersecting && hasNextPage && !isFetchingNextPage && !isLoading) {
+        if (entries[0]?.isIntersecting && hasNextPage && !isFetchingNextPage && !isFetchNextPageError && !isLoading) {
           void fetchNextPage();
         }
       },
@@ -120,7 +121,7 @@ export function AnimeSearchOverlay({
     );
     observer.observe(el);
     return () => observer.disconnect();
-  }, [hasNextPage, isFetchingNextPage, isLoading, fetchNextPage, items.length]);
+  }, [hasNextPage, isFetchingNextPage, isFetchNextPageError, isLoading, fetchNextPage, items.length]);
 
   const open = () => {
     setExpanded(true);
@@ -207,6 +208,8 @@ export function AnimeSearchOverlay({
                 <div className="flex justify-center py-10">
                   <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
                 </div>
+              ) : isError && !data ? (
+                <ErrorState message="Couldn't load the results." onRetry={() => void refetch()} retrying={isFetching} />
               ) : items.length === 0 ? (
                 <p className="py-12 text-center text-muted-foreground">No results found</p>
               ) : (
@@ -227,6 +230,9 @@ export function AnimeSearchOverlay({
                     <div className="flex justify-center py-4">
                       <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
                     </div>
+                  )}
+                  {isFetchNextPageError && (
+                    <ErrorState message="Couldn't load more results." onRetry={() => void fetchNextPage()} retrying={isFetchingNextPage} compact />
                   )}
                 </div>
               )

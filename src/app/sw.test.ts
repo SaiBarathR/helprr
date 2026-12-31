@@ -516,4 +516,19 @@ describe('pushsubscriptionchange', () => {
     expect(subscribe).toHaveBeenCalledTimes(1);
     expect(fetchMock).toHaveBeenCalledWith('/api/push/subscribe', expect.objectContaining({ method: 'POST' }));
   });
+
+  it('puts a time limit on its calls to the server, so a hung one gives the lock back', async () => {
+    vi.stubGlobal('navigator', {});
+    const subscribe = vi.fn(async () => ({ endpoint: 'https://push.example/one', toJSON: () => ({ keys: { p256dh: 'p', auth: 'a' } }) }));
+    Object.assign(self, { registration: { pushManager: { subscribe } }, clients: { matchAll: async () => [] } });
+    const signals: Array<AbortSignal | null | undefined> = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      signals.push(init?.signal);
+      return Response.json(url === '/api/push/public-key' ? { publicKey: 'AQID' } : {});
+    }));
+    const event = Object.assign(new NavigationEvent(), { oldSubscription: null, newSubscription: null });
+    recorded.listeners.get('pushsubscriptionchange')!(event);
+    await Promise.all(event.pending);
+    expect(signals).toEqual([expect.any(AbortSignal), expect.any(AbortSignal)]);
+  });
 });

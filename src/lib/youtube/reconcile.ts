@@ -1,4 +1,5 @@
 import { reconcileJobs, checkToolsPaused, type ReconcileProfile } from '@/lib/archive/reconcile';
+import { platformManagerIds } from '@/lib/archive/managers';
 import { notifyAndLog } from '@/lib/polling/shared';
 import { YOUTUBE } from '@/lib/youtube/platform';
 import { getYoutubeSettings } from '@/lib/youtube/settings';
@@ -27,6 +28,7 @@ async function checkAccount(now: Date): Promise<void> {
     title: 'Your spare YouTube account needs signing in',
     body: 'Age-restricted videos cannot download until you add a new cookies.txt.',
     url,
+    userIds: await platformManagerIds('youtube.manage'),
     dedupeKey: `youtube-cookies-expired-${now.toISOString().slice(0, 10)}`,
     metadata: { source: 'youtube', id: 'account', redirect: url },
   }, { service: 'youtube', instanceId: 'account', reason: 'cookies-expired' });

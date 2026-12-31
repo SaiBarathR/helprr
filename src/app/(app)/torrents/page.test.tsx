@@ -126,6 +126,7 @@ vi.mock('@/lib/store', async (importActual) => {
 });
 
 import { DEFAULT_TORRENTS_TABLE_COLUMNS, useUIStore } from '@/lib/store';
+import { resetOverlayHistoryForTests } from '@/lib/overlay-history';
 import { resetRouteViewStateForTests } from '@/lib/hooks/use-route-view-state';
 import TorrentsPage from './page';
 import { getSpeedLimitTargets } from './_components/speed-limit-targets';
@@ -162,6 +163,7 @@ beforeEach(() => {
   mocks.categories = { tv: { name: 'tv', savePath: '/data/tv' }, radarr: { name: 'radarr', savePath: '' } };
   window.sessionStorage.clear();
   resetRouteViewStateForTests();
+  resetOverlayHistoryForTests();
   useUIStore.setState({ torrentsFilter: [], torrentsCategoryFilter: [], torrentsTagFilter: [], torrentsTrackerFilter: [], torrentsSortKey: 'name', torrentsSortDir: 'asc', torrentsView: 'auto', torrentsTableColumns: [...DEFAULT_TORRENTS_TABLE_COLUMNS] });
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
   vi.stubGlobal('ResizeObserver', ResizeObserverStub);
@@ -435,6 +437,32 @@ describe('torrents page (characterization)', () => {
     expect(mocks.push).toHaveBeenCalledWith('/torrents/speed-limits');
     await user.click(screen.getByRole('button', { name: 'Clear' }));
     expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull();
+  });
+
+  it('clears the selection on the first Back and leaves the page on the next', async () => {
+    window.history.pushState({ __NA: true }, '', '/dashboard');
+    window.history.pushState({ __NA: true }, '', '/torrents');
+    const settle = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 80)); });
+    const back = async () => {
+      act(() => window.history.back());
+      await settle();
+    };
+    const { user } = renderPage();
+    await waitFor(() => expect(names()).toHaveLength(3));
+    await user.click(screen.getByRole('checkbox', { name: 'Select Alpha.Movie' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Select Bravo.Show' }));
+    await settle();
+    await back();
+    expect(window.location.pathname).toBe('/torrents');
+    expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull();
+
+    // Unticking the last one by hand leaves nothing for Back to clear.
+    await user.click(screen.getByRole('checkbox', { name: 'Select Alpha.Movie' }));
+    await settle();
+    await user.click(screen.getByRole('checkbox', { name: 'Select Alpha.Movie' }));
+    await settle();
+    await back();
+    expect(window.location.pathname).toBe('/dashboard');
   });
 
   it('says before a delete how many of the selected torrents the search hides', async () => {
