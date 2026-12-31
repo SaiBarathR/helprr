@@ -2,6 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { jsonFetcher } from '@/lib/query-fetch';
+import { JellyfinLinkPage } from '@/components/jellyfin-streaming/jellyfin-link-prompt';
 import { WatchTopBar } from '@/components/jellyfin-streaming/watch-top-bar';
 import { CatalogPosterCard } from '@/components/jellyfin-streaming/poster-card';
 import { CATALOG_GRID_CLASS, CATALOG_WRAP_CLASS } from '@/components/jellyfin-streaming/card-shared';
@@ -22,6 +23,7 @@ export default function FavoritesPage() {
 
   if (query.isPending && !query.data) return <PageSpinner />;
   if (query.isError) return <ErrorState message="Couldn't load favorites." onRetry={() => void query.refetch()} />;
+  if (query.data?.linked === false) return <JellyfinLinkPage title="Favorites" />;
 
   return (
     // No py-4 on a phone in cinematic: the masthead directly above already
@@ -35,6 +37,9 @@ export default function FavoritesPage() {
           so `space-y-4` on the wrapper was spending 16px on a row that does not
           exist. */}
       <WatchTopBar className="mb-4" />
+      {query.data?.items.length === 0 && (
+        <p className="text-sm text-muted-foreground">No favorites yet. Titles you add to your favorites are listed here.</p>
+      )}
       <div className={cinematic ? CATALOG_GRID_CLASS : CATALOG_WRAP_CLASS}>
         {(query.data?.items ?? []).map((item, index) => (
           <CatalogPosterCard
