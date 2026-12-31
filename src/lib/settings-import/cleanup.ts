@@ -57,6 +57,9 @@ export async function applyCleanupInTxn(
       && ['public', 'private', 'both'].includes(c.autoRemoveImportedPrivacyType)
       ? c.autoRemoveImportedPrivacyType
       : 'public';
+    // Rules before the settings, as saving the Download Cleaner locks them; the
+    // other way round the two can wait for each other until one is thrown out.
+    await tx.$executeRaw`SELECT 1 FROM "SeedingRule" WHERE NOT "isSystem" ORDER BY "id" FOR UPDATE`;
     await tx.downloadCleanerConfig.upsert({
       where: { id: 'singleton' },
       create: {
