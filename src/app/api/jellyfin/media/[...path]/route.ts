@@ -211,9 +211,10 @@ async function forward(request: NextRequest, pathSegments: string[], user: User)
     const value = upstream.headers.get(name);
     if (value && !HOP_BY_HOP.has(name)) responseHeaders.set(name, value);
   }
-  // Not for a compressed answer: fetch has unpacked it, so its length is another.
+  // Not for a compressed answer, which fetch has unpacked, nor for HEAD on a
+  // playlist, which GET rewrites: the body's length is another.
   const length = upstream.headers.get('content-length');
-  if (length && !upstream.headers.has('content-encoding')) responseHeaders.set(RESPONSE_LENGTH_HEADER, length);
+  if (length && !upstream.headers.has('content-encoding') && !isHlsPlaylist(path, contentType)) responseHeaders.set(RESPONSE_LENGTH_HEADER, length);
   responseHeaders.set('Cache-Control', 'private, no-store');
   responseHeaders.set('Vary', 'Cookie');
 

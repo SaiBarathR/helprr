@@ -66,6 +66,11 @@ it('answers HEAD with the length and no body', async () => {
   expect(answer.body).toBe('');
 });
 
+it('states no length for HEAD on a playlist, which GET rewrites', async () => {
+  upstream.mockReturnValue(new Response(null, { headers: { 'Content-Type': 'application/x-mpegURL', 'Content-Length': '10' } }));
+  expect((await ask('HEAD')).headers['content-length']).toBeUndefined();
+});
+
 it('states no length for a body Jellyfin compressed, that Helprr compresses, or of unknown length', async () => {
   upstream.mockReturnValue(new Response('WEBVTT', { headers: { 'Content-Encoding': 'gzip', 'Content-Length': String(gzipSync('WEBVTT').length) } }));
   const unpacked = await ask();

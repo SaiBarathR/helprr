@@ -6,7 +6,7 @@ export const RESPONSE_LENGTH_HEADER = 'x-helprr-content-length';
 /**
  * Lets a route handler say how long its body is.
  *
- * Next (since 16.4.6) removes `Content-Length` from every route handler's
+ * Next (since 16.4.5) removes `Content-Length` from every route handler's
  * response. Safari's engine does not play a video file served without it: the
  * player's direct play failed, and the film was converted instead. The length
  * comes back here, as the headers are written, unless the body was compressed
