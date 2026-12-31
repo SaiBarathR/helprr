@@ -1410,25 +1410,18 @@ function ManageTagsDialog({
   onOpenChange: (o: boolean) => void;
   tags: WatchlistTag[];
 }) {
-  const [edits, setEdits] = useState<Record<string, { name: string; color: string }>>({});
+  // Only what was changed here, so a refresh of the tags never undoes it.
+  const [edits, setEdits] = useState<Record<string, { name?: string; color?: string }>>({});
   const [saving, setSaving] = useState<string | null>(null);
+  const draftOf = (t: WatchlistTag) => ({ name: t.name, color: t.color ?? '#6366f1', ...edits[t.id] });
 
   useEffect(() => {
-    if (!open) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- discard closed tag edits and seed fresh editable names and colors on opening
-      setEdits({});
-      return;
-    }
-    const initial: Record<string, { name: string; color: string }> = {};
-    for (const t of tags) {
-      initial[t.id] = { name: t.name, color: t.color ?? '#6366f1' };
-    }
-    setEdits(initial);
-  }, [open, tags]);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- discard unsaved tag edits on closing
+    if (!open) setEdits({});
+  }, [open]);
 
   async function save(t: WatchlistTag) {
-    const next = edits[t.id];
-    if (!next) return;
+    const next = draftOf(t);
     const nameChanged = next.name !== t.name;
     const colorChanged = next.color !== (t.color ?? '#6366f1');
     if (!nameChanged && !colorChanged) return;
@@ -1472,14 +1465,14 @@ function ManageTagsDialog({
             <p className="text-sm text-muted-foreground">No tags yet. Add items with tags to create them.</p>
           ) : (
             tags.map((t) => {
-              const draft = edits[t.id] ?? { name: t.name, color: t.color ?? '#6366f1' };
+              const draft = draftOf(t);
               return (
                 <div key={t.id} className="flex items-center gap-2">
                   <input
                     type="color"
                     value={draft.color}
                     onChange={(e) =>
-                      setEdits((prev) => ({ ...prev, [t.id]: { ...draft, color: e.target.value } }))
+                      setEdits((prev) => ({ ...prev, [t.id]: { ...prev[t.id], color: e.target.value } }))
                     }
                     className="h-9 w-9 rounded border border-border bg-background cursor-pointer"
                     aria-label="Tag color"
@@ -1487,7 +1480,7 @@ function ManageTagsDialog({
                   <Input
                     value={draft.name}
                     onChange={(e) =>
-                      setEdits((prev) => ({ ...prev, [t.id]: { ...draft, name: e.target.value } }))
+                      setEdits((prev) => ({ ...prev, [t.id]: { ...prev[t.id], name: e.target.value } }))
                     }
                     className="flex-1"
                   />
