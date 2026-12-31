@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, expect, it, vi } from 'vitest';
 
@@ -24,4 +25,20 @@ it('does not offer Delete to someone who may only look, as the server refuses it
   mocks.manage = false;
   await show();
   expect(screen.queryByRole('button', { name: /Delete/ })).toBeNull();
+});
+
+it('goes to a page of two digits typed into the box', async () => {
+  const pages: string[] = [];
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    pages.push(new URL(url, 'http://localhost').searchParams.get('page')!);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    return Response.json({ records: [], total: 900 });
+  }));
+  render(<QueryClientProvider client={new QueryClient()}><CleanupHistoryTab /></QueryClientProvider>);
+  await screen.findByText('Records (900)');
+  const box = screen.getByLabelText('Page');
+  await userEvent.clear(box);
+  await userEvent.type(box, '25');
+  await waitFor(() => expect(pages.at(-1)).toBe('25'));
+  expect(screen.getByText('page 25 / 30')).toBeTruthy();
 });

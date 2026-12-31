@@ -9,6 +9,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   pullToRefresh: null as null | { onRefresh: () => unknown; disabled?: boolean },
   role: 'admin' as 'admin' | 'member',
+  manage: true,
 }));
 vi.mock('@/components/ui/pull-to-refresh', () => ({
   PullToRefresh: (props: { onRefresh: () => unknown; disabled?: boolean }) => {
@@ -16,7 +17,7 @@ vi.mock('@/components/ui/pull-to-refresh', () => ({
     return null;
   },
 }));
-vi.mock('@/components/permission-provider', () => ({ useCan: () => true, useMe: () => ({ role: mocks.role }) }));
+vi.mock('@/components/permission-provider', () => ({ useCan: () => mocks.manage, useMe: () => ({ role: mocks.role }) }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }), usePathname: () => '/cleanup', useSearchParams: () => new URLSearchParams() }));
 vi.mock('./_components/library-cleanup-tab', () => ({ LibraryCleanupTab: () => <p>Library tab</p> }));
 vi.mock('./_components/cleanup-dashboard-tab', () => ({ CleanupDashboardTab: () => <p>Dashboard tab</p> }));
@@ -36,6 +37,7 @@ import { resetRouteViewStateForTests } from '@/lib/hooks/use-route-view-state';
 
 beforeEach(() => {
   mocks.role = 'admin';
+  mocks.manage = true;
   resetRouteViewStateForTests();
   sessionStorage.clear();
 });
@@ -108,4 +110,15 @@ it('keeps unsaved edits while another tab is open, and asks before they are lost
   expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(true);
   await user.click(screen.getByRole('tab', { name: 'Dashboard' }));
   expect(screen.queryByText('Queue tab')).toBeNull();
+});
+
+it('does not ask about edits in a tab the person may no longer open', async () => {
+  const client = new QueryClient();
+  const page = () => <QueryClientProvider client={client}><CleanupPage /></QueryClientProvider>;
+  const { rerender } = render(page());
+  await userEvent.click(screen.getByRole('tab', { name: /Queue/ }));
+  expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(false);
+  mocks.manage = false;
+  rerender(page());
+  expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(true);
 });

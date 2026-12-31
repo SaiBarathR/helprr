@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, expect, it, vi } from 'vitest';
@@ -30,8 +30,8 @@ beforeEach(() => {
       saved.push(JSON.parse(String(init.body)));
       return Response.json(saved.at(-1));
     }
-    if (String(url).includes('rules')) return Response.json([rule]);
-    return Response.json(config);
+    if (String(url).includes('rules')) return Response.json(saved.at(-1)?.seedingRules ?? [rule]);
+    return Response.json(saved.at(-1)?.config ?? config);
   }));
 });
 
@@ -49,4 +49,19 @@ it('clearing a seeding rule\'s Max ratio does not turn it into 0, which removes 
   await waitFor(() => expect(saved).toHaveLength(1));
   expect(saved[0].config.intervalMinutes).toBe(30);
   expect(saved[0].seedingRules[0].maxRatio).toBe(2);
+});
+
+it('a refetch after a save does not take away what is typed since', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><DownloadCleanerTab /></QueryClientProvider>);
+  const every = await screen.findByLabelText('Run every, in minutes') as HTMLInputElement;
+  await userEvent.clear(every);
+  await userEvent.type(every, '30');
+  await userEvent.click(await screen.findByRole('button', { name: /^Save/ }));
+  await waitFor(() => expect(screen.queryByText('Unsaved changes')).toBeNull());
+  await userEvent.clear(every);
+  await userEvent.type(every, '60');
+  await act(() => client.invalidateQueries({ queryKey: ['cleanup'] }));
+  expect(every.value).toBe('60');
+  expect(screen.getByText('Unsaved changes')).toBeTruthy();
 });

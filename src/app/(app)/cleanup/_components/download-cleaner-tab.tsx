@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { FloatingActionBar } from '@/components/ui/floating-action-bar';
@@ -34,6 +34,8 @@ import { jsonOk } from '@/lib/http';
 
 const COMMON_CATEGORIES = ['sonarr', 'radarr', 'tv-sonarr'] as const;
 
+const CONFIG_KEY = ['cleanup', 'download', 'config'] as const;
+
 interface SaveAllResponse {
   config: DownloadCleanerConfigShape;
   seedingRules: SeedingRuleShape[];
@@ -60,7 +62,14 @@ export function DownloadCleanerTab({ onDirtyChange, active = true }: Props) {
   const [deletingRule, setDeletingRule] = useState(false);
   const [editingIds, setEditingIds] = useState<Set<string>>(new Set());
 
+  const queryClient = useQueryClient();
   const serverSnapshot = useRef<SaveAllResponse | null>(null);
+  // What the server holds after a save, also for the query: with the old
+  // settings still in it, the next read looked like a change and replaced
+  // whatever was being edited.
+  const remember = (saved: SaveAllResponse) => {
+    serverSnapshot.current = queryClient.setQueryData<SaveAllResponse>(CONFIG_KEY, saved) ?? saved;
+  };
   const [confirmAutoDelete, setConfirmAutoDelete] = useState(false);
   const cardRefs = useRef<Map<string, HTMLDivElement>>(new Map());
 
@@ -90,7 +99,7 @@ export function DownloadCleanerTab({ onDirtyChange, active = true }: Props) {
   }, [isDirty, onDirtyChange]);
 
   const configQuery = useQuery({
-    queryKey: ['cleanup', 'download', 'config'],
+    queryKey: CONFIG_KEY,
     queryFn: async ({ signal }) => {
       const [config, seedingRules] = await Promise.all([
         fetch('/api/cleanup/download/config', { signal }).then(jsonOk<DownloadCleanerConfigShape>),
@@ -109,7 +118,7 @@ export function DownloadCleanerTab({ onDirtyChange, active = true }: Props) {
   // Seed the editable form (and the dirty-detection baseline) from server state
   // whenever it arrives — mirrors the old refresh-on-mount.
   useEffect(() => {
-    if (configQuery.data) {
+    if (configQuery.data && configQuery.data !== serverSnapshot.current) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- seed the editable config and dirty baseline together when server data arrives
       setCfg(configQuery.data.config);
       setRules(configQuery.data.seedingRules);
@@ -152,7 +161,7 @@ export function DownloadCleanerTab({ onDirtyChange, active = true }: Props) {
       }
       setCfg(json.config);
       setRules(json.seedingRules);
-      serverSnapshot.current = { config: json.config, seedingRules: json.seedingRules };
+      remember({ config: json.config, seedingRules: json.seedingRules });
       setEditingIds(new Set());
       toast.success('Download Cleaner settings saved');
       if (json.globalAutoRemoveDisabled) {
@@ -214,10 +223,10 @@ export function DownloadCleanerTab({ onDirtyChange, active = true }: Props) {
       const { globalAutoRemoveDisabled, ...created } = json;
       setRules((prev) => [...prev, created]);
       if (serverSnapshot.current) {
-        serverSnapshot.current = {
+        remember({
           ...serverSnapshot.current,
           seedingRules: [...serverSnapshot.current.seedingRules, created],
-        };
+        });
       }
       setRuleEditing(created.id, true);
       scrollNewRuleIntoView(created.id);
@@ -229,10 +238,10 @@ export function DownloadCleanerTab({ onDirtyChange, active = true }: Props) {
         // Keep the snapshot in sync so the dirty-detection memo doesn't fire
         // on a flip the server already persisted.
         if (serverSnapshot.current) {
-          serverSnapshot.current = {
+          remember({
             ...serverSnapshot.current,
             config: { ...serverSnapshot.current.config, autoRemoveImportedEnabled: false },
-          };
+          });
         }
       }
     } catch (err) {
@@ -253,10 +262,10 @@ export function DownloadCleanerTab({ onDirtyChange, active = true }: Props) {
       const deletedId = pendingDelete.id;
       setRules((prev) => prev.filter((r) => r.id !== deletedId));
       if (serverSnapshot.current) {
-        serverSnapshot.current = {
+        remember({
           ...serverSnapshot.current,
           seedingRules: serverSnapshot.current.seedingRules.filter((r) => r.id !== deletedId),
-        };
+        });
       }
       cardRefs.current.delete(deletedId);
       setEditingIds((prev) => {
@@ -705,12 +714,11 @@ function SeedingRuleCard({
             hint="Only gates the Max ratio condition (both must be met for ratio-based removal)."
             active={rule.minSeedTimeHours > 0}
           >
-            <Input
-              type="number"
+            <NumberInput
               min={0}
               step={0.5}
               value={rule.minSeedTimeHours}
-              onChange={(e) => onChange({ ...rule, minSeedTimeHours: Math.max(0, Number(e.target.value) || 0) })}
+              onChange={(minSeedTimeHours) => onChange({ ...rule, minSeedTimeHours })}
             />
           </FieldRow>
           <FieldRow

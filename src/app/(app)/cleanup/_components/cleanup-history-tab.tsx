@@ -185,6 +185,9 @@ export function CleanupHistoryTab() {
       const r = await fetch(`/api/cleanup/history?${sp.toString()}`, { signal });
       return jsonOk<{ records?: HistoryRow[]; total?: number }>(r);
     },
+    // Keep the last page while the next one loads: with no total, "25" typed
+    // into the page box was limited to page 1 halfway.
+    placeholderData: (previous, previousQuery) => (previousQuery?.queryKey[2] === filterKey ? previous : undefined),
   });
   const rows = historyQuery.data?.records ?? [];
   const total = historyQuery.data?.total ?? 0;

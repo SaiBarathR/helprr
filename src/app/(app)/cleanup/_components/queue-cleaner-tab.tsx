@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { FloatingActionBar } from '@/components/ui/floating-action-bar';
@@ -34,6 +34,8 @@ import { SizeInput } from './size-input';
 import { StallRuleSummary, SlowRuleSummary } from './rule-summary';
 import { useScopeOptions } from './use-scope-options';
 import { jsonOk } from '@/lib/http';
+
+const CONFIG_KEY = ['cleanup', 'queue', 'config'] as const;
 
 interface SaveAllResponse {
   config: QueueCleanerConfigShape;
@@ -69,7 +71,14 @@ export function QueueCleanerTab({ onDirtyChange, active = true }: Props) {
   const [deletingRule, setDeletingRule] = useState(false);
   const [editingIds, setEditingIds] = useState<Set<string>>(new Set());
 
+  const queryClient = useQueryClient();
   const serverSnapshot = useRef<SaveAllResponse | null>(null);
+  // What the server holds after a save, also for the query: with the old
+  // settings still in it, the next read looked like a change and replaced
+  // whatever was being edited.
+  const remember = (saved: SaveAllResponse) => {
+    serverSnapshot.current = queryClient.setQueryData<SaveAllResponse>(CONFIG_KEY, saved) ?? saved;
+  };
   const [confirmAutoDelete, setConfirmAutoDelete] = useState(false);
   // Pinned card refs — used to scroll a newly-created rule into view.
   const cardRefs = useRef<Map<string, HTMLDivElement>>(new Map());
@@ -98,7 +107,7 @@ export function QueueCleanerTab({ onDirtyChange, active = true }: Props) {
   }, [isDirty, onDirtyChange]);
 
   const configQuery = useQuery({
-    queryKey: ['cleanup', 'queue', 'config'],
+    queryKey: CONFIG_KEY,
     queryFn: async ({ signal }) => {
       const [config, stallRules, slowRules] = await Promise.all([
         fetch('/api/cleanup/queue/config', { signal }).then(jsonOk<QueueCleanerConfigShape>),
@@ -117,7 +126,7 @@ export function QueueCleanerTab({ onDirtyChange, active = true }: Props) {
 
   // Seed the editable form (and dirty-detection baseline) from server state.
   useEffect(() => {
-    if (configQuery.data) {
+    if (configQuery.data && configQuery.data !== serverSnapshot.current) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- seed the editable config and dirty baseline together when server data arrives
       setCfg(configQuery.data.config);
       setStallRules(configQuery.data.stallRules);
@@ -163,7 +172,7 @@ export function QueueCleanerTab({ onDirtyChange, active = true }: Props) {
       setCfg(json.config);
       setStallRules(json.stallRules);
       setSlowRules(json.slowRules);
-      serverSnapshot.current = json;
+      remember(json);
       // Collapse all cards on a clean save — the user is "done" editing.
       setEditingIds(new Set());
       toast.success('Queue Cleaner settings saved');
@@ -226,10 +235,10 @@ export function QueueCleanerTab({ onDirtyChange, active = true }: Props) {
       // tracking knows the new rule isn't an unsaved change.
       setStallRules((prev) => [...prev, created]);
       if (serverSnapshot.current) {
-        serverSnapshot.current = {
+        remember({
           ...serverSnapshot.current,
           stallRules: [...serverSnapshot.current.stallRules, created],
-        };
+        });
       }
       setRuleEditing(created.id, true);
       scrollNewRuleIntoView(created.id);
@@ -254,10 +263,10 @@ export function QueueCleanerTab({ onDirtyChange, active = true }: Props) {
       const created = (await r.json()) as SlowRuleShape;
       setSlowRules((prev) => [...prev, created]);
       if (serverSnapshot.current) {
-        serverSnapshot.current = {
+        remember({
           ...serverSnapshot.current,
           slowRules: [...serverSnapshot.current.slowRules, created],
-        };
+        });
       }
       setRuleEditing(created.id, true);
       scrollNewRuleIntoView(created.id);
@@ -282,18 +291,18 @@ export function QueueCleanerTab({ onDirtyChange, active = true }: Props) {
       if (pendingDelete.kind === 'stall') {
         setStallRules((prev) => prev.filter((r) => r.id !== deletedId));
         if (serverSnapshot.current) {
-          serverSnapshot.current = {
+          remember({
             ...serverSnapshot.current,
             stallRules: serverSnapshot.current.stallRules.filter((r) => r.id !== deletedId),
-          };
+          });
         }
       } else {
         setSlowRules((prev) => prev.filter((r) => r.id !== deletedId));
         if (serverSnapshot.current) {
-          serverSnapshot.current = {
+          remember({
             ...serverSnapshot.current,
             slowRules: serverSnapshot.current.slowRules.filter((r) => r.id !== deletedId),
-          };
+          });
         }
       }
       cardRefs.current.delete(deletedId);

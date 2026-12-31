@@ -27,8 +27,9 @@ export default function CleanupPage() {
   const tabScrollerRef = useActiveTabInView(activeTab);
   const queryClient = useQueryClient();
   // A refetch can re-seed the cleaner forms, so a pull over unsaved edits asks first.
-  // A tab with unsaved edits stays mounted while another is open (see below), so any of them counts.
-  const editingUnsaved = dirty.queue || dirty.download || dirty.library;
+  // A tab with unsaved edits stays mounted while another is open (see below), so
+  // any of them counts, as long as the person may still open it.
+  const editingUnsaved = (canManage && (dirty.queue || dirty.download)) || (isAdmin && dirty.library);
   useUnsavedChangesGuard(editingUnsaved);
   const leave = useLeaveConfirm(editingUnsaved, '/dashboard');
   const [confirmRefresh, setConfirmRefresh] = useState(false);

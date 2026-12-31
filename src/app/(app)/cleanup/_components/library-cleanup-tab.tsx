@@ -288,7 +288,8 @@ export function LibraryCleanupTab({ onDirtyChange }: { onDirtyChange?: (dirty: b
     } finally {
       setDeleting(false);
       void queryClient.invalidateQueries({ queryKey: ['leaving-soon'] });
-      void queryClient.invalidateQueries({ queryKey: ['cleanup'] });
+      void queryClient.invalidateQueries({ queryKey: ['cleanup', 'dashboard'] });
+      void queryClient.invalidateQueries({ queryKey: ['cleanup', 'history'] });
     }
   };
 
