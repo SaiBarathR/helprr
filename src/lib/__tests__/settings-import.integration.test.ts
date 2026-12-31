@@ -1035,35 +1035,41 @@ describe.skipIf(!url)('settings import against PostgreSQL', () => {
     expect((await prisma.user.findUniqueOrThrow({ where: { id: 'linked' } })).jellyfinToken).toBeNull();
   });
 
-  it('and a Download Cleaner save at the same time wait for each other instead of deadlocking', async () => {
-    const { POST: saveAll } = await import('@/app/api/cleanup/download/save-all/route');
+  it.each(['save', 'reorder'] as const)('and a Download Cleaner rule %s at the same time wait for each other instead of deadlocking', async (what) => {
+    const [{ POST: saveAll }, { POST: reorder }] = await Promise.all([
+      import('@/app/api/cleanup/download/save-all/route'), import('@/app/api/cleanup/download/seeding-rules/reorder/route'),
+    ]);
     await prisma.downloadCleanerConfig.create({ data: { id: 'singleton' } });
-    const rule = await prisma.seedingRule.create({ data: { name: 'Mine', enabled: true, priority: 0, categories: ['radarr'], privacyType: 'both', maxRatio: 1 } });
-    const save = () => saveAll(new NextRequest('http://localhost/api/cleanup/download/save-all', {
-      method: 'POST',
-      body: JSON.stringify({ config: { enabled: false, intervalMinutes: 60, autoRunMode: 'disabled' }, seedingRules: [rule] }),
-    }));
+    // On the page the second id comes first.
+    const rules = await Promise.all(['b', 'a'].map((id, priority) => prisma.seedingRule.create({
+      data: { id, name: id, enabled: true, priority, categories: ['radarr'], privacyType: 'both', maxRatio: 1 },
+    })));
+    const post = (body: unknown) => new NextRequest('http://localhost/', { method: 'POST', body: JSON.stringify(body) });
+    const change = () => (what === 'save'
+      ? saveAll(post({ config: { enabled: false, intervalMinutes: 60, autoRunMode: 'disabled' }, seedingRules: rules }))
+      : reorder(post({ orderedIds: ['b', 'a'] })));
     const waiting = (count: number) => vi.waitFor(async () => {
       const [{ n }] = await prisma.$queryRaw<{ n: bigint }[]>`
         SELECT count(*) AS n FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`;
       expect(Number(n)).toBe(count);
     }, { timeout: 5_000 });
 
-    // Both start while the settings row is taken, the import first.
+    // Both start while a row they need is taken, the import first.
     let pending!: Promise<unknown>[];
     await prisma.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT 1 FROM "DownloadCleanerConfig" FOR UPDATE`;
+      if (what === 'save') await tx.$executeRaw`SELECT 1 FROM "DownloadCleanerConfig" FOR UPDATE`;
+      else await tx.$executeRaw`SELECT 1 FROM "SeedingRule" WHERE "id" = 'a' FOR UPDATE`;
       const imported = runImport.applySettingsImport({ cleanup: fullDocument().cleanup } as never, IMPORTER_ID);
       imported.catch(() => {});
       await waiting(1);
-      // The import replaced the rule it saves, so it may be refused; not for a deadlock.
-      const saved = save().then(() => 'saved', String);
+      // The import replaced the rules it changes, so it may be refused; not for a deadlock.
+      const changed = change().then(() => 'changed', String);
       await waiting(2);
-      pending = [imported, saved];
+      pending = [imported, changed];
     }, { timeout: 15_000 });
 
-    const [, saved] = await Promise.all(pending);
-    expect(saved).not.toMatch(/deadlock|40P01|P2034/i);
+    const [, changed] = await Promise.all(pending);
+    expect(changed).not.toMatch(/deadlock|40P01|P2034/i);
     expect((await prisma.seedingRule.findMany()).map((row) => row.name)).toEqual(['Seeded']);
   }, 30_000);
 
