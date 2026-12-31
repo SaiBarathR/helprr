@@ -1041,6 +1041,12 @@ removes a torrent, also for a blocklisted item with its client's Remove Failed o
 Helprr removes the torrent first and asks the Arr only once it is gone. A torrent whose
 files can't be compared is skipped with a warning.
 
+While a qBittorrent reports `connection_status: disconnected`, or can't say, the Queue
+Cleaner skips its torrents: no new strikes of any kind and no removals, a warning, and the
+strikes they had stay. qBittorrent says so only when it listens on no address, such as a VPN
+interface that went away. During an outage behind the router it still says `firewalled` or
+`connected`, so that one isn't caught.
+
 Cleanup evaluation fails closed on missing upstream data: a torrent whose
 tracker lookup failed is skipped whenever the ignore list or a tracker-scoped
 rule is configured; a torrent whose `private` flag is absent (qBittorrent < 5)

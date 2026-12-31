@@ -72,7 +72,9 @@ import {
   CleanupRunContext,
   CleanupTorrent,
 } from './types';
-import { duplicateHashWarning, fetchCleanupTrackerDomains, listCleanupTorrents } from './torrent-sources';
+import {
+  disconnectedInstances, disconnectedWarning, duplicateHashWarning, fetchCleanupTrackerDomains, listCleanupTorrents,
+} from './torrent-sources';
 
 const LOG = 'queue-cleaner';
 
@@ -304,7 +306,10 @@ export async function runQueueCleanerCycle(opts: RunOptions): Promise<QueueEvalu
     return emptyResult(opts, noCandidatesBinding, ['At least one Sonarr/Radarr/Lidarr queue could not be read — cycle aborted as a safety measure']);
   }
 
-  const trackerDomains = await fetchCleanupTrackerDomains(source.clients, torrents);
+  const [trackerDomains, disconnected] = await Promise.all([
+    fetchCleanupTrackerDomains(source.clients, torrents),
+    disconnectedInstances(source.clients),
+  ]);
   const correlation = buildCorrelationIndex(sonarrInstances, radarrInstances, lidarrInstances);
 
   const journal = new StrikeJournal();
@@ -323,10 +328,12 @@ export async function runQueueCleanerCycle(opts: RunOptions): Promise<QueueEvalu
   const warnings: string[] = [];
   const duplicates = duplicateHashWarning(source.duplicateNames);
   if (duplicates) warnings.push(duplicates);
+  for (const id of disconnected) warnings.push(disconnectedWarning(source.labels.get(id) ?? 'qBittorrent'));
   let skippedFailedImport = 0;
   let skippedTrackerUnknown = 0;
 
   for (const t of torrents) {
+    if (disconnected.has(t.qbitInstanceId)) continue;
     try {
       const hashLc = t.hash.toLowerCase();
       const fetchedDomains = trackerDomains.get(hashLc) ?? null;
@@ -877,6 +884,10 @@ async function revalidateQueueDecision(
     const torrents = await qbit.getTorrents(undefined, undefined, undefined, undefined, expected.torrent.hash);
     if (torrents.length !== 1) {
       return { ok: false, status: 'stale', message: 'Torrent is no longer present', errorMessage: 'Torrent disappeared after preview' };
+    }
+    // Its connection may have dropped since the cycle began.
+    if ((await disconnectedInstances(new Map([[qbitInstanceId, qbit]]))).size > 0) {
+      return { ok: false, status: 'stale', message: 'qBittorrent has no network connection, or could not say', errorMessage: 'qBittorrent disconnected before the removal' };
     }
     const torrent: CleanupTorrent = { ...torrents[0], qbitInstanceId: expected.torrent.qbitInstanceId };
     const fetchedDomains = (await batchFetchTrackerDomains(qbit, [torrent])).get(torrent.hash.toLowerCase()) ?? null;
