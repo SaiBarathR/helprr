@@ -1,6 +1,7 @@
 'use client';
 
 import { ChevronLeft, ChevronRight, CalendarClock } from 'lucide-react';
+import { formatDate } from '@/lib/date-format';
 
 interface AnimeScheduleWeekNavProps {
   weekStart: Date;
@@ -10,24 +11,6 @@ interface AnimeScheduleWeekNavProps {
   onPrev: () => void;
   onNext: () => void;
   onToday: () => void;
-}
-
-function formatRange(start: Date, end: Date): string {
-  const sameYear = start.getFullYear() === end.getFullYear();
-  const sameMonth = sameYear && start.getMonth() === end.getMonth();
-  const fmtMonthDay = (d: Date) =>
-    d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-  const fmtDay = (d: Date) =>
-    d.toLocaleDateString(undefined, { day: 'numeric' });
-  const fmtYear = end.getFullYear();
-
-  if (sameMonth) {
-    return `${fmtMonthDay(start)} – ${fmtDay(end)}, ${fmtYear}`;
-  }
-  if (sameYear) {
-    return `${fmtMonthDay(start)} – ${fmtMonthDay(end)}, ${fmtYear}`;
-  }
-  return `${fmtMonthDay(start)}, ${start.getFullYear()} – ${fmtMonthDay(end)}, ${end.getFullYear()}`;
 }
 
 export function AnimeScheduleWeekNav({
@@ -52,7 +35,7 @@ export function AnimeScheduleWeekNav({
               {isCurrentWeek ? 'This Week' : 'Schedule'}
             </p>
             <p className="font-display text-sm sm:text-base font-semibold leading-tight truncate">
-              {formatRange(weekStart, weekEnd)}
+              {formatDate(weekStart, { month: 'short', day: 'numeric' })} – {formatDate(weekEnd)}
             </p>
           </div>
           {totalCount > 0 && (

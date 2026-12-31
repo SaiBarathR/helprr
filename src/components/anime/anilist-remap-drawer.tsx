@@ -443,7 +443,7 @@ export function AniListRemapDrawer({
           {/* Search */}
           <div className="space-y-2">
             <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Search AniList</p>
-            <div className="flex items-center gap-2 rounded-lg border border-border/40 bg-muted/20 px-3 py-2">
+            <div className="flex items-center gap-2 rounded-lg border border-border/40 bg-muted/20 px-3 py-2 has-focus-key:border-ring">
               <Search className="h-4 w-4 text-muted-foreground shrink-0" />
               <SearchInput
                 clearable

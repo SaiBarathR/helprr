@@ -32,7 +32,7 @@ function sortFilesByPath(data: ManualImportItem[]): ManualImportItem[] {
 }
 
 const PICKER_CLASS = 'fixed inset-y-0 right-0 left-[var(--app-main-left,0px)] z-50 flex flex-col bg-background pl-[calc(var(--main-pad-x)+var(--main-inset-left))] pr-[calc(var(--main-pad-x)+var(--main-inset-right))] pt-[calc(env(safe-area-inset-top)+var(--main-pad-top))]';
-const SEARCH_CLASS = 'w-full text-sm bg-muted/40 rounded-lg pl-9 pr-3 py-2.5 h-auto shadow-none border-0 outline-none placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-primary/40 transition-shadow';
+const SEARCH_CLASS = 'w-full text-sm bg-muted/40 rounded-lg pl-9 pr-3 py-2.5 h-auto shadow-none border-0 outline-none placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-primary/40 focus-key:ring-2 focus-key:ring-ring transition-shadow';
 
 const trackLabel = (track: LidarrTrack) => `${track.trackNumber || track.absoluteTrackNumber}. ${track.title || 'Untitled'}`;
 const isPlaced = (f: ManualImportItem) => Boolean(f.artist?.id && f.album?.id);

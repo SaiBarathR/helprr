@@ -16,7 +16,6 @@ export interface UseInfiniteScrollOptions<T> {
   take?: number;
   /** When this string changes (filter/sort signature) the list resets to page 0. */
   resetKey?: string;
-  rootMargin?: string;
   enabled?: boolean;
 }
 
@@ -27,9 +26,7 @@ export interface UseInfiniteScrollResult<T> {
   loadingMore: boolean;
   error: string | null;
   hasMore: boolean;
-  /** Attach to a bottom sentinel for auto-load on scroll (optional). */
-  sentinelRef: React.RefObject<HTMLDivElement | null>;
-  /** Manually fetch the next page — for a "Load more" button instead of a sentinel. */
+  /** Fetch the next page, for a "Load more" button. */
   loadMore: () => void;
   /** Reload from scratch (page 0), e.g. after a mutation. */
   reload: () => void;
@@ -38,7 +35,7 @@ export interface UseInfiniteScrollResult<T> {
 }
 
 /**
- * Generic IntersectionObserver-driven infinite scroll. Lifted from the proven
+ * Generic paged list behind a "Load more" button. Lifted from the proven
  * cursor/dedupe logic in requests-list-widget so every consumer behaves the
  * same under concurrent inserts: the cursor advances by the size of each
  * fetched page (max'd against rendered count), and rows are deduped by id.
@@ -48,7 +45,6 @@ export function useInfiniteScroll<T>({
   getId,
   take = 50,
   resetKey = '',
-  rootMargin = '400px',
   enabled = true,
 }: UseInfiniteScrollOptions<T>): UseInfiniteScrollResult<T> {
   const [items, setItems] = useState<T[]>([]);
@@ -68,8 +64,6 @@ export function useInfiniteScroll<T>({
   const itemsLengthRef = useRef(0);
   // eslint-disable-next-line react-hooks/refs -- load-more reads the latest rendered count without rebinding the page loader
   itemsLengthRef.current = items.length;
-
-  const sentinelRef = useRef<HTMLDivElement | null>(null);
 
   const loadPage = useCallback(
     async (skip: number, replace: boolean) => {
@@ -142,20 +136,6 @@ export function useInfiniteScroll<T>({
     void loadPage(skip, false);
   }, [hasMore, total, loadPage]);
 
-  useEffect(() => {
-    if (!hasMore) return;
-    const sentinel = sentinelRef.current;
-    if (!sentinel) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting) loadMore();
-      },
-      { root: null, rootMargin }
-    );
-    observer.observe(sentinel);
-    return () => observer.disconnect();
-  }, [hasMore, loadMore, rootMargin]);
-
   const reload = useCallback(() => {
     skipRef.current = 0;
     setExhausted(false);
@@ -178,7 +158,6 @@ export function useInfiniteScroll<T>({
       loadingMore,
       error,
       hasMore,
-      sentinelRef,
       loadMore,
       reload,
       removeItem,

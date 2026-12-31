@@ -191,6 +191,30 @@ describe('usePushNotifications cache synchronization', () => {
     expect(mocks.syncRegistered).not.toHaveBeenCalled();
   });
 
+  it('gives up on a push service that never answers, gives the lock back and can be tried again', async () => {
+    let held = 0;
+    Object.defineProperty(navigator, 'locks', {
+      configurable: true,
+      value: { request: async (_name: string, task: () => Promise<unknown>) => { held += 1; try { return await task(); } finally { held -= 1; } } },
+    });
+    vi.useFakeTimers();
+    subscribeBrowser.mockImplementationOnce(() => new Promise(() => {}));
+    let result: Awaited<ReturnType<typeof latest.subscribe>> | undefined;
+    await act(async () => {
+      void latest.subscribe().then((value) => { result = value; });
+      await vi.advanceTimersByTimeAsync(59_000);
+    });
+    // A slow push service is not cut short.
+    expect(result).toBeUndefined();
+    expect(held).toBe(1);
+    await act(async () => { await vi.advanceTimersByTimeAsync(1_500); });
+    expect(result).toEqual({ success: false, error: "The browser's push service took too long to answer. Try again." });
+    expect(held).toBe(0);
+
+    await act(async () => { expect(await latest.subscribe()).toEqual({ success: true }); });
+    Reflect.deleteProperty(navigator, 'locks');
+  });
+
   it('sends the old endpoint when foreground registration rotates VAPID keys', async () => {
     const oldSubscription = {
       ...newSubscription,

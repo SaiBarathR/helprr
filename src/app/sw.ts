@@ -20,7 +20,7 @@ import { cacheBrowseSnapshot, READONLY_API_NETWORK_FIRST, SNAPSHOT_REVALIDATE, s
 import { cacheShellResponse, hasMatchingShellNonce, matchingShellResponse } from '@/lib/shell-cache';
 import { isImageResponseCacheable } from '@/lib/image-response-cache-policy';
 import { NOTIFICATION_SUBSCRIPTIONS_CHANGED } from '@/lib/notification-subscriptions';
-import { pushFetch, withPushLock } from '@/lib/push-lock';
+import { pushFetch, pushSubscribe, withPushLock } from '@/lib/push-lock';
 import { createUserCacheFence } from '@/lib/sw-user-cache-fence';
 import { rejectionLogLevel } from '@/lib/sw-rejection-log-level';
 import { CACHE_PAGE_MESSAGE_TYPE, isCacheablePagePath, pageAssetPaths, pageWarmupRequest } from '@/lib/page-warmup';
@@ -476,7 +476,7 @@ async function rotateSubscription(event: {
         if (key) applicationServerKey = urlBase64ToUint8Array(key).buffer as ArrayBuffer;
       }
       if (!applicationServerKey) return;
-      sub = await self.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey });
+      sub = await pushSubscribe(self.registration.pushManager, applicationServerKey);
     }
     const json = sub.toJSON();
     if (!json.keys?.p256dh || !json.keys?.auth) return;

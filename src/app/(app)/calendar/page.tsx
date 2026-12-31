@@ -71,6 +71,7 @@ import { InstanceFilter, severalInstanceLabels, withAppName, type InstanceOption
 import { useQuery } from '@tanstack/react-query';
 import { jsonFetcher } from '@/lib/query-fetch';
 import { queryKeys } from '@/lib/query-keys';
+import { scrollBehavior } from '@/lib/reduced-motion';
 import { ActiveFilterBar, FilterDot, filterButtonLabel } from '@/components/ui/active-filter-bar';
 import { ScheduledAlertButton } from '@/components/scheduled-alerts/scheduled-alert-dialog';
 import { QuickContextMenu } from '@/components/ui/quick-context-menu';
@@ -1073,7 +1074,7 @@ function MonthView({
     setManualSelection({ anchor: currentDate, key });
     // The panel sits below the grid on small screens; nudge it into view.
     window.requestAnimationFrame(() => {
-      panelRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      panelRef.current?.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() });
     });
   }
 
