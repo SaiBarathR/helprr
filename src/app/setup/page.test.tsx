@@ -82,6 +82,11 @@ describe('/setup', () => {
     expect(mocks.replace).toHaveBeenCalledWith('/login');
   });
 
+  it('keeps a phone keyboard from capitalising the username, which is case-sensitive', async () => {
+    await open();
+    expect(screen.getByLabelText('Username').getAttribute('autocapitalize')).toBe('none');
+  });
+
   it("shows the server's reason", async () => {
     claim = () => Promise.resolve(Response.json({ error: 'Username is too long' }, { status: 400 }));
     await open();

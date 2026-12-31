@@ -142,6 +142,9 @@ export default function SetupPage() {
                 aria-label="Username"
                 placeholder="Username"
                 autoComplete="username"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 required

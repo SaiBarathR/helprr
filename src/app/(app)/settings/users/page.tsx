@@ -523,7 +523,7 @@ function CreateUserDialog({
         <div className="space-y-4">
           <div className="space-y-2">
             <Label htmlFor="cu-username">Username</Label>
-            <Input id="cu-username" value={username} onChange={(e) => setUsername(e.target.value)} />
+            <Input id="cu-username" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={username} onChange={(e) => setUsername(e.target.value)} />
           </div>
           <div className="space-y-2">
             <Label htmlFor="cu-name">Display name</Label>
@@ -823,7 +823,7 @@ function EditUserDialog({
         <div className="space-y-4">
           <div className="space-y-2">
             <Label htmlFor="eu-username">Username</Label>
-            <Input id="eu-username" value={username} onChange={(e) => setUsername(e.target.value)} />
+            <Input id="eu-username" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={username} onChange={(e) => setUsername(e.target.value)} />
           </div>
           <div className="space-y-2">
             <Label htmlFor="eu-name">Display name</Label>

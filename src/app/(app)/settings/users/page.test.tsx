@@ -132,6 +132,7 @@ describe('invite and reset links', () => {
     }));
     render(<QueryClientProvider client={getQueryClient()}><UsersAdminPage /></QueryClientProvider>);
     await userEvent.click(await screen.findByRole('button', { name: 'Add' }));
+    expect(screen.getByLabelText('Username').getAttribute('autocapitalize')).toBe('none');
     await userEvent.type(screen.getByLabelText('Username'), 'newbie');
     await userEvent.type(screen.getByLabelText('Display name'), 'New');
     await userEvent.click(screen.getByRole('button', { name: 'Create and get link' }));
