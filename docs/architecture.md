@@ -272,6 +272,13 @@ puts on the request. While a page is dirty or a field someone typed into is stil
 message with a Sign in button is shown instead. `ended-session-source.test.ts` lists
 every other 401 with its meaning.
 
+A sign-in proxy in front (Authelia, Cloudflare Access) answers a fetch with a redirect to
+its own site once its session ends, which the browser reports as a network failure. So
+when a request fails that way, `signInProxyAsks` (`src/lib/sign-in-proxy.ts`) asks
+`/api/health` without following redirects; a redirect means the proxy wants a sign-in,
+and the page is loaded again, past the service worker's saved pages, so the proxy can ask
+for it. At most once a minute, so a proxy that keeps refusing cannot loop the page.
+
 This database reload means role, status, and capability changes take effect on
 the next request without waiting for the 30-day JWT to expire. The proxy in
 `src/proxy.ts` (Next.js 16's renamed middleware, on the Node.js runtime)
