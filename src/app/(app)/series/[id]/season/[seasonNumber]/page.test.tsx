@@ -224,4 +224,50 @@ describe('season page episode search buttons', () => {
     expect(button('Automatic search: Home')).toBeUndefined();
     expect(button('Interactive search: Home')).toBeUndefined();
   });
+
+  it.each([
+    [['activity.manage'], ['Refresh', 'Automatic Search']],
+    [['scheduledAlerts.edit'], ['Schedule alert…']],
+    [['series.editMonitoring'], null],
+  ])('puts only what a user with %j can do in the menu', async (caps, expected) => {
+    mocks.caps = new Set(caps);
+    await renderPage();
+    const menu = button('More actions');
+    expect(!!menu).toBe(!!expected);
+    if (!menu) return;
+    await act(async () => { menu.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 })); menu.click(); });
+    await waitFor(() => expect(document.querySelector('[role="menuitem"]')).not.toBeNull());
+    expect([...document.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent?.trim())).toEqual(expected);
+  });
+});
+
+describe('season page finale label', () => {
+  async function finales(episodes: object[], series: object = {}) {
+    const base = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (url, init) => {
+      if (String(url).startsWith('/api/sonarr/7/episodes')) return Response.json(episodes);
+      if (String(url).startsWith('/api/sonarr/7')) return Response.json({ ...SERIES, ...series });
+      return base(url, init);
+    });
+    await renderPage();
+    return [...document.querySelectorAll('span')].filter((el) => /^(Midseason )?Finale$/.test(el.textContent ?? '')).map((el) => el.textContent);
+  }
+
+  it('calls the last known episode of a running season no finale', async () => {
+    expect(await finales(EPISODES, { status: 'continuing' })).toEqual([]);
+  });
+
+  it('labels it once the season is over', async () => {
+    expect(await finales(EPISODES, { status: 'ended' })).toEqual(['Finale']);
+  });
+
+  it("follows Sonarr's own mark over the last episode", async () => {
+    const marked = [{ ...EPISODES[0], finaleType: 'season' }, EPISODES[1]];
+    expect(await finales(marked, { status: 'ended' })).toEqual(['Finale']);
+    expect(document.querySelector('a[href*="/episode/101"]')!.closest('div')!.parentElement!.textContent).toContain('Finale');
+  });
+
+  it('names a midseason finale as one', async () => {
+    expect(await finales([{ ...EPISODES[0], finaleType: 'midseason' }, EPISODES[1]], { status: 'continuing' })).toEqual(['Midseason Finale']);
+  });
 });

@@ -301,6 +301,12 @@ export default function SeasonDetailPage() {
     instance,
   );
   const fileCount = episodes.filter((e) => e.hasFile).length;
+  // Sonarr marks the finales it knows. Without a mark the last episode counts as one only
+  // when the season is over: a running season may still get more.
+  const seasonOver = series.status === 'ended' || series.seasons.some((season) => season.seasonNumber > seasonNumber);
+  const assumedFinale = seasonOver && episodes.length > 1 && !episodes.some((ep) => ep.finaleType && ep.finaleType !== 'midseason')
+    ? episodes.find((ep) => ep.episodeNumber === episodes.length)
+    : undefined;
   const seasonContextGroups: ContextActionGroup[] = [
     {
       id: 'activity',
@@ -446,7 +452,7 @@ export default function SeasonDetailPage() {
       {/* Episode list */}
       <div className="space-y-0.5">
         {episodes.map((ep) => {
-          const isFinale = ep.episodeNumber === episodes.length && episodes.length > 1;
+          const isFinale = seasonNumber !== 0 && (!!ep.finaleType || ep === assumedFinale);
           const isPremiere = ep.episodeNumber === 1;
           const tmdbEp = tmdbSeason?.episodes.find((e) => e.episodeNumber === ep.episodeNumber);
 
@@ -509,7 +515,7 @@ export default function SeasonDetailPage() {
                   )}
                   {isFinale && (
                     <Badge variant="secondary" className="text-[10px] shrink-0">
-                      Finale
+                      {ep.finaleType === 'midseason' ? 'Midseason Finale' : 'Finale'}
                     </Badge>
                   )}
                 </div>
