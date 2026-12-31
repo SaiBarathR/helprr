@@ -28,11 +28,13 @@ export function WindowedRailItems({
   offset?: number;
 }) {
   const items = useMemo(() => Children.toArray(children), [children]);
-  const keys = useMemo(
-    () => items.map((item, index) => String(isValidElement(item) ? item.key : index)),
+  const keyList = useMemo(
+    () => JSON.stringify(items.map((item, index) => String(isValidElement(item) ? item.key : index))),
     [items],
   );
-  const keyList = useMemo(() => JSON.stringify(keys), [keys]);
+  // The same array while the keys are the same: a parent rendering again during a swipe
+  // restarted the effect below, and every card was unmounted and built again.
+  const keys = useMemo(() => JSON.parse(keyList) as string[], [keyList]);
   const slots = useRef(new Map<string, HTMLDivElement>());
   const [mounted, setMounted] = useState<Set<string>>(() => new Set());
 
@@ -130,7 +132,7 @@ export function WindowedRailItems({
       resizeObserver?.disconnect();
       vertical?.disconnect();
     };
-  }, [viewportRef, trackRef, keyList, keys, overscanPx]);
+  }, [viewportRef, trackRef, keys, overscanPx]);
 
   useEffect(() => { refresh.current?.(); }, [offset]);
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { createElement, Suspense, type ReactNode } from 'react';
+import { createElement, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { useNearViewport } from '@/lib/hooks/use-near-viewport';
 import { getWidgetDefinition } from '@/lib/widgets/registry';
 import {
@@ -13,7 +13,7 @@ import { useCan } from '@/components/permission-provider';
 import { useConfiguredWidgetServices } from '@/lib/widgets/widget-availability-context';
 import { WidgetVisibilityProvider } from '@/lib/widgets/widget-visibility-context';
 import { useWidgetUnavailableReports, WidgetUnavailableProvider } from '@/lib/widgets/widget-unavailable-context';
-import { getWidgetComponent, resetWidgetComponent } from './widget-loaders';
+import { getWidgetComponent, hasWidgetCode, loadWidgetCode, resetWidgetComponent } from './widget-loaders';
 import { retryButtonClass, WidgetCover, WidgetWrapper, WidgetSkeleton } from './widget-wrapper';
 import { useUIStore } from '@/lib/store';
 import type { WidgetInstance, WidgetLayoutVariant, WidgetProps } from '@/lib/widgets/types';
@@ -27,6 +27,23 @@ interface WidgetRendererProps {
   rowSpan?: number;
   layoutVariant?: WidgetLayoutVariant;
   mobileGrid?: boolean;
+}
+
+/**
+ * Whether the widget's code has arrived, or failed to (rendering it then says why). Waiting here
+ * and not in Suspense shows the widget, and starts its requests, as soon as the code is there:
+ * React keeps a Suspense placeholder for 300 ms, which every opening of the app paid.
+ */
+function useWidgetCode(widgetId: string, wanted: boolean): boolean {
+  const [settledId, setSettledId] = useState<string | null>(null);
+  const ready = settledId === widgetId || hasWidgetCode(widgetId);
+  useEffect(() => {
+    if (!wanted || ready) return;
+    let live = true;
+    void loadWidgetCode(widgetId).then(() => { if (live) setSettledId(widgetId); });
+    return () => { live = false; };
+  }, [widgetId, wanted, ready]);
+  return ready;
 }
 
 export function WidgetRenderer({
@@ -43,6 +60,9 @@ export function WidgetRenderer({
   const configuredServices = useConfiguredWidgetServices();
   const canConnect = useCan('settings.instances');
   const { ref, isNearViewport, hasEnteredViewport } = useNearViewport<HTMLDivElement>();
+  const servicesAvailable = !!definition && hasRequiredWidgetServices(definition, configuredServices);
+  const wanted = servicesAvailable && (editMode || hasEnteredViewport);
+  const shouldMount = useWidgetCode(instance.widgetId, wanted) && wanted;
 
   if (!definition) {
     return (
@@ -61,8 +81,6 @@ export function WidgetRenderer({
     );
   }
 
-  const servicesAvailable = hasRequiredWidgetServices(definition, configuredServices);
-  const shouldMount = servicesAvailable && (editMode || hasEnteredViewport);
   const widgetActive = editMode || isNearViewport;
   const effectiveSecs = instance.refreshIntervalSecs ?? definition.defaultRefreshIntervalSecs;
   const widgetProps: WidgetProps = {

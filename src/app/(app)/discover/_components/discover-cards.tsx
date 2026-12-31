@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import Link from '@/components/ui/app-link';
 import { HeroImage } from '@/components/media/hero-image';
 import { FadeInImage } from '@/components/media/fade-in-image';
@@ -15,6 +15,8 @@ import type { DiscoverItem, DiscoverSection } from '@/types';
 import type { DiscoverLayoutSection } from '@/lib/discover-layout-config';
 import { Star, Tv, Film, ChevronRight, Check, ExternalLink, Plus, Inbox } from 'lucide-react';
 import { useRequestedMedia } from '@/components/seerr/requested-media-provider';
+import { WindowedRailItems } from '@/components/jellyfin-streaming/windowed-rail-items';
+import { cn } from '@/lib/utils';
 import { SeerrRequestModal } from '@/components/seerr/seerr-request-modal';
 
 export function cardTypeIcon(type: 'movie' | 'tv') {
@@ -86,6 +88,9 @@ export function DiscoverHeroSlide({ item, priority = false }: { item: DiscoverIt
   );
 }
 
+const RAIL_POSTER_WIDTH =
+  'min-w-[110px] w-[110px] sm:min-w-[140px] sm:w-[140px] md:min-w-[150px] md:w-[150px] lg:min-w-[164px] lg:w-[164px] xl:min-w-[180px] xl:w-[180px] 2xl:min-w-[196px] 2xl:w-[196px]';
+
 export function MediaPoster({
   item,
   onClick,
@@ -143,7 +148,7 @@ export function MediaPoster({
     <div
       className={isGrid
         ? 'group relative w-full min-w-0'
-        : 'group relative min-w-[110px] w-[110px] sm:min-w-[140px] sm:w-[140px] md:min-w-[150px] md:w-[150px] lg:min-w-[164px] lg:w-[164px] xl:min-w-[180px] xl:w-[180px] 2xl:min-w-[196px] 2xl:w-[196px]'}
+        : `group relative ${RAIL_POSTER_WIDTH}`}
     >
       <QuickContextMenu
         label={`${item.title} actions`}
@@ -265,6 +270,27 @@ export function DiscoverHomeSkeleton() {
   );
 }
 
+/**
+ * A row of posters. Only those near the screen are mounted: a poster carries its menus and
+ * dialogs, and the home page's 200 together kept a phone busy for a second after it opened.
+ */
+function PosterRail({ scrollKey, items, onOpenItem }: {
+  scrollKey: string;
+  items: DiscoverItem[];
+  onOpenItem: (item: DiscoverItem) => void;
+}) {
+  const viewportRef = useRef<HTMLDivElement | null>(null);
+  return (
+    <div ref={viewportRef} data-scroll-restoration-key={scrollKey} className="rail-bleed flex gap-2.5 overflow-x-auto pb-1 snap-x snap-mandatory scrollbar-hide">
+      <WindowedRailItems className={cn('aspect-[2/3] snap-start rounded-xl aria-hidden:bg-muted', RAIL_POSTER_WIDTH)} viewportRef={viewportRef} overscanPx={600}>
+        {items.map((item) => (
+          <MediaPoster key={`${item.mediaType}-${item.tmdbId}`} item={item} onClick={onOpenItem} />
+        ))}
+      </WindowedRailItems>
+    </div>
+  );
+}
+
 export function SectionRow({
   section,
   onOpenItem,
@@ -298,13 +324,7 @@ export function SectionRow({
       </div>
 
       {section.type === 'media' && (
-        <div data-scroll-restoration-key={`discover-section:${section.key}:media`} className="rail-bleed flex gap-2.5 overflow-x-auto pb-1 snap-x snap-mandatory scrollbar-hide">
-          {(section.items as DiscoverItem[]).map((item) => (
-            <div key={`${item.mediaType}-${item.tmdbId}`} className="snap-start">
-              <MediaPoster item={item} onClick={onOpenItem} />
-            </div>
-          ))}
-        </div>
+        <PosterRail scrollKey={`discover-section:${section.key}:media`} items={section.items as DiscoverItem[]} onOpenItem={onOpenItem} />
       )}
 
       {section.type === 'genre' && (
@@ -406,13 +426,7 @@ export function CustomCarouselRow({
   return (
     <section className="space-y-2">
       {header}
-      <div data-scroll-restoration-key={`discover-custom:${layoutSection.id}`} className="rail-bleed flex gap-2.5 overflow-x-auto pb-1 snap-x snap-mandatory scrollbar-hide">
-        {items.map((item) => (
-          <div key={`${item.mediaType}-${item.tmdbId}`} className="snap-start">
-            <MediaPoster item={item} onClick={onOpenItem} />
-          </div>
-        ))}
-      </div>
+      <PosterRail scrollKey={`discover-custom:${layoutSection.id}`} items={items} onOpenItem={onOpenItem} />
     </section>
   );
 }
