@@ -8,6 +8,7 @@ import Link from '@/components/ui/app-link';
 import { useParams } from 'next/navigation';
 import { useRestorableInfiniteQuery as useInfiniteQuery } from '@/lib/hooks/use-restorable-infinite-query';
 import { PageHeader } from '@/components/layout/page-header';
+import { ErrorState } from '@/components/ui/error-state';
 import { PageSpinner } from '@/components/ui/page-spinner';
 import { Badge } from '@/components/ui/badge';
 import { Heart, Loader2, Star, ChevronDown } from 'lucide-react';
@@ -55,6 +56,7 @@ export default function StudioDetailPage() {
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
+    isFetchNextPageError,
   } = useInfiniteQuery({
     queryKey: ['anime', 'studio', id, sort],
     queryFn: ({ pageParam, signal }) =>
@@ -69,7 +71,8 @@ export default function StudioDetailPage() {
   const detail = data?.pages[0] ?? null;
   // Initial load (no cached data) OR a sort refetch with nothing yet rendered.
   const loading = isLoading || (isFetching && !isFetchingNextPage && !detail);
-  const error = isError ? (queryError instanceof Error ? queryError.message : 'Failed to load') : null;
+  // Titles already loaded stay when a later page or a refresh fails.
+  const error = !data && isError ? (queryError instanceof Error ? queryError.message : 'Failed to load') : null;
   const media = useMemo<AniListStudioMediaNode[]>(
     () => data?.pages.flatMap((p) => p.media) ?? [],
     [data]
@@ -83,7 +86,7 @@ export default function StudioDetailPage() {
     if (!sentinelRef.current) return;
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries[0]?.isIntersecting && hasNextPage && !isFetchingNextPage && !contentLoading) {
+        if (entries[0]?.isIntersecting && hasNextPage && !isFetchingNextPage && !isFetchNextPageError && !contentLoading) {
           void fetchNextPage();
         }
       },
@@ -91,7 +94,7 @@ export default function StudioDetailPage() {
     );
     observer.observe(sentinelRef.current);
     return () => observer.disconnect();
-  }, [hasNextPage, isFetchingNextPage, contentLoading, fetchNextPage]);
+  }, [hasNextPage, isFetchingNextPage, isFetchNextPageError, contentLoading, fetchNextPage]);
 
   // Close dropdown
   useEffect(() => {
@@ -212,6 +215,9 @@ export default function StudioDetailPage() {
         <div className="flex justify-center py-4">
           <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
         </div>
+      )}
+      {isFetchNextPageError && (
+        <ErrorState message="Couldn't load more titles." onRetry={() => void fetchNextPage()} retrying={isFetchingNextPage} compact />
       )}
 
       {/* Bottom padding */}

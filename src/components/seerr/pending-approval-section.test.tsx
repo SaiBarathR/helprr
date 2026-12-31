@@ -9,6 +9,7 @@ import type { ContextActionGroup } from '@/components/ui/quick-context-menu';
 const mocks = vi.hoisted(() => ({
   me: null as { role: string; tmdbConfigured: boolean; capabilities: Record<string, boolean> } | null,
   sheet: null as Record<string, unknown> | null,
+  search: '',
 }));
 
 vi.mock('@/components/permission-provider', async (importOriginal) => ({
@@ -16,7 +17,7 @@ vi.mock('@/components/permission-provider', async (importOriginal) => ({
   useMe: () => mocks.me,
   useCan: (cap: string) => mocks.me?.role === 'admin' || mocks.me?.capabilities[cap] === true,
 }));
-vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams() }));
+vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams(mocks.search) }));
 vi.mock('@/components/seerr/seerr-request-modal', () => ({
   SeerrRequestModal: (props: Record<string, unknown>) => {
     // Like the real one, it takes its starting values from the first render.
@@ -72,7 +73,31 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  mocks.search = '';
   vi.unstubAllGlobals();
+});
+
+describe('PendingApprovalSection opened from a notification', () => {
+  it('asks for a page that failed once, and goes on looking after Load more', async () => {
+    mocks.me = { role: 'admin', tmdbConfigured: true, capabilities: {} };
+    mocks.sheet = null;
+    mocks.search = 'focus=p2';
+    let failing = true;
+    const fetchMock = vi.fn(async (input: string) => {
+      if (input.includes('skip=0')) return Response.json({ results: rows.slice(0, 1), pageInfo: { results: 2 } });
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      return failing ? new Response(null, { status: 500 }) : Response.json({ results: rows.slice(1), pageInfo: { results: 2 } });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    renderSection();
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    failing = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Load more (1 of 2)' }));
+    await waitFor(() => expect(mocks.sheet?.pendingId).toBe('p2'));
+  });
 });
 
 describe('PendingApprovalSection Open in Helprr', () => {

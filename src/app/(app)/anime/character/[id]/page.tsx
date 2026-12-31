@@ -9,6 +9,7 @@ import { useParams } from 'next/navigation';
 import { sanitizeHtml } from '@/lib/sanitize-html';
 import { useRestorableInfiniteQuery as useInfiniteQuery } from '@/lib/hooks/use-restorable-infinite-query';
 import { PageHeader } from '@/components/layout/page-header';
+import { ErrorState } from '@/components/ui/error-state';
 import { PageSpinner } from '@/components/ui/page-spinner';
 import { Badge } from '@/components/ui/badge';
 import { Heart, Loader2, Star, ChevronDown, Eye, EyeOff } from 'lucide-react';
@@ -51,6 +52,7 @@ export default function CharacterDetailPage() {
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
+    isFetchNextPageError,
   } = useInfiniteQuery({
     queryKey: ['anime', 'character', id, sort],
     queryFn: ({ pageParam, signal }) =>
@@ -81,7 +83,7 @@ export default function CharacterDetailPage() {
     if (!sentinelRef.current) return;
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries[0]?.isIntersecting && hasNextPage && !isFetchingNextPage) {
+        if (entries[0]?.isIntersecting && hasNextPage && !isFetchingNextPage && !isFetchNextPageError) {
           void fetchNextPage();
         }
       },
@@ -89,7 +91,7 @@ export default function CharacterDetailPage() {
     );
     observer.observe(sentinelRef.current);
     return () => observer.disconnect();
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
+  }, [hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage]);
 
   // Close sort dropdown on outside click
   useEffect(() => {
@@ -319,6 +321,9 @@ export default function CharacterDetailPage() {
             <div className="flex justify-center py-4">
               <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
             </div>
+          )}
+          {isFetchNextPageError && (
+            <ErrorState message="Couldn't load more titles." onRetry={() => void fetchNextPage()} retrying={isFetchingNextPage} compact />
           )}
         </div>
       )}

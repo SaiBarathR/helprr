@@ -79,7 +79,7 @@ export function PendingApprovalSection({
     return { results: data.results ?? [], total: data.pageInfo?.results ?? 0 };
   }, []);
   const getId = useCallback((r: PendingRow) => r.id, []);
-  const { items: rows, total, loading, loadingMore, hasMore, loadMore, reload, removeItem } =
+  const { items: rows, total, loading, loadingMore, error, hasMore, loadMore, reload, removeItem } =
     useInfiniteScroll<PendingRow>({ fetchPage, getId, take: 20 });
 
   useEffect(() => {
@@ -102,8 +102,10 @@ export function PendingApprovalSection({
 
   useEffect(() => {
     if (!focusId || handledFocusId === focusId || loading || loadingMore || !hasMore) return;
+    // A page that failed waits for Load more, or it would be asked for without end.
+    if (error) return;
     if (!rows.some((r) => r.id === focusId)) loadMore();
-  }, [focusId, rows, handledFocusId, loading, loadingMore, hasMore, loadMore]);
+  }, [focusId, rows, handledFocusId, loading, loadingMore, error, hasMore, loadMore]);
 
   const removeMutation = useMutation({
     mutationFn: async (id: string) => {

@@ -9,6 +9,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Ban, Bookmark, Clapperboard, Film, HardDriveDownload, Heart, Loader2, Share2, Sparkles, Star, Tv, X } from 'lucide-react';
 import { jsonFetcher } from '@/lib/query-fetch';
 import { isProtectedApiImageSrc } from '@/lib/image';
+import { ErrorState } from '@/components/ui/error-state';
 import { useCan } from '@/components/permission-provider';
 import { WatchlistAddDialog } from '@/components/watchlist/watchlist-add-dialog';
 import type { FeedResponse, RecItem } from '@/lib/recommendations/rec-types';
@@ -336,7 +337,7 @@ export function RecFeed({ tracker }: RecFeedProps) {
     const node = sentinel.current;
     if (!node) return;
     const observer = new IntersectionObserver((entries) => {
-      if (entries.some((e) => e.isIntersecting) && feedQuery.hasNextPage && !feedQuery.isFetchingNextPage) {
+      if (entries.some((e) => e.isIntersecting) && feedQuery.hasNextPage && !feedQuery.isFetchingNextPage && !feedQuery.isFetchNextPageError) {
         void feedQuery.fetchNextPage();
       }
     }, { rootMargin: '1200px' });
@@ -350,6 +351,9 @@ export function RecFeed({ tracker }: RecFeedProps) {
         <Loader2 className="mx-auto h-6 w-6 animate-spin" />
       </div>
     );
+  }
+  if (feedQuery.isError && !feedQuery.data) {
+    return <ErrorState message="Couldn't load the feed." onRetry={() => void feedQuery.refetch()} retrying={feedQuery.isFetching} />;
   }
   if (items.length === 0) {
     return (
@@ -379,6 +383,9 @@ export function RecFeed({ tracker }: RecFeedProps) {
         <div className="py-4 text-center text-muted-foreground">
           <Loader2 className="mx-auto h-5 w-5 animate-spin" />
         </div>
+      )}
+      {feedQuery.isFetchNextPageError && (
+        <ErrorState message="Couldn't load more titles." onRetry={() => void feedQuery.fetchNextPage()} retrying={feedQuery.isFetchingNextPage} compact />
       )}
       {!feedQuery.hasNextPage && (
         <p className="py-4 text-center text-xs text-muted-foreground">You&apos;re all caught up.</p>
