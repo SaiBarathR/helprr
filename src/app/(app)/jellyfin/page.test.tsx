@@ -149,7 +149,8 @@ describe('Jellyfin page (characterization)', () => {
     mocks.caps = new Set();
     renderPage();
     expect(await screen.findByText('Continue Watching')).toBeTruthy();
-    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Overview']);
+    // One tab is nothing to choose from: no tab bar.
+    expect(screen.queryByRole('tablist')).toBeNull();
     expect(screen.queryByText('media-box')).toBeNull();
     expect(screen.queryByText('Streams')).toBeNull();
     expect(mocks.asked.some((path) => /\/api\/jellyfin\/(sessions|system|tasks|devices|activity)/.test(path))).toBe(false);
