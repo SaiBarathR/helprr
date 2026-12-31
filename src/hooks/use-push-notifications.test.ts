@@ -178,7 +178,7 @@ describe('usePushNotifications cache synchronization', () => {
       if (String(input) === '/api/push/public-key') {
         return jsonResponse({ publicKey: 'AQID' });
       }
-      return jsonResponse({ error: 'failed' }, 500);
+      return jsonResponse({ error: "This browser's push service is not supported" }, 400);
     });
 
     let result: Awaited<ReturnType<typeof latest.subscribe>> | undefined;
@@ -187,6 +187,7 @@ describe('usePushNotifications cache synchronization', () => {
     });
 
     expect(result?.success).toBe(false);
+    expect(result?.error).toBe("This browser's push service is not supported");
     expect(mocks.syncRegistered).not.toHaveBeenCalled();
   });
 

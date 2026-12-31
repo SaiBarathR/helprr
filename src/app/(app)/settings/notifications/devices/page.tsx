@@ -222,9 +222,9 @@ export default function NotificationDevicesPage() {
                       <AlertTriangle className="h-3.5 w-3.5 text-amber-400" />
                       Consecutive failures
                     </span>
-                    <span className="text-sm text-amber-400">{d.consecutiveFailures}</span>
+                    <span className="text-sm text-amber-400 light:text-amber-700">{d.consecutiveFailures}</span>
                   </div>
-                  <div role="status" className="px-4 py-3 text-sm text-amber-400">
+                  <div role="status" className="px-4 py-3 text-sm text-amber-400 light:text-amber-700">
                     Delivery is failing. Open Helprr on that device; if it persists, turn notifications off and on again.
                   </div>
                 </>

@@ -296,3 +296,38 @@ export const ADMIN_ONLY_EVENT_TYPES: ReadonlySet<NotificationEventType> = new Se
   'securityAlert',
   'jellyfinPlaybackStart',
 ]);
+
+// Library alerts also go only to people who may see that library (notification-service.ts).
+const NEEDS_A_LIBRARY: readonly Capability[] = ['series.view', 'movies.view', 'music.view'];
+const NEEDS_SERIES_OR_MOVIES: readonly Capability[] = ['series.view', 'movies.view'];
+
+/** What an alert's senders ask for besides its `notify.*` capability: any one of these. */
+const EVENT_TYPE_ALSO_NEEDS_ANY: Partial<Record<NotificationEventType, readonly Capability[]>> = {
+  grabbed: NEEDS_A_LIBRARY,
+  imported: NEEDS_A_LIBRARY,
+  upgraded: NEEDS_SERIES_OR_MOVIES,
+  downloadFailed: NEEDS_A_LIBRARY,
+  importFailed: NEEDS_A_LIBRARY,
+  upcomingPremiere: NEEDS_A_LIBRARY,
+  titleAdded: NEEDS_SERIES_OR_MOVIES,
+  titleDeleted: NEEDS_SERIES_OR_MOVIES,
+  fileDeleted: NEEDS_SERIES_OR_MOVIES,
+  fileRenamed: NEEDS_SERIES_OR_MOVIES,
+  watchlistAvailable: NEEDS_SERIES_OR_MOVIES,
+  watchingNewEpisode: ['series.view'],
+  leavingSoon: NEEDS_SERIES_OR_MOVIES,
+  tonightPickInvite: NEEDS_SERIES_OR_MOVIES,
+};
+
+/**
+ * Whether an alert can ever reach this person, so whether a switch for it says
+ * anything. `may` answers for one capability. Delivery makes its own checks.
+ */
+export function canReceiveEvent(type: NotificationEventType, isAdmin: boolean, may: (cap: Capability) => boolean): boolean {
+  if (isAdmin) return true;
+  // New requests go to the admins, who approve them.
+  if (type === 'requestCreated' || ADMIN_ONLY_EVENT_TYPES.has(type)) return false;
+  if (type === 'watchlistAvailable' && !may('watchlist.view')) return false;
+  const also = EVENT_TYPE_ALSO_NEEDS_ANY[type];
+  return may(EVENT_TYPE_TO_CAPABILITY[type]) && (!also || also.some(may));
+}

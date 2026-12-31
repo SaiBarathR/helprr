@@ -61,8 +61,8 @@ export function TextRow({ label, ...input }: ComponentProps<'input'> & { label: 
   );
 }
 
-/** A tool version to hold on to. Empty means not pinned. */
-export function VersionRow({ label, defaultValue, onCommit }: { label: string; defaultValue?: string; onCommit: (value: string) => void }) {
+/** A tool version to hold on to. Empty means not pinned. `onCommit` resolves to false when the save was refused: the field then shows what is saved. */
+export function VersionRow({ label, defaultValue, onCommit }: { label: string; defaultValue?: string; onCommit: (value: string) => Promise<boolean> }) {
   return (
     <label className="grouped-row cursor-text gap-3">
       <span className="shrink-0 text-sm">{label}</span>
@@ -73,7 +73,11 @@ export function VersionRow({ label, defaultValue, onCommit }: { label: string; d
         autoCorrect="off"
         spellCheck={false}
         defaultValue={defaultValue}
-        onBlur={(event) => onCommit(event.target.value)}
+        onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur(); }}
+        onBlur={async ({ target }) => {
+          const typed = target.value;
+          if (!(await onCommit(typed)) && target.value === typed) target.value = defaultValue ?? '';
+        }}
         className={cn(ROW_INPUT, 'w-36 text-muted-foreground')}
       />
     </label>

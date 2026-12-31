@@ -9,6 +9,7 @@ import { useMe, hasCapability } from '@/components/permission-provider';
 import { HeroImage } from '@/components/media/hero-image';
 import { Button } from '@/components/ui/button';
 import { ErrorState } from '@/components/ui/error-state';
+import { NotFoundState } from '@/components/ui/not-found-state';
 import { PullToRefresh } from '@/components/ui/pull-to-refresh';
 import type { ContextActionGroup } from '@/components/ui/quick-context-menu';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -31,6 +32,7 @@ import { useRestorableInfiniteQuery } from '@/lib/hooks/use-restorable-infinite-
 import { useRouteViewState } from '@/lib/hooks/use-route-view-state';
 import { toCachedImageSrc } from '@/lib/image';
 import { loadFailure } from '@/lib/network-error';
+import { ApiError, isNotFound } from '@/lib/query-fetch';
 import { cn } from '@/lib/utils';
 
 const HEADER_BUTTON = 'flex h-11 w-10 items-center justify-center text-primary';
@@ -67,7 +69,7 @@ export function CreatorPage({ params }: { params: Promise<{ id: string }> }) {
     queryKey: [platform.id, 'streamer', id],
     queryFn: async ({ signal }) => {
       const res = await fetch(`${platform.creatorsApi}/${id}`, { signal });
-      if (!res.ok) throw new Error('Failed to load');
+      if (!res.ok) throw new ApiError(res.status, 'Failed to load');
       return (await res.json()) as Streamer;
     },
   });
@@ -164,7 +166,9 @@ export function CreatorPage({ params }: { params: Promise<{ id: string }> }) {
     return (
       <div className="animate-content-in">
         <PageHeader title={platform.creatorLabel} backHref={platform.creatorsPath} />
-        <ErrorState message={missing} onRetry={() => void streamerQuery.refetch()} />
+        {isNotFound(streamerQuery.error)
+          ? <NotFoundState message={`${platform.creatorLabel} not found`} />
+          : <ErrorState message={missing} onRetry={() => void streamerQuery.refetch()} />}
       </div>
     );
   }

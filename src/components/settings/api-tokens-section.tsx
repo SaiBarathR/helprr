@@ -184,9 +184,9 @@ export function ApiTokensSection() {
                       {token.scopes.map((scope) => SCOPE_LABEL.get(scope) ?? scope).join(', ')}
                     </div>
                     {!allowed ? (
-                      <div className="text-xs text-amber-400 mt-0.5">Not working: API tokens are turned off for you</div>
+                      <div className="text-xs text-amber-400 light:text-amber-700 mt-0.5">Not working: API tokens are turned off for you</div>
                     ) : inactive.length > 0 && (
-                      <div className="text-xs text-amber-400 mt-0.5">
+                      <div className="text-xs text-amber-400 light:text-amber-700 mt-0.5">
                         Not used now, as you no longer have access: {inactive.map((scope) => SCOPE_LABEL.get(scope) ?? scope).join(', ')}
                       </div>
                     )}

@@ -114,7 +114,7 @@ export function LeavingSoonShelf({ type }: { type?: 'movie' | 'series' }) {
                 </div>
                 <p className="mt-1.5 truncate text-sm font-medium" title={item.title}>{item.title}</p>
               </Link>
-              <p className="text-xs text-amber-400">{countdownLabel(item.deleteAfter, now)}</p>
+              <p className="text-xs text-amber-400 light:text-amber-700">{countdownLabel(item.deleteAfter, now)}</p>
               <Button
                 type="button"
                 size="sm"
