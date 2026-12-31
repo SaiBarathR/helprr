@@ -158,7 +158,7 @@ export default function MovieEditPage() {
                 value={String(qualityProfileId)}
                 onValueChange={(v) => setQualityProfileId(Number(v))}
               >
-                <SelectTrigger className="w-[180px] min-w-0 ml-3">
+                <SelectTrigger aria-label="Quality profile" className="w-[180px] min-w-0 ml-3">
                   <SelectValue placeholder="Select profile" />
                 </SelectTrigger>
                 <SelectContent>
@@ -178,7 +178,7 @@ export default function MovieEditPage() {
                 value={minimumAvailability}
                 onValueChange={setMinimumAvailability}
               >
-                <SelectTrigger className="w-[180px] min-w-0 ml-3">
+                <SelectTrigger aria-label="Minimum availability" className="w-[180px] min-w-0 ml-3">
                   <SelectValue placeholder="Select availability" />
                 </SelectTrigger>
                 <SelectContent>
@@ -194,7 +194,7 @@ export default function MovieEditPage() {
               <div className="grouped-row">
                 <Label className="text-sm shrink-0">Root Folder</Label>
                 <Select value={rootFolder} onValueChange={setRootFolder}>
-                  <SelectTrigger className="w-[180px] min-w-0 ml-3 sm:w-auto sm:min-w-[180px] sm:max-w-md" title={rootFolder || undefined}>
+                  <SelectTrigger aria-label="Root folder" className="w-[180px] min-w-0 ml-3 sm:w-auto sm:min-w-[180px] sm:max-w-md" title={rootFolder || undefined}>
                     <SelectValue placeholder="Select folder">{rootFolder ? <span className="truncate">{rootFolder}</span> : null}</SelectValue>
                   </SelectTrigger>
                   <SelectContent>

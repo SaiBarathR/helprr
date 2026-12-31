@@ -485,6 +485,7 @@ function DirRow({
             <QuickContextMenu label={`Actions for ${node.name}`} groups={groups}>
               <button
                 className="flex items-center gap-1.5 min-w-0 flex-1"
+                aria-expanded={expanded}
                 onClick={() => onToggleDir(node.path)}
               >
                 {expanded ? (
@@ -645,7 +646,7 @@ function FileRow({
               Remaining: {formatBytes(remaining)}
             </span>
           ) : file.progress >= 1 ? (
-            <span className="text-[10px] text-green-500">Complete</span>
+            <span className="text-[10px] text-green-500 light:text-green-700">Complete</span>
           ) : null}
 
           {file.availability >= 0 && (

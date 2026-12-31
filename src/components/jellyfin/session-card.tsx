@@ -106,13 +106,13 @@ export function SessionCard({ session, variant, onInfoClick, jellyfinUrl }: Sess
           </div>
         </div>
         {isFull && ti && (
-          <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground/70">
+          <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
             {ti.VideoCodec && <span>Video: {ti.VideoCodec}</span>}
             {ti.AudioCodec && <span>&middot; Audio: {ti.AudioCodec}</span>}
           </div>
         )}
         {isFull && (
-          <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground/70">
+          <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
             <span>{session.Client}</span>
             {session.ApplicationVersion && <span>v{session.ApplicationVersion}</span>}
           </div>

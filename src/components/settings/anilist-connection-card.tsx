@@ -196,6 +196,7 @@ export function AnilistConnectionCard() {
         >
           <button
             type="button"
+            aria-expanded={expanded}
             onClick={() => setExpanded((prev) => !prev)}
             className="grouped-row w-full active:bg-foreground/5 transition-colors"
             style={!expanded ? { borderBottom: 'none' } : undefined}
@@ -220,7 +221,7 @@ export function AnilistConnectionCard() {
               <span className="text-sm font-medium truncate">AniList</span>
             </div>
             <div className="flex items-center gap-2">
-              <span className={`text-sm ${isConnected ? 'text-emerald-400' : requiresReauth ? 'text-amber-400 light:text-amber-700' : 'text-muted-foreground'}`}>
+              <span className={`text-sm ${isConnected ? 'text-emerald-400 light:text-emerald-700' : requiresReauth ? 'text-amber-400 light:text-amber-700' : 'text-muted-foreground'}`}>
                 {statusLabel}
               </span>
               <ChevronRight
@@ -361,7 +362,7 @@ export function AnilistConnectionCard() {
                       onClick={handleDisconnect}
                       disabled={disconnecting}
                     >
-                      {disconnecting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Remove'}
+                      {disconnecting ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-label="Removing" /> : 'Remove'}
                     </Button>
                   )}
                 </div>

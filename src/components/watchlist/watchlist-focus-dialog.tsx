@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { Loader2 } from 'lucide-react';
 import Link from '@/components/ui/app-link';
 import { Button } from '@/components/ui/button';
+import { focusDialogItself } from '@/lib/touch-autofocus';
 import {
   Dialog,
   DialogContent,
@@ -61,7 +62,7 @@ export function WatchlistFocusDialog<T extends FocusItem>({
   return (
     <Dialog open={target !== null} onOpenChange={(open) => { if (!open && !removing) setTarget(null); }}>
       {/* Opened from a notification, nothing was tapped in it yet: no focus ring on its first button. */}
-      <DialogContent onOpenAutoFocus={(e) => e.preventDefault()}>
+      <DialogContent onOpenAutoFocus={focusDialogItself}>
         <DialogHeader>
           <DialogTitle>Now in your library</DialogTitle>
           <DialogDescription>

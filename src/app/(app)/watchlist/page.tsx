@@ -940,7 +940,7 @@ export default function WatchlistPage() {
       <div className="mt-3 space-y-3">
         {/* Below the sticky toolbar; the filter button's dot stays in view. */}
         <ActiveFilterBar filters={activeFilters} onClearAll={clearFilters} />
-        {error && <div className="text-sm text-red-400">{error}</div>}
+        {error && <div className="text-sm text-red-400 light:text-red-700">{error}</div>}
 
         {showRail && (
           <section className="space-y-2">
@@ -1319,7 +1319,7 @@ function WatchlistCard({
           trigger={(
             <button
               type="button"
-              aria-label="Item actions"
+              aria-label={`${item.title} actions`}
               className="relative touch-target inline-flex h-7 w-7 items-center justify-center rounded-full bg-black/55 backdrop-blur-sm hover:bg-black/70 text-white"
             >
               <MoreVertical className="h-4 w-4" />
@@ -1346,7 +1346,7 @@ function WatchlistCard({
           <button
             type="button"
             onClick={() => setScheduleOpen(true)}
-            aria-label="Schedule alert"
+            aria-label={`Schedule alert for ${item.title}`}
             className="flex h-7 w-7 items-center justify-center rounded-full bg-black/45 backdrop-blur-md text-white hover:bg-black/60 transition-colors"
           >
             <Bell className="h-3.5 w-3.5" />
@@ -1356,7 +1356,7 @@ function WatchlistCard({
           <button
             type="button"
             onClick={() => onRemove()}
-            aria-label="Remove from watchlist"
+            aria-label={`Remove ${item.title} from watchlist`}
             className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-black/55 backdrop-blur-sm hover:bg-black/70 text-white"
           >
             <Trash2 className="h-3 w-3" />
@@ -1482,9 +1482,10 @@ function ManageTagsDialog({
                       setEdits((prev) => ({ ...prev, [t.id]: { ...draft, color: e.target.value } }))
                     }
                     className="h-9 w-9 rounded border border-border bg-background cursor-pointer"
-                    aria-label="Tag color"
+                    aria-label={`Color of tag ${t.name}`}
                   />
                   <Input
+                    aria-label={`Name of tag ${t.name}`}
                     value={draft.name}
                     onChange={(e) =>
                       setEdits((prev) => ({ ...prev, [t.id]: { ...draft, name: e.target.value } }))
@@ -1495,7 +1496,7 @@ function ManageTagsDialog({
                     {t.count}
                   </span>
                   <Button size="sm" onClick={() => save(t)} disabled={saving === t.id}>
-                    {saving === t.id ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Save'}
+                    {saving === t.id ? <Loader2 className="h-4 w-4 animate-spin" aria-label="Saving" /> : 'Save'}
                   </Button>
                 </div>
               );

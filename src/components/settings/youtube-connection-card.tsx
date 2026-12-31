@@ -81,6 +81,7 @@ export function YoutubeConnectionCard({ defaultExpanded = false }: { defaultExpa
       <div className="grouped-section-content">
         <button
           type="button"
+          aria-expanded={expanded}
           onClick={() => setExpanded((prev) => !prev)}
           className="grouped-row w-full active:bg-foreground/5 transition-colors"
           style={!expanded ? { borderBottom: 'none' } : undefined}
@@ -92,7 +93,7 @@ export function YoutubeConnectionCard({ defaultExpanded = false }: { defaultExpa
             <span className="text-sm font-medium truncate">YouTube</span>
           </div>
           <div className="flex items-center gap-2">
-            <span className={`text-sm ${connected ? 'text-emerald-400' : 'text-muted-foreground'}`}>
+            <span className={`text-sm ${connected ? 'text-emerald-400 light:text-emerald-700' : 'text-muted-foreground'}`}>
               {connectionQuery.isLoading ? 'Loading…' : connected ? 'Connected' : 'Not connected'}
             </span>
             <ChevronRight className={`h-4 w-4 text-muted-foreground transition-transform ${expanded ? 'rotate-90' : ''}`} />

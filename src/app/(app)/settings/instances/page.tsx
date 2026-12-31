@@ -146,7 +146,7 @@ export default function InstancesIndexPage() {
                     </span>
                     <span className="text-[15px] font-medium truncate">{inst.label}</span>
                     {inst.isDefault && (
-                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-[var(--hpr-amber)]/15 text-[var(--hpr-amber)] shrink-0">
+                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-[var(--hpr-amber)]/10 text-[var(--hpr-amber)] shrink-0">
                         Default
                       </span>
                     )}

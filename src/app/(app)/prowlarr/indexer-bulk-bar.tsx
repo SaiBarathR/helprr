@@ -219,7 +219,7 @@ export function IndexerBulkBar({
             onClick={() => setProfileId(profile.id)}
             className={cn(
               'flex min-h-11 w-full items-center rounded-md px-3 text-left text-sm transition-colors hover:bg-accent',
-              profileId === profile.id && 'bg-primary/15 font-medium text-primary',
+              profileId === profile.id && 'bg-primary/10 font-medium text-primary',
             )}
           >
             <span className="min-w-0 truncate">{profile.name}</span>

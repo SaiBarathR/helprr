@@ -6,6 +6,7 @@ import { Dialog as DialogPrimitive } from "radix-ui"
 
 import { cn } from "@/lib/utils"
 import { useBackClosableOpen } from "@/lib/overlay-history"
+import { useFocusReturn } from "@/lib/focus-return"
 import { keepCentredDialogAboveKeyboard } from "@/lib/keyboard-fit"
 import { Button } from "@/components/ui/button"
 
@@ -59,6 +60,7 @@ function DialogContent({
   children,
   showCloseButton = true,
   keyboardAnchorTop,
+  onCloseAutoFocus,
   ref,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
@@ -66,8 +68,10 @@ function DialogContent({
   /** For a dialog placed from the top: its top offset, so the keyboard only shortens it. */
   keyboardAnchorTop?: string
 }) {
+  const { track, handBack } = useFocusReturn(onCloseAutoFocus)
   const contentRef = React.useCallback(
     (node: HTMLDivElement | null) => {
+      track(node)
       if (typeof ref === "function") ref(node)
       else if (ref) ref.current = node
       if (!node) return
@@ -78,7 +82,7 @@ function DialogContent({
         else if (ref) ref.current = null
       }
     },
-    [ref, keyboardAnchorTop]
+    [ref, keyboardAnchorTop, track]
   )
   return (
     <DialogPortal data-slot="dialog-portal">
@@ -97,6 +101,7 @@ function DialogContent({
           className
         )}
         ref={contentRef}
+        onCloseAutoFocus={handBack}
         {...props}
       >
         {children}

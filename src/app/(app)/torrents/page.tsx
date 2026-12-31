@@ -51,6 +51,7 @@ import { qbitInstanceKey, useQbitInstance } from './_components/use-qbit-instanc
 import { QbitGone } from './_components/qbit-gone';
 import { mayHaveCategoryLimits } from './_components/category-share-limits';
 import { useLimitCategories } from './_components/use-categories';
+import { useAnnounceResults } from '@/lib/announce';
 
 
 type CategoryList = Record<string, { name: string; savePath: string }>;
@@ -489,6 +490,7 @@ function TorrentsView({ qbit }: { qbit: ReturnType<typeof useQbitInstance> }) {
     });
     return filtered;
   }, [search, torrents, filter, facetFilters, sortKey, sortDir]);
+  useAnnounceResults(search.trim() && !loading ? filteredTorrents.length : null);
 
   // Cards stay window-virtualized; the table paginates instead (DataTable).
   const useVirtualization = !loading && filteredTorrents.length > 0 && !isTableView;

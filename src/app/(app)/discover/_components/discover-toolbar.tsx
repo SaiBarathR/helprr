@@ -160,7 +160,7 @@ export function DiscoverToolbar({
                 disabled={searching}
                 aria-describedby={searching ? 'discover-sort-hint' : undefined}
                 className={`relative touch-target-y px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap inline-flex items-center gap-1.5 disabled:opacity-50 ${
-                  active ? 'bg-primary/20 text-primary border border-primary/40' : 'bg-accent/40 text-muted-foreground'
+                  active ? 'bg-primary/10 text-primary border border-primary/40' : 'bg-accent/40 text-muted-foreground'
                 }`}
               >
                 <Icon className="h-3.5 w-3.5" />

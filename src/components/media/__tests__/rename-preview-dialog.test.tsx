@@ -12,7 +12,7 @@ let root: Root;
 let queryClient: QueryClient;
 let files: { movieFileId: number; existingPath: string; newPath: string }[];
 
-const fileBoxes = () => [...document.querySelectorAll<HTMLButtonElement>('button[role="checkbox"][aria-label="Select file"]')];
+const fileBoxes = () => [...document.querySelectorAll<HTMLButtonElement>('button[role="checkbox"][aria-label^="Rename to "]')];
 const checked = () => fileBoxes().map((box) => box.getAttribute('aria-checked') === 'true');
 
 beforeEach(async () => {

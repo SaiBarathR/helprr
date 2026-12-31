@@ -325,7 +325,7 @@ export function DownloadCleanerTab({ onDirtyChange }: Props) {
                 value={cfg.autoRunMode}
                 onValueChange={(v) => setCfg({ ...cfg, autoRunMode: v as AutoRunMode })}
               >
-                <SelectTrigger className="w-full sm:w-44 shrink-0"><SelectValue /></SelectTrigger>
+                <SelectTrigger aria-label="Auto-run mode" className="w-full sm:w-44 shrink-0"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="disabled">Off</SelectItem>
                   <SelectItem value="dryRun">Dry-run (log only)</SelectItem>
@@ -341,6 +341,7 @@ export function DownloadCleanerTab({ onDirtyChange }: Props) {
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 <Input
+                  aria-label="Run every, in minutes"
                   type="number"
                   min={1}
                   max={10080}
@@ -353,9 +354,10 @@ export function DownloadCleanerTab({ onDirtyChange }: Props) {
             </div>
 
             <div className="grouped-row grouped-row-stacked gap-2">
-              <Label>Ignored downloads</Label>
+              <Label htmlFor="download-ignored-downloads">Ignored downloads</Label>
               <p className="text-xs text-muted-foreground -mt-1">Type and press Enter to add. Matches torrent hash, qBittorrent category, qBittorrent tag, or tracker domain suffix.</p>
               <TokenInput
+                id="download-ignored-downloads"
                 value={cfg.ignoredDownloads}
                 onChange={(next) => setCfg({ ...cfg, ignoredDownloads: next })}
                 suggestions={ignoreSuggestions}
@@ -396,9 +398,10 @@ export function DownloadCleanerTab({ onDirtyChange }: Props) {
               />
             </div>
             <div className="grouped-row grouped-row-stacked gap-2">
-              <Label>Categories</Label>
+              <Label htmlFor="auto-remove-categories">Categories</Label>
               <p className="text-xs text-muted-foreground -mt-1">qBittorrent categories. Required when this section is on.</p>
               <TokenInput
+                id="auto-remove-categories"
                 value={cfg.autoRemoveImportedCategories}
                 onChange={(next) => setCfg({ ...cfg, autoRemoveImportedCategories: next })}
                 suggestions={categorySuggestions}
@@ -417,7 +420,7 @@ export function DownloadCleanerTab({ onDirtyChange }: Props) {
                 onValueChange={(v) => setCfg({ ...cfg, autoRemoveImportedPrivacyType: v as 'public' | 'private' | 'both' })}
                 disabled={!cfg.autoRemoveImportedEnabled}
               >
-                <SelectTrigger className="w-full sm:w-48"><SelectValue /></SelectTrigger>
+                <SelectTrigger aria-label="Tracker privacy" className="w-full sm:w-48"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="public">Public only</SelectItem>
                   <SelectItem value="private">Private only</SelectItem>
@@ -604,15 +607,15 @@ function SeedingRuleCard({
           <span className="text-xs text-muted-foreground">{rule.enabled ? 'On' : 'Off'}</span>
           <Switch aria-label={`${rule.name || 'Untitled rule'} enabled`} checked={rule.enabled} onCheckedChange={(v) => onChange({ ...rule, enabled: v })} />
           {editing ? (
-            <Button size="sm" variant="ghost" onClick={onDone} aria-label="Collapse rule">
+            <Button size="sm" variant="ghost" onClick={onDone} aria-label={`Collapse ${rule.name || 'untitled rule'}`}>
               <ChevronUp className="w-4 h-4" />
             </Button>
           ) : (
-            <Button size="sm" variant="ghost" onClick={onEdit} aria-label="Edit rule">
+            <Button size="sm" variant="ghost" onClick={onEdit} aria-label={`Edit ${rule.name || 'untitled rule'}`}>
               <Pencil className="w-4 h-4" />
             </Button>
           )}
-          <Button size="sm" variant="ghost" onClick={onDelete} aria-label="Delete rule">
+          <Button size="sm" variant="ghost" onClick={onDelete} aria-label={`Delete ${rule.name || 'untitled rule'}`}>
             <Trash2 className="w-4 h-4" />
           </Button>
         </div>
@@ -670,7 +673,7 @@ function SeedingRuleCard({
           </FieldRow>
           <FieldRow label="Privacy scope" hint="Limit to public, private, or both kinds of torrents." active>
             <Select value={rule.privacyType} onValueChange={(v) => onChange({ ...rule, privacyType: v as 'public' | 'private' | 'both' })}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectTrigger aria-label="Privacy scope"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="public">Public only</SelectItem>
                 <SelectItem value="private">Private only</SelectItem>

@@ -8,6 +8,7 @@ import { PageHeader } from '@/components/layout/page-header';
 import { SearchInput } from '@/components/media/search-input';
 import { ImportFollows } from '@/components/twitch/import-follows';
 import { CreatorAvatar } from '@/components/creators/creator-avatar';
+import { useAnnounceResults } from '@/lib/announce';
 
 interface ChannelResult {
   twitchUserId: string;
@@ -54,6 +55,7 @@ export default function AddStreamerPage() {
     staleTime: 60_000,
   });
   const results = query.length >= 2 && !isLink ? search.data?.results ?? [] : [];
+  useAnnounceResults(query.length >= 2 && !isLink && search.data && !search.isFetching ? results.length : null);
 
   const subscribe = useMutation({
     mutationFn: async (target: string) => {
@@ -126,7 +128,7 @@ export default function AddStreamerPage() {
                   <CreatorAvatar url={channel.profileImageUrl} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium">{channel.displayName}</span>
-                    <span className={`block truncate text-[11px] ${channel.isLive ? 'text-red-400' : 'text-muted-foreground'}`}>
+                    <span className={`block truncate text-[11px] ${channel.isLive ? 'text-red-400 light:text-red-700' : 'text-muted-foreground'}`}>
                       {channel.isLive ? `Live${channel.category ? ` · ${channel.category}` : ''}` : channel.category ?? `@${channel.login}`}
                     </span>
                   </span>

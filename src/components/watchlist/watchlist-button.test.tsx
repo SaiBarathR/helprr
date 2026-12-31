@@ -45,7 +45,7 @@ function renderButton(match?: Parameters<typeof WatchlistButton>[0]['match']) {
 describe('WatchlistButton', () => {
   it('shows a saved title filled, and a tap offers to take it off instead of saving it again', async () => {
     renderButton({ mediaType: 'movie', tmdbId: 603, arr: [{ instanceId: 'rad-a', id: 5 }] });
-    const button = await screen.findByRole('button', { name: 'On your watchlist' });
+    const button = await screen.findByRole('button', { name: 'Film is on your watchlist' });
     expect(button.querySelector('svg')?.getAttribute('class')).toContain('fill-current');
     expect(calls[0].url).toBe('/api/watchlist/match?mediaType=movie&tmdbId=603&arr=rad-a%3A5');
 
@@ -57,20 +57,20 @@ describe('WatchlistButton', () => {
     await user.click(screen.getByRole('button', { name: 'Remove from watchlist' }));
     expect(calls).toContainEqual({ url: '/api/watchlist/w1', method: 'DELETE' });
     // The bookmark asks again and shows it unsaved.
-    await screen.findByRole('button', { name: 'Add to watchlist' });
+    await screen.findByRole('button', { name: 'Add Film to watchlist' });
   });
 
   it('opens Add to watchlist for a title not saved', async () => {
     saved = false;
     renderButton({ mediaType: 'movie', tmdbId: 603 });
     await waitFor(() => expect(calls.some((c) => c.url.startsWith('/api/watchlist/match'))).toBe(true));
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Add to watchlist' }));
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Add Film to watchlist' }));
     expect(screen.getByRole('dialog', { name: 'Add to watchlist' })).toBeTruthy();
   });
 
   it('does not ask without the title\'s ids, as on a grid of posters', () => {
     renderButton();
     expect(calls).toEqual([]);
-    expect(screen.getByRole('button', { name: 'Add to watchlist' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Add Film to watchlist' })).toBeTruthy();
   });
 });

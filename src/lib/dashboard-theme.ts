@@ -54,7 +54,7 @@ export const PALETTES: Record<DashboardPalette, { label: string; tokens: Palette
       hairline2: 'rgba(255,214,160,0.16)',
       fg: '#f4ead7',
       fgMute: '#b9a98c',
-      fgSubtle: '#7a6c54',
+      fgSubtle: '#93846a',
     },
   },
   slate: {
@@ -69,7 +69,7 @@ export const PALETTES: Record<DashboardPalette, { label: string; tokens: Palette
       hairline2: 'rgba(180,210,255,0.15)',
       fg: '#e6edf3',
       fgMute: '#9aa7b6',
-      fgSubtle: '#6a7685',
+      fgSubtle: '#7e8a99',
     },
   },
   pure: {
@@ -84,7 +84,7 @@ export const PALETTES: Record<DashboardPalette, { label: string; tokens: Palette
       hairline2: 'rgba(255,255,255,0.13)',
       fg: '#f5f5f5',
       fgMute: '#a0a0a0',
-      fgSubtle: '#666666',
+      fgSubtle: '#808080',
     },
   },
   cream: {
@@ -99,7 +99,7 @@ export const PALETTES: Record<DashboardPalette, { label: string; tokens: Palette
       hairline2: 'rgba(60,40,15,0.20)',
       fg: '#2a2218',
       fgMute: '#6e604a',
-      fgSubtle: '#9a8c73',
+      fgSubtle: '#73654f',
     },
   },
 };

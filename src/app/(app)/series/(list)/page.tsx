@@ -70,6 +70,7 @@ import type { SonarrSeriesListItem } from '@/types';
 import type { MediaViewMode } from '@/lib/store';
 import { PageTitle } from '@/components/layout/page-title';
 import { LeavingSoonShelf } from '@/components/leaving-soon/leaving-soon-shelf';
+import { useAnnounceResults } from '@/lib/announce';
 
 // Stable empty reference so memo deps don't churn before the query resolves.
 const EMPTY_SERIES: SonarrSeriesListItem[] = [];
@@ -384,6 +385,7 @@ export default function SeriesPage() {
     () => preparedItems(searchPreparedRows(baseRows, deferredSearch)),
     [baseRows, deferredSearch],
   );
+  useAnnounceResults(deferredSearch.trim() && !loading ? filtered.length : null);
 
   // ── Bulk selection ────────────────────────────────────────────────────────
   const allFilteredSelected = filtered.length > 0 && filtered.every((s) => selectedKeys.has(keyOf(s)));

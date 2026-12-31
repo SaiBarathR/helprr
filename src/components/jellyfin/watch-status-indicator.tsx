@@ -61,7 +61,7 @@ export function WatchStatusInline({ status, className }: { status: WatchStatus |
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 rounded bg-[var(--hpr-amber)]/15 px-1.5 py-0.5 text-[10px] font-medium text-[var(--hpr-amber)]',
+        'inline-flex items-center gap-1 rounded bg-[var(--hpr-amber)]/10 px-1.5 py-0.5 text-[10px] font-medium text-[var(--hpr-amber)]',
         className,
       )}
     >

@@ -169,7 +169,7 @@ export function StreamInfoDrawer({ session, onClose }: StreamInfoDrawerProps) {
               <div className="space-y-1">
                 {ti!.TranscodeReasons!.map((reason) => (
                   <div key={reason} className="flex items-start gap-2 text-[11px]">
-                    <span className="text-orange-400 shrink-0">&bull;</span>
+                    <span className="text-orange-400 light:text-orange-700 shrink-0">&bull;</span>
                     <span className="text-muted-foreground">{formatTranscodeReason(reason)}</span>
                   </div>
                 ))}

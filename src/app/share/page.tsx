@@ -33,8 +33,8 @@ export default async function SharePage({ searchParams }: SharePageProps) {
   });
 
   return (
-    <div className="mx-auto w-full max-w-2xl animate-content-in pb-16">
+    <main className="mx-auto w-full max-w-2xl animate-content-in pb-16">
       <ShareResolutionView resolved={resolved} input={params} canOpenTitle={canOpenTitle} canOpenDiscover={canOpenDiscover} />
-    </div>
+    </main>
   );
 }

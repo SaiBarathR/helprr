@@ -19,7 +19,7 @@ export function CreatorSubNav({ active }: { active: 'feed' | 'streamers' | 'queu
   return (
     <nav
       aria-label={`${platform.name} sections`}
-      className="inline-flex shrink-0 items-center gap-0.5 rounded-lg border border-border bg-card/60 p-0.5"
+      className="inline-flex shrink-0 max-[17rem]:shrink max-[17rem]:flex-wrap items-center gap-0.5 rounded-lg border border-border bg-card/60 p-0.5"
     >
       {items.map(({ id, label, href, icon: Icon }) => {
         const isActive = id === active;

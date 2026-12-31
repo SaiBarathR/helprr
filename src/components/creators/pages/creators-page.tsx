@@ -98,7 +98,7 @@ function StreamerRow({ subscription, canManage, onToggleNotify, onUnsubscribe }:
               {name}
             </Link>
             {streamer.isLive ? (
-              <p className="flex items-center gap-1 text-[11px] text-red-400">
+              <p className="flex items-center gap-1 text-[11px] text-red-400 light:text-red-700">
                 <Radio className="h-3 w-3 shrink-0" />
                 <span className="truncate">{streamer.liveTitle || 'Live'}</span>
               </p>

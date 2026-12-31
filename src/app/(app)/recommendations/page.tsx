@@ -68,7 +68,7 @@ function HeroSlide({ item, railTitle, priority, tracker }: {
           <h2 className="line-clamp-2 text-2xl font-bold leading-tight drop-shadow-lg md:text-3xl">{item.title}</h2>
           <div className="flex flex-wrap items-center gap-2.5 text-sm text-muted-foreground">
             {item.matchPct != null && (
-              <span className="font-semibold text-[#46d369]">{item.matchPct}% match</span>
+              <span className="font-semibold text-[#46d369] light:text-green-700">{item.matchPct}% match</span>
             )}
             {item.year != null && <span>{item.year}</span>}
             {item.rating != null && item.rating > 0 && (
@@ -226,7 +226,7 @@ function RecommendationsPageInner() {
                 aria-pressed={active}
                 // Narrower sides below 360px, so Refresh still fits a 320px phone.
                 className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold max-[359px]:px-2 ${active
-                  ? 'border border-primary/40 bg-primary/20 text-primary'
+                  ? 'border border-primary/40 bg-primary/10 text-primary'
                   : 'bg-accent/40 text-muted-foreground'
                   }`}
               >

@@ -169,7 +169,7 @@ export default function ServiceStatusPage() {
         </Link>
       </div>
 
-      <div className="px-4 mb-4 flex items-start justify-between gap-3">
+      <div className="px-4 mb-4 flex max-[17rem]:flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold">Service status</h1>
           <p className="text-sm text-muted-foreground mt-1">

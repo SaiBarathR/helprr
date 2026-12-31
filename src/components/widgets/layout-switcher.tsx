@@ -374,6 +374,7 @@ export function LayoutSwitcher({
                   <div className="flex items-center justify-between gap-2">
                     {isRenaming ? (
                       <Input
+                        aria-label={`New name for ${layout.name}`}
                         autoFocus
                         value={renameValue}
                         onChange={(e) => setRenameValue(e.target.value)}

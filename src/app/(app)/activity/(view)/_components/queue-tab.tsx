@@ -721,7 +721,7 @@ export function QueueTab({
                   {canManageActivity && !selectionMode && (
                     <button
                       onClick={() => setRemoveTarget({ kind: 'pack', group })}
-                      aria-label="Remove pack from queue"
+                      aria-label={`Remove ${packTitle} from queue`}
                       className="shrink-0 px-3 flex items-center justify-center border-l border-border/40 text-muted-foreground active:bg-destructive/10 active:text-destructive transition-colors"
                     >
                       <Trash2 className="h-4 w-4" />

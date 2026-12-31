@@ -22,7 +22,7 @@ import { useCreatorPlatform } from './platform';
 const BADGE = 'shrink-0 px-1.5 py-0 text-[10px]';
 const GOOD = 'bg-green-500/15 text-green-400';
 const WARN = 'bg-amber-500/15 text-amber-400';
-const ACTIVE = 'bg-primary/15 text-primary';
+const ACTIVE = 'bg-primary/10 text-primary';
 
 function keptFor(deleteAfter: string | null): string {
   if (!deleteAfter) return 'Original kept';

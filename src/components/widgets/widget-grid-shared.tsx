@@ -168,6 +168,7 @@ export function WidgetGridItem({
         hue={WIDGET_HUE[instance.widgetId] ?? null}
         chrome={
           <BentoEditChrome
+            name={definition.name}
             onRemove={() => onRemove(instance.id)}
           />
         }

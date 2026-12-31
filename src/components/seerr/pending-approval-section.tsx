@@ -236,7 +236,7 @@ export function PendingApprovalSection({
                   </>
                 ) : (
                   <>
-                    <span className="text-xs text-amber-500">Awaiting approval</span>
+                    <span className="text-xs text-amber-500 light:text-amber-700">Awaiting approval</span>
                     <Button
                       size="sm"
                       variant="outline"

@@ -33,6 +33,8 @@ function bytesToString(bytes: number, unit: Unit): string {
 }
 
 interface SizeInputProps {
+  /** What the size is for; names the number and its unit for a screen reader. */
+  label: string;
   bytes: number | null;
   onChange: (bytes: number | null) => void;
   placeholder?: string;
@@ -49,6 +51,7 @@ interface SizeInputProps {
  * are reflected immediately without effect-driven syncs.
  */
 export function SizeInput({
+  label,
   bytes,
   onChange,
   placeholder,
@@ -77,6 +80,7 @@ export function SizeInput({
   return (
     <div className="flex items-stretch gap-2">
       <Input
+        aria-label={label}
         type="number"
         inputMode="decimal"
         min={0}
@@ -88,7 +92,7 @@ export function SizeInput({
         className="flex-1 min-w-0"
       />
       <Select value={unit} onValueChange={(v) => setUnit(v as Unit)}>
-        <SelectTrigger className="w-20 shrink-0">
+        <SelectTrigger aria-label={`${label}, unit`} className="w-20 shrink-0">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>

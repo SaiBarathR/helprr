@@ -5,6 +5,7 @@ import { AlertDialog as AlertDialogPrimitive } from "radix-ui"
 
 import { cn } from "@/lib/utils"
 import { useBackClosableOpen } from "@/lib/overlay-history"
+import { useFocusReturn } from "@/lib/focus-return"
 import { keepCentredDialogAboveKeyboard } from "@/lib/keyboard-fit"
 import { buttonVariants } from "@/components/ui/button"
 
@@ -50,12 +51,15 @@ function AlertDialogOverlay({
 
 function AlertDialogContent({
   className,
+  onCloseAutoFocus,
   ref,
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Content>) {
   // Same as DialogContent: stays above the phone keyboard (a typed confirm).
+  const { track, handBack } = useFocusReturn(onCloseAutoFocus)
   const contentRef = React.useCallback(
     (node: HTMLDivElement | null) => {
+      track(node)
       if (typeof ref === "function") ref(node)
       else if (ref) ref.current = node
       if (!node) return
@@ -66,7 +70,7 @@ function AlertDialogContent({
         else if (ref) ref.current = null
       }
     },
-    [ref]
+    [ref, track]
   )
   return (
     <AlertDialogPortal>
@@ -82,6 +86,7 @@ function AlertDialogContent({
           className
         )}
         ref={contentRef}
+        onCloseAutoFocus={handBack}
         {...props}
       />
     </AlertDialogPortal>

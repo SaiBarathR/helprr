@@ -165,17 +165,8 @@ export function NotificationsWidget({
           return (
             <div
               key={n.id}
-              onClick={() => void handleClick(n)}
-              onKeyDown={(e) => {
-                if (editMode) return;
-                if (e.currentTarget === e.target && (e.key === 'Enter' || e.key === ' ')) {
-                  e.preventDefault();
-                  void handleClick(n);
-                }
-              }}
-              role={editMode ? undefined : 'button'}
-              tabIndex={editMode ? -1 : 0}
               style={{
+                position: 'relative',
                 display: 'flex',
                 gap: 8,
                 padding: '8px 10px',
@@ -210,18 +201,18 @@ export function NotificationsWidget({
                     alignItems: 'baseline',
                   }}
                 >
-                  <span
-                    style={{
-                      fontSize: 12,
-                      color: HPR.fg,
-                      fontWeight: 500,
-                      whiteSpace: 'nowrap',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                    }}
+                  {/* Stretched over the row. Its own button, not the row, since a
+                      screen reader can't reach a button inside a button. */}
+                  <button
+                    type="button"
+                    disabled={editMode}
+                    onClick={() => void handleClick(n)}
+                    className="truncate text-left after:absolute after:inset-0 after:rounded-[6px] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
+                    style={{ fontSize: 12, color: HPR.fg, fontWeight: 500 }}
                   >
+                    {unread && <span className="sr-only">Unread. </span>}
                     {n.title}
-                  </span>
+                  </button>
                   {/* "about 11 hours ago" → "11 hours" on compact cells so it
                       can't crowd out the title or run under the info button. */}
                   <span
@@ -257,9 +248,9 @@ export function NotificationsWidget({
               {!editMode && (
                 <button
                   type="button"
-                  aria-label="View details"
-                  className="relative touch-target"
-                  onClick={(e) => { e.stopPropagation(); handleOpenDetail(n); }}
+                  aria-label={`View details of ${n.title}`}
+                  className="relative z-10 touch-target"
+                  onClick={() => handleOpenDetail(n)}
                   style={{
                     flexShrink: 0,
                     alignSelf: 'flex-start',

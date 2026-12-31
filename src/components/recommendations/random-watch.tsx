@@ -191,7 +191,7 @@ export function RandomWatchView() {
                 aria-label={label}
                 aria-pressed={active}
                 className={`relative touch-target-y inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold ${active
-                  ? 'border border-primary/40 bg-primary/20 text-primary'
+                  ? 'border border-primary/40 bg-primary/10 text-primary'
                   : 'bg-accent/40 text-muted-foreground'
                   }`}
               >
@@ -209,7 +209,7 @@ export function RandomWatchView() {
                 type="button"
                 aria-label={filtersLabel}
                 className={`relative touch-target-y inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold ${filtersCount > 0
-                  ? 'border border-primary/40 bg-primary/20 text-primary'
+                  ? 'border border-primary/40 bg-primary/10 text-primary'
                   : 'bg-accent/40 text-muted-foreground'
                   }`}
               >
@@ -309,7 +309,7 @@ export function RandomWatchView() {
           </div>
         </div>
 
-        {error && <div className="text-sm text-red-400">{error}</div>}
+        {error && <div className="text-sm text-red-400 light:text-red-700">{error}</div>}
 
         {loading && !pick ? (
           <div className="py-24 text-center text-muted-foreground">

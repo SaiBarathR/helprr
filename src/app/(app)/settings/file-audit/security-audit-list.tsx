@@ -287,10 +287,10 @@ function SecurityAuditRow({ record: r }: { record: SecurityAuditRecord }) {
       <p className="mt-1.5 break-words text-sm font-medium leading-snug">{title(r)}</p>
       {details && <p className="mt-0.5 break-words text-xs text-muted-foreground">{details}</p>}
       {origin && (
-        <p className="mt-1 break-all text-[11px] font-mono text-muted-foreground/80">{origin}</p>
+        <p className="mt-1 break-all text-[11px] font-mono text-muted-foreground">{origin}</p>
       )}
       {r.requestId && (
-        <p className="mt-1 break-all text-[11px] font-mono text-muted-foreground/80">request {r.requestId}</p>
+        <p className="mt-1 break-all text-[11px] font-mono text-muted-foreground">request {r.requestId}</p>
       )}
     </div>
   );

@@ -285,7 +285,7 @@ export function ManualDownloadForm({ release, suggestedName, prefill, onChooseFi
       {canMovies && canSeries && (
         <div className="flex gap-2" role="group" aria-label="Library">
           {(['RADARR', 'SONARR'] as const).map((value) => (
-            <Button key={value} type="button" size="sm" className="flex-1" variant={service === value ? 'default' : 'outline'} onClick={() => chooseService(value)} disabled={busy}>
+            <Button aria-pressed={service === value} key={value} type="button" size="sm" className="flex-1" variant={service === value ? 'default' : 'outline'} onClick={() => chooseService(value)} disabled={busy}>
               {value === 'RADARR' ? 'Movie (Radarr)' : 'Series (Sonarr)'}
             </Button>
           ))}
@@ -533,7 +533,7 @@ export function PreflightSummary({ result, app }: { result: PreflightResult; app
   ].filter(Boolean).join(' · ');
   return (
     <section className={`space-y-3 rounded-lg border p-3 ${result.ok ? 'border-green-500/40' : 'border-destructive/40'}`} aria-live="polite">
-      <p className={`flex items-center gap-2 text-sm font-medium ${result.ok ? 'text-green-500' : 'text-destructive'}`}>
+      <p className={`flex items-center gap-2 text-sm font-medium ${result.ok ? 'text-green-500 light:text-green-700' : 'text-destructive'}`}>
         {result.ok ? <Check className="h-4 w-4" /> : <CircleAlert className="h-4 w-4" />}
         {result.ok ? (mayRefuse ? 'Ready to send' : `Ready: ${app} will take it`) : 'Not ready to send'}
       </p>
@@ -557,7 +557,7 @@ export function PreflightSummary({ result, app }: { result: PreflightResult; app
       {result.warnings.length > 0 && (
         <ul className="space-y-1.5">
           {result.warnings.map((issue) => (
-            <li key={issue.code} className="flex gap-2 text-xs text-amber-500"><AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />{issue.message}</li>
+            <li key={issue.code} className="flex gap-2 text-xs text-amber-500 light:text-amber-700"><AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />{issue.message}</li>
           ))}
         </ul>
       )}

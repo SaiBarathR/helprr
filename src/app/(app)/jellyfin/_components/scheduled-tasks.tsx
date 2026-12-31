@@ -122,11 +122,11 @@ export function ScheduledTasksList({ tasks, onRefresh }: { tasks: JellyfinSchedu
           <p className="text-[10px] text-muted-foreground">Total</p>
         </div>
         <div className="rounded-lg bg-card px-3 py-2 text-center">
-          <p className="text-lg font-semibold tabular-nums text-emerald-500">{completedCount}</p>
+          <p className="text-lg font-semibold tabular-nums text-emerald-500 light:text-emerald-700">{completedCount}</p>
           <p className="text-[10px] text-muted-foreground">Completed</p>
         </div>
         <div className="rounded-lg bg-card px-3 py-2 text-center">
-          <p className={`text-lg font-semibold tabular-nums ${failedCount > 0 ? 'text-red-500' : 'text-muted-foreground/50'}`}>{failedCount}</p>
+          <p className={`text-lg font-semibold tabular-nums ${failedCount > 0 ? 'text-red-500 light:text-red-700' : 'text-muted-foreground'}`}>{failedCount}</p>
           <p className="text-[10px] text-muted-foreground">Failed</p>
         </div>
       </div>
@@ -175,7 +175,7 @@ export function ScheduledTasksList({ tasks, onRefresh }: { tasks: JellyfinSchedu
               <div className="flex-1 min-w-0">
                 <p className="text-sm truncate">{t.Name}</p>
                 <div className="flex items-center gap-2 mt-0.5">
-                  <span className="text-[10px] text-red-400">{t.LastExecutionResult?.Status}</span>
+                  <span className="text-[10px] text-red-400 light:text-red-700">{t.LastExecutionResult?.Status}</span>
                   {t.LastExecutionResult?.EndTimeUtc && (
                     <span className="text-[10px] text-muted-foreground">{timeAgo(t.LastExecutionResult.EndTimeUtc)}</span>
                   )}
@@ -200,6 +200,7 @@ export function ScheduledTasksList({ tasks, onRefresh }: { tasks: JellyfinSchedu
           return (
             <div key={category}>
               <button
+                aria-expanded={isExpanded}
                 onClick={() => setExpandedCategory(isExpanded ? null : category)}
                 className="w-full px-3 py-2.5 flex items-center gap-2.5 hover:bg-muted/30 transition-colors"
               >
@@ -213,8 +214,8 @@ export function ScheduledTasksList({ tasks, onRefresh }: { tasks: JellyfinSchedu
                   </p>
                 </div>
                 <div className="flex items-center gap-1 shrink-0">
-                  <span className="text-[10px] text-emerald-500 tabular-nums">{catCompleted}</span>
-                  <span className="text-[10px] text-muted-foreground/50">/</span>
+                  <span className="text-[10px] text-emerald-500 light:text-emerald-700 tabular-nums">{catCompleted}</span>
+                  <span className="text-[10px] text-muted-foreground">/</span>
                   <span className="text-[10px] text-muted-foreground tabular-nums">{catTasks.length}</span>
                 </div>
               </button>

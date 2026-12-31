@@ -28,6 +28,7 @@ import type {
   CatalogItemsResponse,
   CatalogViewsResponse,
 } from '@/types/jellyfin-streaming';
+import { useAnnounceResults } from '@/lib/announce';
 
 const PAGE_SIZE = 50;
 
@@ -134,6 +135,7 @@ function EntityList({ kind }: { kind: CatalogBrowseKind }) {
     },
   });
   useRefreshAction(query.refetch);
+  useAnnounceResults(searchTerm && query.data ? query.data.pages[0]?.total ?? 0 : null);
 
   if (query.isPending && !query.data) return <PageSpinner />;
   if (query.isError) return <ErrorState message={`Couldn't load ${config.title.toLowerCase()}.`} onRetry={() => void query.refetch()} />;

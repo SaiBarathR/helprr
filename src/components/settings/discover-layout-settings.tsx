@@ -144,8 +144,8 @@ function SortableSection({
         } ${!section.enabled ? 'opacity-40' : ''}`}
       >
         <button
-          className="relative touch-none p-1 -m-1 text-muted-foreground/50 cursor-grab active:cursor-grabbing touch-target"
-          aria-label="Drag to reorder"
+          className="relative touch-none p-1 -m-1 text-muted-foreground cursor-grab active:cursor-grabbing touch-target"
+          aria-label={`Reorder ${section.label}`}
           {...attributes}
           {...listeners}
         >
@@ -155,15 +155,15 @@ function SortableSection({
         <div className="flex-1 min-w-0">
           <span className="text-sm font-medium block truncate">{section.label}</span>
           {section.type === 'custom' && (
-            <span className="text-[10px] text-muted-foreground/60">Custom carousel</span>
+            <span className="text-[10px] text-muted-foreground">Custom carousel</span>
           )}
         </div>
 
         {section.type === 'custom' && onEdit && (
           <button
             onClick={onEdit}
-            className="p-1 text-muted-foreground/60 hover:text-foreground"
-            aria-label="Edit custom carousel"
+            className="p-1 text-muted-foreground hover:text-foreground"
+            aria-label={`Edit ${section.label}`}
           >
             <Pencil className="h-3.5 w-3.5" />
           </button>
@@ -172,8 +172,8 @@ function SortableSection({
         {section.type === 'custom' && onDelete && (
           <button
             onClick={onDelete}
-            className="p-1 text-muted-foreground/60 hover:text-red-400"
-            aria-label="Delete custom carousel"
+            className="p-1 text-muted-foreground hover:text-red-400"
+            aria-label={`Delete ${section.label}`}
           >
             <Trash2 className="h-3.5 w-3.5" />
           </button>
@@ -243,6 +243,7 @@ function CustomCarouselEditor({
         <div className="space-y-1.5">
           <Label className="text-xs text-muted-foreground">Carousel Name</Label>
           <Input
+            aria-label="Carousel name"
             value={label}
             onChange={(e) => setLabel(e.target.value)}
             placeholder="e.g. Horror Movies 2020s"
@@ -255,6 +256,7 @@ function CustomCarouselEditor({
           <div className="grid grid-cols-3 gap-2">
             {CONTENT_TYPE_OPTIONS.map((opt) => (
               <button
+                aria-pressed={filters.contentType === opt.value}
                 key={opt.value}
                 onClick={() => setFilters({ ...filters, contentType: opt.value })}
                 className={`px-3 py-2 rounded-lg border text-sm ${
@@ -275,6 +277,7 @@ function CustomCarouselEditor({
           <div className="grid grid-cols-2 gap-2">
             {SORT_OPTIONS.map((opt) => (
               <button
+                aria-pressed={filters.sortBy === opt.value}
                 key={opt.value}
                 onClick={() => setFilters({ ...filters, sortBy: opt.value })}
                 className={`px-3 py-2 rounded-lg border text-sm ${
@@ -295,6 +298,7 @@ function CustomCarouselEditor({
           <div className="grid grid-cols-2 gap-2">
             {(['desc', 'asc'] as const).map((dir) => (
               <button
+                aria-pressed={filters.sortOrder === dir}
                 key={dir}
                 onClick={() => setFilters({ ...filters, sortOrder: dir })}
                 className={`px-3 py-2 rounded-lg border text-sm uppercase ${
@@ -314,6 +318,7 @@ function CustomCarouselEditor({
           <div className="space-y-1.5">
             <Label className="text-xs text-muted-foreground">Year From</Label>
             <Input
+              aria-label="Year from"
               value={filters.yearFrom ?? ''}
               onChange={(e) => setFilters({ ...filters, yearFrom: e.target.value })}
               placeholder="1995"
@@ -323,6 +328,7 @@ function CustomCarouselEditor({
           <div className="space-y-1.5">
             <Label className="text-xs text-muted-foreground">Year To</Label>
             <Input
+              aria-label="Year to"
               value={filters.yearTo ?? ''}
               onChange={(e) => setFilters({ ...filters, yearTo: e.target.value })}
               placeholder="2026"
@@ -336,6 +342,7 @@ function CustomCarouselEditor({
           <div className="space-y-1.5">
             <Label className="text-xs text-muted-foreground">Runtime Min</Label>
             <Input
+              aria-label="Minimum runtime, in minutes"
               value={filters.runtimeMin ?? ''}
               onChange={(e) => setFilters({ ...filters, runtimeMin: e.target.value })}
               placeholder="45"
@@ -345,6 +352,7 @@ function CustomCarouselEditor({
           <div className="space-y-1.5">
             <Label className="text-xs text-muted-foreground">Runtime Max</Label>
             <Input
+              aria-label="Maximum runtime, in minutes"
               value={filters.runtimeMax ?? ''}
               onChange={(e) => setFilters({ ...filters, runtimeMax: e.target.value })}
               placeholder="180"
@@ -358,6 +366,7 @@ function CustomCarouselEditor({
           <div className="space-y-1.5">
             <Label className="text-xs text-muted-foreground">Rating Min</Label>
             <Input
+              aria-label="Minimum rating"
               value={filters.ratingMin ?? ''}
               onChange={(e) => setFilters({ ...filters, ratingMin: e.target.value })}
               placeholder="7.5"
@@ -367,6 +376,7 @@ function CustomCarouselEditor({
           <div className="space-y-1.5">
             <Label className="text-xs text-muted-foreground">Rating Max</Label>
             <Input
+              aria-label="Maximum rating"
               value={filters.ratingMax ?? ''}
               onChange={(e) => setFilters({ ...filters, ratingMax: e.target.value })}
               placeholder="10"
@@ -379,6 +389,7 @@ function CustomCarouselEditor({
         <div className="space-y-1.5">
           <Label className="text-xs text-muted-foreground">Vote Count Min</Label>
           <Input
+            aria-label="Minimum vote count"
             value={filters.voteCountMin ?? ''}
             onChange={(e) => setFilters({ ...filters, voteCountMin: e.target.value })}
             placeholder="500"
@@ -421,6 +432,7 @@ function CustomCarouselEditor({
             {RELEASE_STATE_OPTIONS.map((opt) => (
               <button
                 key={opt.value || 'any'}
+                aria-pressed={(filters.releaseState ?? '') === opt.value}
                 onClick={() => setFilters({ ...filters, releaseState: opt.value })}
                 className={`px-3 py-2 rounded-lg border text-sm ${
                   (filters.releaseState ?? '') === opt.value
@@ -444,6 +456,7 @@ function CustomCarouselEditor({
                   const active = filters.genres?.includes(genre.id) ?? false;
                   return (
                     <button
+                      aria-pressed={active}
                       key={`${genre.type}-${genre.id}`}
                       onClick={() => {
                         const set = new Set(filters.genres ?? []);
@@ -474,6 +487,7 @@ function CustomCarouselEditor({
                   const active = filters.providers?.includes(provider.id) ?? false;
                   return (
                     <button
+                      aria-pressed={active}
                       key={`${provider.type}-${provider.id}`}
                       onClick={() => {
                         const set = new Set(filters.providers ?? []);
@@ -504,6 +518,7 @@ function CustomCarouselEditor({
                   const active = filters.networks?.includes(network.id) ?? false;
                   return (
                     <button
+                      aria-pressed={active}
                       key={network.id}
                       onClick={() => {
                         const set = new Set(filters.networks ?? []);

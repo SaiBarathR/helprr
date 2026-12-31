@@ -65,3 +65,8 @@ it('marks nothing for a press that never focuses the tab, so a later keyboard fo
   failed.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 2 }));
   expect(failed.dataset.pointerFocus).toBeUndefined();
 });
+
+it('wraps the segmented variant on a phone with text at twice its size, or its last tabs are off the screen', () => {
+  render(<Segmented />);
+  expect(screen.getByRole('tablist', { name: 'Sections' }).className).toContain('max-[17rem]:flex-wrap');
+});

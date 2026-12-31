@@ -280,6 +280,7 @@ export function ThemeInspector({ mobile = false }: ThemeInspectorProps) {
                     {isCustomAccent ? '✓' : '+'}
                   </div>
                   <input
+                    aria-label="Custom accent color"
                     type="color"
                     value={currentAccentHex}
                     onChange={(e) => setAccent(e.target.value)}
@@ -300,6 +301,7 @@ export function ThemeInspector({ mobile = false }: ThemeInspectorProps) {
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 2 }}>
             <span style={{ fontSize: 10, fontFamily: FONT_MONO, color: HPR.fgSubtle }}>HEX:</span>
             <input
+              aria-label="Accent color, hex"
               type="text"
               value={!ACCENT_IDS.includes(accent) ? accent : (ACCENT_COLORS[accent]?.color || '#f5b948')}
               onChange={(e) => {
@@ -333,6 +335,7 @@ export function ThemeInspector({ mobile = false }: ThemeInspectorProps) {
             const selected = id === palette;
             return (
               <button
+                aria-pressed={selected}
                 key={id}
                 type="button"
                 onClick={() => setPalette(id)}
@@ -407,6 +410,7 @@ export function ThemeInspector({ mobile = false }: ThemeInspectorProps) {
                     }}
                   />
                   <input
+                    aria-label="Custom background color"
                     type="color"
                     value={currentPaletteHex}
                     onChange={(e) => setPalette(e.target.value)}
@@ -425,6 +429,7 @@ export function ThemeInspector({ mobile = false }: ThemeInspectorProps) {
                 </span>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
                   <input
+                    aria-label="Background color, hex"
                     type="text"
                     value={currentPaletteHex}
                     onChange={(e) => {
@@ -465,6 +470,7 @@ export function ThemeInspector({ mobile = false }: ThemeInspectorProps) {
             const selected = id === gradient;
             return (
               <button
+                aria-pressed={selected}
                 key={id}
                 type="button"
                 onClick={() => setGradient(id)}
@@ -530,6 +536,7 @@ export function ThemeInspector({ mobile = false }: ThemeInspectorProps) {
             const selected = id === font;
             return (
               <button
+                aria-pressed={selected}
                 key={id}
                 type="button"
                 onClick={() => setFont(id)}
@@ -665,6 +672,7 @@ function TextTonePicker({ label, value, fallback, onChange }: TextTonePickerProp
         />
       </div>
       <input
+        aria-label={`${label} text color, hex`}
         type="text"
         value={displayHex}
         onChange={(e) => {

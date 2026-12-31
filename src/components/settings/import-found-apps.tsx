@@ -132,7 +132,7 @@ export function ImportFoundApps() {
                     {config?.label ?? candidate.type} · from {SOURCE_LABEL[candidate.source]}
                   </span>
                 </label>
-                <span className={`text-[11px] shrink-0 ${candidate.reachable ? 'text-emerald-500' : 'text-orange-700 dark:text-orange-400'}`}>
+                <span className={`text-[11px] shrink-0 ${candidate.reachable ? 'text-emerald-500 light:text-emerald-700' : 'text-orange-700 dark:text-orange-400'}`}>
                   {candidate.reachable ? 'answers' : 'no answer'}
                 </span>
               </div>
@@ -175,7 +175,7 @@ export function ImportFoundApps() {
                 </div>
               )}
               {result && !result.ok && (
-                <p className="pl-7 text-xs text-red-400" role="alert">
+                <p className="pl-7 text-xs text-red-400 light:text-red-700" role="alert">
                   {result.error}
                   {isTroubleshootingSection(result.help) && (
                     <>

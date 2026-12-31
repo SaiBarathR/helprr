@@ -96,8 +96,8 @@ function SortableCarouselItem({
         } ${isDisabled ? 'opacity-40' : ''}`}
       >
         <button
-          className="relative touch-none p-1 -m-1 text-muted-foreground/50 cursor-grab active:cursor-grabbing touch-target"
-          aria-label="Drag to reorder"
+          className="relative touch-none p-1 -m-1 text-muted-foreground cursor-grab active:cursor-grabbing touch-target"
+          aria-label={`Reorder ${item.label}`}
           {...attributes}
           {...listeners}
         >
@@ -105,7 +105,7 @@ function SortableCarouselItem({
         </button>
         <span className="text-sm font-medium flex-1">{item.label}</span>
         {item.requiresAniList && (
-          <span className="text-[10px] text-muted-foreground/60 bg-muted/60 px-1.5 py-0.5 rounded">
+          <span className="text-[10px] text-muted-foreground bg-muted/60 px-1.5 py-0.5 rounded">
             AniList
           </span>
         )}

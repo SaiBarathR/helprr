@@ -417,6 +417,7 @@ export default function AnimeLibraryPage() {
           const active = type === t;
           return (
             <Button
+              aria-pressed={active}
               key={t}
               size="sm"
               variant={active ? 'default' : 'outline'}
@@ -436,6 +437,7 @@ export default function AnimeLibraryPage() {
             const active = status === tab.value;
             return (
               <Button
+                aria-pressed={active}
                 key={tab.value}
                 size="sm"
                 variant={active ? 'default' : 'outline'}

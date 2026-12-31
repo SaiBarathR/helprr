@@ -573,7 +573,7 @@ export function SeerrRequestModal({
               })}
               {availableTagOptions.length > 0 && (
                 <Select value="" onValueChange={(v) => toggleTag(Number(v))}>
-                  <SelectTrigger className="h-7 w-auto gap-1 px-2 text-xs">
+                  <SelectTrigger aria-label="Add tag" className="h-7 w-auto gap-1 px-2 text-xs">
                     <SelectValue placeholder="+ Add tag" />
                   </SelectTrigger>
                   <SelectContent>
@@ -601,7 +601,7 @@ export function SeerrRequestModal({
               value={requestAs != null ? String(requestAs) : undefined}
               onValueChange={(v) => setRequestAs(Number(v))}
             >
-              <SelectTrigger>
+              <SelectTrigger aria-label="Request as">
                 <SelectValue placeholder="Select user" />
               </SelectTrigger>
               <SelectContent>

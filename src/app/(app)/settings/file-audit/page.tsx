@@ -134,18 +134,18 @@ function OperationsList() {
                   {' · by '}{r.username}
                 </p>
                 {move && (
-                  <p className="mt-1 break-words text-[11px] font-mono text-muted-foreground/80">
+                  <p className="mt-1 break-words text-[11px] font-mono text-muted-foreground">
                     {move.from && <><WrappingPath path={move.from} />{' → '}</>}
                     {!move.from && '→ '}<WrappingPath path={move.to} />
                   </p>
                 )}
                 {titles && (
-                  <p className="mt-1 break-words text-[11px] text-muted-foreground/80">
+                  <p className="mt-1 break-words text-[11px] text-muted-foreground">
                     {titles.slice(0, 3).join(' • ')}{titles.length > 3 ? ` • +${titles.length - 3} more` : ''}
                   </p>
                 )}
                 {paths?.length ? (
-                  <p className="mt-1 break-all text-[11px] font-mono text-muted-foreground/80">
+                  <p className="mt-1 break-all text-[11px] font-mono text-muted-foreground">
                     {paths.slice(0, 3).join(' • ')}{paths.length > 3 ? ` • +${paths.length - 3} more` : ''}
                   </p>
                 ) : null}
@@ -153,7 +153,7 @@ function OperationsList() {
                   <p className="mt-1 text-xs text-destructive">{r.errorMessage}</p>
                 )}
                 {r.requestId && (
-                  <p className="mt-1 break-all text-[11px] font-mono text-muted-foreground/80">request {r.requestId}</p>
+                  <p className="mt-1 break-all text-[11px] font-mono text-muted-foreground">request {r.requestId}</p>
                 )}
               </div>
             );

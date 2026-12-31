@@ -45,6 +45,7 @@ import {
 import type { AniListListItem, AniListMediaFormat, AniListMediaSeason, AniListPageInfo } from '@/types/anilist';
 import type { DiscoverLibraryStatus } from '@/types';
 import { PageTitle } from '@/components/layout/page-title';
+import { useAnnounceResults } from '@/lib/announce';
 
 type AnimeItemWithLibrary = AniListListItem & { library?: DiscoverLibraryStatus };
 
@@ -243,6 +244,7 @@ export default function AnimePage() {
   );
   const loading =
     active.isLoading && active.data === undefined;
+  useAnnounceResults(searchActive && active.data ? items.length : null, active.hasNextPage);
   const initialError = active.isError && active.data === undefined;
   const loadingMore = active.isFetchingNextPage;
   const {
@@ -374,6 +376,7 @@ export default function AnimePage() {
               variant={hasFilters ? 'default' : 'outline'}
               size="sm"
               className="shrink-0 gap-1.5 h-8 text-xs relative"
+              aria-label={activeFilterCount > 0 ? `Filters, ${activeFilterCount} active` : 'Filters'}
               onClick={() => {
                 setDraftFilters(animeFilters);
                 setDraftSort(animeSort);
@@ -391,6 +394,7 @@ export default function AnimePage() {
               const active = animeSort === opt.value;
               return (
                 <Button
+                  aria-pressed={active}
                   key={opt.value}
                   variant={active ? 'default' : 'outline'}
                   size="sm"
@@ -477,6 +481,7 @@ export default function AnimePage() {
                     const active = draftSort === opt.value;
                     return (
                       <Button
+                        aria-pressed={active}
                         key={opt.value}
                         variant={active ? 'default' : 'outline'}
                         size="sm"
@@ -501,6 +506,7 @@ export default function AnimePage() {
                     const active = draftFilters.formats.includes(f.value);
                     return (
                       <Button
+                        aria-pressed={active}
                         key={f.value}
                         variant={active ? 'default' : 'outline'}
                         size="sm"
@@ -535,7 +541,7 @@ export default function AnimePage() {
                     yearMax: '',
                   }))}
                 >
-                  <SelectTrigger className="w-full h-9 mb-2">
+                  <SelectTrigger aria-label="Year" className="w-full h-9 mb-2">
                     <SelectValue placeholder="Any year" />
                   </SelectTrigger>
                   <SelectContent>
@@ -555,7 +561,7 @@ export default function AnimePage() {
                       year: '',
                     }))}
                   >
-                    <SelectTrigger className="w-full h-9">
+                    <SelectTrigger aria-label="From year" className="w-full h-9">
                       <SelectValue placeholder="Min Year" />
                     </SelectTrigger>
                     <SelectContent>
@@ -573,7 +579,7 @@ export default function AnimePage() {
                       year: '',
                     }))}
                   >
-                    <SelectTrigger className="w-full h-9">
+                    <SelectTrigger aria-label="To year" className="w-full h-9">
                       <SelectValue placeholder="Max Year" />
                     </SelectTrigger>
                     <SelectContent>
@@ -596,6 +602,7 @@ export default function AnimePage() {
                     const active = draftFilters.season === s.value;
                     return (
                       <Button
+                        aria-pressed={active}
                         key={s.value}
                         variant={active ? 'default' : 'outline'}
                         size="sm"
@@ -625,6 +632,7 @@ export default function AnimePage() {
                     const label = statusLabel(st);
                     return (
                       <Button
+                        aria-pressed={active}
                         key={st}
                         variant={active ? 'default' : 'outline'}
                         size="sm"
@@ -653,6 +661,7 @@ export default function AnimePage() {
                     const active = draftFilters.genres.includes(genre);
                     return (
                       <Button
+                        aria-pressed={active}
                         key={genre}
                         variant={active ? 'default' : 'outline'}
                         size="sm"

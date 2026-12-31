@@ -236,7 +236,7 @@ export function DiskLowSpaceAlerts({ onDirtyChange }: { onDirtyChange: (dirty: b
                   <div className="min-w-0">
                     <div className="text-sm font-medium truncate">{primary}</div>
                     {secondary && (
-                      <div className="text-[11px] text-muted-foreground/70 truncate font-mono">{secondary}</div>
+                      <div className="text-[11px] text-muted-foreground truncate font-mono">{secondary}</div>
                     )}
                   </div>
                   <Switch
@@ -254,7 +254,7 @@ export function DiskLowSpaceAlerts({ onDirtyChange }: { onDirtyChange: (dirty: b
                         {formatBytes(free)} free of {formatBytes(total)} · {Math.round(usedPct)}% used
                       </span>
                       {alerting && (
-                        <span className="inline-flex items-center gap-1 font-medium text-rose-400">
+                        <span className="inline-flex items-center gap-1 font-medium text-rose-400 light:text-rose-700">
                           <AlertTriangle className="h-3 w-3" />
                           Below threshold
                         </span>

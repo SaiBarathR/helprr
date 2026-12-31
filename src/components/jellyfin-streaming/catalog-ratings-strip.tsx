@@ -64,7 +64,7 @@ export function CatalogRatingsStrip({
           <span className="text-sm font-semibold">{item.score}</span>
           <span className="text-[10px] text-muted-foreground">{item.label}</span>
           {item.votes > 0 && (
-            <span className="text-[9px] text-muted-foreground/60">{formatRatingVotes(item.votes)}</span>
+            <span className="text-[9px] text-muted-foreground">{formatRatingVotes(item.votes)}</span>
           )}
         </span>
       ))}

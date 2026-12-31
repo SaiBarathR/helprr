@@ -8,6 +8,7 @@ import { Loader2, Search, User, X } from 'lucide-react';
 import type { DiscoverItem } from '@/types';
 import type { DiscoverView } from './link-view';
 import { MediaPoster } from './discover-cards';
+import { useAnnounceResults } from '@/lib/announce';
 
 const gridClassName = 'grid grid-cols-[repeat(auto-fill,minmax(122px,1fr))] sm:grid-cols-[repeat(auto-fill,minmax(138px,1fr))] lg:grid-cols-[repeat(auto-fill,minmax(154px,1fr))] xl:grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-2.5 sm:gap-3.5 md:gap-4';
 
@@ -56,6 +57,8 @@ export function DiscoverResults({
   onRetry?: () => void;
   retrying: boolean;
 }) {
+  useAnnounceResults(searchQuery.trim() && !loadingItems ? items.length : null, hasNextPage);
+
   return (
     <div className="space-y-3">
       {shownPerson && (
@@ -63,6 +66,7 @@ export function DiscoverResults({
           <User className="h-4 w-4 text-primary shrink-0" />
           <span className="text-sm font-medium flex-1 truncate">Movies with {shownPerson.name}</span>
           <button
+            aria-label={`Stop showing only movies with ${shownPerson.name}`}
             onClick={() => updateView({ person: null })}
             className="shrink-0 h-6 w-6 rounded-full flex items-center justify-center hover:bg-accent"
           >

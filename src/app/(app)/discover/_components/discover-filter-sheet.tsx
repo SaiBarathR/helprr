@@ -57,6 +57,7 @@ export function DiscoverFilterSheet({
         <div className="grid grid-cols-2 gap-2">
           {SORT_OPTIONS.map((option) => (
             <button
+              aria-pressed={draftSort === option.value}
               key={option.value}
               onClick={() => {
                 setDraftSort(option.value);
@@ -74,6 +75,7 @@ export function DiscoverFilterSheet({
         <div className="grid grid-cols-2 gap-2">
           {['desc', 'asc'].map((dir) => (
             <button
+              aria-pressed={draftSortDirection === dir}
               key={dir}
               onClick={() => setDraftSortDirection(dir as 'asc' | 'desc')}
               className={`px-3 py-2 rounded-lg border text-sm uppercase ${draftSortDirection === dir ? 'border-primary text-primary' : 'border-border text-muted-foreground'}`}
@@ -88,6 +90,7 @@ export function DiscoverFilterSheet({
         <div className="space-y-1.5">
           <label className="text-xs text-muted-foreground">Year From</label>
           <Input
+            aria-label="Year from"
             value={draftFilters.yearFrom}
             onChange={(e) => setDraftFilters({ ...draftFilters, yearFrom: e.target.value })}
             placeholder="1995"
@@ -97,6 +100,7 @@ export function DiscoverFilterSheet({
         <div className="space-y-1.5">
           <label className="text-xs text-muted-foreground">Year To</label>
           <Input
+            aria-label="Year to"
             value={draftFilters.yearTo}
             onChange={(e) => setDraftFilters({ ...draftFilters, yearTo: e.target.value })}
             placeholder="2026"
@@ -109,6 +113,7 @@ export function DiscoverFilterSheet({
         <div className="space-y-1.5">
           <label className="text-xs text-muted-foreground">Runtime Min</label>
           <Input
+            aria-label="Minimum runtime, in minutes"
             value={draftFilters.runtimeMin}
             onChange={(e) => setDraftFilters({ ...draftFilters, runtimeMin: e.target.value })}
             placeholder="45"
@@ -118,6 +123,7 @@ export function DiscoverFilterSheet({
         <div className="space-y-1.5">
           <label className="text-xs text-muted-foreground">Runtime Max</label>
           <Input
+            aria-label="Maximum runtime, in minutes"
             value={draftFilters.runtimeMax}
             onChange={(e) => setDraftFilters({ ...draftFilters, runtimeMax: e.target.value })}
             placeholder="180"
@@ -130,6 +136,7 @@ export function DiscoverFilterSheet({
         <div className="space-y-1.5">
           <label className="text-xs text-muted-foreground">Rating Min</label>
           <Input
+            aria-label="Minimum rating"
             value={draftFilters.ratingMin}
             onChange={(e) => setDraftFilters({ ...draftFilters, ratingMin: e.target.value })}
             placeholder="7.5"
@@ -139,6 +146,7 @@ export function DiscoverFilterSheet({
         <div className="space-y-1.5">
           <label className="text-xs text-muted-foreground">Rating Max</label>
           <Input
+            aria-label="Maximum rating"
             value={draftFilters.ratingMax}
             onChange={(e) => setDraftFilters({ ...draftFilters, ratingMax: e.target.value })}
             placeholder="10"
@@ -150,6 +158,7 @@ export function DiscoverFilterSheet({
       <div className="space-y-1.5">
         <label className="text-xs text-muted-foreground">Vote Count Min</label>
         <Input
+          aria-label="Minimum vote count"
           value={draftFilters.voteCountMin}
           onChange={(e) => setDraftFilters({ ...draftFilters, voteCountMin: e.target.value })}
           placeholder="500"
@@ -189,6 +198,7 @@ export function DiscoverFilterSheet({
         <div className="grid grid-cols-2 gap-2">
           {['', 'released', 'upcoming', 'airing', 'ended'].map((state) => (
             <button
+              aria-pressed={draftFilters.releaseState === state}
               key={state || 'all'}
               onClick={() => setDraftFilters({ ...draftFilters, releaseState: state as '' | 'released' | 'upcoming' | 'airing' | 'ended' })}
               className={`px-3 py-2 rounded-lg border text-sm ${draftFilters.releaseState === state ? 'border-primary text-primary' : 'border-border text-muted-foreground'}`}
@@ -207,6 +217,7 @@ export function DiscoverFilterSheet({
             const active = draftFilters.genres.includes(genre.id);
             return (
               <button
+                aria-pressed={active}
                 key={`${genre.type}-${genre.id}`}
                 onClick={() => {
                   const set = new Set(draftFilters.genres);
@@ -232,6 +243,7 @@ export function DiscoverFilterSheet({
             const active = draftFilters.providers.includes(provider.id);
             return (
               <button
+                aria-pressed={active}
                 key={`${provider.type}-${provider.id}`}
                 onClick={() => {
                   const set = new Set(draftFilters.providers);
@@ -257,6 +269,7 @@ export function DiscoverFilterSheet({
             const active = draftFilters.networks.includes(network.id);
             return (
               <button
+                aria-pressed={active}
                 key={network.id}
                 onClick={() => {
                   const set = new Set(draftFilters.networks);

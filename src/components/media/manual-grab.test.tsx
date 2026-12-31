@@ -120,7 +120,7 @@ async function rowWith(text: string) {
   return (await screen.findByText(text)).closest('.rounded-lg') as HTMLElement;
 }
 async function openManualGrab(user: ReturnType<typeof userEvent.setup>, title: string) {
-  await user.click(within(await rowWith(title)).getByRole('button', { name: 'Override and add to download queue' }));
+  await user.click(within(await rowWith(title)).getByRole('button', { name: `Override and add to download queue: ${title}` }));
   return screen.findByRole('dialog', { name: 'Manual grab' });
 }
 
@@ -129,10 +129,10 @@ describe('a release Sonarr matched', () => {
     const user = userEvent.setup();
     renderEpisodeSearch();
     const row = await rowWith(MATCHED.title);
-    await user.click(within(row).getByRole('button', { name: 'Add to download queue' }));
+    await user.click(within(row).getByRole('button', { name: /^Add to download queue: \S/ }));
     await waitFor(() => expect(mocks.toast.success).toHaveBeenCalledWith('Added to download queue'));
     expect(lastBody()).toEqual({ guid: MATCHED.guid, indexerId: MATCHED.indexerId });
-    const done = within(row).getByRole('button', { name: 'Added to download queue' }) as HTMLButtonElement;
+    const done = within(row).getByRole('button', { name: /^Added to download queue: \S/ }) as HTMLButtonElement;
     expect(done.disabled).toBe(true);
     expect(screen.queryByRole('alertdialog')).toBeNull();
   });
@@ -141,7 +141,7 @@ describe('a release Sonarr matched', () => {
     const user = userEvent.setup();
     grabResponse = () => Response.json({ error: 'Sonarr couldn’t tell…', code: 'unmatched' }, { status: 422 });
     renderEpisodeSearch();
-    await user.click(within(await rowWith(MATCHED.title)).getByRole('button', { name: 'Add to download queue' }));
+    await user.click(within(await rowWith(MATCHED.title)).getByRole('button', { name: `Add to download queue: ${MATCHED.title}` }));
     expect(await screen.findByRole('dialog', { name: 'Manual grab' })).toBeTruthy();
   });
 
@@ -151,10 +151,10 @@ describe('a release Sonarr matched', () => {
     grabResponse = () => Response.json({ error: why, code: 'indexer' }, { status: 502 });
     renderEpisodeSearch();
     const row = await rowWith(MATCHED.title);
-    await user.click(within(row).getByRole('button', { name: 'Add to download queue' }));
+    await user.click(within(row).getByRole('button', { name: /^Add to download queue: \S/ }));
     await waitFor(() => expect(mocks.toast.error).toHaveBeenCalledWith(why));
     // Said to screen readers too: a phone shows no tooltip.
-    const retry = within(row).getByRole('button', { name: `Grab failed: ${why}. Add to download queue` }) as HTMLButtonElement;
+    const retry = within(row).getByRole('button', { name: new RegExp(`^Grab failed: ${why}. Add to download queue: `) }) as HTMLButtonElement;
     expect(retry.disabled).toBe(false);
     await user.click(retry);
     await waitFor(() => expect(posts()).toHaveLength(2));
@@ -164,7 +164,7 @@ describe('a release Sonarr matched', () => {
     const user = userEvent.setup();
     grabResponse = () => Response.json({ error: 'This result has expired. Search again.', code: 'expired' }, { status: 410 });
     renderEpisodeSearch();
-    await user.click(within(await rowWith(MATCHED.title)).getByRole('button', { name: 'Add to download queue' }));
+    await user.click(within(await rowWith(MATCHED.title)).getByRole('button', { name: `Add to download queue: ${MATCHED.title}` }));
     await waitFor(() => expect(mocks.toast.error).toHaveBeenCalledWith(
       'This result has expired. Search again.', expect.objectContaining({ action: expect.objectContaining({ label: 'Search again' }) }),
     ));
@@ -175,7 +175,7 @@ describe('a release Sonarr could not match', () => {
   it('asks first, and Cancel grabs nothing', async () => {
     const user = userEvent.setup();
     renderEpisodeSearch();
-    await user.click(within(await rowWith(UNMATCHED.title)).getByRole('button', { name: 'Add to download queue' }));
+    await user.click(within(await rowWith(UNMATCHED.title)).getByRole('button', { name: `Add to download queue: ${UNMATCHED.title}` }));
     const ask = await screen.findByRole('alertdialog', { name: 'Grab release?' });
     expect(within(ask).getByText(/Sonarr couldn't tell which series and episode this release is for/)).toBeTruthy();
     await user.click(within(ask).getByRole('button', { name: 'Cancel' }));
@@ -186,7 +186,7 @@ describe('a release Sonarr could not match', () => {
   it('Grab anyway sends the episode that was searched for, as Sonarr does', async () => {
     const user = userEvent.setup();
     renderEpisodeSearch();
-    await user.click(within(await rowWith(UNMATCHED.title)).getByRole('button', { name: 'Add to download queue' }));
+    await user.click(within(await rowWith(UNMATCHED.title)).getByRole('button', { name: `Add to download queue: ${UNMATCHED.title}` }));
     await user.click(await screen.findByRole('button', { name: 'Grab anyway' }));
     await waitFor(() => expect(mocks.toast.success).toHaveBeenCalledWith('Added to download queue'));
     expect(posts()[0][0]).toBe('/api/sonarr/release?episodeId=2477&instanceId=son-1');
@@ -196,7 +196,7 @@ describe('a release Sonarr could not match', () => {
   it('Choose manually opens Manual grab filled in from the search, and grabs it as shown', async () => {
     const user = userEvent.setup();
     renderEpisodeSearch();
-    await user.click(within(await rowWith(UNMATCHED.title)).getByRole('button', { name: 'Add to download queue' }));
+    await user.click(within(await rowWith(UNMATCHED.title)).getByRole('button', { name: `Add to download queue: ${UNMATCHED.title}` }));
     await user.click(await screen.findByRole('button', { name: 'Choose manually' }));
     const sheet = await screen.findByRole('dialog', { name: 'Manual grab' });
     expect(await within(sheet).findByText('Love in Disguise (2026)')).toBeTruthy();
@@ -360,7 +360,7 @@ describe('Radarr', () => {
   it('Grab anyway sends the movie that was searched for', async () => {
     const user = userEvent.setup();
     renderMovieSearch();
-    await user.click(within(await rowWith(MOVIE_UNMATCHED.title)).getByRole('button', { name: 'Add to download queue' }));
+    await user.click(within(await rowWith(MOVIE_UNMATCHED.title)).getByRole('button', { name: `Add to download queue: ${MOVIE_UNMATCHED.title}` }));
     const ask = await screen.findByRole('alertdialog', { name: 'Grab release?' });
     expect(within(ask).getByText(/Radarr couldn't tell which movie this release is for/)).toBeTruthy();
     await user.click(within(ask).getByRole('button', { name: 'Grab anyway' }));
@@ -385,7 +385,7 @@ describe('Radarr', () => {
   it('a matched movie release still grabs with one tap', async () => {
     const user = userEvent.setup();
     renderMovieSearch();
-    await user.click(within(await rowWith(MOVIE_MATCHED.title)).getByRole('button', { name: 'Add to download queue' }));
+    await user.click(within(await rowWith(MOVIE_MATCHED.title)).getByRole('button', { name: `Add to download queue: ${MOVIE_MATCHED.title}` }));
     await waitFor(() => expect(posts()).toHaveLength(1));
     expect(lastBody()).toEqual({ guid: MOVIE_MATCHED.guid, indexerId: MOVIE_MATCHED.indexerId });
   });
@@ -406,12 +406,12 @@ describe('Lidarr: plain grab and download-client override, as before', () => {
     const user = userEvent.setup();
     renderAlbumSearch();
     const row = await rowWith('Album.FLAC');
-    await user.click(within(row).getByRole('button', { name: 'Add to download queue' }));
+    await user.click(within(row).getByRole('button', { name: /^Add to download queue: \S/ }));
     await waitFor(() => expect(posts()).toHaveLength(1));
     expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(lastBody()).toEqual({ guid: 'album-1', indexerId: MATCHED.indexerId });
 
-    await user.click(within(row).getByRole('button', { name: 'Override and add to download queue' }));
+    await user.click(within(row).getByRole('button', { name: /^Override and add to download queue: \S/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Override Download Client' });
     await user.click(await within(dialog).findByRole('button', { name: /qBittorrent/ }));
     await user.click(within(dialog).getByRole('button', { name: 'Grab with Override' }));

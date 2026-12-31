@@ -53,7 +53,7 @@ export function DiscoverWatchProvidersSection({ providers }: DiscoverWatchProvid
         <span className="tracked-caps text-[10px] text-muted-foreground">
           {providers.region}
           {fellBack && (
-            <span className="ml-1 text-muted-foreground/70 normal-case tracking-normal font-normal">
+            <span className="ml-1 text-muted-foreground normal-case tracking-normal font-normal">
               · not in {providers.requestedRegion}
             </span>
           )}

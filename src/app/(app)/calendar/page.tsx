@@ -322,6 +322,7 @@ function CompactFilters({
             size="sm"
             className="relative touch-target lg:hidden h-8 gap-1.5 px-2 sm:px-3"
             title={currentType.label}
+            aria-label={`Type: ${currentType.label}`}
           >
             {CurrentTypeIcon ? (
               <CurrentTypeIcon className="h-3.5 w-3.5 shrink-0" />
@@ -411,7 +412,7 @@ function CompactFilters({
       <button
         onClick={() => setMonitoredOnly(!monitoredOnly)}
         className={`relative touch-target p-1.5 rounded-md transition-colors max-xl:hidden ${monitoredOnly
-          ? 'bg-primary/15 text-primary'
+          ? 'bg-primary/10 text-primary'
           : 'text-muted-foreground hover:text-foreground hover:bg-muted'
           }`}
         title={monitoredOnly ? 'Showing monitored only' : 'Showing all'}
@@ -430,7 +431,7 @@ function CompactFilters({
       <button
         onClick={() => setShowScheduled(!showScheduled)}
         className={`relative touch-target p-1.5 rounded-md transition-colors max-xl:hidden ${showScheduled
-          ? 'bg-primary/15 text-primary'
+          ? 'bg-primary/10 text-primary'
           : 'text-muted-foreground hover:text-foreground hover:bg-muted'
           }`}
         title={showScheduled ? 'Showing scheduled alerts' : 'Hiding scheduled alerts'}
@@ -870,7 +871,7 @@ function MonthEventItem({ event, showImages }: { event: CalendarEvent; showImage
                 {event.monitored ? <Eye className="h-3 w-3 text-primary" /> : <EyeOff className="h-3 w-3" />}
                 {event.monitored ? 'Monitored' : 'Not monitored'}
               </span>
-              <span className={event.hasFile ? 'text-green-500' : ''}>
+              <span className={event.hasFile ? 'text-green-500 light:text-green-700' : ''}>
                 {event.hasFile ? 'Downloaded' : 'Not downloaded'}
               </span>
             </div>
@@ -1119,14 +1120,17 @@ function MonthView({
                       e.stopPropagation();
                       selectDay(key);
                     }}
+                    aria-pressed={selected}
+                    aria-current={today ? 'date' : undefined}
                     className={`text-xs font-medium rounded-full ${today
                       ? 'text-primary font-bold'
                       : inMonth
                         ? 'text-foreground'
-                        : 'text-muted-foreground/40'
+                        : 'text-muted-foreground'
                       }`}
                   >
                     <span
+                      aria-hidden
                       className={`inline-flex items-center justify-center w-5 h-5 ${today
                         ? 'bg-primary text-primary-foreground rounded-full text-[10px]'
                         : ''
@@ -1252,7 +1256,7 @@ function WeekView({
             </div>
             {dayEvents.length === 0 ? (
               <div className="px-3 py-2">
-                <p className="text-xs text-muted-foreground/40 italic">
+                <p className="text-xs text-muted-foreground italic">
                   No events
                 </p>
               </div>
@@ -1674,7 +1678,7 @@ function Calendar() {
       <div ref={toolbarRef} className="page-toolbar page-toolbar-flush [--flush-pb:0.25rem] app-chrome-bar bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80 space-y-1">
         {/* Phones: view tabs and filters share one row (CompactFilters folds
             its toggles into a ⋯ menu below xl). */}
-        <div className="flex items-center justify-between gap-2 md:hidden">
+        <div className="flex max-[17rem]:flex-wrap items-center justify-between gap-2 md:hidden">
           <ViewTabs
             value={calendarView}
             views={CALENDAR_VIEWS}
