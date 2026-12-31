@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { FadeInImage } from '@/components/media/fade-in-image';
 import { useParams, useSearchParams } from 'next/navigation';
-import { useAppRouter as useRouter } from '@/components/layout/navigation-provider';
+import { goBackOr, useAppRouter as useRouter } from '@/components/layout/navigation-provider';
 import Link from '@/components/ui/app-link';
 import { PageHeader } from '@/components/layout/page-header';
 import { NotFoundState } from '@/components/ui/not-found-state';
@@ -272,7 +272,7 @@ export default function SeasonDetailPage() {
       queryClient.setQueryData(queryKeys.detail('sonarr', seriesId, instance), updated);
       toast.success('Season unmonitored');
       setShowDeleteDrawer(false);
-      router.back();
+      goBackOr(router, `/series/${seriesId}${instance ? `?instance=${instance}` : ''}`);
     } catch (e) {
       handleAuthError(e);
       toast.error('Failed to unmonitor season');

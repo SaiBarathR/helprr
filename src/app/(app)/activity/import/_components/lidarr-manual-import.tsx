@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { useAppRouter as useRouter } from '@/components/layout/navigation-provider';
+import { goBackOr, useAppRouter as useRouter } from '@/components/layout/navigation-provider';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { jsonFetcher, ensureArray, withInstanceQuery } from '@/lib/query-fetch';
 import { PageHeader } from '@/components/layout/page-header';
@@ -264,7 +264,7 @@ export function LidarrManualImport() {
           commandId: command?.id,
           title: itemTitle,
         });
-        router.back();
+        goBackOr(router, '/activity');
       } else {
         // 409: a file is no longer in the download; 400: Lidarr no longer has the album, release or track.
         const data = res.status === 409 || res.status === 400
@@ -364,7 +364,6 @@ export function LidarrManualImport() {
       <PageHeader
         title="Manual Import"
         subtitle={searchParams.get('title') || undefined}
-        onBack={() => router.back()}
       />
 
       <div>

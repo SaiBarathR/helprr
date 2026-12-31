@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   caps: new Set<string>(),
   push: vi.fn(),
+  replace: vi.fn(),
   toast: { success: vi.fn(), error: vi.fn() },
 }));
 vi.mock('next/navigation', () => ({
@@ -15,8 +16,10 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams('instance=son-1'),
   usePathname: () => '/page',
 }));
-vi.mock('@/components/layout/navigation-provider', () => ({
-  useAppRouter: () => ({ push: mocks.push, replace: vi.fn(), back: vi.fn() }),
+// The real goBackOr, which goes Back only when this tab has an earlier in-app page.
+vi.mock('@/components/layout/navigation-provider', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/components/layout/navigation-provider')>(),
+  useAppRouter: () => ({ push: mocks.push, replace: mocks.replace, back: vi.fn() }),
 }));
 vi.mock('@/components/permission-provider', () => ({ useCan: (cap: string) => mocks.caps.has(cap), useMe: () => null }));
 vi.mock('sonner', () => ({ toast: mocks.toast }));
@@ -201,6 +204,18 @@ describe('season page episode search buttons', () => {
     await act(async () => byText('Unmonitor Season')!.click());
     await waitFor(() => expect(mocks.toast.error).toHaveBeenCalledWith('Its episodes are unmonitored, but the season still is not. Try again.'));
     expect(mocks.toast.success).not.toHaveBeenCalled();
+  });
+
+  it('goes to the series after unmonitoring a season opened from a link', async () => {
+    mocks.caps = new Set(['series.delete']);
+    await renderPage();
+    const byText = (text: string) => [...document.querySelectorAll<HTMLElement>('button, [role="menuitem"]')].find((b) => b.textContent?.trim() === text);
+    await act(async () => { const menu = button('More actions')!; menu.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 })); menu.click(); });
+    await waitFor(() => expect(byText('Unmonitor Season')).toBeDefined());
+    await act(async () => byText('Unmonitor Season')!.click());
+    await waitFor(() => expect([...document.querySelectorAll('button')].some((b) => b.textContent === 'Unmonitor Season')).toBe(true));
+    await act(async () => [...document.querySelectorAll('button')].find((b) => b.textContent === 'Unmonitor Season')!.click());
+    await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith('/series/7?instance=son-1'));
   });
 
   it('hides the buttons from users who cannot manage downloads', async () => {
