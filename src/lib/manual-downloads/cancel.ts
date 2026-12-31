@@ -160,7 +160,7 @@ async function cancelSteps(download: ManualDownload, options: CancelOptions, act
       await bumpQueueCacheVersion();
       done.push(options.removeFromClient
         ? `removed from ${app}'s queue with the torrent and its data${options.blocklist ? ', and blocklisted' : ''}`
-        : `removed from ${app}'s queue; the torrent stays in the download client${options.blocklist ? ', and the release is blocklisted' : ''}`);
+        : `removed from ${app}'s queue; the torrent stays in the download client${options.blocklist ? ` unless ${app} deletes it itself, and the release is blocklisted` : ''}`);
     } else {
       done.push(`not in ${app}'s queue any more`);
     }

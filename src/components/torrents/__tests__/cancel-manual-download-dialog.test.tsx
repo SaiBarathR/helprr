@@ -69,6 +69,7 @@ describe('CancelManualDownloadDialog', () => {
     if (warns) expect(screen.getByRole('alert').textContent).toContain('Radarr deletes it and its data');
     else expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.queryByText(/couldn.t check/)).toBeNull();
+    expect(screen.getByText(/^Leave the torrent/).textContent).toBe(`Leave the torrent in qBittorrent${warns ? ', unless Radarr deletes it itself' : ''}.`);
     // What the person chose is sent as it was chosen.
     await userEvent.click(screen.getByRole('button', { name: 'Cancel download' }));
     expect(onConfirm).toHaveBeenCalledWith({ removeFromClient: false, blocklist: true, removeTitle: false });

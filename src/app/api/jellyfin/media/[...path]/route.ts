@@ -63,7 +63,9 @@ const sameItemId = (id: string) => id.toLowerCase().replace(/-/g, '');
 function connectionLost(request: NextRequest, error: unknown): Response {
   // The viewer went away, so there is no one to answer.
   if (request.signal.aborted) throw error;
-  console.error('[api] Jellyfin dropped a media request:', error instanceof Error ? error.message : error);
+  // fetch only says "fetch failed"; the reason, like ECONNREFUSED, is its cause's code.
+  const cause = error instanceof Error ? (error.cause as { code?: string } | undefined) : undefined;
+  console.error('[api] Jellyfin dropped a media request:', error instanceof Error ? error.message : error, cause?.code ?? '');
   return new NextResponse(null, { status: 502 });
 }
 

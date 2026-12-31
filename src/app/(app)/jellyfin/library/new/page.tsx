@@ -7,7 +7,7 @@ import { ErrorState } from '@/components/ui/error-state';
 import { PullToRefresh } from '@/components/ui/pull-to-refresh';
 import { useRefreshAction } from '@/lib/hooks/use-refresh-action';
 import { WatchTopBar } from '@/components/jellyfin-streaming/watch-top-bar';
-import { JellyfinLinkPage } from '@/components/jellyfin-streaming/jellyfin-link-prompt';
+import { JellyfinLinkPrompt } from '@/components/jellyfin-streaming/jellyfin-link-prompt';
 import { CatalogRail } from '@/components/jellyfin-streaming/catalog-rail';
 import { UpcomingRails } from '@/components/jellyfin-streaming/upcoming-rails';
 import { NewAndHot } from '@/components/jellyfin-streaming/cinematic/new-and-hot';
@@ -33,14 +33,14 @@ export default function WatchNewPage() {
     return <ErrorState message="Couldn't load what's new." onRetry={() => void query.refetch()} />;
   }
 
-  if (query.data?.linked === false) return <JellyfinLinkPage title="New & Popular" />;
-
   const play = (item: JellyfinItem) => void playback.playItem(item);
   const latest = query.data?.latest ?? [];
+  // Only in place of the Jellyfin rails: what is coming is Arr's, and needs no Jellyfin account.
+  const unlinked = query.data?.linked === false;
 
   // What has just landed and what you keep going back to — the site's
   // "Everyone's Watching" half, kept as rails behind the second tab.
-  const watchingRails = (
+  const watchingRails = unlinked ? <JellyfinLinkPrompt /> : (
     <div className="space-y-6">
       {latest.map((row) => (
         <CatalogRail
@@ -81,6 +81,7 @@ export default function WatchNewPage() {
         <h1 className="sr-only">New &amp; Popular</h1>
         <WatchTopBar />
 
+        {unlinked && <JellyfinLinkPrompt />}
         <UpcomingRails />
 
         {latest.map((row) => (

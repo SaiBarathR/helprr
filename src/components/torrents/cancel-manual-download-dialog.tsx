@@ -71,10 +71,11 @@ export function CancelManualDownloadDialog({ open, onOpenChange, download, busy,
   const checkingClient = keepsBlocklisted && clientQuery.isFetching;
   const settings = clientQuery.data?.find((entry) => entry.name === download.downloadClientName);
   const arrTakesData = settings && settings.removeCompletedDownloads === true && settings.removeFailedDownloads === true;
+  const mayTakeData = keepsBlocklisted && !checkingClient && (arrTakesData || !settings);
 
   const effects = [
     ...(fallback ? [] : [`Remove it from ${app}'s queue on ${download.instanceLabel}.`]),
-    choices.removeFromClient ? `Delete the torrent and its downloaded data from ${client}.` : `Leave the torrent in ${client}.`,
+    choices.removeFromClient ? `Delete the torrent and its downloaded data from ${client}.` : `Leave the torrent in ${client}${mayTakeData ? `, unless ${app} deletes it itself` : ''}.`,
     ...(choices.blocklist && !fallback ? [`Blocklist this release in ${app}, without searching for another.`] : []),
     ...(choices.removeTitle ? [`Remove ${download.arrItemTitle} from ${download.instanceLabel}, only if it still has no files.`] : []),
   ];

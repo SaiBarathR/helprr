@@ -46,9 +46,10 @@ describe('Jellyfin 12 media authorization', () => {
     expect(options.headers.get('X-Proxy-Auth')).toBe('proxy');
   });
   it('answers 502 when Jellyfin drops the connection, before its answer or in the middle of a playlist', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
-    mocks.fetch.mockRejectedValueOnce(new TypeError('fetch failed'));
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    mocks.fetch.mockRejectedValueOnce(new TypeError('fetch failed', { cause: Object.assign(new Error(), { code: 'ECONNREFUSED' }) }));
     expect((await GET(request(), context)).status).toBe(502);
+    expect(log.mock.lastCall).toContain('ECONNREFUSED');
     const cut = new ReadableStream({ start: (controller) => controller.error(new TypeError('terminated')) });
     mocks.fetch.mockResolvedValueOnce(new Response(cut, { status: 200, headers: { 'Content-Type': 'application/x-mpegURL' } }));
     expect((await GET(request(), context)).status).toBe(502);

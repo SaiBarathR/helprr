@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import type { ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import userEvent from '@testing-library/user-event';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const nav = vi.hoisted(() => ({ kind: 'libraries' }));
+const nav = vi.hoisted(() => ({ kind: 'libraries', skin: 'classic' }));
 vi.mock('next/navigation', () => ({
   notFound: () => { throw new Error('not found'); },
   useParams: () => ({ kind: nav.kind }),
@@ -15,6 +16,8 @@ vi.mock('@/components/layout/navigation-provider', () => ({ useAppRouter: () => 
 vi.mock('@/components/jellyfin-streaming/watch-top-bar', () => ({ WatchTopBar: () => <nav aria-label="Watch" /> }));
 vi.mock('@/components/jellyfin-streaming/playback-provider', () => ({ useJellyfinPlaybackState: () => ({ playItem: vi.fn() }) }));
 vi.mock('@/components/settings/jellyfin-connect-form', () => ({ JellyfinConnectForm: () => <button type="button">Connect Jellyfin account</button> }));
+vi.mock('@/lib/hooks/use-watch-skin', () => ({ useWatchSkin: () => nav.skin }));
+vi.mock('@/components/jellyfin-streaming/upcoming-rails', () => ({ UpcomingRails: () => <p>Coming from Radarr</p> }));
 vi.mock('@/components/ui/pull-to-refresh', () => ({ PullToRefresh: () => null }));
 vi.mock('@/components/ui/app-link', () => ({ default: ({ children }: { children: ReactNode }) => <a>{children}</a> }));
 vi.mock('@/lib/hooks/use-route-view-state', async () => {
@@ -36,6 +39,7 @@ const show = (Page: () => ReactNode, answer: object) => {
 const empty = { items: [], total: 0, startIndex: 0, views: [], channels: [], programs: [], recordings: [], resume: [], nextUp: [], latest: [], spotlight: [], suggestions: [], upcoming: [], favorites: [] };
 
 beforeEach(() => {
+  nav.skin = 'classic';
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }));
   vi.stubGlobal('IntersectionObserver', class { observe() {} disconnect() {} });
 });
@@ -60,6 +64,19 @@ describe('a member with no Jellyfin account connected', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(title);
     expect(document.body.textContent).not.toMatch(/on this Jellyfin server/);
   });
+});
+
+it('keeps what Radarr and Sonarr have coming on New & Popular', async () => {
+  show(NewPage, { ...empty, linked: false });
+  expect(await screen.findByRole('button', { name: 'Connect Jellyfin account' })).toBeTruthy();
+  expect(screen.getByText('Coming from Radarr')).toBeTruthy();
+});
+
+it('asks to connect under Everyone’s Watching in the cinematic New & Popular', async () => {
+  nav.skin = 'cinematic';
+  show(NewPage, { ...empty, linked: false });
+  await userEvent.click(await screen.findByRole('button', { name: /Everyone.s Watching/ }));
+  expect(screen.getByRole('button', { name: 'Connect Jellyfin account' })).toBeTruthy();
 });
 
 it('says so when there are no favorites yet', async () => {
