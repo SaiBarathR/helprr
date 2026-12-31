@@ -91,6 +91,16 @@ describe('player chrome in every theme', () => {
     expect(spinner()).toBeNull();
   });
 
+  it('offers a speed for a film and none for a broadcast, which only runs dry', async () => {
+    state.video = document.createElement('video');
+    const speed = () => [...document.querySelectorAll('button')].find((entry) => entry.textContent === '1x');
+    await render(true);
+    await act(async () => (document.querySelector('button[aria-label="Player settings"]') as HTMLButtonElement).click());
+    expect(speed()).toBeDefined();
+    await render(true, { item: { Id: 'tv', Name: 'News', Type: 'TvChannel', MediaType: 'Video' } });
+    expect(speed()).toBeUndefined();
+  });
+
   it('covers the controls with the connect form, leaving Close reachable above it', async () => {
     coarsePointer = true;
     state.video = document.createElement('video');

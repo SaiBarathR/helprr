@@ -656,9 +656,12 @@ export function VideoStage({ mediaContainer }: { mediaContainer: HTMLDivElement 
       <Button variant="ghost" size="icon" className="text-white" onClick={() => setPanel(panel === 'quality' ? 'none' : 'quality')} aria-label="Quality">
         <Gauge />
       </Button>
-      <Button variant="ghost" size="sm" className="text-white" onClick={() => setPanel(panel === 'speed' ? 'none' : 'speed')}>
-        {playback.playbackRate}x
-      </Button>
+      {/* Faster than the broadcast only runs it dry. */}
+      {!live && (
+        <Button variant="ghost" size="sm" className="text-white" onClick={() => setPanel(panel === 'speed' ? 'none' : 'speed')}>
+          {playback.playbackRate}x
+        </Button>
+      )}
       <Button
         variant="ghost"
         size="icon"
