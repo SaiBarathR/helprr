@@ -13,6 +13,9 @@ function Progress({
   return (
     <ProgressPrimitive.Root
       data-slot="progress"
+      aria-label="Progress"
+      // Without it screen readers hear "busy", not how far along it is.
+      value={Math.min(100, Math.max(0, value || 0))}
       className={cn(
         "bg-primary/20 relative h-2 w-full overflow-hidden rounded-full",
         className
