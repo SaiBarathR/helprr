@@ -42,7 +42,9 @@ export function activeLyricIndex(lines: HelprrLyricLine[], positionSeconds: numb
   let active = -1;
   for (let index = 0; index < lines.length; index += 1) {
     const start = lines[index]?.startSeconds;
-    if (start == null || start <= positionSeconds) active = index;
+    // Plain lyrics carry no times, so no line of them is being sung.
+    if (start == null) continue;
+    if (start <= positionSeconds) active = index;
     else break;
   }
   return active;

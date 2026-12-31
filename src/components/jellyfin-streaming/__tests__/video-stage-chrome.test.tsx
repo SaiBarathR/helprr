@@ -116,6 +116,28 @@ describe('player chrome in every theme', () => {
   });
 });
 
+describe('synced lyrics', () => {
+  it('keeps the line being sung in view', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => (url.includes('/catalog/lyrics')
+      ? Response.json({ lyrics: { Lyrics: Array.from({ length: 40 }, (_, i) => ({ Text: `Line ${i}`, Start: i * 10_000_000 })) } })
+      : new Response(null, { status: 404 }))));
+    // jsdom has no layout: 20 px lines in a 200 px box.
+    const offsetTop = vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function top(this: HTMLElement) {
+      return [...(this.parentElement?.children ?? [])].indexOf(this) * 20;
+    });
+    const song = { item: { Id: 'song', Name: 'Song', Type: 'Audio', MediaType: 'Audio' }, durationSeconds: 40 };
+    await render(true, { ...song, positionSeconds: 1.5 });
+    await vi.waitFor(async () => {
+      await act(async () => {});
+      expect(document.body.textContent).toContain('Line 39');
+    });
+    const box = [...document.querySelectorAll('p')].find((line) => line.textContent === 'Line 0')!.parentElement!;
+    await render(true, { ...song, positionSeconds: 30.5 });
+    expect(box.scrollTop).toBe(600);
+    offsetTop.mockRestore();
+  });
+});
+
 describe('the button over the credits', () => {
   const overCredits = (queue: Array<Record<string, unknown>>) => render(true, {
     queue, item: queue[0], stream: { item: queue[0], mediaSource: { Id: 'source', MediaStreams: [] }, subtitleTracks: [] },
