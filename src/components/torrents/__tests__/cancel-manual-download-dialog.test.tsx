@@ -11,7 +11,7 @@ import { CancelManualDownloadDialog } from '../cancel-manual-download-dialog';
 import type { ManualDownloadView } from '../manual-download-status';
 
 const download = {
-  id: 'd1', service: 'RADARR', mode: 'ARR', infoHash: 'A'.repeat(40), arrItemTitle: 'Film', instanceLabel: 'Radarr', releaseTitle: 'Film.2024',
+  id: 'd1', service: 'RADARR', instanceId: 'rad-1', mode: 'ARR', infoHash: 'A'.repeat(40), arrItemTitle: 'Film', instanceLabel: 'Radarr', releaseTitle: 'Film.2024',
   downloadClientName: 'qBittorrent', createdArrItem: false, arrItemId: 1,
 } as unknown as ManualDownloadView;
 const open = (onConfirm = vi.fn()) => render(
@@ -49,6 +49,38 @@ describe('CancelManualDownloadDialog', () => {
     expect(cancel.disabled).toBe(true);
     await userEvent.click(screen.getByRole('checkbox', { name: /Delete the torrent and its data/ }));
     expect(cancel.disabled).toBe(false);
+  });
+
+  it.each([
+    ['both settings are on', { removeCompletedDownloads: true, removeFailedDownloads: true }, true],
+    ['one of them is off', { removeCompletedDownloads: true, removeFailedDownloads: false }, false],
+  ])('blocklisting while keeping the data: %s', async (_name, settings, warns) => {
+    const fetchMock = vi.fn(async (url: string) => Response.json(url.startsWith('/api/radarr/downloadclient')
+      ? [{ id: 1, name: 'Other', removeCompletedDownloads: true, removeFailedDownloads: true }, { id: 2, name: 'qBittorrent', ...settings }]
+      : { names: [], complete: true }));
+    vi.stubGlobal('fetch', fetchMock);
+    const onConfirm = vi.fn();
+    open(onConfirm);
+    await userEvent.click(screen.getByRole('checkbox', { name: /Blocklist this release/ }));
+    expect(fetchMock.mock.calls.some(([url]) => url.includes('downloadclient'))).toBe(false);
+    await userEvent.click(screen.getByRole('checkbox', { name: /Delete the torrent and its data/ }));
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Cancel download' }) as HTMLButtonElement).disabled).toBe(false));
+    expect(fetchMock.mock.calls.at(-1)![0]).toBe('/api/radarr/downloadclient?instanceId=rad-1');
+    if (warns) expect(screen.getByRole('alert').textContent).toContain('Radarr deletes it and its data');
+    else expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByText(/couldn.t check/)).toBeNull();
+    // What the person chose is sent as it was chosen.
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel download' }));
+    expect(onConfirm).toHaveBeenCalledWith({ removeFromClient: false, blocklist: true, removeTitle: false });
+  });
+
+  it('says it could not check what the app does with the data', async () => {
+    mocks.canDelete = false;
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 500 })));
+    open();
+    await userEvent.click(screen.getByRole('checkbox', { name: /Blocklist this release/ }));
+    expect(await screen.findByText(/couldn.t check whether Radarr deletes the data itself/)).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Cancel download' }) as HTMLButtonElement).disabled).toBe(false);
   });
 
   it('asks nothing when this person may not delete torrents', () => {

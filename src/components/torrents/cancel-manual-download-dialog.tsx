@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 import {
   Dialog,
@@ -12,8 +13,12 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { useCan } from '@/components/permission-provider';
+import { jsonFetcher } from '@/lib/query-fetch';
+import type { DownloadClient } from '@/types';
 import { SharedFilesWarning, useSharedFiles } from './shared-files-warning';
 import { appName, type ManualDownloadView } from './manual-download-status';
+
+const CHECK_TIMEOUT_MS = 10_000;
 
 export interface CancelChoices {
   removeFromClient: boolean;
@@ -50,6 +55,22 @@ export function CancelManualDownloadDialog({ open, onOpenChange, download, busy,
   // Which qBittorrent has it isn't recorded, so all of them are asked.
   const hashes = useMemo(() => [download.infoHash], [download.infoHash]);
   const shared = useSharedFiles(hashes, 'all', open && choices.removeFromClient && !busy);
+
+  // Arr takes a blocklisted download out of its client by itself when both settings are on, whatever is chosen here.
+  const keepsBlocklisted = open && choices.blocklist && !choices.removeFromClient && !fallback;
+  const clientQuery = useQuery({
+    queryKey: ['manual-download-client', download.service, download.instanceId],
+    queryFn: () => jsonFetcher<DownloadClient[]>(`/api/${download.service === 'RADARR' ? 'radarr' : 'sonarr'}/downloadclient`, download.instanceId ?? undefined)({ signal: AbortSignal.timeout(CHECK_TIMEOUT_MS) }),
+    enabled: keepsBlocklisted && !busy,
+    retry: false,
+    staleTime: 0,
+    gcTime: 0,
+    networkMode: 'always',
+    refetchOnWindowFocus: false,
+  });
+  const checkingClient = keepsBlocklisted && clientQuery.isFetching;
+  const settings = clientQuery.data?.find((entry) => entry.name === download.downloadClientName);
+  const arrTakesData = settings && settings.removeCompletedDownloads === true && settings.removeFailedDownloads === true;
 
   const effects = [
     ...(fallback ? [] : [`Remove it from ${app}'s queue on ${download.instanceLabel}.`]),
@@ -101,6 +122,17 @@ export function CancelManualDownloadDialog({ open, onOpenChange, download, busy,
         </div>
 
         {choices.removeFromClient && <SharedFilesWarning shared={shared} />}
+        {checkingClient && <p role="status" className="text-xs text-muted-foreground">Checking whether {app} deletes the data itself…</p>}
+        {keepsBlocklisted && !checkingClient && arrTakesData && (
+          <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-xs text-red-400 light:text-red-800">
+            If the torrent has finished seeding, {app} deletes it and its data when it blocklists the release: Remove Completed and Remove Failed are both on for {client}.
+          </p>
+        )}
+        {keepsBlocklisted && !checkingClient && !settings && (
+          <p role="status" className="text-xs text-amber-600 dark:text-amber-500">
+            Helprr couldn&apos;t check whether {app} deletes the data itself. It does for a torrent that has finished seeding when Remove Completed and Remove Failed are both on for {client}.
+          </p>
+        )}
 
         <div className="rounded-lg border bg-muted/40 p-3">
           <p className="tracked-caps text-[10px] text-muted-foreground">This will</p>
@@ -111,7 +143,7 @@ export function CancelManualDownloadDialog({ open, onOpenChange, download, busy,
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>Keep it</Button>
-          <Button variant="destructive" onClick={() => onConfirm(fallback ? { ...choices, blocklist: false } : choices)} disabled={busy || shared.checking}>
+          <Button variant="destructive" onClick={() => onConfirm(fallback ? { ...choices, blocklist: false } : choices)} disabled={busy || shared.checking || checkingClient}>
             {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             Cancel download
           </Button>
