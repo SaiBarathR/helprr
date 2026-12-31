@@ -2,7 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { countEnabledContextActions } from '@/components/ui/quick-context-menu';
 import type { CreatorVideoItem, CreatorVideoPage } from './types';
@@ -122,6 +122,23 @@ describe('useVideoActions', () => {
     expect(result.current.swipeFor(saved).rightAction.label).toBe('Hide');
   });
 
+  it.each([
+    ['nothing could be deleted', { queued: [], busy: [], failed: ['file-1'] }, 0],
+    ['it was', { queued: ['file-1'], busy: [], failed: [] }, 1],
+  ])('gives up the selection only once something is deleted: %s', async (_name, answer, done) => {
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json(answer)));
+    const { result } = setup();
+    const onDone = vi.fn();
+    act(() => result.current.deleteFiles([saved], onDone));
+    const dialog = render(<>{result.current.sheet}</>);
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Delete' })); });
+    await waitFor(() => {
+      dialog.rerender(<>{result.current.sheet}</>);
+      expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+    });
+    expect(onDone).toHaveBeenCalledTimes(done);
+  });
+
   it('swipes to Play once the video is in Jellyfin', () => {
     const { result } = setup();
     result.current.swipeFor(saved).leftAction?.onAction();
@@ -141,6 +158,19 @@ describe('useVideoActions', () => {
       result.current.swipeFor({ ...video, id: 'video-2' }).rightAction.onAction();
     });
     await waitFor(() => expect(mocks.toast).toHaveBeenCalledTimes(2));
+  });
+
+  it('brings a video back when hiding it fails, with nothing to read the feed from', async () => {
+    let lose: () => void = () => undefined;
+    vi.stubGlobal('fetch', vi.fn(() => new Promise((_resolve, reject) => { lose = () => reject(new TypeError('Load failed')); })));
+    const { client, result } = setup();
+    client.setQueryData(['twitch', 'feed', 'list'], { pages: [{ videos: [video], total: 1, page: 1, pageSize: 30 }], pageParams: [1] });
+    const shown = () => client.getQueryData<{ pages: CreatorVideoPage[] }>(['twitch', 'feed', 'list'])?.pages[0].videos.length;
+
+    act(() => result.current.swipeFor(video).rightAction.onAction());
+    await waitFor(() => expect(shown()).toBe(0));
+    act(() => lose());
+    await waitFor(() => expect(shown()).toBe(1));
   });
 
   it('hides from the list by channel too', async () => {

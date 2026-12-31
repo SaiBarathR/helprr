@@ -1,0 +1,36 @@
+'use client';
+
+import { useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import { useUIStore } from '@/lib/store';
+import { resolveDefaultPageHref, type NavItemId } from '@/lib/nav-config';
+
+/**
+ * Client component that performs a client-side redirect to the user's configured default page.
+ *
+ * After persisted UI preferences hydrate, resolves the effective default route from navigation
+ * settings and redirects there.
+ *
+ * @param allowedNavItems - The sections this person may open.
+ * @returns The rendered React node — always `null`.
+ */
+export function HomeRedirect({ allowedNavItems }: { allowedNavItems: NavItemId[] }) {
+  const router = useRouter();
+  const navOrder = useUIStore((s) => s.navOrder);
+  const disabledNavItems = useUIStore((s) => s.disabledNavItems);
+  const defaultPage = useUIStore((s) => s.defaultPage);
+  const hydrated = useUIStore((s) => s.hasHydrated);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    const href = resolveDefaultPageHref({
+      defaultPage,
+      navOrder,
+      disabledNavItems,
+      isAllowed: (item) => allowedNavItems.includes(item.id),
+    });
+    router.replace(href);
+  }, [allowedNavItems, defaultPage, disabledNavItems, hydrated, navOrder, router]);
+
+  return null;
+}

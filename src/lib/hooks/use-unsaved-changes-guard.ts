@@ -27,10 +27,10 @@ export function useUnsavedChangesGuard(dirty: boolean) {
 
 /**
  * The page's "Discard unsaved changes?" confirm, asked by its own back link
- * (`leave`) and by the system Back (the browser's, Android's, an iOS swipe)
- * while `dirty`. Spread `dialog` onto the page's ConfirmDialog.
+ * (`leave`), by its links to other pages (`onNavigate`) and by the system Back
+ * (the browser's, Android's, an iOS swipe) while `dirty`. Spread `dialog` onto the page's ConfirmDialog.
  *
- * Confirming goes where the press was going: `href` for the link, one step
+ * Confirming goes where the press was going: `href` or the page's link, one step
  * back for the system Back (so the user presses Back once). Cancelling keeps
  * the edits and the history as they were. A Back at the start of history
  * (the page opened directly) has no step back to take, so Discard replaces
@@ -53,12 +53,17 @@ export function useLeaveConfirm(dirty: boolean, href: string) {
   // Who asked (Back holds no entry for the confirm, the link's does), and
   // whether Discard steps back or goes to `href`: at the start of history
   // (the page opened directly) a confirmed Back has no step back to take.
-  const [asking, setAsking] = useState<{ byBack: boolean; stepBack: boolean } | null>(null);
+  const [asking, setAsking] = useState<{ byBack: boolean; stepBack: boolean; to?: string } | null>(null);
   const [leaving, setLeaving] = useState(false);
   useBackGuard(dirty && asking === null && !leaving, () => setAsking({ byBack: true, stepBack: canGoBackInApp() }));
 
   return {
     leave: () => (dirty ? setAsking({ byBack: false, stepBack: false }) : router.push(href)),
+    onNavigate: (to: string) => (event: { preventDefault: () => void }) => {
+      if (!dirty) return;
+      event.preventDefault();
+      setAsking({ byBack: false, stepBack: false, to });
+    },
     dialog: {
       open: asking !== null,
       closeOnBack: !asking?.byBack,
@@ -69,7 +74,7 @@ export function useLeaveConfirm(dirty: boolean, href: string) {
         setLeaving(true);
         if (asking?.stepBack) router.back();
         else if (asking?.byBack) router.replace(href);
-        else router.push(href);
+        else router.push(asking?.to ?? href);
       },
     },
   };

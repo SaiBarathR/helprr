@@ -13,6 +13,7 @@ import { PullToRefresh } from '@/components/ui/pull-to-refresh';
 import { useRefreshAction } from '@/lib/hooks/use-refresh-action';
 import { PageSpinner } from '@/components/ui/page-spinner';
 import { ErrorState } from '@/components/ui/error-state';
+import { JellyfinLinkPage } from '@/components/jellyfin-streaming/jellyfin-link-prompt';
 import { WatchTopBar } from '@/components/jellyfin-streaming/watch-top-bar';
 import { CatalogPosterCard } from '@/components/jellyfin-streaming/poster-card';
 import { CATALOG_GRID_CLASS, CATALOG_WRAP_CLASS } from '@/components/jellyfin-streaming/card-shared';
@@ -72,6 +73,7 @@ function LibraryList() {
 
   if (query.isPending && !query.data) return <PageSpinner />;
   if (query.isError) return <ErrorState message="Couldn't load your libraries." onRetry={() => void query.refetch()} />;
+  if (query.data?.linked === false) return <JellyfinLinkPage title="Libraries" />;
   const views = query.data?.views ?? [];
 
   return (
@@ -135,6 +137,7 @@ function EntityList({ kind }: { kind: CatalogBrowseKind }) {
 
   if (query.isPending && !query.data) return <PageSpinner />;
   if (query.isError) return <ErrorState message={`Couldn't load ${config.title.toLowerCase()}.`} onRetry={() => void query.refetch()} />;
+  if (query.data?.pages[0]?.linked === false) return <JellyfinLinkPage title={config.title} />;
 
   const items = query.data?.pages.flatMap((page) => page.items) ?? [];
   const total = query.data?.pages[0]?.total ?? items.length;

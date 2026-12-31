@@ -9,6 +9,9 @@ import { useParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { PageHeader } from '@/components/layout/page-header';
 import { PageSpinner } from '@/components/ui/page-spinner';
+import { ErrorState } from '@/components/ui/error-state';
+import { loadFailure } from '@/lib/network-error';
+import { isFinalClientError } from '@/lib/query-client';
 import { jsonFetcher } from '@/lib/query-fetch';
 import { queryKeys } from '@/lib/query-keys';
 import { isProtectedApiImageSrc, toCachedImageSrc } from '@/lib/image';
@@ -112,18 +115,15 @@ export default function PersonDetailPage() {
   const [sortDir, setSortDir] = useRouteViewState<SortDir>('sortDir', 'desc');
   const [showSortMenu, setShowSortMenu] = useState(false);
 
-  const {
-    data: person = null,
-    isLoading,
-    isError,
-  } = useQuery({
+  const detailQuery = useQuery({
     queryKey: queryKeys.discoverDetail('person', personId),
     queryFn: jsonFetcher<PersonData>(`/api/discover/person?id=${personId}`),
     enabled: validId,
   });
 
-  const loading = validId && isLoading;
-  const error = !validId ? 'Invalid person ID' : isError ? 'Failed to load person' : null;
+  const person = detailQuery.data ?? null;
+  const loading = validId && detailQuery.isLoading;
+  const error = validId ? loadFailure(detailQuery, 'Failed to load person') : 'Invalid person ID';
 
   // Combine cast + crew into a unified list with normalized departments
   const allCredits = useMemo(() => {
@@ -250,9 +250,14 @@ export default function PersonDetailPage() {
 
   if (error || !person) {
     return (
-      <div className="text-center py-12 text-muted-foreground">
-        {error || 'Person not found'}
-      </div>
+      <>
+        <PageHeader title="Person" />
+        <ErrorState
+          message={error || 'Person not found'}
+          onRetry={validId && !isFinalClientError(detailQuery.error) ? () => void detailQuery.refetch() : undefined}
+          retrying={detailQuery.isFetching}
+        />
+      </>
     );
   }
 

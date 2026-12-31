@@ -6,7 +6,7 @@ import { ChevronDown, ChevronLeft, Loader2, LogOut, Monitor, Pencil } from 'luci
 import { toast } from 'sonner';
 import { useInfiniteQuery, useQuery, useMutation, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/query-keys';
-import { jsonFetcher, ApiError } from '@/lib/query-fetch';
+import { jsonFetcher } from '@/lib/query-fetch';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { GroupedSection } from '@/components/settings/grouped-section';
@@ -238,7 +238,6 @@ export default function SessionsPage() {
     data,
     dataUpdatedAt,
     isError,
-    error: queryError,
   } = useQuery({
     queryKey: queryKeys.sessions(),
     queryFn: jsonFetcher<{ groups: SessionGroup[] }>('/api/sessions'),
@@ -246,13 +245,7 @@ export default function SessionsPage() {
     refetchInterval: 30_000,
   });
   const groups = data?.groups ?? null;
-  const error = isError
-    ? queryError instanceof ApiError
-      ? `HTTP ${queryError.status}`
-      : queryError instanceof Error
-        ? queryError.message
-        : 'Failed to load sessions'
-    : null;
+  const error = isError ? "Couldn't load your sessions." : null;
 
   const revokeMutation = useMutation({
     mutationFn: async (session: Session) => {

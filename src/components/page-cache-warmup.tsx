@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { usePathname } from 'next/navigation';
 import { subscribeToSessionEnd } from '@/lib/client-cache';
-import { resolveDefaultPageHref } from '@/lib/nav-config';
+import { hasCapability, useMe } from '@/components/permission-provider';
+import { navItemAllowed, resolveDefaultPageHref } from '@/lib/nav-config';
 import { warmPageCache } from '@/lib/page-warmup';
 import { useUIStore } from '@/lib/store';
 
@@ -19,6 +20,7 @@ const WARMUP_DELAY_MS = 1_000;
  */
 export function PageCacheWarmup() {
   const pathname = usePathname();
+  const me = useMe();
   const navOrder = useUIStore((s) => s.navOrder);
   const disabledNavItems = useUIStore((s) => s.disabledNavItems);
   const defaultPage = useUIStore((s) => s.defaultPage);
@@ -55,8 +57,13 @@ export function PageCacheWarmup() {
   useEffect(() => {
     if (!hydrated) return;
     warmSoon('/');
-    warmSoon(resolveDefaultPageHref({ defaultPage, navOrder, disabledNavItems }));
-  }, [defaultPage, disabledNavItems, hydrated, navOrder, warmSoon]);
+    warmSoon(resolveDefaultPageHref({
+      defaultPage,
+      navOrder,
+      disabledNavItems,
+      isAllowed: (item) => navItemAllowed(item, (cap) => hasCapability(me, cap), me),
+    }));
+  }, [defaultPage, disabledNavItems, hydrated, me, navOrder, warmSoon]);
 
   useEffect(() => {
     warmSoon(window.location.pathname + window.location.search);

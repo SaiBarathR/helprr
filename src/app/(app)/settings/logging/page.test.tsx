@@ -148,3 +148,7 @@ it.each([
   expect(mocks.toastError).not.toHaveBeenCalled();
   expect(input(id).value).toBe(invalid);
 });
+
+it('shows only the name of the chosen level, not its hint', () => {
+  expect(document.querySelector('[role="combobox"]')!.textContent).toBe('Info');
+});

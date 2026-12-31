@@ -11,7 +11,7 @@ import type { ContextActionGroup } from '@/components/ui/quick-context-menu';
 import type { SwipeAction } from '@/components/ui/swipe-row';
 import { DownloadSheet } from '@/components/twitch/download-sheet';
 import { YoutubeDownloadSheet } from '@/components/youtube/download-sheet';
-import { deleteFiles, deleteMessage } from './delete-files';
+import { deleteFiles, deleteMessage, nothingDeleted } from './delete-files';
 import type { FeedGroupPage } from './feed-groups';
 import { canChooseDownload, type CreatorVideoItem, type CreatorVideoPage } from './types';
 import { useCreatorPlatform } from './platform';
@@ -58,14 +58,15 @@ export function useVideoActions(videos: CreatorVideoItem[]) {
     watched: states[video.id]?.watched ?? false,
   });
 
-  const [deleting, setDeleting] = useState<CreatorVideoItem[]>([]);
+  const [deleting, setDeleting] = useState<{ videos: CreatorVideoItem[]; onDone?: () => void } | null>(null);
   const removeFiles = useMutation({
-    mutationFn: (chosen: CreatorVideoItem[]) => deleteFiles(platform, chosen.flatMap((video) => video.fileId ?? [])),
-    onSuccess: (outcome) => {
+    mutationFn: ({ videos: chosen }: { videos: CreatorVideoItem[]; onDone?: () => void }) => deleteFiles(platform, chosen.flatMap((video) => video.fileId ?? [])),
+    onSuccess: (outcome, { onDone }) => {
       const { ok, text } = deleteMessage(outcome);
       if (ok) toast.success(text);
       else toast.error(text);
-      setDeleting([]);
+      setDeleting(null);
+      if (!nothingDeleted(outcome)) onDone?.();
       refresh();
     },
     onError: fail,
@@ -92,13 +93,18 @@ export function useVideoActions(videos: CreatorVideoItem[]) {
     mutationFn: (video: CreatorVideoItem) => post(`${platform.api}/videos/${video.id}/state`, { hidden: true }),
     onMutate: async (video) => {
       await queryClient.cancelQueries({ queryKey: [platform.id, 'feed'] });
+      const before = queryClient.getQueriesData({ queryKey: [platform.id, 'feed'] });
       queryClient.setQueriesData({ queryKey: [platform.id, 'feed'] }, withoutVideo(video.id));
+      return before;
     },
     onSuccess: (_data, video) => toast('Hidden from your feed', {
       action: { label: 'Undo', onClick: () => setState.mutate({ video, state: { hidden: false } }) },
     }),
     onSettled: refresh,
-    onError: fail,
+    onError: (error, _video, before) => {
+      for (const [key, data] of before ?? []) queryClient.setQueryData(key, data);
+      fail(error);
+    },
   });
   const hide = (video: CreatorVideoItem) => hideVideo.mutate(video);
 
@@ -152,7 +158,7 @@ export function useVideoActions(videos: CreatorVideoItem[]) {
     {
       id: 'destructive',
       actions: isDeletable(video)
-        ? [{ id: 'delete', label: 'Delete the file', icon: <Trash2 className="h-4 w-4" />, destructive: true, onSelect: () => setDeleting([video]) }]
+        ? [{ id: 'delete', label: 'Delete the file', icon: <Trash2 className="h-4 w-4" />, destructive: true, onSelect: () => setDeleting({ videos: [video] }) }]
         : [],
     },
   ];
@@ -178,7 +184,7 @@ export function useVideoActions(videos: CreatorVideoItem[]) {
           label: 'Delete',
           icon: <Trash2 className="h-4 w-4" />,
           className: 'bg-destructive text-destructive-foreground',
-          onAction: () => setDeleting([video]),
+          onAction: () => setDeleting({ videos: [video] }),
         }
       : {
           label: 'Hide',
@@ -196,20 +202,20 @@ export function useVideoActions(videos: CreatorVideoItem[]) {
     isDeletable,
     isDownloadable,
     openSheet: setSheetVideo,
-    /** Asks first: this cannot be undone. */
-    deleteFiles: (videos: CreatorVideoItem[]) => setDeleting(videos.filter((video) => video.fileId)),
+    /** Asks first: this cannot be undone. `onDone` runs once something is really being deleted. */
+    deleteFiles: (videos: CreatorVideoItem[], onDone?: () => void) => setDeleting({ videos: videos.filter((video) => video.fileId), onDone }),
     sheet: (
       <>
         {sheetVideo && <Sheet video={sheetVideo} open onOpenChange={(open) => { if (!open) setSheetVideo(null); }} />}
         <ConfirmDialog
-          open={deleting.length > 0}
-          onOpenChange={(open) => { if (!open && !removeFiles.isPending) setDeleting([]); }}
-          title={deleting.length === 1 ? 'Delete this file?' : `Delete ${deleting.length} files?`}
+          open={deleting !== null}
+          onOpenChange={(open) => { if (!open && !removeFiles.isPending) setDeleting(null); }}
+          title={deleting?.videos.length === 1 ? 'Delete this file?' : `Delete ${deleting?.videos.length ?? 0} files?`}
           description={`They are removed from the disk and from Jellyfin, with their ${platform.id === 'twitch' ? 'chat and subtitles' : 'captions'}. This cannot be undone.`}
           confirmLabel="Delete"
           destructive
           busy={removeFiles.isPending}
-          onConfirm={() => removeFiles.mutate(deleting)}
+          onConfirm={() => { if (deleting) removeFiles.mutate(deleting); }}
         />
         {marks.dialog}
       </>

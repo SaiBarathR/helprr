@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { Loader2, AlertTriangle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -97,8 +97,10 @@ function UsageBar({
   );
 }
 
-export function DiskLowSpaceAlerts() {
+/** `onDirtyChange`: these rows wait for Save, unlike the auto-saving settings around them, so the page can ask before they are lost. */
+export function DiskLowSpaceAlerts({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) {
   const [rows, setRows] = useState<DiskRow[] | null>(null);
+  const [saved, setSaved] = useState<DiskRow[] | null>(null);
   const [saving, setSaving] = useState(false);
 
   const load = useCallback(async () => {
@@ -106,6 +108,7 @@ export function DiskLowSpaceAlerts() {
       const res = await fetch('/api/settings/disk-thresholds');
       if (!res.ok) {
         setRows([]);
+        setSaved([]);
         toast.error('Failed to load low-space alerts');
         return;
       }
@@ -142,8 +145,10 @@ export function DiskLowSpaceAlerts() {
         });
       }
       setRows(next);
+      setSaved(next);
     } catch {
       setRows([]);
+      setSaved([]);
       toast.error('Failed to load low-space alerts');
     }
   }, []);
@@ -152,6 +157,9 @@ export function DiskLowSpaceAlerts() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch disk thresholds after mount to seed the editable rows
     void load();
   }, [load]);
+
+  const dirty = useMemo(() => saved !== null && JSON.stringify(rows) !== JSON.stringify(saved), [rows, saved]);
+  useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange]);
 
   function updateRow(diskId: string, patch: Partial<DiskRow>) {
     setRows((prev) => (prev ?? []).map((r) => (r.diskId === diskId ? { ...r, ...patch } : r)));

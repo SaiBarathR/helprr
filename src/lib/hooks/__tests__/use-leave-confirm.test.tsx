@@ -33,6 +33,7 @@ function Page({ initialDirty = true }: { initialDirty?: boolean }) {
   return (
     <>
       <button onClick={leave.leave}>Settings</button>
+      <a href="/settings/devices" onClick={leave.onNavigate('/settings/devices')}>Devices</a>
       <button onClick={() => setDirty(false)}>Save</button>
       <button onClick={() => setDirty(true)}>Edit</button>
       <button onClick={() => setSheet(true)}>Open sheet</button>
@@ -60,6 +61,14 @@ beforeEach(() => {
   pageLength = window.history.length;
 });
 afterEach(() => vi.restoreAllMocks());
+
+it('asks for a link to another page too, and goes there on Discard', async () => {
+  const user = userEvent.setup();
+  render(<Page />);
+  await user.click(screen.getByRole('link', { name: 'Devices' }));
+  await user.click(await screen.findByRole('button', { name: 'Discard changes' }));
+  expect(nav.push).toHaveBeenCalledWith('/settings/devices');
+});
 
 it('holds no history entry while there is nothing unsaved, and drops it once saved', async () => {
   const { unmount } = render(<Page initialDirty={false} />);

@@ -163,6 +163,16 @@ export default function DownloadsSettingsPage() {
     [rules, activeRuleId],
   );
 
+  function save() {
+    // Phone keyboards leave a space after a suggested word; the server refuses it.
+    const trimmed = rules.map((r) => ({ ...r, name: r.name.trim() }));
+    if (trimmed.some((r) => !r.name)) {
+      toast.error('Give every rule a name');
+      return;
+    }
+    saveMutation.mutate(trimmed);
+  }
+
   function patchRule(id: string, patch: Partial<BandwidthRule>) {
     setRules((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)));
   }
@@ -262,7 +272,7 @@ export default function DownloadsSettingsPage() {
           <Button variant="ghost" size="sm" onClick={() => setRules(baseline)} disabled={saving}>
             Discard
           </Button>
-          <Button size="sm" onClick={() => saveMutation.mutate(rules)} disabled={saving || loading}>
+          <Button size="sm" onClick={save} disabled={saving || loading}>
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Save'}
           </Button>
         </FloatingActionBar>

@@ -72,6 +72,13 @@ describe('marking a title on its page', () => {
     await waitFor(() => expect(mocks.toast.error).toHaveBeenCalledOnce());
   });
 
+  it('fills the heart before Jellyfin has answered', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
+    await renderPage();
+    await userEvent.click(screen.getByRole('button', { name: 'Add to favorites' }));
+    expect(screen.getByRole('button', { name: 'Remove from favorites' })).toBeTruthy();
+  });
+
   it('refreshes the watched marks on the other pages', async () => {
     client.setQueryData(['jellyfin', 'watch-status', 'map'], { keys: {}, items: [] });
     await renderPage();

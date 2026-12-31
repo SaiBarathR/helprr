@@ -9,9 +9,9 @@ import { ArrowLeft, Bell, LogOut, Search } from 'lucide-react';
 import { useCompactViewport } from '@/lib/hooks/use-compact-viewport';
 import { jsonFetcher } from '@/lib/query-fetch';
 import { useUIStore } from '@/lib/store';
-import { useMe } from '@/components/permission-provider';
+import { hasCapability, useMe } from '@/components/permission-provider';
 import { useWatchSkin } from '@/lib/hooks/use-watch-skin';
-import { resolveDefaultPageHref } from '@/lib/nav-config';
+import { navItemAllowed, resolveDefaultPageHref } from '@/lib/nav-config';
 import type { CatalogViewsResponse } from '@/types/jellyfin-streaming';
 import { cn } from '@/lib/utils';
 
@@ -48,7 +48,12 @@ export function CinematicHeader() {
   const navOrder = useUIStore((s) => s.navOrder);
   const disabledNavItems = useUIStore((s) => s.disabledNavItems);
   const defaultPage = useUIStore((s) => s.defaultPage);
-  const exitHref = resolveDefaultPageHref({ defaultPage, navOrder, disabledNavItems });
+  const exitHref = resolveDefaultPageHref({
+    defaultPage,
+    navOrder,
+    disabledNavItems,
+    isAllowed: (item) => navItemAllowed(item, (cap) => hasCapability(me, cap), me),
+  });
 
   // Reuses the home payload, so this costs nothing beyond what the page fetches.
   const home = useQuery({

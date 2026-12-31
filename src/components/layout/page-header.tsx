@@ -3,7 +3,7 @@
 import { canGoBackInApp, useAppRouter as useRouter } from '@/components/layout/navigation-provider';
 import { ChevronLeft } from 'lucide-react';
 import { useMe, hasCapability } from '@/components/permission-provider';
-import { NAV_ITEMS, getActiveNavHref, navItemAllowed, resolveDefaultPageHref } from '@/lib/nav-config';
+import { NAV_ITEMS, getActiveNavHref, navItemAllowed, resolveDefaultPageHref, type NavItemDef } from '@/lib/nav-config';
 import { useUIStore } from '@/lib/store';
 import { cn } from '@/lib/utils';
 
@@ -31,11 +31,12 @@ export function PageHeader({ title, subtitle, showBack = true, onBack, backHref,
     // Some detail pages admit more capabilities than their section's own page
     // (e.g. /discover/movie/1 with only movies.view), so only offer sections the user can open.
     const { pathname } = window.location;
-    const allowed = NAV_ITEMS.filter((item) => navItemAllowed(item, (cap) => hasCapability(me, cap), me));
+    const isAllowed = (item: NavItemDef) => navItemAllowed(item, (cap) => hasCapability(me, cap), me);
+    const allowed = NAV_ITEMS.filter(isAllowed);
     const section = getActiveNavHref(allowed, pathname);
     if (section && section !== pathname) return router.push(section);
     const { defaultPage, navOrder, disabledNavItems } = useUIStore.getState();
-    router.push(resolveDefaultPageHref({ defaultPage, navOrder, disabledNavItems }));
+    router.push(resolveDefaultPageHref({ defaultPage, navOrder, disabledNavItems, isAllowed }));
   };
 
   return (

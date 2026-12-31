@@ -34,6 +34,11 @@ describe('ClampedText', () => {
     expect(screen.queryByRole('button', { name: 'Read more' })).toBeNull();
   });
 
+  it('wraps a link longer than the line', () => {
+    showText(60);
+    expect(screen.getByText('Some text').className).toContain('break-words');
+  });
+
   it('expands text the clamp hides, and collapses it again', async () => {
     showText(120);
     await userEvent.click(screen.getByRole('button', { name: 'Read more' }));
