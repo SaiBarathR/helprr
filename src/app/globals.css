@@ -2218,8 +2218,8 @@ html[data-glass] [data-bento-cell] {
 /* ══ Cinematic Watch skin ═════════════════════════════════════════════════
    Opt-in streaming-service presentation for the Watch section, toggled in
    Settings → Appearance. `data-watch-skin` is stamped on <html> pre-paint by
-   THEME_BOOTSTRAP_SCRIPT; `.hpr-watch` (the Watch route layout) scopes it, so
-   the skin never leaks into the rest of Helprr.
+   THEME_BOOTSTRAP_SCRIPT; `data-mark-watch` and `.hpr-watch` (both from the
+   Watch route layout) scope it, so the skin never leaks into the rest of Helprr.
 
    The values below are measured from netflix.com at a 1440px viewport rather
    than eyeballed: ground #141414, a 48px content inset, 24px on the billboard

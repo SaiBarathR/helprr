@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { StrictMode, useLayoutEffect } from 'react';
 import { act, render } from '@testing-library/react';
 import { hydrateRoot } from 'react-dom/client';
@@ -80,12 +80,18 @@ describe('globals.css', () => {
   const css = readFileSync('src/app/globals.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 
   // Such a rule restyles the whole page whenever anything is added to it: use a <root-mark>.
+  // Takes the part of a selector up to its :has(, from the last space or combinator on
+  // (attribute values may hold either, so they go first); one that names no tag or class can match the root too.
   it('has no rule with :has() on the page root', () => {
-    expect(css.match(/(?:html|:root|(?<![\w.#-])body)(?![\w-])[^\s{,>+~]*:has\([^{]*/g) ?? []).toEqual([]);
+    const subjects = css.replace(/\[[^\]]*\]/g, '').match(/(?:\([^()]*\)|[^\s{}(),>+~])*:has\(/g) ?? [];
+    expect(subjects.length).toBeGreaterThan(0);
+    expect(subjects.filter((subject) => /^(?:(?:html|body)(?![\w-])|\*|:)/.test(subject))).toEqual([]);
   });
 
-  it('uses only marks that something sets', () => {
+  it('sets every mark it uses, and uses every mark set', () => {
+    const files = readdirSync('src', { recursive: true, encoding: 'utf8' }).filter((file) => file.endsWith('.tsx') && !file.includes('.test.'));
+    const set = files.flatMap((file) => [...readFileSync(`src/${file}`, 'utf8').matchAll(/<root-mark name="([\w-]+)"/g)].map((m) => m[1]));
     const used = new Set([...css.matchAll(/\[data-mark-([\w-]+)\]/g)].map((m) => m[1]));
-    expect([...used].sort()).toEqual(['action-bar', 'browse-notice', 'footer-bar', 'mini-player', 'player-bar', 'watch']);
+    expect([...used].sort()).toEqual([...new Set(set)].sort());
   });
 });

@@ -23,16 +23,32 @@ declare module 'react' {
   }
 }
 
-/** Defines the element. Part of THEME_BOOTSTRAP_SCRIPT, so it is there before any markup that uses it is parsed. */
-export const ROOT_MARKS_SCRIPT = `(function(){if(customElements.get('root-mark'))return;var n={};function c(m,d){var k='data-mark-'+m.getAttribute('name');n[k]=(n[k]||0)+d;document.documentElement.toggleAttribute(k,n[k]>0);}customElements.define('root-mark',class extends HTMLElement{connectedCallback(){c(this,1);}disconnectedCallback(){c(this,-1);}});})();`;
+/** Written to run on its own: THEME_BOOTSTRAP_SCRIPT carries its source, so it may use nothing from this module. */
+function defineRootMark() {
+  if (customElements.get('root-mark')) return;
+  const counts: Record<string, number> = {};
+  const count = (mark: Element, change: 1 | -1) => {
+    const attribute = `data-mark-${mark.getAttribute('name')}`;
+    counts[attribute] = (counts[attribute] ?? 0) + change;
+    document.documentElement.toggleAttribute(attribute, counts[attribute] > 0);
+  };
+  customElements.define('root-mark', class extends HTMLElement {
+    connectedCallback() { count(this, 1); }
+    disconnectedCallback() { count(this, -1); }
+  });
+}
+
+/** In THEME_BOOTSTRAP_SCRIPT, so the element is there before any markup that uses it is parsed. */
+export const ROOT_MARKS_SCRIPT = `(${defineRootMark})();`;
 
 /**
- * Puts the marks of the elements in the document back on <html>. React clears
- * <html>'s attributes when it mounts the root layout afresh ("Try again" on the
- * global error page, or a failed hydration of the shell), after inserting its
- * elements.
+ * For when React mounts the root layout afresh ("Try again" on the global error
+ * page, a failed hydration or server render of the shell). It clears <html>'s
+ * attributes after inserting its elements, and where the server sent no shell
+ * the script never ran.
  */
 export function restoreRootMarks(): void {
+  defineRootMark();
   document.querySelectorAll('root-mark').forEach((mark) => {
     document.documentElement.setAttribute(`data-mark-${mark.getAttribute('name')}`, '');
   });
