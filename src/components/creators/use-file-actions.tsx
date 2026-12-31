@@ -2,15 +2,17 @@
 
 import { useState } from 'react';
 import { useMutation, useQueryClient, type InfiniteData, type QueryKey } from '@tanstack/react-query';
-import { ExternalLink, HardDrive, Info, Moon, Pin, PinOff, Play, RotateCcw, Trash2, Zap } from 'lucide-react';
+import { CheckCircle2, ExternalLink, HardDrive, Info, Moon, Pin, PinOff, Play, RotateCcw, Trash2, Zap } from 'lucide-react';
 import { toast } from 'sonner';
 import { useMe, hasCapability } from '@/components/permission-provider';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import type { ContextActionGroup } from '@/components/ui/quick-context-menu';
 import type { SwipeAction } from '@/components/ui/swipe-row';
 import { formatBytes } from '@/lib/format';
+import { deleteFiles, deleteMessage } from './delete-files';
 import type { ArchiveFile, FileGroupPage } from './file-types';
 import { useCreatorPlatform } from './platform';
+import { fileTarget, useMarkVideos } from './use-mark-videos';
 
 type Confirming = { action: 'delete' | 'delete-original' | 'restore'; file: ArchiveFile };
 
@@ -46,12 +48,25 @@ export const CONFIRMATIONS = {
   },
 } as const;
 
+/** What a bulk delete takes, and what it leaves. */
+export function describeBulkDelete(files: ArchiveFile[], skipped: number) {
+  const originals = files.reduce((sum, file) => sum + (file.originalKept ? file.originalSizeBytes ?? 0 : 0), 0);
+  const kept = files.filter((file) => file.keepForever).length;
+  return {
+    size: `${formatBytes(files.reduce((sum, file) => sum + file.sizeBytes, 0))}${originals > 0 ? `, plus ${formatBytes(originals)} of kept originals` : ''}`,
+    keepForever: kept === 0 ? null : `${kept === files.length ? (kept === 1 ? 'It is' : 'All are') : `${kept} of them ${kept === 1 ? 'is' : 'are'}`} set to Keep forever.`,
+    skipped: skipped === 0 ? null : `${skipped} more ${skipped === 1 ? 'stays, as a job is on it.' : 'stay, as a job is on them.'}`,
+  };
+}
+
 /** What can be done to a saved file. The routes check every one of these again. */
 export function useFileActions() {
   const platform = useCreatorPlatform();
   const queryClient = useQueryClient();
   const canManage = hasCapability(useMe(), platform.canManage);
+  const marks = useMarkVideos();
   const [confirming, setConfirming] = useState<Confirming | null>(null);
+  const [deleting, setDeleting] = useState<{ files: ArchiveFile[]; skipped: number; onDone: () => void } | null>(null);
   const refresh = () => void queryClient.invalidateQueries({ queryKey: [platform.id] });
   const fail = (error: Error) => toast.error(error.message);
 
@@ -108,11 +123,25 @@ export function useFileActions() {
     onError: fail,
   });
 
+  const deleteMany = useMutation({
+    mutationFn: ({ files }: { files: ArchiveFile[]; onDone: () => void }) => deleteFiles(platform, files.map((file) => file.id)),
+    onSuccess: (outcome, { onDone }) => {
+      const { ok, text } = deleteMessage(outcome);
+      if (ok) toast.success(text);
+      else toast.error(text);
+      setDeleting(null);
+      onDone();
+      refresh();
+    },
+  });
+
   const idle = (file: ArchiveFile) => canManage && !file.activeJob;
+  // A re-encode still waiting for the night is cancelled by the delete, so it holds nothing up.
+  const canDelete = (file: ArchiveFile) => idle(file) || (canManage && file.activeJob?.kind === 'REENCODE' && file.activeJob.state === 'QUEUED');
   const canReencode = (file: ArchiveFile) => canManage && !file.reencodedAt && file.videoCodec !== 'hevc'
     && (!file.activeJob || (file.activeJob.kind === 'REENCODE' && file.activeJob.state !== 'RUNNING'));
 
-  const groupsFor = (file: ArchiveFile): ContextActionGroup[] => [
+  const groupsFor = (file: ArchiveFile, onSelect?: () => void): ContextActionGroup[] => [
     {
       id: 'open',
       actions: [
@@ -122,6 +151,13 @@ export function useFileActions() {
           ? [{ id: 'play', label: 'Play in Helprr', icon: <Play className="h-4 w-4" />, href: `/jellyfin/library/item/${file.jellyfinItemId}` }]
           : []),
         { id: 'twitch', label: `Open on ${platform.name}`, icon: <ExternalLink className="h-4 w-4" />, href: platform.externalVideoUrl(file.externalId), external: true },
+      ],
+    },
+    {
+      id: 'state',
+      actions: [
+        ...(onSelect ? [{ id: 'select', label: 'Select', icon: <CheckCircle2 className="h-4 w-4" />, onSelect }] : []),
+        marks.actionFor(fileTarget(file)),
       ],
     },
     {
@@ -155,7 +191,7 @@ export function useFileActions() {
     },
     {
       id: 'destructive',
-      actions: idle(file)
+      actions: canDelete(file)
         ? [{ id: 'delete', label: 'Delete video', icon: <Trash2 className="h-4 w-4" />, destructive: true, onSelect: () => setConfirming({ action: 'delete', file }) }]
         : [],
     },
@@ -170,7 +206,7 @@ export function useFileActions() {
           onAction: () => keepForever.mutate({ file, keep: !file.keepForever }),
         }
       : undefined,
-    rightAction: idle(file)
+    rightAction: canDelete(file)
       ? {
           label: 'Delete',
           icon: <Trash2 className="h-4 w-4" />,
@@ -181,28 +217,56 @@ export function useFileActions() {
   });
 
   const copy = confirming && CONFIRMATIONS[confirming.action];
+  const bulk = deleting && describeBulkDelete(deleting.files, deleting.skipped);
 
   return {
     canManage,
+    marks,
     canReencode,
     idle,
+    canDelete,
     groupsFor,
     swipeFor,
     setKeepForever: (file: ArchiveFile, keep: boolean) => keepForever.mutate({ file, keep }),
     reencode: (file: ArchiveFile, when: 'now' | 'tonight') => reencode.mutate({ file, when }),
     reencoding: reencode.isPending,
     ask: (action: Confirming['action'], file: ArchiveFile) => setConfirming({ action, file }),
+    /** Asks first, naming the size and anything set to Keep forever. Files with a job on them are left out. */
+    deleteMany: (files: ArchiveFile[], onDone: () => void) => {
+      const free = files.filter(canDelete);
+      if (free.length > 0) setDeleting({ files: free, skipped: files.length - free.length, onDone });
+    },
     dialogs: (
-      <ConfirmDialog
-        open={confirming !== null}
-        onOpenChange={(open) => { if (!open && !confirm.isPending) setConfirming(null); }}
-        title={copy?.title ?? ''}
-        description={confirming && copy ? copy.description(confirming.file) : undefined}
-        confirmLabel={copy?.confirmLabel ?? 'Confirm'}
-        destructive={confirming?.action !== 'restore'}
-        busy={confirm.isPending}
-        onConfirm={() => { if (confirming) confirm.mutate(confirming); }}
-      />
+      <>
+        <ConfirmDialog
+          open={confirming !== null}
+          onOpenChange={(open) => { if (!open && !confirm.isPending) setConfirming(null); }}
+          title={copy?.title ?? ''}
+          description={confirming && copy ? copy.description(confirming.file) : undefined}
+          confirmLabel={copy?.confirmLabel ?? 'Confirm'}
+          destructive={confirming?.action !== 'restore'}
+          busy={confirm.isPending}
+          onConfirm={() => { if (confirming) confirm.mutate(confirming); }}
+        />
+        <ConfirmDialog
+          open={deleting !== null}
+          onOpenChange={(open) => { if (!open && !deleteMany.isPending) setDeleting(null); }}
+          title={deleting?.files.length === 1 ? 'Delete 1 video?' : `Delete ${deleting?.files.length ?? 0} videos?`}
+          description={bulk && (
+            <>
+              <span className="block font-medium text-foreground">{bulk.size}</span>
+              {bulk.keepForever && <span className="mt-2 block font-medium text-amber-400">{bulk.keepForever}</span>}
+              {bulk.skipped && <span className="mt-2 block">{bulk.skipped}</span>}
+              <span className="mt-2 block">Removed from the disk and from Jellyfin, with subtitles, any chat and any kept original. This cannot be undone.</span>
+            </>
+          )}
+          confirmLabel="Delete"
+          destructive
+          busy={deleteMany.isPending}
+          onConfirm={() => { if (deleting) deleteMany.mutate(deleting); }}
+        />
+        {marks.dialog}
+      </>
     ),
   };
 }

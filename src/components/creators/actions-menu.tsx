@@ -34,11 +34,12 @@ function ActionItem({ action }: { action: ContextAction }) {
 }
 
 /** The visible way to reach what a long press or right click offers. */
-export function ActionsMenu({ label, groups, className, icon }: {
+export function ActionsMenu({ label, groups, className, icon, side }: {
   label: string;
   groups: ContextActionGroup[];
   className?: string;
   icon?: ReactNode;
+  side?: 'top';
 }) {
   const visible = normalizeContextActionGroups(groups);
   if (visible.length === 0) return null;
@@ -47,7 +48,7 @@ export function ActionsMenu({ label, groups, className, icon }: {
       <DropdownMenuTrigger aria-label={label} className={className}>
         {icon ?? <MoreVertical className="h-4 w-4" />}
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
+      <DropdownMenuContent align="end" side={side}>
         {visible.map((group, index) => (
           <Fragment key={group.id ?? index}>
             {index > 0 && <DropdownMenuSeparator />}

@@ -2,8 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireUserCapability } from '@/lib/auth';
 import { withApiLogging } from '@/lib/api-logger';
 import { prisma } from '@/lib/db';
-import { fileSelect, fileTimeline, serializeFile, setKeepForever, typicalSavingPercent } from '@/lib/archive/files';
-import { enqueueFileDelete, fileCleanupStatus, loadPlayedDates } from '@/lib/archive/retention';
+import { fileSelect, fileTimeline, requestFileDelete, serializerFor, setKeepForever, typicalSavingPercent } from '@/lib/archive/files';
+import { fileCleanupStatus } from '@/lib/archive/retention';
 import { TWITCH } from '@/lib/twitch/platform';
 
 interface RouteContext {
@@ -32,14 +32,13 @@ async function getHandler(_request: NextRequest, { params }: RouteContext): Prom
   });
   if (!file) return NextResponse.json({ error: 'File not found' }, { status: 404 });
 
-  const played = await loadPlayedDates(auth.user, file.jellyfinItemId ? [file.jellyfinItemId] : []);
-  const watchedAt = file.jellyfinItemId ? played.get(file.jellyfinItemId) : undefined;
+  const serialized = (await serializerFor(auth.user, [file], TWITCH))(file);
   const [cleanup, timeline, typicalSaving] = await Promise.all([
-    fileCleanupStatus(file, watchedAt, TWITCH),
+    fileCleanupStatus(file, serialized.watchedAt ?? undefined, TWITCH),
     fileTimeline(file.id, file.videoId, TWITCH),
     typicalSavingPercent(TWITCH),
   ]);
-  return NextResponse.json({ ...serializeFile(file, watchedAt), cleanup, timeline, typicalSaving });
+  return NextResponse.json({ ...serialized, cleanup, timeline, typicalSaving });
 }
 
 async function patchHandler(request: NextRequest, { params }: RouteContext): Promise<NextResponse> {
@@ -61,7 +60,9 @@ async function deleteHandler(_request: NextRequest, { params }: RouteContext): P
   if (!auth.ok) return auth.response;
 
   const { id } = await params;
-  if (!(await enqueueFileDelete(id, auth.user, TWITCH))) return NextResponse.json({ error: 'File not found' }, { status: 404 });
+  const result = await requestFileDelete(id, auth.user, TWITCH);
+  if (result === 'missing') return NextResponse.json({ error: 'File not found' }, { status: 404 });
+  if (result === 'busy') return NextResponse.json({ error: 'Something else is working on this file' }, { status: 409 });
   return NextResponse.json({ ok: true }, { status: 202 });
 }
 

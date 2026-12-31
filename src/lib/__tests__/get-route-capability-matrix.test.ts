@@ -331,6 +331,7 @@ const POLICY_GROUPS: Readonly<Record<string, readonly string[]>> = {
     'GET /api/youtube/playlists/[id]',
     'GET /api/youtube/playlists/[id]/videos',
     'GET /api/youtube/videos/[id]',
+    'GET /api/youtube/videos/state',
     'GET /api/youtube/videos/[id]/formats',
     'GET /api/youtube/search',
   ],
@@ -368,6 +369,7 @@ const POLICY_GROUPS: Readonly<Record<string, readonly string[]>> = {
     'GET /api/twitch/streamers/[id]',
     'GET /api/twitch/streamers/[id]/videos',
     'GET /api/twitch/videos/[id]',
+    'GET /api/twitch/videos/state',
   ],
   'cap:series.add': [
     'GET /api/sonarr/lookup',
@@ -625,7 +627,7 @@ describe('GET API route capability matrix', () => {
   const assignments = policyAssignments();
 
   it('explicitly assigns every GET handler exactly once', () => {
-    expect(handlers.size).toBe(316);
+    expect(handlers.size).toBe(318);
     expect([...assignments.keys()].sort()).toEqual([...handlers.keys()].sort());
   });
 

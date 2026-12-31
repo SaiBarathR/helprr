@@ -14,7 +14,7 @@ const MB = 1024 * 1024;
 describe.skipIf(!url || !url.endsWith('/helprr_migration_test'))('the Library by channel, against PostgreSQL', () => {
   const db = prisma!;
   const now = Date.now();
-  const groups = (extra: Record<string, string> = {}) => fileGroups('YOUTUBE', null, new URLSearchParams(extra));
+  const groups = (extra: Record<string, string> = {}) => fileGroups('YOUTUBE', { id: 'nobody', role: 'member', jellyfinUserId: null }, new URLSearchParams(extra));
 
   async function channel(name: string, files: Array<{ daysAgo: number; mb: number; keep?: boolean }>) {
     const creator = await db.creator.create({ data: { platform: 'YOUTUBE', externalId: `lg-${name}`, login: name, folderName: name, displayName: name } });

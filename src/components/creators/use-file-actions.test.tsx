@@ -74,7 +74,7 @@ describe('useFileActions', () => {
   it('offers a viewer nothing that changes a file', () => {
     mocks.capabilities = { 'twitch.view': true };
     const { result } = setup();
-    expect(ids(result.current.groupsFor(reencoded))).toEqual(['open', 'video', 'play', 'twitch']);
+    expect(ids(result.current.groupsFor(reencoded))).toEqual(['open', 'video', 'play', 'twitch', 'seen']);
     expect(result.current.swipeFor(reencoded)).toEqual({ leftAction: undefined, rightAction: undefined });
   });
 
@@ -105,6 +105,13 @@ describe('useFileActions', () => {
     expect(actions).not.toContain('delete');
     expect(actions).not.toContain('restore');
     expect(result.current.swipeFor(busy).rightAction).toBeUndefined();
+  });
+
+  it('offers delete while a re-encode only waits for the night, and not once it runs', () => {
+    const { result } = setup();
+    const waiting = { id: 'j', kind: 'REENCODE', state: 'QUEUED', stage: null, progress: null, priority: 0 } as const;
+    expect(ids(result.current.groupsFor({ ...file, activeJob: waiting }))).toContain('delete');
+    expect(ids(result.current.groupsFor({ ...file, activeJob: { ...waiting, state: 'RUNNING' } }))).not.toContain('delete');
   });
 
   it('answers Keep forever in the list before the server does', async () => {

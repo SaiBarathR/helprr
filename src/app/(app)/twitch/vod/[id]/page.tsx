@@ -1,7 +1,7 @@
 'use client';
 
-import { use, useEffect, useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { use, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'next/navigation';
 import { AlertTriangle, ChevronRight, Download, ExternalLink, MoreHorizontal, Play, Trash2 } from 'lucide-react';
 import { formatDate } from '@/lib/date-format';
@@ -22,6 +22,7 @@ import { DownloadSheet } from '@/components/twitch/download-sheet';
 import { CreatorAvatar } from '@/components/creators/creator-avatar';
 import { daysUntil, formatDuration, jobBadge, stageLabel, startsLabel, VIDEO_TYPE_LABELS, type CreatorVideoItem } from '@/components/creators/types';
 import { useVideoActions } from '@/components/creators/use-video-actions';
+import { useSeenOnOpen } from '@/components/creators/use-video-states';
 import { toCachedImageSrc } from '@/lib/image';
 import { cn } from '@/lib/utils';
 
@@ -78,9 +79,7 @@ function statusOf(video: VideoDetail): { label: string; className: string; varia
 
 export default function TwitchVodPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const queryClient = useQueryClient();
   const me = useMe();
-  const actions = useVideoActions();
   // A push lands here with ?download=1, so the sheet is already open.
   const [sheetOpen, setSheetOpen] = useState(useSearchParams().get('download') === '1');
   const [whyOpen, setWhyOpen] = useState(false);
@@ -97,15 +96,8 @@ export default function TwitchVodPage({ params }: { params: Promise<{ id: string
   });
   const video = query.data;
 
-  const unseen = video && !video.seen;
-  useEffect(() => {
-    if (!unseen) return;
-    void fetch(`/api/twitch/videos/${id}/state`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ seen: true }),
-    }).then(() => queryClient.invalidateQueries({ queryKey: ['twitch', 'feed'] }));
-  }, [id, unseen, queryClient]);
+  const actions = useVideoActions(video ? [video] : []);
+  useSeenOnOpen('twitch', video);
 
   if (query.isError) {
     return (

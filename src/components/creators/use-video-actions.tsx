@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useMutation, useQueryClient, type InfiniteData } from '@tanstack/react-query';
-import { CheckCircle2, Download, ExternalLink, Eye, EyeOff, HardDrive, Info, Play, Trash2, User, Zap } from 'lucide-react';
+import { CheckCircle2, Download, ExternalLink, EyeOff, HardDrive, Info, Play, Trash2, User, Zap } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAppRouter as useRouter } from '@/components/layout/navigation-provider';
 import { useMe, hasCapability } from '@/components/permission-provider';
@@ -11,9 +11,12 @@ import type { ContextActionGroup } from '@/components/ui/quick-context-menu';
 import type { SwipeAction } from '@/components/ui/swipe-row';
 import { DownloadSheet } from '@/components/twitch/download-sheet';
 import { YoutubeDownloadSheet } from '@/components/youtube/download-sheet';
+import { deleteFiles, deleteMessage } from './delete-files';
 import type { FeedGroupPage } from './feed-groups';
 import { canChooseDownload, type CreatorVideoItem, type CreatorVideoPage } from './types';
 import { useCreatorPlatform } from './platform';
+import { useMarkVideos, type MarkTarget } from './use-mark-videos';
+import { useVideoStates } from './use-video-states';
 
 async function post(url: string, body: unknown) {
   const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -33,8 +36,8 @@ function withoutVideo(videoId: string) {
   };
 }
 
-/** What every video can do, on any surface, and the sheet and dialog they share. */
-export function useVideoActions() {
+/** What every video can do, on any surface, and the sheet and dialog they share. `videos` is every one the page shows. */
+export function useVideoActions(videos: CreatorVideoItem[]) {
   const platform = useCreatorPlatform();
   const queryClient = useQueryClient();
   const router = useRouter();
@@ -46,18 +49,22 @@ export function useVideoActions() {
   const refresh = () => void queryClient.invalidateQueries({ queryKey: [platform.id] });
   const fail = (error: Error) => toast.error(error.message);
 
+  const marks = useMarkVideos();
+  const states = useVideoStates(videos);
+  const markTarget = (video: CreatorVideoItem): MarkTarget => ({
+    id: video.id,
+    jellyfinItemId: states[video.id]?.hiddenInJellyfin ? null : video.jellyfinItemId,
+    seen: states[video.id]?.seen ?? video.seen,
+    watched: states[video.id]?.watched ?? false,
+  });
+
   const [deleting, setDeleting] = useState<CreatorVideoItem[]>([]);
   const removeFiles = useMutation({
-    mutationFn: async (videos: CreatorVideoItem[]) => {
-      const results = await Promise.allSettled(videos.map(async ({ fileId }) => {
-        const res = await fetch(`${platform.api}/files/${fileId}`, { method: 'DELETE' });
-        if (!res.ok) throw new Error('refused');
-      }));
-      return results.filter((result) => result.status === 'rejected').length;
-    },
-    onSuccess: (failed, videos) => {
-      if (failed > 0) toast.error(`${videos.length - failed} deleted, ${failed} could not be deleted`);
-      else toast.success(videos.length === 1 ? 'Deleting the file' : `Deleting ${videos.length} files`);
+    mutationFn: (chosen: CreatorVideoItem[]) => deleteFiles(platform, chosen.flatMap((video) => video.fileId ?? [])),
+    onSuccess: (outcome) => {
+      const { ok, text } = deleteMessage(outcome);
+      if (ok) toast.success(text);
+      else toast.error(text);
       setDeleting([]);
       refresh();
     },
@@ -74,7 +81,7 @@ export function useVideoActions() {
     onError: fail,
   });
   const setState = useMutation({
-    mutationFn: ({ video, state }: { video: CreatorVideoItem; state: { seen?: boolean; hidden?: boolean } }) =>
+    mutationFn: ({ video, state }: { video: CreatorVideoItem; state: { hidden: boolean } }) =>
       post(`${platform.api}/videos/${video.id}/state`, state),
     onSettled: refresh,
     onError: fail,
@@ -131,12 +138,7 @@ export function useVideoActions() {
       id: 'state',
       actions: [
         ...(onSelect ? [{ id: 'select', label: 'Select', icon: <CheckCircle2 className="h-4 w-4" />, onSelect }] : []),
-        ...(video.seen ? [] : [{
-          id: 'seen',
-          label: 'Mark seen',
-          icon: <Eye className="h-4 w-4" />,
-          onSelect: () => setState.mutate({ video, state: { seen: true } }),
-        }]),
+        marks.actionFor(markTarget(video)),
         { id: 'hide', label: 'Hide', icon: <EyeOff className="h-4 w-4" />, onSelect: () => hide(video) },
         {
           id: 'twitch',
@@ -189,6 +191,10 @@ export function useVideoActions() {
   return {
     groupsFor,
     swipeFor,
+    marks,
+    markTarget,
+    isDeletable,
+    isDownloadable,
     openSheet: setSheetVideo,
     /** Asks first: this cannot be undone. */
     deleteFiles: (videos: CreatorVideoItem[]) => setDeleting(videos.filter((video) => video.fileId)),
@@ -205,6 +211,7 @@ export function useVideoActions() {
           busy={removeFiles.isPending}
           onConfirm={() => removeFiles.mutate(deleting)}
         />
+        {marks.dialog}
       </>
     ),
   };

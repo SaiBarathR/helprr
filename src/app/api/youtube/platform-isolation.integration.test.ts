@@ -20,6 +20,8 @@ import { GET as getFiles } from './files/route';
 import { DELETE as deleteFile, GET as getFile, PATCH as patchFile } from './files/[id]/route';
 import { GET as getVideo } from './videos/[id]/route';
 import { POST as setVideoState } from './videos/[id]/state/route';
+import { GET as getVideoStates, POST as markVideos } from './videos/state/route';
+import { POST as deleteFiles } from './files/delete/route';
 import { GET as getChannel } from './channels/[id]/route';
 import { POST as syncChannel } from './channels/[id]/sync/route';
 import { GET as getChannelVideos } from './channels/[id]/videos/route';
@@ -97,6 +99,12 @@ describe.skipIf(!url || !url.endsWith('/helprr_migration_test'))('a Twitch row s
   it('shows no Twitch videos under a Twitch channel id', async () => {
     const { videos } = await (await getChannelVideos(req('/x'), ctx(ids.channel))).json();
     expect(videos).toEqual([]);
+  });
+
+  it('neither marks, reads nor deletes a Twitch row in a batch', async () => {
+    expect((await (await markVideos(req('/x', { value: true, seen: [ids.video] }))).json()).results).toEqual([{ id: ids.video, seen: false }]);
+    expect((await (await getVideoStates(req(`/x?ids=${ids.video}`))).json()).states).toEqual({});
+    expect(await (await deleteFiles(req('/x', { fileIds: [ids.file] }))).json()).toEqual({ queued: [], busy: [], failed: [ids.file] });
   });
 
   it('left the Twitch rows as they were', async () => {
