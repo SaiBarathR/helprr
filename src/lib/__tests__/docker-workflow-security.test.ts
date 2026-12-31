@@ -109,6 +109,15 @@ describe('PR CI gates', () => {
     expect(ci).toContain('run: git diff --check HEAD^1 HEAD');
   });
 
+  // They skip themselves without a database or Redis, so one left out passes unseen.
+  it('runs every integration test', () => {
+    const files = readdirSync(path.join(process.cwd(), 'src'), { recursive: true, encoding: 'utf8' })
+      .filter((file) => file.endsWith('.integration.test.ts'))
+      .map((file) => `src/${file.replaceAll(path.sep, '/')}`);
+    expect(files.length).toBeGreaterThan(0);
+    expect(files.filter((file) => !ci.includes(file))).toEqual([]);
+  });
+
   it('audits production dependencies', () => {
     expect(ci).toContain('run: npm audit --omit=dev --audit-level=high');
   });
