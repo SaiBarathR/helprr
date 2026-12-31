@@ -494,6 +494,11 @@ async function checkTools(): Promise<void> {
 
   const pins = (settings.pinnedTools ?? {}) as Partial<Record<ToolName, string>>;
   if (requested && downloadsRunning > 0) return;
+  // Only the request this check read: one made while it ran is for the next check.
+  const answerRequest = () => prisma.archiveSettings.updateMany({
+    where: { toolUpdateRequestedAt: settings.toolUpdateRequestedAt },
+    data: { toolUpdateRequestedAt: null },
+  });
   let toolLatest;
   let updated = false;
   try {
@@ -510,7 +515,8 @@ async function checkTools(): Promise<void> {
     }
   } catch (error) {
     // The installed tools still stand, so a failed update must not keep holding downloads.
-    await prisma.archiveSettings.update({ where: { id: 'singleton' }, data: { toolUpdateRequestedAt: null, toolCheckedAt: new Date() } });
+    await prisma.archiveSettings.update({ where: { id: 'singleton' }, data: { toolCheckedAt: new Date() } });
+    await answerRequest();
     throw error;
   }
 
@@ -519,11 +525,11 @@ async function checkTools(): Promise<void> {
     data: {
       toolLatest,
       toolCheckedAt: new Date(),
-      toolUpdateRequestedAt: null,
       // A pause ends on new tools, or when the owner says to try again.
       ...(updated || requested ? { toolsPausedAt: null, extractorFailures: 0 } : {}),
     },
   });
+  await answerRequest();
   log('info', 'Tools checked', { updated, requested });
 }
 
