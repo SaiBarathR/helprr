@@ -21,3 +21,19 @@ describe('the speed picked in the player', () => {
     expect(h.playback().playbackRate).toBe(1.5);
   });
 });
+
+describe('Play after a shuffled album', () => {
+  it('starts the title that was picked and plays its list in order', async () => {
+    h = await mountPlayback();
+    const list = Array.from({ length: 12 }, (_, index) => MOVIE(`m${index}`));
+    await h.act(() => h.playback().playItems(list, 0, { shuffle: true }));
+    expect(h.playback().shuffled).toBe(true);
+    await h.act(() => h.playback().stop());
+
+    await h.act(() => h.playback().playItems(list, 4));
+
+    expect(h.playback().stream?.item.Id).toBe('m4');
+    expect(h.playback().queue.map((item) => item.Id)).toEqual(list.map((item) => item.Id));
+    expect(h.playback().shuffled).toBe(false);
+  });
+});

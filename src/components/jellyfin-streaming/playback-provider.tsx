@@ -1865,7 +1865,12 @@ export function JellyfinPlaybackProvider({ children }: { children: ReactNode }) 
     setNeedsJellyfinConnect(false);
     setVideoExpanded(items[wanted].MediaType !== 'Audio');
     window.dispatchEvent(new CustomEvent('helprr-performance', { detail: 'play-preparing' }));
-    const shouldShuffle = options?.shuffle ?? shuffled;
+    // Shuffle belongs to the queue it was turned on for: left on for this one,
+    // Play started a random title instead of the picked one. jellyfin-web puts
+    // a new queue back in order the same way.
+    const shouldShuffle = options?.shuffle === true;
+    shuffledRef.current = shouldShuffle;
+    setShuffled(shouldShuffle);
     let started: Promise<void> | undefined;
     try {
       const resolved: Playable[] = new Array(items.length);
@@ -1893,7 +1898,6 @@ export function JellyfinPlaybackProvider({ children }: { children: ReactNode }) 
       if (!stillCurrent()) return;
       const { items: flat, index: queueIndex } = flattenPlayables(resolved, wanted);
       orderRef.current = withAdded(flat);
-      if (options?.shuffle) { shuffledRef.current = true; setShuffled(true); }
       const nextQueue = withAdded(shouldShuffle ? shuffleInPlace(flat) : flat);
       indexRef.current = shouldShuffle ? 0 : queueIndex;
       queueRef.current = nextQueue;
@@ -1945,7 +1949,7 @@ export function JellyfinPlaybackProvider({ children }: { children: ReactNode }) 
       setStatus('error');
       setError(startFailureMessage(cause, 'Unable to prepare playback'));
     }
-  }, [cancelPendingSkip, destroyPlayers, maxBitrate, muted, playbackRate, releaseEncodings, setPositionSeconds, shuffled, startItem, volume]);
+  }, [cancelPendingSkip, destroyPlayers, maxBitrate, muted, playbackRate, releaseEncodings, setPositionSeconds, startItem, volume]);
 
   const playItem = useCallback(async (next: JellyfinItem, options?: PlayOptions) => {
     // Starting a title, even the same one again, ends a gathering run of skips.
