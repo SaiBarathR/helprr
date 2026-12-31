@@ -499,7 +499,7 @@ function AddTorrentPageContent() {
           </p>
         )}
 
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button
             aria-pressed={addMode === 'magnet'}
             variant={addMode === 'magnet' ? 'default' : 'outline'}

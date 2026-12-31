@@ -1668,7 +1668,7 @@ export default function CalendarPage() {
       <div ref={toolbarRef} className="page-toolbar page-toolbar-flush [--flush-pb:0.25rem] app-chrome-bar bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80 space-y-1">
         {/* Phones: view tabs and filters share one row (CompactFilters folds
             its toggles into a ⋯ menu below xl). */}
-        <div className="flex items-center justify-between gap-2 md:hidden">
+        <div className="flex max-[17rem]:flex-wrap items-center justify-between gap-2 md:hidden">
           <ViewTabs
             value={calendarView}
             views={CALENDAR_VIEWS}

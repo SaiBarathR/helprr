@@ -34,7 +34,9 @@ const tabsListVariants = cva(
         line: "gap-1 bg-transparent",
         // A page's section switch: full width on phones, its own width from sm up.
         // Starts at the left, so a strip that scrolls sideways can reach its first tab.
-        segmented: "flex w-full justify-start gap-0.5 bg-muted/50 p-0.5 sm:w-fit",
+        // With the browser's text at twice its size (a phone is then under 17rem) the
+        // tabs wrap; the last ones were off the screen.
+        segmented: "flex w-full justify-start gap-0.5 bg-muted/50 p-0.5 sm:w-fit max-[17rem]:h-auto! max-[17rem]:flex-wrap",
       },
     },
     defaultVariants: {
@@ -99,7 +101,7 @@ function TabsTrigger({
         // sides still overflowed Insights by 3px there, cutting the track's
         // rounded end); the tabs share the strip's width, so the sides only
         // matter where it is tight.
-        "group-data-[variant=segmented]/tabs-list:py-1.5 group-data-[variant=segmented]/tabs-list:text-xs group-data-[variant=segmented]/tabs-list:data-[state=active]:shadow-sm max-[359px]:group-data-[variant=segmented]/tabs-list:px-0.5 sm:group-data-[variant=segmented]/tabs-list:flex-none sm:group-data-[variant=segmented]/tabs-list:px-3",
+        "group-data-[variant=segmented]/tabs-list:py-1.5 group-data-[variant=segmented]/tabs-list:text-xs group-data-[variant=segmented]/tabs-list:data-[state=active]:shadow-sm max-[359px]:group-data-[variant=segmented]/tabs-list:px-0.5 sm:group-data-[variant=segmented]/tabs-list:flex-none sm:group-data-[variant=segmented]/tabs-list:px-3 max-[17rem]:h-auto",
         "data-[state=active]:bg-background dark:data-[state=active]:text-foreground dark:data-[state=active]:border-input dark:data-[state=active]:bg-input/30 data-[state=active]:text-foreground",
         // A 44px-tall hit area on ::before (::after draws the line indicator);
         // the width stays, since tabs sit edge to edge.
