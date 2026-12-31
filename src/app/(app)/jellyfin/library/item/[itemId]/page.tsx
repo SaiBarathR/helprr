@@ -7,6 +7,8 @@ import Link from '@/components/ui/app-link';
 import { useSearchParams } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, Film, HardDrive, Heart, ListPlus, Play, Plus, RotateCcw, Shuffle, User } from 'lucide-react';
+import { toast } from 'sonner';
+import { useCan } from '@/components/permission-provider';
 import { jsonFetcher } from '@/lib/query-fetch';
 import { Button } from '@/components/ui/button';
 import { RateControl, RatingIcon } from '@/components/recommendations/rate-control';
@@ -57,6 +59,7 @@ function streamLabel(stream: JellyfinMediaStream): string {
 export default function JellyfinItemPage({ params }: { params: Promise<{ itemId: string }> }) {
   const { itemId } = use(params);
   const playback = useJellyfinPlaybackState();
+  const canMark = useCan('jellyfin.watchedState');
   const skin = useWatchSkin();
   const cinematic = skin === 'cinematic';
   const compact = useCompactViewport();
@@ -448,7 +451,7 @@ export default function JellyfinItemPage({ params }: { params: Promise<{ itemId:
                 <Shuffle />
               </Button>
             )}
-            {!stacked && <FavoriteButton itemId={item.Id} favorite={Boolean(item.UserData?.IsFavorite)} />}
+            {!stacked && canMark && <FavoriteButton itemId={item.Id} favorite={Boolean(item.UserData?.IsFavorite)} />}
             {!stacked && (
               <RateControl
                 itemKey={jellyfinTitleItemKey(item)}
@@ -461,7 +464,7 @@ export default function JellyfinItemPage({ params }: { params: Promise<{ itemId:
                 )}
               />
             )}
-            {!stacked && <WatchedButton itemId={item.Id} played={Boolean(item.UserData?.Played)} seriesId={item.SeriesId} />}
+            {!stacked && canMark && <WatchedButton itemId={item.Id} played={Boolean(item.UserData?.Played)} seriesId={item.SeriesId} />}
           </div>
 
           {/* The app spreads its phone actions as icon-above-label columns, not
@@ -469,7 +472,7 @@ export default function JellyfinItemPage({ params }: { params: Promise<{ itemId:
               about what any of them did. */}
           {stacked && (
             <div className="flex w-full items-start gap-8 pt-1">
-              <FavoriteButton itemId={item.Id} favorite={Boolean(item.UserData?.IsFavorite)} stacked />
+              {canMark && <FavoriteButton itemId={item.Id} favorite={Boolean(item.UserData?.IsFavorite)} stacked />}
               <RateControl
                 itemKey={jellyfinTitleItemKey(item)}
                 title={item.Name}
@@ -480,7 +483,7 @@ export default function JellyfinItemPage({ params }: { params: Promise<{ itemId:
                   </StackedAction>
                 )}
               />
-              <WatchedButton itemId={item.Id} played={Boolean(item.UserData?.Played)} seriesId={item.SeriesId} stacked />
+              {canMark && <WatchedButton itemId={item.Id} played={Boolean(item.UserData?.Played)} seriesId={item.SeriesId} stacked />}
               <StackedAction label="Queue" onClick={() => void playback.addToQueue([item])}>
                 <ListPlus className="size-6" />
               </StackedAction>
@@ -837,14 +840,26 @@ function StackedAction({
   );
 }
 
+/** Whether Jellyfin took it. */
+async function postUserData(url: string, body: Record<string, unknown>): Promise<boolean> {
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
+
 function FavoriteButton({ itemId, favorite, stacked = false }: { itemId: string; favorite: boolean; stacked?: boolean }) {
   const queryClient = useQueryClient();
   const toggle = async () => {
-    await fetch('/api/jellyfin/catalog/favorite', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ itemId, favorite: !favorite }),
-    });
+    if (!await postUserData('/api/jellyfin/catalog/favorite', { itemId, favorite: !favorite })) {
+      toast.error('Couldn’t update your favorites');
+    }
     await queryClient.invalidateQueries({ queryKey: ['jellyfin', 'catalog'] });
   };
   if (stacked) {
@@ -861,14 +876,7 @@ function FavoriteButton({ itemId, favorite, stacked = false }: { itemId: string;
       className="rounded-full"
       aria-label={favorite ? 'Remove from favorites' : 'Add to favorites'}
       title={favorite ? 'Favorited' : 'Favorite'}
-      onClick={async () => {
-        await fetch('/api/jellyfin/catalog/favorite', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ itemId, favorite: !favorite }),
-        });
-        await queryClient.invalidateQueries({ queryKey: ['jellyfin', 'catalog'] });
-      }}
+      onClick={() => void toggle()}
     >
       <Heart className={favorite ? 'fill-current text-[var(--hpr-rose)]' : undefined} />
     </Button>
@@ -878,12 +886,14 @@ function FavoriteButton({ itemId, favorite, stacked = false }: { itemId: string;
 function WatchedButton({ itemId, played, seriesId, stacked = false }: { itemId: string; played: boolean; seriesId?: string; stacked?: boolean }) {
   const queryClient = useQueryClient();
   const toggle = async () => {
-    await fetch('/api/jellyfin/watch-status', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ jellyfinItemId: itemId, played: !played, seriesId }),
-    });
-    await queryClient.invalidateQueries({ queryKey: ['jellyfin', 'catalog'] });
+    if (!await postUserData('/api/jellyfin/watch-status', { jellyfinItemId: itemId, played: !played, seriesId })) {
+      toast.error('Couldn’t update watch status');
+    }
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['jellyfin', 'catalog'] }),
+      // The watched marks on the Movies and Series pages.
+      queryClient.invalidateQueries({ queryKey: ['jellyfin', 'watch-status'] }),
+    ]);
   };
   if (stacked) {
     return (
@@ -899,14 +909,7 @@ function WatchedButton({ itemId, played, seriesId, stacked = false }: { itemId: 
       className="rounded-full"
       aria-label={played ? 'Mark unwatched' : 'Mark watched'}
       title={played ? 'Watched' : 'Mark watched'}
-      onClick={async () => {
-        await fetch('/api/jellyfin/watch-status', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ jellyfinItemId: itemId, played: !played, seriesId }),
-        });
-        await queryClient.invalidateQueries({ queryKey: ['jellyfin', 'catalog'] });
-      }}
+      onClick={() => void toggle()}
     >
       <Check className={played ? 'text-[var(--hpr-green)]' : undefined} strokeWidth={played ? 3 : 2} />
     </Button>
