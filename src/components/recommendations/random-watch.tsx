@@ -320,6 +320,8 @@ export function RandomWatchView() {
             <Dices className="h-10 w-10 mx-auto opacity-50" />
             {offline ? (
               <p className="text-sm">A pick loads when the connection returns.</p>
+            ) : !canMovies && !canSeries ? (
+              <p className="text-sm">Picks come from movies and series, which your account can&apos;t see.</p>
             ) : (
               <>
                 <p className="text-sm">Nothing downloaded matches this filter.</p>

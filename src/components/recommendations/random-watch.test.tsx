@@ -64,6 +64,14 @@ describe('Random with a hidden library', () => {
     expect(screen.queryByRole('button', { name: 'Movies' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Series' })).toBeDefined();
   });
+
+  it('says why there is no pick when the user may see neither library', async () => {
+    mocks.hidden = ['movies.view', 'series.view'];
+    fetchMock.mockImplementation(async () => ({ ok: true, status: 200, json: async () => ({ pick: null, poolSize: 0 }) }) as never);
+    renderView();
+    expect(await screen.findByText(/which your account can't see/)).toBeDefined();
+    expect(screen.queryByText(/Configure Sonarr/)).toBeNull();
+  });
 });
 
 describe('Random genre and length filters', () => {
