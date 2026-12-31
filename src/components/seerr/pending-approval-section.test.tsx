@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
 
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ContextActionGroup } from '@/components/ui/quick-context-menu';
 
 const mocks = vi.hoisted(() => ({
   me: null as { role: string; tmdbConfigured: boolean; capabilities: Record<string, boolean> } | null,
+  sheet: null as Record<string, unknown> | null,
 }));
 
 vi.mock('@/components/permission-provider', async (importOriginal) => ({
@@ -16,7 +17,14 @@ vi.mock('@/components/permission-provider', async (importOriginal) => ({
   useCan: (cap: string) => mocks.me?.role === 'admin' || mocks.me?.capabilities[cap] === true,
 }));
 vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams() }));
-vi.mock('@/components/seerr/seerr-request-modal', () => ({ SeerrRequestModal: () => null }));
+vi.mock('@/components/seerr/seerr-request-modal', () => ({
+  SeerrRequestModal: (props: Record<string, unknown>) => {
+    // Like the real one, it takes its starting values from the first render.
+    const [start] = useState(props);
+    mocks.sheet = start;
+    return null;
+  },
+}));
 vi.mock('@/components/media/fade-in-image', () => ({ FadeInImage: () => null }));
 // The long-press menu renders its actions inline, or nothing when the real
 // menu would not open (fewer than two actions).
@@ -113,5 +121,30 @@ describe('PendingApprovalSection row count', () => {
     await screen.findByText('Whalefall (2026)');
     // The count is reported in an effect after the rows render.
     await waitFor(() => expect(onCountChange).toHaveBeenLastCalledWith(2));
+  });
+});
+
+describe('PendingApprovalSection approve sheet', () => {
+  it('opens with every choice the member made', async () => {
+    mocks.me = { role: 'admin', tmdbConfigured: true, capabilities: {} };
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({
+      results: [{ ...rows[0], is4k: true, serverId: 2, profileId: 6, rootFolder: '/kids', languageProfileId: 3, tags: [1] }],
+      pageInfo: { results: 1 },
+    })));
+    renderSection();
+    fireEvent.click(await screen.findByRole('button', { name: /Approve/ }));
+    expect(mocks.sheet).toMatchObject({
+      is4k: true, initialServerId: 2, initialProfileId: 6, initialRootFolder: '/kids', initialLanguageProfileId: 3, initialTags: [1],
+    });
+  });
+
+  it("starts from the other request's choices when that one is opened over it, as a second notification tap does", async () => {
+    mocks.me = { role: 'admin', tmdbConfigured: true, capabilities: {} };
+    renderSection();
+    const [first, second] = await screen.findAllByRole('button', { name: /Approve/ });
+    fireEvent.click(first);
+    expect(mocks.sheet).toMatchObject({ pendingId: 'p1' });
+    fireEvent.click(second);
+    expect(mocks.sheet).toMatchObject({ pendingId: 'p2' });
   });
 });

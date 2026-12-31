@@ -1,5 +1,41 @@
 import type { SeerrClient } from '@/lib/seerr-client';
 import type { SeerrMediaDetail, SeerrRequest } from '@/types/seerr';
+import { logger } from '@/lib/logger';
+import { unofferedChoices, type SeerrChoices } from '@/lib/seerr-choices';
+import { getSeerrClient } from '@/lib/service-helpers';
+
+// Each of the two reads behind the check; the member or admin waits for them.
+const CHOICES_TIMEOUT_MS = 8_000;
+
+export const CHOICES_UNCHECKED =
+  'Seerr could not list its options just now, so the ones chosen for this request could not be checked. Try again in a moment.';
+
+/**
+ * Asks Seerr which of a member's choices it does not offer for this kind of
+ * request. Null when Seerr does not say: the caller must then neither store the
+ * choices nor pass them on. Without a choice there is nothing to ask.
+ */
+export async function findUnofferedChoices(
+  mediaType: 'movie' | 'tv',
+  is4k: boolean,
+  choices: SeerrChoices
+): Promise<SeerrChoices | null> {
+  const chosen = choices.serverId != null || choices.profileId != null || !!choices.rootFolder
+    || choices.languageProfileId != null || !!choices.tags?.length;
+  if (!chosen) return {};
+  try {
+    const client = await getSeerrClient();
+    const offered = await client.getServiceData(mediaType === 'tv' ? 'sonarr' : 'radarr', {
+      is4k,
+      serverId: choices.serverId ?? undefined,
+      timeout: CHOICES_TIMEOUT_MS,
+    });
+    return unofferedChoices(offered, choices);
+  } catch (err) {
+    logger.warn('Seerr request options could not be checked', { err }, { scope: 'seerr-helpers' });
+    return null;
+  }
+}
 
 const DETAIL_CACHE_TTL_MS = 10 * 60 * 1000;
 const DETAIL_CACHE_MAX = 500;

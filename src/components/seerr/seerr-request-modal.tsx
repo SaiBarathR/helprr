@@ -26,6 +26,7 @@ import { Label } from '@/components/ui/label';
 import { useMe } from '@/components/permission-provider';
 import { useIsMobile } from '@/hooks/use-is-mobile';
 import { readAddDefaults, saveAddDefaults } from '@/lib/add-defaults';
+import { unofferedChoices } from '@/lib/seerr-choices';
 import { SEERR_MEDIA_STATUS, type SeerrMediaStatus, type SeerrServiceData, type SeerrSeasonInfo } from '@/types/seerr';
 
 // 'approve-pending' approves a Helprr-side pending request (creates it in Seerr).
@@ -42,10 +43,15 @@ interface SeerrRequestModalProps {
   requestId?: number;
   /** Required for 'approve-pending' (Helprr PendingRequest id). */
   pendingId?: string;
+  /** The options are those of a 4K server. */
+  is4k?: boolean;
   /** Pre-fill (approve/edit) from the existing request. */
   initialSeasons?: number[];
   initialProfileId?: number | null;
   initialRootFolder?: string | null;
+  /** 'approve-pending' only: a member can have sent these two past the sheet. */
+  initialServerId?: number | null;
+  initialLanguageProfileId?: number | null;
   initialTags?: number[];
   initialRequestedById?: number | null;
   onDone?: () => void;
@@ -78,6 +84,18 @@ const TITLES: Record<RequestModalMode, (mt: 'movie' | 'tv') => string> = {
   'approve-pending': () => 'Pending Request',
 };
 
+// The Select value for "whatever Seerr uses itself", sent as null.
+const SEERR_DEFAULT = 'default';
+
+/** Under a choice Seerr does not offer: what the member chose, and what to do about it. */
+function UnofferedNote({ id, chosen, serverGone, open }: { id: string; chosen: string; serverGone: boolean; open: boolean }) {
+  return (
+    <p id={id} className={`line-clamp-3 break-words text-xs ${open ? 'text-destructive' : 'text-muted-foreground'}`}>
+      {`Requested with ${chosen}${serverGone ? ' on that server' : ', which Seerr does not offer'}.${open ? ' Choose again.' : ''}`}
+    </p>
+  );
+}
+
 export function SeerrRequestModal({
   open,
   onOpenChange,
@@ -87,9 +105,12 @@ export function SeerrRequestModal({
   title,
   requestId,
   pendingId,
+  is4k = false,
   initialSeasons,
+  initialServerId,
   initialProfileId,
   initialRootFolder,
+  initialLanguageProfileId,
   initialTags,
   initialRequestedById,
   onDone,
@@ -106,13 +127,20 @@ export function SeerrRequestModal({
   const [selectedSeasons, setSelectedSeasons] = useState<Set<number>>(new Set(initialSeasons ?? []));
   const [profileId, setProfileId] = useState<number | null>(initialProfileId ?? null);
   const [rootFolder, setRootFolder] = useState<string | null>(initialRootFolder ?? null);
+  const [languageProfileId, setLanguageProfileId] = useState<number | null>(initialLanguageProfileId ?? null);
   const [tags, setTags] = useState<number[]>(initialTags ?? []);
+  // Which of the member's choices the admin has replaced (or, for a tag, removed).
+  const [replaced, setReplaced] = useState<Set<string>>(new Set());
   const [requestAs, setRequestAs] = useState<number | null>(initialRequestedById ?? null);
   const [submitting, setSubmitting] = useState(false);
 
+  const serviceParams = new URLSearchParams({
+    ...(is4k ? { is4k: 'true' } : {}),
+    ...(initialServerId != null ? { serverId: String(initialServerId) } : {}),
+  }).toString();
   const serviceQuery = useQuery({
-    queryKey: ['seerr', 'service', service],
-    queryFn: jsonFetcher<SeerrServiceData>(`/api/seerr/service/${service}`),
+    queryKey: ['seerr', 'service', service, is4k, initialServerId ?? null],
+    queryFn: jsonFetcher<SeerrServiceData>(`/api/seerr/service/${service}${serviceParams ? `?${serviceParams}` : ''}`),
     enabled: open,
   });
   const seasonsQuery = useQuery({
@@ -129,6 +157,23 @@ export function SeerrRequestModal({
   });
 
   const serviceData = serviceQuery.data ?? null;
+  // The member's choices that Seerr does not offer (any more). Each stays on
+  // screen until the admin replaces it; the server refuses them too.
+  const unoffered = mode === 'approve-pending' && serviceData
+    ? unofferedChoices(serviceData, {
+        serverId: initialServerId,
+        profileId: initialProfileId,
+        rootFolder: initialRootFolder,
+        languageProfileId: initialLanguageProfileId,
+        tags: initialTags,
+      })
+    : {};
+  const serverGone = unoffered.serverId != null;
+  const profileOpen = unoffered.profileId != null && !replaced.has('profile');
+  const folderOpen = !!unoffered.rootFolder && !replaced.has('folder');
+  const languageOpen = unoffered.languageProfileId != null && !replaced.has('language');
+  const openTags = (unoffered.tags ?? []).filter((id) => tags.includes(id) && !replaced.has(`tag-${id}`));
+  const markReplaced = (choice: string) => setReplaced((prev) => new Set(prev).add(choice));
   const seasonsInfo = useMemo(() => seasonsQuery.data?.seasons ?? [], [seasonsQuery.data]);
   const users: SeerrUserOption[] = useMemo(
     () =>
@@ -149,30 +194,60 @@ export function SeerrRequestModal({
     }
   }, [serviceQuery.isError, seasonsQuery.isError, usersQuery.isError]);
 
-  // Seed defaults that weren't pre-filled by an existing request, once the
-  // service data resolves. Guard on the CURRENT value (via functional updaters)
-  // rather than the initial prop, so a background refetch can't overwrite a
-  // selection the user has already made. A new request starts from the last
-  // profile/folder requested on this Seerr server while it still offers them,
-  // then Seerr's own default.
+  // Fit the form to what Seerr offers, whenever that arrives or changes while the
+  // sheet is open. A choice still offered is kept, so a background refetch does
+  // not undo it; one no longer offered, or made for another server, goes back to
+  // the request's own (marked below when Seerr does not offer it either) or to
+  // the default. A new request starts from the last profile/folder requested on
+  // this Seerr server while it still offers them, then Seerr's own default.
   const isNewRequest = initialTags == null;
-  useEffect(() => {
-    if (!open) return;
-    const svc = serviceQuery.data;
-    if (!svc) return;
+  const [fittedTo, setFittedTo] = useState<SeerrServiceData | null>(null);
+  if (!open && fittedTo) setFittedTo(null);
+  if (open && serviceData && fittedTo !== serviceData) {
+    const first = fittedTo === null;
+    // The requests already in Seerr keep what they have there.
+    const fits = mode === 'create' || mode === 'approve-pending';
+    const moved = fits && !first && fittedTo.serverId !== serviceData.serverId;
+    const gone = fits ? unofferedChoices(serviceData, { profileId, rootFolder, languageProfileId, tags }) : {};
     const remembered = mode === 'create'
-      ? readAddDefaults(rememberScope, svc.serverId != null ? String(svc.serverId) : null)
+      ? readAddDefaults(rememberScope, serviceData.serverId != null ? String(serviceData.serverId) : null)
       : {};
-    const defaultProfileId = svc.profiles.find((p) => String(p.id) === remembered.profileId)?.id ?? svc.defaultProfileId;
-    const defaultRootFolder = svc.rootFolders.find((r) => r.path === remembered.rootFolder)?.path ?? svc.defaultRootFolder;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- seed unresolved service defaults while preserving the current user selections
-    if (defaultProfileId != null) setProfileId((prev) => (prev == null ? defaultProfileId : prev));
-    if (defaultRootFolder != null) setRootFolder((prev) => (prev == null ? defaultRootFolder : prev));
+    const stillReplaced = new Set(moved ? [] : replaced);
+    setFittedTo(serviceData);
+
+    let profile = profileId;
+    if (moved || gone.profileId != null) {
+      profile = initialProfileId ?? null;
+      stillReplaced.delete('profile');
+    }
+    if (profile == null && initialProfileId == null) {
+      profile = serviceData.profiles.find((p) => String(p.id) === remembered.profileId)?.id ?? serviceData.defaultProfileId;
+    }
+    setProfileId(profile);
+
+    let folder = rootFolder;
+    if (moved || gone.rootFolder) {
+      folder = initialRootFolder ?? null;
+      stillReplaced.delete('folder');
+    }
+    if (folder == null && !initialRootFolder) {
+      folder = serviceData.rootFolders.find((r) => r.path === remembered.rootFolder)?.path ?? serviceData.defaultRootFolder;
+    }
+    setRootFolder(folder);
+
+    if (moved || gone.languageProfileId != null) {
+      setLanguageProfileId(initialLanguageProfileId ?? null);
+      stillReplaced.delete('language');
+    }
+
     // Only auto-fill default tags for a NEW request (initialTags nullish). An
-    // existing request opened with an explicit [] tags must stay tagless — don't
-    // inject defaults onto it (prev.length===0 alone can't tell the two apart).
-    if (isNewRequest && svc.defaultTags?.length) setTags((prev) => (prev.length === 0 ? svc.defaultTags! : prev));
-  }, [open, serviceQuery.data, isNewRequest, mode, rememberScope]);
+    // existing request opened with an explicit [] tags must stay tagless.
+    const kept = moved
+      ? initialTags ?? []
+      : tags.filter((id) => !gone.tags?.includes(id) || initialTags?.includes(id));
+    setTags(isNewRequest && (first || moved) && kept.length === 0 ? serviceData.defaultTags : kept);
+    setReplaced(stillReplaced);
+  }
 
   // Request as the user's own Seerr account by default, also when their
   // identity arrives after the service data. Its own effect, so that arrival
@@ -219,7 +294,9 @@ export function SeerrRequestModal({
   );
 
   const canSubmit =
-    !submitting && !loading && (!isTv || mode !== 'create' || seasonsPayload.length > 0);
+    !submitting && !loading
+    && !profileOpen && !folderOpen && !languageOpen && openTags.length === 0
+    && (!isTv || mode !== 'create' || seasonsPayload.length > 0);
 
   async function submit() {
     setSubmitting(true);
@@ -233,13 +310,18 @@ export function SeerrRequestModal({
         ...(isAdmin && requestAs != null ? { requestAs } : {}),
       };
       if (isTv) overrides.seasons = seasonsPayload;
+      // For a choice left out, the server uses the member's; null is Seerr's default.
+      if (mode === 'approve-pending') {
+        Object.assign(overrides, { profileId, rootFolder, languageProfileId });
+        if (serviceData) overrides.serverId = serviceData.serverId;
+      }
 
       let res: Response;
       if (mode === 'create') {
         res = await fetch('/api/seerr/requests', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ...overrides, tmdbId, title }),
+          body: JSON.stringify({ ...overrides, tmdbId }),
         });
       } else if (mode === 'approve') {
         res = await fetch(`/api/seerr/requests/${requestId}/approve`, {
@@ -264,6 +346,10 @@ export function SeerrRequestModal({
       if (!res.ok) {
         const data = (await res.json().catch(() => ({}))) as { error?: string };
         toast.error(data.error ?? 'Request failed');
+        // Seerr may have stopped offering a choice since this sheet opened: load what it offers now.
+        if ((mode === 'approve-pending' && res.status === 409) || (mode === 'create' && res.status === 400)) {
+          void serviceQuery.refetch();
+        }
         return;
       }
       // A member's create can be held for approval (gate) → distinct toast.
@@ -348,17 +434,31 @@ export function SeerrRequestModal({
       <div className="space-y-4">
         <p className="text-sm font-semibold">Advanced</p>
 
-        {(serviceData?.profiles.length ?? 0) > 0 && (
+        {serverGone && (
+          <p className="text-xs text-muted-foreground">
+            Requested on a server Seerr does not offer. Approving sends it to the default server.
+          </p>
+        )}
+
+        {((serviceData?.profiles.length ?? 0) > 0 || unoffered.profileId != null) && (
           <div className="space-y-1.5">
             <Label>Quality Profile</Label>
             <Select
-              value={profileId != null ? String(profileId) : undefined}
-              onValueChange={(v) => setProfileId(Number(v))}
+              value={profileOpen ? '' : profileId != null ? String(profileId) : unoffered.profileId != null ? SEERR_DEFAULT : undefined}
+              onValueChange={(v) => {
+                setProfileId(v === SEERR_DEFAULT ? null : Number(v));
+                markReplaced('profile');
+              }}
             >
-              <SelectTrigger>
-                <SelectValue placeholder="Default" />
+              <SelectTrigger
+                aria-label="Quality Profile"
+                aria-invalid={profileOpen || undefined}
+                aria-describedby={unoffered.profileId != null ? 'unoffered-profile' : undefined}
+              >
+                <SelectValue placeholder={profileOpen ? 'Choose a profile' : 'Default'} />
               </SelectTrigger>
               <SelectContent>
+                {unoffered.profileId != null && <SelectItem value={SEERR_DEFAULT}>Seerr&apos;s default</SelectItem>}
                 {serviceData?.profiles.map((p) => (
                   <SelectItem key={p.id} value={String(p.id)}>
                     {p.name}
@@ -366,17 +466,31 @@ export function SeerrRequestModal({
                 ))}
               </SelectContent>
             </Select>
+            {unoffered.profileId != null && (
+              <UnofferedNote id="unoffered-profile" chosen={`profile ${unoffered.profileId}`} serverGone={serverGone} open={profileOpen} />
+            )}
           </div>
         )}
 
-        {(serviceData?.rootFolders.length ?? 0) > 1 && (
+        {((serviceData?.rootFolders.length ?? 0) > 1 || unoffered.rootFolder) && (
           <div className="space-y-1.5">
             <Label>Root Folder</Label>
-            <Select value={rootFolder ?? undefined} onValueChange={(v) => setRootFolder(v)}>
-              <SelectTrigger>
-                <SelectValue placeholder="Default" />
+            <Select
+              value={folderOpen ? '' : rootFolder ?? (unoffered.rootFolder ? SEERR_DEFAULT : undefined)}
+              onValueChange={(v) => {
+                setRootFolder(v === SEERR_DEFAULT ? null : v);
+                markReplaced('folder');
+              }}
+            >
+              <SelectTrigger
+                aria-label="Root Folder"
+                aria-invalid={folderOpen || undefined}
+                aria-describedby={unoffered.rootFolder ? 'unoffered-folder' : undefined}
+              >
+                <SelectValue placeholder={folderOpen ? 'Choose a folder' : 'Default'} />
               </SelectTrigger>
               <SelectContent>
+                {unoffered.rootFolder && <SelectItem value={SEERR_DEFAULT}>Seerr&apos;s default</SelectItem>}
                 {serviceData?.rootFolders.map((r) => (
                   <SelectItem key={r.id} value={r.path}>
                     {r.path}
@@ -384,14 +498,65 @@ export function SeerrRequestModal({
                 ))}
               </SelectContent>
             </Select>
+            {unoffered.rootFolder && (
+              <UnofferedNote id="unoffered-folder" chosen={unoffered.rootFolder} serverGone={serverGone} open={folderOpen} />
+            )}
           </div>
         )}
 
-        {(serviceData?.tags.length ?? 0) > 0 && (
+        {/* The request sheet offers no language profile, so this one was sent past it. */}
+        {initialLanguageProfileId != null && serviceData && (
+          <div className="space-y-1.5">
+            <Label>Language Profile</Label>
+            <Select
+              value={languageOpen ? '' : languageProfileId != null ? String(languageProfileId) : SEERR_DEFAULT}
+              onValueChange={(v) => {
+                setLanguageProfileId(v === SEERR_DEFAULT ? null : Number(v));
+                markReplaced('language');
+              }}
+            >
+              <SelectTrigger
+                aria-label="Language Profile"
+                aria-invalid={languageOpen || undefined}
+                aria-describedby={unoffered.languageProfileId != null ? 'unoffered-language' : undefined}
+              >
+                <SelectValue placeholder="Choose a language profile" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={SEERR_DEFAULT}>Seerr&apos;s default</SelectItem>
+                {serviceData.languageProfiles.map((p) => (
+                  <SelectItem key={p.id} value={String(p.id)}>
+                    {p.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {unoffered.languageProfileId != null && (
+              <UnofferedNote id="unoffered-language" chosen={`language profile ${unoffered.languageProfileId}`} serverGone={serverGone} open={languageOpen} />
+            )}
+          </div>
+        )}
+
+        {((serviceData?.tags.length ?? 0) > 0 || unoffered.tags) && (
           <div className="space-y-1.5">
             <Label>Tags</Label>
             <div className="flex flex-wrap items-center gap-1.5">
-              {tags.map((id) => {
+              {openTags.map((id) => (
+                <button
+                  key={`unoffered-${id}`}
+                  type="button"
+                  aria-label={`Remove tag ${id}, which Seerr does not offer`}
+                  onClick={() => {
+                    setTags((prev) => prev.filter((t) => t !== id));
+                    markReplaced(`tag-${id}`);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-md bg-destructive/10 px-2 py-1 text-xs text-destructive"
+                >
+                  Tag {id}
+                  <X className="h-3 w-3" />
+                </button>
+              ))}
+              {tags.filter((id) => !openTags.includes(id)).map((id) => {
                 const t = serviceData?.tags.find((x) => x.id === id);
                 if (!t) return null;
                 return (
@@ -421,6 +586,11 @@ export function SeerrRequestModal({
                 </Select>
               )}
             </div>
+            {openTags.length > 0 && (
+              <p className="text-xs text-destructive">
+                {serverGone ? 'Red tags belong to that server. Remove them.' : 'Seerr does not offer the red tags. Remove them.'}
+              </p>
+            )}
           </div>
         )}
 

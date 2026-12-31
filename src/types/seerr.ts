@@ -169,11 +169,13 @@ export interface SeerrTag {
   label: string;
 }
 
-/** Resolved service options for the default server, surfaced to the request modal. */
+/** Resolved service options for one server, surfaced to the request modal. */
 export interface SeerrServiceData {
   serverId: number | null;
   profiles: SeerrQualityProfile[];
   rootFolders: SeerrRootFolder[];
+  /** Sonarr 3 only; later versions and Radarr have none. */
+  languageProfiles: SeerrQualityProfile[];
   tags: SeerrTag[];
   defaultProfileId: number | null;
   defaultRootFolder: string | null;

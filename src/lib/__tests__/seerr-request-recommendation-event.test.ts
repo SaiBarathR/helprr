@@ -21,9 +21,13 @@ vi.mock('@/lib/service-helpers', () => ({
   getTMDBClient: async () => mocks.tmdb,
 }));
 vi.mock('@/lib/recommendations/events', () => ({ recordRequestEvent: mocks.recordRequestEvent }));
+vi.mock('@/lib/user-quota', () => ({ takeUserQuota: async () => true }));
 vi.mock('@/lib/db', () => ({
   prisma: {
-    pendingRequest: { create: mocks.pendingCreate },
+    $transaction: async (run: (tx: unknown) => unknown) => run({
+      $executeRaw: vi.fn(),
+      pendingRequest: { findMany: async () => [], create: mocks.pendingCreate },
+    }),
     user: { findMany: vi.fn(async () => [{ id: 'admin-1' }]) },
   },
 }));
