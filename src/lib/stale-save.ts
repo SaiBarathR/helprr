@@ -15,7 +15,7 @@ export function isOutOfDate(loaded: unknown, stored: unknown): boolean {
 // The page got its copy as JSON, which drops keys that are undefined.
 const asJson = (value: unknown): unknown => JSON.parse(JSON.stringify(value));
 
-export const STALE_SETTINGS = 'These settings changed since you opened them, so nothing was saved. Load the current ones and try again.';
+export const STALE_SETTINGS = 'These settings changed since you opened them, so nothing was saved. Load the current ones, which replaces your edits, and try again.';
 
 export function staleSaveResponse(error = STALE_SETTINGS): NextResponse {
   return NextResponse.json({ error }, { status: 409 });

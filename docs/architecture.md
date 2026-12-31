@@ -740,6 +740,19 @@ Responses are `no-store`. The request log never holds the header, and the logger
 redacts `Authorization` by key and any `hlp_…` string. Settings exports never
 include tokens.
 
+### Saves from an older page
+
+Some pages save their whole document, so one opened before somebody else's change would
+silently undo it. They send back what they were opened with as `loaded`, and the route
+compares it with what is stored and writes in one transaction with the row locked: when it
+differs the answer is 409 and nothing is written (`src/lib/stale-save.ts`). This covers
+member permissions, both cleaners with their rules, library cleanup, the bandwidth
+schedule, low-space alerts and the Twitch and YouTube rules. `loaded` must be the copy the
+unsaved edits started from, never one that a refetch brought in since. A client that sends
+no `loaded` is not checked and the last save wins, so a new page of this kind must send
+it. Dashboard and Discover layouts are not checked on purpose: the dashboard saves itself
+after every move, and a lost arrangement is seen at once and harms nothing.
+
 ### What one member may add
 
 `takeUserQuota` (`src/lib/user-quota.ts`) counts what a signed-in user spends per
