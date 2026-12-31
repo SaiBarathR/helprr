@@ -8,6 +8,7 @@ import { withApiLogging } from '@/lib/api-logger';
 import { upstreamErrorResponse } from '@/lib/api-error';
 import { parsePageParams } from '@/lib/pagination';
 import { historyScope } from '@/lib/notification-scope';
+import { deleteNotices } from '@/lib/deleted-notices';
 
 // Covers the tallest dashboard Notifications widget (100 grid rows asks for
 // about 165); the history page asks for 30.
@@ -103,7 +104,7 @@ async function deleteHandler(request: NextRequest) {
       );
     }
 
-    const { count } = await prisma.notificationHistory.deleteMany({ where: { ...where, AND: [historyScope(auth.user)] } });
+    const count = await deleteNotices({ ...where, AND: [historyScope(auth.user)] });
     return NextResponse.json({ deletedCount: count });
   } catch (error) {
     return upstreamErrorResponse(error, 'Failed');

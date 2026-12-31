@@ -16,12 +16,14 @@ import { SERVICE_VIEW_CAPABILITY } from '@/lib/server/service-capabilities';
 import { isPushServiceEndpoint } from '@/lib/push-endpoint';
 import { getAppTimeZone, toZonedDate } from '@/lib/timezone';
 import { noteJobFailure } from '@/lib/polling-job-report';
+import { wasDeleted } from '@/lib/deleted-notices';
 
 let vapidInitialized = false;
 let vapidMissingLogged = false;
 
 const PUSH_TIMEOUT_MS = 10_000;
 const CONSECUTIVE_FAILURE_LIMIT = 10;
+const UNANSWERED_FAILURE_CAP = 5;
 const RETRIABLE_BACKOFF_BASE_MS = 5 * 60 * 1000;
 const RETRIABLE_BACKOFF_MAX_MS = 6 * 60 * 60 * 1000;
 // Concurrent notifyEvent() calls can both fail against the same dead endpoint
@@ -110,10 +112,17 @@ function shouldDeferPush(sub: {
   return Date.now() - sub.lastFailedAt.getTime() < pushBackoffMs(sub.consecutiveFailures);
 }
 
+// A device shows one notification per tag, so the tag says which app and instance
+// the event is from and what it is about: a later push about the same thing replaces
+// it, one about something else does not. A group is about the items it lists.
 export function buildTag(eventType: string, metadata: Record<string, unknown> | undefined): string {
   const m = metadata ?? {};
-  const id = m.episodeId ?? m.movieId ?? m.hash ?? m.sessionId ?? m.id;
-  return id !== undefined && id !== null ? `${eventType}-${String(id)}` : eventType;
+  const id = m.grouped
+    ? createHash('sha256').update(JSON.stringify(m.items ?? null)).digest('hex').slice(0, 16)
+    : m.episodeId ?? m.movieId ?? m.hash ?? m.sessionId ?? m.id;
+  return [eventType, m.source, m.instanceId, id]
+    .filter((part) => part !== undefined && part !== null)
+    .join('-');
 }
 
 // Action buttons + the data the service worker needs to act on them without
@@ -533,6 +542,9 @@ export async function sendPushNotification(
         where: {
           endpoint: subscription.endpoint,
           OR: [{ lastFailedAt: null }, { lastFailedAt: { lt: cutoff } }],
+          // No status means no answer: this server may be offline, which says nothing about
+          // the device. That spaces the tries out but never adds up to deleting it.
+          ...(statusCode === undefined ? { consecutiveFailures: { lt: UNANSWERED_FAILURE_CAP } } : {}),
         },
         data: { consecutiveFailures: { increment: 1 }, lastFailedAt: new Date() },
       }).catch(() => null);
@@ -553,7 +565,7 @@ export async function sendPushNotification(
           }, { scope: 'notifications' });
         }
       } else {
-        // Debounced — bump lastFailedAt only, so the window slides forward.
+        // Debounced or at the cap — bump lastFailedAt only, so the window slides forward.
         await prisma.pushSubscription.update({
           where: { endpoint: subscription.endpoint },
           data: { lastFailedAt: new Date() },
@@ -619,6 +631,9 @@ export async function notifyEvent(event: {
     url: targetUrl,
     metadata: safeMetadata,
   }, { scope: 'notifications' });
+
+  // Its history row, the dedupe marker below, is gone, but it was sent.
+  if (event.dedupeKey && await wasDeleted(event.eventType, event.dedupeKey)) return 0;
 
   const subscriptions = await prisma.pushSubscription.findMany({
     where: {

@@ -124,7 +124,7 @@ describe('New episode push', () => {
   it('is on by default, opens the episode and is the owner\'s copy', async () => {
     mocks.findMany.mockResolvedValue([device()]);
     expect(await notifyEvent(episode)).toBe(1);
-    expect(sentPayload()).toMatchObject({ url: '/series/7/season/2/episode/75?instance=sonarr-main', tag: 'watchingNewEpisode-75' });
+    expect(sentPayload()).toMatchObject({ url: '/series/7/season/2/episode/75?instance=sonarr-main', tag: 'watchingNewEpisode-sonarr-75' });
     expect(mocks.createHistory).toHaveBeenCalledWith({
       data: expect.objectContaining({ eventType: 'watchingNewEpisode', userId: 'u-member' }),
     });

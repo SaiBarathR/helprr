@@ -185,6 +185,29 @@ describe('polling service cycle orchestration', () => {
     );
   });
 
+  it('waits at shutdown for a cycle that has run past its interval', async () => {
+    vi.useFakeTimers();
+    try {
+      const service = new PollingService();
+      const internal = stubCycle(service);
+      let finish = () => {};
+      internal.pollSonarr = vi.fn(() => new Promise<void>((resolve) => { finish = resolve; }));
+      service.start(1_000);
+      // Two ticks find the first cycle still running.
+      await vi.advanceTimersByTimeAsync(2_500);
+      service.stop();
+      let drained = false;
+      const wait = service.awaitInFlightPoll().then(() => { drained = true; });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(drained).toBe(false);
+      finish();
+      await wait;
+      expect(internal.pollSonarr).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('never checks for a release while the update check is off', async () => {
     const internal = new PollingService() as unknown as InternalPollingService;
     const check = (internal.checkUpdateAvailable as (context: unknown) => Promise<void>).bind(internal);
@@ -691,13 +714,24 @@ describe('bandwidth schedule', () => {
     expect((internal.appliedBandwidth as Map<string, unknown>).size).toBe(0);
   });
 
+  it('lifts the regular limits of a rule that ended while Helprr was down', async () => {
+    const qbit = fakeQbit(0);
+    await (await serviceWith(qbit)).apply(context([rule]));
+    expect(qbit.prefs).toMatchObject({ dl_limit: 300 * 1024, up_limit: 100 * 1024 });
+
+    // A new process, after the rule's window.
+    await (await serviceWith(qbit)).apply(context([]));
+    expect(qbit.prefs).toEqual({ ...USER_PREFS, dl_limit: 0, up_limit: 0 });
+    expect(savedAlt.store.size).toBe(0);
+  });
+
   it('sets the regular limits while alternative mode is off, as a global rule does', async () => {
     const qbit = fakeQbit(0);
     const { apply } = await serviceWith(qbit);
 
     await apply(context([whicheverRule]));
     expect(qbit.prefs).toEqual({ ...USER_PREFS, dl_limit: 300 * 1024, up_limit: 100 * 1024 });
-    expect(savedAlt.store.size).toBe(0);
+    expect(savedAlt.store.get('q1')).toEqual({ savedAlt: null, wroteGlobal: true });
 
     await apply(context([]));
     expect(qbit.prefs).toEqual({ ...USER_PREFS, dl_limit: 0, up_limit: 0 });
@@ -716,7 +750,7 @@ describe('bandwidth schedule', () => {
     qbit.state.mode = 0;
     await apply(context([whicheverRule]));
     expect(qbit.prefs).toEqual({ ...USER_PREFS, dl_limit: 300 * 1024, up_limit: 100 * 1024 });
-    expect(savedAlt.store.size).toBe(0);
+    expect(savedAlt.store.get('q1')).toEqual({ savedAlt: null, wroteGlobal: true });
 
     await apply(context([]));
     expect(qbit.prefs).toEqual({ ...USER_PREFS, dl_limit: 0, up_limit: 0 });
@@ -729,7 +763,7 @@ describe('bandwidth schedule', () => {
     await apply(context([whicheverRule]));
     await apply(context([{ ...rule, id: 'r2', downloadLimitKbps: 50 }]));
     expect(qbit.prefs).toEqual({ ...USER_PREFS, dl_limit: 50 * 1024, up_limit: 100 * 1024 });
-    expect(savedAlt.store.size).toBe(0);
+    expect(savedAlt.store.get('q1')).toEqual({ savedAlt: null, wroteGlobal: true });
   });
 
   it('keeps the user\'s alternative limits across a restart', async () => {

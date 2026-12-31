@@ -132,7 +132,8 @@ describe('GET /api/prowlarr/search', () => {
 
     expect(res.status).toBe(200);
     expect(text).not.toContain(SECRET);
-    expect(text).not.toMatch(/guid|downloadUrl|magnetUrl|infoUrl|commentUrl|apikey/i);
+    // Not in the token itself: its random letters can spell "guid".
+    expect(text.replaceAll(results[0].id, '')).not.toMatch(/guid|downloadUrl|magnetUrl|infoUrl|commentUrl|apikey/i);
     expect(Object.keys(results[0]).sort()).toEqual(
       ['categories', 'flags', 'grabs', 'id', 'indexer', 'leechers', 'protocol', 'publishDate', 'seeders', 'size', 'title'],
     );

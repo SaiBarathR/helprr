@@ -266,7 +266,19 @@ export async function restartDownloadCleaner(): Promise<void> {
 }
 
 export async function startCleanupJobs(): Promise<void> {
-  await Promise.allSettled([restartQueueCleaner(), restartDownloadCleaner()]);
+  await Promise.all([startOrRetry('Queue', restartQueueCleaner), startOrRetry('Download', restartDownloadCleaner)]);
+}
+
+const START_RETRY_MS = 60_000;
+
+/** A cleaner whose settings could not be read is tried again: nothing else would start it before a restart. */
+async function startOrRetry(name: string, restart: () => Promise<void>): Promise<void> {
+  try {
+    await restart();
+  } catch (error) {
+    logger.warn(`${name} cleaner could not start, trying again in a minute`, { error }, { scope: LOG });
+    setTimeout(() => void startOrRetry(name, restart), START_RETRY_MS).unref();
+  }
 }
 
 /** Clear both timers so no new cycles start (shutdown). In-flight cycles keep

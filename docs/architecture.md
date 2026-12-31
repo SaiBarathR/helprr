@@ -1305,7 +1305,9 @@ the user's own in Redis (`helprr:qbt:bandwidth-saved-alt`, a field per instance,
 no expiry, outside the purgeable cache keys) and writes nothing if that fails. While
 held they are read every cycle, and values other than the rule's (the user changed
 them) become the saved copy and the rule is written again. They are put back when the rule ends, the mode goes back to normal, or the next rule
-sets the global limits. A restarted process reads that hash before writing or
+sets the global limits. The hash also records that a rule wrote the regular limits,
+so a rule that ends while Helprr is down is still lifted at the next start. A
+restarted process reads that hash before writing or
 releasing anything, so it never takes a rule's values for the user's. The cleaners list every instance (`src/lib/cleanup/torrent-sources.ts`):
 each torrent carries its `qbitInstanceId` into the decision, the preview binding,
 the revalidation, the delete and its audit row; one instance that cannot list
@@ -1793,6 +1795,10 @@ picked the event, filters them through the same `recipientAllowed` gate as push
 hours and a per-channel backoff (5 minutes doubling to 6 hours), and starts
 delivery without awaiting it, so a slow endpoint never holds up a polling cycle.
 Grouping happens before `notifyEvent`, so channels get grouped messages.
+The history row is that dedupe marker, so deleting one (`src/lib/deleted-notices.ts`)
+keeps its keys in Redis for 10 days (`helprr:notifications:deleted:<event type>`);
+`notifyEvent` and the upcoming poll read them, so an event is not sent again
+because its notification was cleared.
 
 Every outbound address goes through `src/lib/outbound-url.ts`: http(s) only, no
 credentials in the URL, and link-local, cloud metadata and reserved addresses

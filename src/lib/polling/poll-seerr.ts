@@ -31,7 +31,7 @@ export async function pollSeerr() {
   const state = await prisma.pollingState.upsert({
     where: { serviceConnectionId: connection.id },
     update: {},
-    create: { serviceConnectionId: connection.id, lastQueueIds: [] },
+    create: { serviceConnectionId: connection.id },
   });
 
   let listing;
@@ -63,7 +63,8 @@ export async function pollSeerr() {
       )
     : [];
   const prevMap = new Map(prevSnapshots.filter((s) => !s.outsideWindow).map((s) => [s.id, s]));
-  const firstRun = prevSnapshots.length === 0;
+  // Null until the first poll is saved: an empty list means Seerr had no requests then.
+  const firstRun = state.lastQueueIds === null;
   // High-water mark: Seerr request IDs are auto-increment, so anything not
   // in prevMap whose id is <= lastMaxId is an old request that slid into our
   // top-50 window because a newer one was deleted — not a creation.

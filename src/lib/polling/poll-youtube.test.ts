@@ -134,6 +134,16 @@ describe('polling YouTube', () => {
     });
   });
 
+  it('takes a video as new again when its download could not be queued', async () => {
+    mocks.due.mockResolvedValue([{ id: 'a' }]);
+    mocks.sync.mockResolvedValue({ newVideoIds: ['v'] });
+    mocks.decide.mockResolvedValue({ policy: { notify: true, autoDownload: true }, trace: {}, autoDownloadReason: 'on' });
+    mocks.enqueue.mockRejectedValueOnce(new Error("Can't reach database server"));
+    await pollYoutube(NOW);
+    expect(mocks.enqueue).toHaveBeenCalledTimes(1);
+    expect(mocks.stamp).not.toHaveBeenCalled();
+  });
+
   it('queues nothing the rules leave alone', async () => {
     mocks.due.mockResolvedValue([{ id: 'a' }]);
     mocks.sync.mockResolvedValue({ newVideoIds: ['v'] });

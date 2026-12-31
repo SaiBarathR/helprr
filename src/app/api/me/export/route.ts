@@ -52,6 +52,8 @@ async function getHandler(): Promise<NextResponse> {
         where: { userId },
         select: {
           timeZone: true,
+          timeFormat: true,
+          dateFormat: true,
           upcomingNotifyMode: true,
           activityDigestMode: true,
           defaultDesktopLayoutId: true,
@@ -63,6 +65,7 @@ async function getHandler(): Promise<NextResponse> {
           setupStepsDone: true,
           lastSeenVersion: true,
           watchingEpisodeDays: true,
+          calendarMonitoredOnly: true,
           showNewVideoCounts: true,
           downloadedCountsAsSeen: true,
           createdAt: true,

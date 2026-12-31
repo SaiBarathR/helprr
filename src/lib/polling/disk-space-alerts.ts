@@ -40,7 +40,12 @@ export async function checkDiskSpace(context: CycleContext): Promise<void> {
 
   for (const threshold of thresholds) {
     const disk = diskById.get(threshold.diskId);
-    if (!disk) continue; // thresholded disk not present this cycle — prune its state
+    if (!disk) {
+      // Its app did not answer, or the disk is gone: keep what was sent, so one
+      // missed poll does not alert again.
+      if (prevState[threshold.diskId]) nextState[threshold.diskId] = prevState[threshold.diskId];
+      continue;
+    }
 
     const freeGb = disk.freeSpace / 1024 ** 3;
     const belowNow = freeGb < threshold.minFreeGb;
@@ -82,7 +87,7 @@ export async function checkDiskSpace(context: CycleContext): Promise<void> {
   }
 
   // Only write when something actually changed (an alert fired, a recovery, or
-  // a stale key got pruned) — avoid a DB write every cycle when nothing moved.
+  // a removed threshold's key got pruned) — avoid a DB write every cycle when nothing moved.
   if (!diskAlertStateEqual(prevState, nextState)) {
     await prisma.appSettings.update({
       where: { id: 'singleton' },

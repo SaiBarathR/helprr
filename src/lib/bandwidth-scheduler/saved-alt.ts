@@ -8,13 +8,15 @@ export interface SavedAltLimits {
 
 // One hash, a field per qBittorrent instance. Kept in Redis, not just in
 // memory: a restart while a rule holds the alternative limits would otherwise
-// lose the only copy of the user's values. Outside helprr:cache:*, so a cache
+// lose the only copy of the user's values, and one that outlasts a rule on the
+// regular limits would leave them in place. Outside helprr:cache:*, so a cache
 // purge leaves it, and with no expiry: a field lives until it is put back.
 const SAVED_ALT_KEY = 'helprr:qbt:bandwidth-saved-alt';
 
-/** What a rule changed on one qBittorrent while it holds the alternative limits. */
+/** What a rule changed on one qBittorrent while it holds its limits. */
 export interface SavedBandwidth {
-  savedAlt: SavedAltLimits;
+  /** Null when the rule set only the regular limits. */
+  savedAlt: SavedAltLimits | null;
   /** Whether the rule also wrote the regular limits (set back to unlimited on release). */
   wroteGlobal: boolean;
 }
@@ -28,6 +30,7 @@ function parseSaved(raw: string): SavedBandwidth | null {
         wroteGlobal: value.wroteGlobal === true,
       };
     }
+    if (value.wroteGlobal === true) return { savedAlt: null, wroteGlobal: true };
   } catch {
     // Dropped below.
   }

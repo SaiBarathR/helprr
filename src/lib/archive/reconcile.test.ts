@@ -161,6 +161,18 @@ describe('reconcileTwitchJobs', () => {
     expect(mocks.job.update).toHaveBeenCalledWith({ where: { id: 'j1' }, data: { failureNotifiedAt: now } });
   });
 
+  it('reports a download that fails again after Retry, which starts its attempts over', async () => {
+    const failed = (minute: number) => ({ ...doneJob(), attempts: 1, finishedAt: new Date(Date.UTC(2026, 9, 1, 12, minute)) });
+    pending([], [failed(0)]);
+    await reconcileTwitchJobs(now);
+    pending([], [failed(30)]);
+    await reconcileTwitchJobs(now);
+    const [first, second] = mocks.notifyAndLog.mock.calls.map(([event]) => event.dedupeKey);
+    expect(first).toBeTruthy();
+    expect(second).toBeTruthy();
+    expect(second).not.toBe(first);
+  });
+
   it('stays quiet about a worker never started, with nothing waiting', async () => {
     pending([]);
     mocks.heartbeat.findFirst.mockResolvedValue(null);

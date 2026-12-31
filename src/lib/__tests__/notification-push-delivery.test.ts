@@ -42,7 +42,7 @@ vi.mock('@/lib/logger', () => ({
 }));
 
 import { Prisma } from '@prisma/client';
-import { notifyEvent, sendPushNotification, usersWhoCouldReceive } from '@/lib/notification-service';
+import { buildTag, notifyEvent, sendPushNotification, usersWhoCouldReceive } from '@/lib/notification-service';
 import { PollNotificationCollector } from '@/lib/notification-grouping';
 import { jobReports, type JobReport } from '@/lib/polling-job-report';
 
@@ -101,6 +101,62 @@ describe('push urgency', () => {
       const options = await optionsForTag(tag);
       expect(options.urgency).toBe('high');
     }
+  });
+});
+
+describe('a device that keeps failing', () => {
+  const offline = () => Object.assign(new Error('getaddrinfo ENOTFOUND fcm.googleapis.com'), { code: 'ENOTFOUND' });
+  const refused = () => Object.assign(new Error('refused'), { statusCode: 503 });
+  let failures = 0;
+  const fail = async (error: Error, times: number) => {
+    for (let i = 0; i < times; i++) {
+      mocks.sendNotification.mockRejectedValueOnce(error);
+      expect(await sendPushNotification(subscription, { title: 'Title', body: 'Body' })).toBe(false);
+    }
+  };
+
+  beforeEach(() => {
+    failures = 0;
+    mocks.updateMany.mockImplementation(async ({ where }: { where: { consecutiveFailures?: { lt: number } } }) => {
+      if (where.consecutiveFailures && failures >= where.consecutiveFailures.lt) return { count: 0 };
+      failures += 1;
+      return { count: 1 };
+    });
+    mocks.findUnique.mockImplementation(async () => ({ consecutiveFailures: failures }));
+    mocks.delete.mockResolvedValue({});
+  });
+
+  it('is kept however long this server is offline, and through one refusal after', async () => {
+    await fail(offline(), 30);
+    await fail(refused(), 1);
+    expect(failures).toBeGreaterThan(1);
+    expect(mocks.delete).not.toHaveBeenCalled();
+  });
+
+  it('is removed when the push service refuses it ten times', async () => {
+    await fail(refused(), 9);
+    expect(mocks.delete).not.toHaveBeenCalled();
+    await fail(refused(), 1);
+    expect(mocks.delete).toHaveBeenCalled();
+  });
+});
+
+// A device shows one notification per tag: a push with the tag of one still on
+// screen takes its place without a sound.
+describe('push tag', () => {
+  it.each([
+    ['a health warning from another app', 'healthWarning', { source: 'sonarr', instanceId: 'a' }, { source: 'radarr', instanceId: 'b' }],
+    ['the same episode id on another Sonarr', 'grabbed', { source: 'sonarr', instanceId: 'a', episodeId: 7 }, { source: 'sonarr', instanceId: 'b', episodeId: 7 }],
+    ['a group from another app', 'imported', { source: 'sonarr', instanceId: 'a', grouped: true, items: [{ body: 'x' }] }, { source: 'radarr', instanceId: 'b', grouped: true, items: [{ body: 'y' }] }],
+    ['a later group from the same app', 'imported', { source: 'sonarr', instanceId: 'a', grouped: true, items: [{ body: 'x' }] }, { source: 'sonarr', instanceId: 'a', grouped: true, items: [{ body: 'y' }] }],
+  ])('keeps the first one on screen next to %s', (_what, type, first, second) => {
+    expect(buildTag(type, first)).not.toBe(buildTag(type, second));
+  });
+
+  it('still replaces the older push about the same thing', () => {
+    const metadata = { source: 'sonarr', instanceId: 'a', episodeId: 7, state: 'x' };
+    expect(buildTag('grabbed', metadata)).toBe(buildTag('grabbed', { ...metadata, state: 'y' }));
+    expect(buildTag('grabbed', metadata).split('-')[0]).toBe('grabbed');
   });
 });
 

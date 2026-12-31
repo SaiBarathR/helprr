@@ -50,7 +50,7 @@ vi.mock('@/lib/db', () => {
     update: vi.fn(async (args: unknown) => { record('pollingState.update', args); return {}; }),
     upsert: vi.fn(async (args: { where: { serviceConnectionId: string }; create: Record<string, unknown> }) => {
       record('pollingState.upsert', args);
-      return mocks.states.get(args.where.serviceConnectionId) ?? { lastQueueIds: [], ...args.create };
+      return mocks.states.get(args.where.serviceConnectionId) ?? { lastQueueIds: null, ...args.create };
     }),
     findMany: vi.fn(async () => [...mocks.states.entries()].map(([serviceConnectionId, s]) => ({ serviceConnectionId, lastReachable: s.lastReachable ?? null }))),
   };
@@ -423,6 +423,20 @@ describe('pollers on fixed fixtures (golden)', () => {
     expectGolden('pollSeerr', await run('pollSeerr'));
   });
 
+  it('pollSeerr: the first request ever made is announced, and requests already there at the first poll are not', async () => {
+    seerrFixture();
+    const request = { id: 1, status: 1, type: 'movie', media: { status: 2, tmdbId: 9 }, requestedBy: { id: 7, displayName: 'Mia' } };
+    const poll = async (lastQueueIds: unknown, results: unknown[]) => {
+      mocks.states.set('se1', { serviceConnectionId: 'se1', lastQueueIds });
+      mocks.out.length = 0;
+      (mocks.seerr as { listRequests: unknown }).listRequests = vi.fn(async () => ({ results }));
+      return notified(await run('pollSeerr')).map((n) => n.eventType);
+    };
+    expect(await poll(null, [request])).toEqual([]);
+    // The poll before found no requests at all.
+    expect(await poll([], [request])).toEqual(['requestCreated']);
+  });
+
   it('pollSeerr: a request whose media dips below AVAILABLE and returns is announced only once', async () => {
     // Seerr's daily Sonarr Scan marks a show with an announced, unaired season as
     // not fully available; its next Jellyfin sync marks it AVAILABLE again.
@@ -557,6 +571,22 @@ describe('pollers on fixed fixtures (golden)', () => {
       { path: '/mnt/ok', label: 'Fine', freeSpace: 900 * GB, totalSpace: 1000 * GB },
     ];
     expectGolden('checkDiskSpace', await run('checkDiskSpace'));
+  });
+
+  it('checkDiskSpace: a low disk whose app did not answer for one poll is not alerted again', async () => {
+    const low = { path: '/mnt/backup', label: 'Backup', freeSpace: 90 * GB, totalSpace: 2000 * GB };
+    let state: unknown = { Backup: { below: true, lastAlertAt: '2026-10-19T02:00:00.000Z' } };
+    const settings = { ...SETTINGS, diskThresholds: [{ diskId: 'Backup', minFreeGb: 100, enabled: true }] };
+    const poll = async (disks: unknown[]) => {
+      mocks.disks = disks;
+      mocks.out.length = 0;
+      const out = await run('checkDiskSpace', { ...settings, diskAlertState: state } as typeof SETTINGS);
+      const saved = out.find((o) => 'appSettings.update' in (o as object)) as { 'appSettings.update': { data: { diskAlertState: unknown } } } | undefined;
+      if (saved) state = saved['appSettings.update'].data.diskAlertState;
+      return JSON.stringify(out);
+    };
+    await poll([{ path: '/downloads', label: '', freeSpace: 900 * GB, totalSpace: 1000 * GB }]);
+    expect(await poll([low])).not.toContain('diskLowSpace');
   });
 
   it('checkUpcoming: episodes, movie releases and albums inside the before-air window, deduplicated', async () => {

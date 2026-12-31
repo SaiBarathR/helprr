@@ -182,7 +182,9 @@ export async function fetchNewHistoryPages<T extends { id: number; date: string 
   for (let page = 1; page <= HISTORY_MAX_PAGES; page++) {
     const batch = await client.getHistory(page, HISTORY_PAGE_SIZE, 'date', 'descending');
     if (batch.records.length === 0) break;
-    allFetched.push(...batch.records);
+    // A record the app adds between two reads moves the last one of a page onto the next.
+    const known = new Set(allFetched.map((r) => r.id));
+    allFetched.push(...batch.records.filter((r) => !known.has(r.id)));
 
     if (!cursor.lastHistoryDate) break;
 

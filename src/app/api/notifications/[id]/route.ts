@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { requireUserCapability } from '@/lib/auth';
 import { historyScope } from '@/lib/notification-scope';
+import { deleteNotices } from '@/lib/deleted-notices';
 import { withApiLogging } from '@/lib/api-logger';
 import { upstreamErrorResponse } from '@/lib/api-error';
 
@@ -39,8 +40,8 @@ async function deleteHandler(
 
   try {
     const { id } = await params;
-    const result = await prisma.notificationHistory.deleteMany({ where: { id, ...historyScope(auth.user) } });
-    if (result.count === 0) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    const count = await deleteNotices({ id, ...historyScope(auth.user) });
+    if (count === 0) return NextResponse.json({ error: 'Not found' }, { status: 404 });
     return NextResponse.json({ success: true });
   } catch (error) {
     return upstreamErrorResponse(error, 'Failed');

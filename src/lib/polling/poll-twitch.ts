@@ -75,8 +75,13 @@ export async function pollTwitch(now = new Date()): Promise<void> {
       });
       try {
         const { rateLimit, newVideoIds } = await syncStreamerVideos(streamer, now);
-        await notifyNewVideos(streamer.id, newVideoIds, now);
+        await notifyNewVideos(streamer.id, newVideoIds);
         await autoEnqueue(newVideoIds);
+        // Last: a sweep that stopped before this finds the same videos new again, and an alert that
+        // went out is not repeated (its dedupe key). Stamped earlier, their downloads were never queued.
+        if (newVideoIds.length > 0) {
+          await prisma.creatorVideo.updateMany({ where: { id: { in: newVideoIds } }, data: { notifiedAt: now } });
+        }
         if (rateLimited(rateLimit)) return;
       } catch (error) {
         noteJobFailure(error);
@@ -198,7 +203,7 @@ async function raiseUrgentJobs(now: Date): Promise<void> {
 
 const TYPE_LABELS = { SHORT: 'short', ARCHIVE: 'past broadcast', HIGHLIGHT: 'highlight', UPLOAD: 'upload', CLIP: 'clip' } as const;
 
-async function notifyNewVideos(streamerId: string, videoIds: string[], now: Date): Promise<void> {
+async function notifyNewVideos(streamerId: string, videoIds: string[]): Promise<void> {
   if (videoIds.length === 0) return;
   const [videos, subscriptions] = await Promise.all([
     prisma.creatorVideo.findMany({
@@ -225,7 +230,6 @@ async function notifyNewVideos(streamerId: string, videoIds: string[], now: Date
       }, { service: 'twitch', instanceId: streamerId, reason: 'new-vod' });
     }
   }
-  await prisma.creatorVideo.updateMany({ where: { id: { in: videoIds } }, data: { notifiedAt: now } });
 }
 
 async function notifyExpiring(now: Date): Promise<void> {

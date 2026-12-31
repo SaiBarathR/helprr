@@ -185,6 +185,53 @@ describe.skipIf(!url)('settings import against PostgreSQL', () => {
     expect(await prisma.creatorSubscription.count()).toBe(1);
   });
 
+  it('leaves a working Twitch set-up alone when the file comes from another Helprr', async () => {
+    const { encryptTwitchToken, decryptTwitchToken } = await import('@/lib/twitch/token-cipher');
+    vi.stubEnv('JWT_SECRET', 'the-secret-of-this-helprr-0123456789');
+    const checked = new Date('2026-12-01T00:00:00Z');
+    const working = {
+      autoDownloadEnabled: true, minFreeGb: 80, jellyfinLibraryPath: '/media/twitch', jellyfinLibraryItemId: 'library-1',
+      browserAuthToken: encryptTwitchToken('works-here'), browserAuthTokenValid: true, browserAuthTokenCheckedAt: checked,
+    };
+    await prisma.archiveSettings.create({ data: { id: 'singleton', ...working } });
+    const apply = (twitch: unknown) => runImport.applySettingsImport({ twitch } as never, IMPORTER_ID);
+    const stored = () => prisma.archiveSettings.findUniqueOrThrow({ where: { id: 'singleton' } });
+
+    // The source had no Twitch set up.
+    await apply({ settings: {}, browserAuthToken: null, subscriptions: [] });
+    expect(await stored()).toMatchObject(working);
+
+    // Its token was encrypted under another JWT_SECRET.
+    vi.stubEnv('JWT_SECRET', 'the-secret-of-another-helprr-0123456789');
+    const foreign = encryptTwitchToken('works-there');
+    vi.stubEnv('JWT_SECRET', 'the-secret-of-this-helprr-0123456789');
+    const { skipped } = await apply({ settings: { autoDownloadEnabled: true, jellyfinLibraryPath: '/other/twitch' }, browserAuthToken: foreign, subscriptions: [] });
+    expect(decryptTwitchToken((await stored()).browserAuthToken)).toBe('works-here');
+    expect(skipped.join()).toContain('Twitch: browser token');
+    // The library id was the old path's.
+    expect(await stored()).toMatchObject({ jellyfinLibraryPath: '/other/twitch', jellyfinLibraryItemId: null });
+
+    // A token this install can read is taken, and is checked again.
+    await apply({ settings: {}, browserAuthToken: encryptTwitchToken('newer'), subscriptions: [] });
+    expect(decryptTwitchToken((await stored()).browserAuthToken)).toBe('newer');
+    expect(await stored()).toMatchObject({ browserAuthTokenValid: null, browserAuthTokenCheckedAt: null });
+  });
+
+  it('takes a new silent baseline for a streamer nobody has followed for a while', async () => {
+    const old = new Date('2026-06-01T00:00:00Z');
+    const streamer = await prisma.creator.create({
+      data: { platform: 'TWITCH', externalId: '123', login: 'somebody', folderName: 'somebody', displayName: 'Somebody', baselinedAt: old, nextVideosCheckAt: old },
+    });
+    await prisma.creatorVideo.create({
+      data: { platform: 'TWITCH', externalId: 'v1', creatorId: streamer.id, title: 'Published meanwhile', type: 'ARCHIVE', sourceCreatedAt: old, durationSeconds: 60, availability: 'PUBLISHED' },
+    });
+    await runImport.applySettingsImport({
+      twitch: { settings: {}, subscriptions: [{ twitchUserId: '123', login: 'somebody', displayName: 'Somebody', notifyNewVods: true }] },
+    } as never, IMPORTER_ID);
+    expect(await prisma.creator.findUniqueOrThrow({ where: { id: streamer.id } })).toMatchObject({ baselinedAt: null, nextVideosCheckAt: null });
+    expect(await prisma.creatorVideo.count({ where: { notifiedAt: null } })).toBe(0);
+  });
+
   it('never exports a two-step sign-in secret or recovery code, even with secrets included, and an import leaves it off', async () => {
     const { validateImportFile } = await import('@/lib/settings-export');
     const { POST: exportSettings } = await import('@/app/api/settings/export/route');

@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 // The real pg_dump and pg_restore against a disposable database, read only: the
 // settings write and the audit row are mocked. Skipped without
@@ -16,10 +16,12 @@ vi.mock('@/lib/db', () => ({
 vi.mock('@/lib/security-audit', () => ({ recordSecurityEvent: vi.fn(async () => {}) }));
 vi.mock('@/lib/logger', () => ({ logger: { info: vi.fn(), warn: vi.fn(), debug: vi.fn(), error: vi.fn() } }));
 
-const dir = mkdtempSync(path.join(tmpdir(), 'helprr-backup-integration-'));
-afterAll(() => rmSync(dir, { recursive: true, force: true }));
-
 describe.skipIf(!usable)('database backup with the real PostgreSQL client', () => {
+  // Made in a hook: neither hook runs when the tests are skipped, so no empty folder stays behind.
+  let dir: string;
+  beforeAll(() => { dir = mkdtempSync(path.join(tmpdir(), 'helprr-backup-integration-')); });
+  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+
   it('makes a custom-format dump that pg_restore reads in full, and keeps the newest', async () => {
     vi.stubEnv('BACKUP_DIR', dir);
     vi.stubEnv('DATABASE_URL', url!);

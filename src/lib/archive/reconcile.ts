@@ -230,7 +230,8 @@ async function notifyFailedJobs(now: Date, profile: ReconcileProfile): Promise<v
           title: `${job.video.creator.displayName}: download failed`,
           body: job.video.title.slice(0, 200),
           url: profile.queueUrl,
-          dedupeKey: `${profile.source}-failed-${job.id}-${job.attempts}-${userId}`,
+          // When it failed, not its attempts: Retry starts those again from 0.
+          dedupeKey: `${profile.source}-failed-${job.id}-${job.finishedAt?.getTime() ?? job.attempts}-${userId}`,
           userIds: [userId],
           ownerUserId: userId,
           metadata: { source: profile.source, id: job.id, redirect: profile.queueUrl },

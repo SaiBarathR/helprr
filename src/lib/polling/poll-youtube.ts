@@ -53,8 +53,13 @@ export async function pollYoutube(now = new Date()): Promise<void> {
       await prisma.creator.update({ where: { id: channel.id }, data: { nextVideosCheckAt: new Date(now.getTime() + everyMs) } });
       try {
         const { newVideoIds } = await syncChannelVideos(channel, now);
-        await notifyNewVideos(channel.id, newVideoIds, now);
+        await notifyNewVideos(channel.id, newVideoIds);
         await autoEnqueue(newVideoIds, now);
+        // Last: a sweep that stopped before this finds the same videos new again, and an alert that
+        // went out is not repeated (its dedupe key). Stamped earlier, their downloads were never queued.
+        if (newVideoIds.length > 0) {
+          await prisma.creatorVideo.updateMany({ where: { id: { in: newVideoIds } }, data: { notifiedAt: now } });
+        }
       } catch (error) {
         // Neither gets better on the next channel, and each try would cost another call.
         if (error instanceof YoutubeQuotaError || error instanceof YoutubeKeyRejectedError) throw error;
@@ -131,7 +136,7 @@ async function notifyListVideos(playlistId: string, listTitle: string, videoIds:
   }
 }
 
-async function notifyNewVideos(channelId: string, videoIds: string[], now: Date): Promise<void> {
+async function notifyNewVideos(channelId: string, videoIds: string[]): Promise<void> {
   if (videoIds.length === 0) return;
   const [videos, subscriptions] = await Promise.all([
     prisma.creatorVideo.findMany({
@@ -155,5 +160,4 @@ async function notifyNewVideos(channelId: string, videoIds: string[], now: Date)
       }, { service: 'youtube', instanceId: channelId, reason: 'new-video' });
     }
   }
-  await prisma.creatorVideo.updateMany({ where: { id: { in: videoIds } }, data: { notifiedAt: now } });
 }
