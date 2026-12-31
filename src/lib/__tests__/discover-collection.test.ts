@@ -27,6 +27,9 @@ vi.mock('next/navigation', () => ({
   notFound: () => {
     throw new Error('NEXT_NOT_FOUND');
   },
+  redirect: (to: string) => {
+    throw new Error(`NEXT_REDIRECT ${to}`);
+  },
 }));
 
 import { TmdbNotConfiguredError } from '@/lib/config-error';
@@ -102,7 +105,7 @@ describe('Discover collection page', () => {
   it('refuses a request with no signed-in user before loading anything', async () => {
     mocks.getCurrentUser.mockResolvedValueOnce(null);
     await expect(DiscoverCollectionPage({ params: Promise.resolve({ id: '10' }) }))
-      .rejects.toThrow('NEXT_NOT_FOUND');
+      .rejects.toThrow('NEXT_REDIRECT /login');
     expect(mocks.collectionDetails).not.toHaveBeenCalled();
   });
 

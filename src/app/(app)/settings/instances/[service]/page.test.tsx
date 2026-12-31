@@ -11,13 +11,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({ me: { role: 'admin' } as { role: string } }));
 vi.mock('@/components/permission-provider', () => ({ useMe: () => mocks.me }));
-vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(() => 'failed-test'), dismiss: vi.fn() } }));
 vi.mock('next/navigation', () => ({ notFound: vi.fn(), useSearchParams: () => new URLSearchParams() }));
 vi.mock('@/components/layout/navigation-provider', () => ({ useAppRouter: () => ({ push: vi.fn() }) }));
 vi.mock('@/components/ui/app-link', () => ({
   default: ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href}>{children}</a>,
 }));
 
+import { toast } from 'sonner';
 import ServiceDetailPage from './page';
 
 const saved = { id: 'jf-1', type: 'JELLYFIN', label: 'Jellyfin', isDefault: true, url: 'http://jellyfin.lan:8096', apiKey: 'abcd****wxyz', username: 'jf-admin' };
@@ -68,6 +69,20 @@ async function moveTo(url: string) {
 }
 
 describe('the Jellyfin connection', () => {
+  it("takes the last test's failure away when testing again", async () => {
+    const answer = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (url, init) => url === '/api/services/test'
+      ? Response.json({ success: false, error: 'Nothing is answering', help: 'nothing-is-answering' })
+      : answer(url, init));
+    await renderPage();
+    await userEvent.click(screen.getByRole('button', { name: 'Test' }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Nothing is answering', expect.anything()));
+    expect(toast.dismiss).not.toHaveBeenCalled();
+    vi.mocked(fetch).mockImplementation(answer);
+    await userEvent.click(screen.getByRole('button', { name: 'Test' }));
+    await waitFor(() => expect(toast.dismiss).toHaveBeenCalledWith('failed-test'));
+  });
+
   it('asks an admin for nothing while the address and key stay', async () => {
     await renderPage();
     expect(screen.queryByLabelText('Your current password')).toBeNull();

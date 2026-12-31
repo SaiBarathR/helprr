@@ -2,6 +2,8 @@
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { useMe } from '@/components/permission-provider';
+import { useAppRouter as useRouter } from '@/components/layout/navigation-provider';
 import {
   Film,
   Tv,
@@ -65,10 +67,32 @@ export function PluginNotice() {
   );
 }
 
+function NotConnectedState({ isAdmin, onRetry }: { isAdmin: boolean; onRetry: () => void }) {
+  const router = useRouter();
+  // Known since the app shell last loaded: Retry asks again, for a connection added since.
+  function retry() {
+    router.refresh();
+    onRetry();
+  }
+  return (
+    <div role="alert" className="rounded-xl bg-muted/30 p-6 text-center">
+      <AlertCircle className="h-8 w-8 mx-auto mb-2 text-muted-foreground/40" />
+      <p className="text-sm font-medium text-muted-foreground">Jellyfin is not connected</p>
+      <p className="text-xs text-muted-foreground/70 mt-1">{isAdmin ? 'Add it in Settings.' : 'Ask an admin to add it.'}</p>
+      <Button variant="outline" size="sm" className="mt-4" onClick={retry}>
+        <RefreshCw className="h-3.5 w-3.5 mr-1.5" />
+        Retry
+      </Button>
+    </div>
+  );
+}
+
 // Shown when the Jellyfin server itself can't be reached — distinct from the
 // per-section empty states, which would otherwise render a blank/misleading
 // page ("No user activity found") on a connection failure.
 export function ServerErrorState({ onRetry }: { onRetry: () => void }) {
+  const me = useMe();
+  if (me && !me.jellyfinConfigured) return <NotConnectedState isAdmin={me.role === 'admin'} onRetry={onRetry} />;
   return (
     <div role="alert" className="rounded-xl bg-muted/30 p-6 text-center">
       <AlertCircle className="h-8 w-8 mx-auto mb-2 text-destructive/60" />
