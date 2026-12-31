@@ -9,6 +9,8 @@ import { Dialog, DialogContent, DialogTitle } from './dialog';
 import { Drawer, DrawerContent, DrawerTitle } from './drawer';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './dropdown-menu';
 import { Sheet, SheetContent, SheetTitle } from './sheet';
+import { Tabs, TabsList, TabsTrigger } from './tabs';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './tooltip';
 import { skipAutoFocusOnTouch } from '@/lib/touch-autofocus';
 
 beforeAll(() => {
@@ -113,6 +115,42 @@ describe('focus after a sheet or dialog opened from code closes', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Close' }));
     await waitFor(() => expect(document.activeElement).toBe(button));
   });
+});
+
+it('does not go back to a tab the page has left, which would open it again', async () => {
+  const user = userEvent.setup();
+  function TabsPage() {
+    const [tab, setTab] = useState('indexers');
+    const [open, setOpen] = useState(false);
+    return (
+      <>
+        <Tabs value={tab} onValueChange={setTab}>
+          <TabsList><TabsTrigger value="indexers">Indexers</TabsTrigger><TabsTrigger value="history">History</TabsTrigger></TabsList>
+        </Tabs>
+        {tab === 'indexers' && <button onClick={() => setOpen(true)}>An indexer</button>}
+        <Dialog open={open} onOpenChange={setOpen}>
+          <DialogContent aria-describedby={undefined}><DialogTitle>Indexer</DialogTitle><button onClick={() => { setOpen(false); setTab('history'); }}>See history</button></DialogContent>
+        </Dialog>
+      </>
+    );
+  }
+  render(<TabsPage />);
+  screen.getByRole('tab', { name: 'Indexers' }).focus();
+  screen.getByRole('button', { name: 'An indexer' }).focus();
+  await user.keyboard('{Enter}');
+  (await screen.findByRole('button', { name: 'See history' })).focus();
+  await user.keyboard('{Enter}');
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(screen.getByRole('tab', { name: 'History' }).getAttribute('aria-selected')).toBe('true');
+});
+
+it.each([['touch', false], ['key', true]] as const)('a focused button after a %s press shows its tooltip: %s', async (input, shown) => {
+  render(<TooltipProvider><Tooltip><TooltipTrigger>Mark all</TooltipTrigger><TooltipContent>Mark all as seen</TooltipContent></Tooltip></TooltipProvider>);
+  if (input === 'touch') fireEvent.pointerDown(document.body, { pointerType: 'touch' });
+  else fireEvent.keyDown(document.body, { key: 'Tab' });
+  fireEvent.focus(screen.getByRole('button', { name: 'Mark all' }));
+  expect(screen.queryByRole('tooltip') !== null).toBe(shown);
 });
 
 it('a dialog that keeps the keyboard down on a phone takes the focus itself', async () => {

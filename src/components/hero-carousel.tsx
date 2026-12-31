@@ -34,7 +34,8 @@ export function HeroCarousel({ slides, className = '', intervalMs = 7000 }: Hero
   return (
     <div
       className={`relative overflow-hidden ${className}`}
-      onFocusCapture={() => setFocused(true)}
+      // Not for a tapped dot, which keeps the focus in Chrome.
+      onFocusCapture={(e) => setFocused(e.target.matches(':focus-visible'))}
       onBlurCapture={() => setFocused(false)}
       onTouchStart={(e) => {
         const t = e.touches[0];

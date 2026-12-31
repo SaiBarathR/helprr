@@ -31,9 +31,13 @@ export function PageAnnouncer() {
     const main = document.getElementById('main');
     if (!main) return;
     announced.current = pathname;
+    let said = '';
     const announce = () => {
       const heading = pageHeading();
-      if (heading) setMessage(heading);
+      // Once each: the page goes on changing, and search results may have been said since.
+      if (!heading || heading === said) return;
+      said = heading;
+      setMessage(heading);
     };
     announce();
     // A page that shows a spinner or a general heading first ("Movie") gets its
@@ -45,7 +49,11 @@ export function PageAnnouncer() {
   }, [pathname]);
 
   useEffect(() => {
-    const announce = (event: Event) => setMessage((event as CustomEvent<string>).detail);
+    const announce = (event: Event) => {
+      const text = (event as CustomEvent<string>).detail;
+      // The same count for another search has to differ to be spoken again.
+      setMessage((last) => (last === text ? `${text}\u00a0` : text));
+    };
     window.addEventListener(ANNOUNCE_EVENT, announce);
     return () => window.removeEventListener(ANNOUNCE_EVENT, announce);
   }, []);

@@ -244,7 +244,7 @@ export default function AnimePage() {
   );
   const loading =
     active.isLoading && active.data === undefined;
-  useAnnounceResults(searchActive && active.data ? items.length : null);
+  useAnnounceResults(searchActive && active.data ? items.length : null, active.hasNextPage);
   const initialError = active.isError && active.data === undefined;
   const loadingMore = active.isFetchingNextPage;
   const {

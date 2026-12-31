@@ -3,12 +3,12 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const state = vi.hoisted(() => ({ playback: {} as Record<string, unknown> }));
+const state = vi.hoisted(() => ({ playback: {} as Record<string, unknown>, media: { current: null as HTMLVideoElement | null } }));
 vi.mock('next/dynamic', () => ({ default: () => () => null }));
 vi.mock('@/components/jellyfin-streaming/playback-provider', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/components/jellyfin-streaming/playback-provider')>()),
   useJellyfinPlayback: () => state.playback,
-  useJellyfinMediaRef: () => ({ current: null }),
+  useJellyfinMediaRef: () => state.media,
 }));
 
 import { VideoStage } from '../video-stage';
@@ -40,6 +40,7 @@ const idle = () => act(() => vi.advanceTimersByTime(4000));
 
 beforeEach(() => {
   vi.useFakeTimers();
+  state.media.current = null;
   vi.clearAllMocks();
   vi.stubGlobal('matchMedia', (query: string) => ({
     matches: false, media: query, addEventListener: () => {}, removeEventListener: () => {},
@@ -88,6 +89,19 @@ describe('focus in the full-screen player', () => {
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Pause' }));
     idle();
     expect(screen.getByRole('button', { name: 'Pause' })).toBe(document.activeElement);
+  });
+
+  it('says that the stream is loading while a touched button keeps the hidden controls there', () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: true, media: query, addEventListener: () => {}, removeEventListener: () => {},
+    }));
+    state.media.current = Object.defineProperty(document.createElement('video'), 'paused', { value: false });
+    render(stage());
+    screen.getByRole('button', { name: 'Pause' }).focus();
+    idle();
+    act(() => { fireEvent(state.media.current!, new Event('waiting')); });
+    act(() => vi.advanceTimersByTime(2000));
+    expect(screen.queryByText('Loading stream…')).not.toBeNull();
   });
 
   it('lets Space press the button Tab went to, and pause after a click', () => {

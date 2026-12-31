@@ -35,9 +35,14 @@ if (typeof document !== 'undefined') {
   }, true);
 }
 
+/** Whether the last press was a finger's: focus set by a script then shows no ring and no tooltip. */
+export const lastInputWasTouch = () => lastInput === 'touch';
+
 function usable(element: HTMLElement): boolean {
   return element.isConnected
     && !element.matches(':disabled')
+    // Focus selects a tab: one the page has since left would switch it back.
+    && !element.matches('[role="tab"][aria-selected="false"]')
     && element.closest('[data-state="closed"]:is([role="dialog"],[role="alertdialog"],[role="menu"])') === null
     && (element.checkVisibility?.() ?? true)
     // Focus on a text field would bring the phone's keyboard up over the page.

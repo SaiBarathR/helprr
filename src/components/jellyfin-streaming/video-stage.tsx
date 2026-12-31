@@ -786,7 +786,7 @@ export function VideoStage({ mediaContainer }: { mediaContainer: HTMLDivElement 
               click/gesture bubbling independently of the media portal tree. */}
           <div className="absolute inset-0" aria-hidden="true" />
 
-            {waiting && !centreTransport && (
+            {waiting && !(centreTransport && showChrome) && (
               <div className="absolute inset-0 flex items-center justify-center text-sm text-white/80">Loading stream…</div>
             )}
             {playback.needsJellyfinConnect ? (

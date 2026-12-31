@@ -33,10 +33,21 @@ it('turns by itself, and keeps the keyboard out of the slides not shown', () => 
 
 it('does not turn away from under the focus', () => {
   open();
+  // jsdom has no notion of focus from the keyboard.
+  vi.spyOn(screen.getByText('A'), 'matches').mockImplementation((selector) => [':focus-visible', '*'].includes(selector));
   act(() => screen.getByText('A').focus());
   wait();
   expect(shown()).toBe('A');
   act(() => screen.getByText('A').blur());
+  wait();
+  expect(shown()).toBe('B');
+});
+
+it('goes on after a tapped dot, which keeps the focus in Chrome', () => {
+  open();
+  const dot = screen.getByRole('button', { name: 'Go to slide 1' });
+  vi.spyOn(dot, 'matches').mockReturnValue(false);
+  act(() => dot.focus());
   wait();
   expect(shown()).toBe('B');
 });

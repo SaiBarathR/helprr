@@ -74,7 +74,7 @@ export function AnimeSearchOverlay({
     () => data?.pages.flatMap((p) => p.items) ?? [],
     [data],
   );
-  useAnnounceResults(expanded && searchActive && data ? items.length : null);
+  useAnnounceResults(expanded && searchActive && data ? items.length : null, hasNextPage);
 
   // Anchor the panel just under the search field, kept in sync on scroll/resize.
   // Left edge tracks the <main> content area so the fixed panel never covers

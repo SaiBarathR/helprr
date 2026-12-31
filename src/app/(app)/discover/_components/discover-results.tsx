@@ -46,7 +46,7 @@ export function DiscoverResults({
   loadingMore: boolean;
   tmdbMissing: string | null;
 }) {
-  useAnnounceResults(searchQuery.trim() && !loadingItems ? items.length : null);
+  useAnnounceResults(searchQuery.trim() && !loadingItems ? items.length : null, hasNextPage);
 
   return (
     <div className="space-y-3">
