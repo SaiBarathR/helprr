@@ -1,3 +1,4 @@
+import { isAxiosError } from 'axios';
 import type { JellyfinClient } from '@/lib/jellyfin-client';
 import type { JellyfinItem } from '@/types/jellyfin';
 
@@ -30,8 +31,12 @@ async function inBatches(items: JellyfinItem[], write: (item: JellyfinItem) => P
  * False when this account has no such item.
  */
 export async function setWatched(client: JellyfinClient, itemId: string, played: boolean): Promise<boolean> {
-  const { Items } = await client.queryItems({ Ids: itemId, EnableUserData: true, EnableImages: false });
-  const item = Items?.[0];
+  // Not a list by id: that leaves out the other versions of a film, which
+  // Continue Watching can show.
+  const item = await client.getItem(itemId, '').catch((error: unknown) => {
+    if (isAxiosError(error) && error.response?.status === 404) return null;
+    throw error;
+  });
   if (!item) return false;
   const now = new Date();
 

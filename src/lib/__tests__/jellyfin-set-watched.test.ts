@@ -1,13 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AxiosError, type AxiosResponse } from 'axios';
 import type { JellyfinClient } from '@/lib/jellyfin-client';
 import { setWatched } from '@/lib/jellyfin-set-watched';
 
 const NOW = new Date('2026-12-31T12:00:00Z');
 const OLD = '2026-02-05T00:00:00Z';
+const getItem = vi.fn();
 const queryItems = vi.fn();
 const markPlayed = vi.fn();
 const markUnplayed = vi.fn();
-const client = { queryItems, markPlayed, markUnplayed } as unknown as JellyfinClient;
+const client = { getItem, queryItems, markPlayed, markUnplayed } as unknown as JellyfinClient;
 
 const WATCHED = { Id: 'watched', UserData: { Played: true, LastPlayedDate: OLD, PlaybackPositionTicks: 0 } };
 const PART = { Id: 'part', UserData: { Played: false, LastPlayedDate: OLD, PlaybackPositionTicks: 3_000 } };
@@ -15,7 +17,11 @@ const NEW = { Id: 'new', UserData: { Played: false, PlaybackPositionTicks: 0 } }
 const SERIES = { Id: 'series', IsFolder: true, UserData: { Played: false } };
 
 const answer = (item: object | null, held: object[] = []) => {
-  queryItems.mockImplementation(async (params: { Ids?: string }) => ({ Items: params.Ids ? (item ? [item] : []) : held }));
+  getItem.mockImplementation(async () => {
+    if (!item) throw new AxiosError('Not Found', undefined, undefined, undefined, { status: 404 } as AxiosResponse);
+    return item;
+  });
+  queryItems.mockResolvedValue({ Items: held });
 };
 
 afterEach(() => { vi.useRealTimers(); });
@@ -30,6 +36,13 @@ describe('setWatched on one title', () => {
     answer(PART);
     expect(await setWatched(client, 'part', true)).toBe(true);
     expect(markPlayed).toHaveBeenCalledExactlyOnceWith('part', NOW);
+  });
+
+  it('looks the title up by itself, since a list leaves out other versions of a film', async () => {
+    answer(NEW);
+    expect(await setWatched(client, 'new', true)).toBe(true);
+    expect(getItem).toHaveBeenCalledExactlyOnceWith('new', '');
+    expect(queryItems).not.toHaveBeenCalled();
   });
 
   it('leaves a watched title alone, so its date stays', async () => {
