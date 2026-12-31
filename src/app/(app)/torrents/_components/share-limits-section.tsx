@@ -7,8 +7,9 @@ import { GroupedSection } from '@/components/settings/grouped-section';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import type { ShareLimitSource } from './category-share-limits';
 
-/** As qBittorrent stores them: -2 uses the global limit, -1 is unlimited, times are minutes. */
+/** As qBittorrent stores them: -2 uses the global limit (or the category's, from 5.2), -1 is unlimited, times are minutes. */
 export interface ShareLimitValues {
   ratio_limit: number;
   seeding_time_limit: number;
@@ -56,10 +57,19 @@ function formatLimit(kind: 'ratio' | 'time', value: number): string {
   return kind === 'ratio' ? formatRatio(value) : formatMinutes(value);
 }
 
-/** How a torrent's own limit reads; `effective` is qBittorrent's max_* while it uses the global one. */
-export function formatShareLimit(kind: 'ratio' | 'time', value: number | null, effective?: number): string {
+const SOURCE_LABELS: Record<ShareLimitSource, { shown: string; choice: string }> = {
+  global: { shown: 'Global', choice: 'Use global limit' },
+  category: { shown: 'Category', choice: 'Use category limit' },
+  either: { shown: 'Global or category', choice: 'Use global or category limit' },
+};
+
+/** How a torrent's own limit reads; without one, `source` is whose it follows and `effective` that limit (qBittorrent's max_*). */
+export function formatShareLimit(kind: 'ratio' | 'time', value: number | null, effective?: number, source: ShareLimitSource = 'global'): string {
   if (value === null) return 'Mixed';
-  if (value === USE_GLOBAL) return effective === undefined ? 'Global' : `Global (${formatLimit(kind, effective)})`;
+  if (value === USE_GLOBAL) {
+    const { shown } = SOURCE_LABELS[source];
+    return effective === undefined ? shown : `${shown} (${formatLimit(kind, effective)})`;
+  }
   return formatLimit(kind, value);
 }
 
@@ -95,6 +105,7 @@ function parseDraft(kind: 'ratio' | 'time', label: string, draft: Draft): number
 export function ShareLimitsSection({
   values,
   effective,
+  sources,
   target,
   readOnly = false,
   allowGlobal = true,
@@ -104,8 +115,10 @@ export function ShareLimitsSection({
 }: {
   /** null where the torrents being edited disagree. */
   values: Record<ShareLimitField, number | null>;
-  /** The limit in force while a torrent uses the global one (qBittorrent's max_*), when known. */
+  /** The limit in force while a torrent has none of its own (qBittorrent's max_*), when known. */
   effective?: Partial<Record<ShareLimitField, number>>;
+  /** Whose limit that is; the global one unless said. */
+  sources?: Record<ShareLimitField, ShareLimitSource>;
   /** Who the limits apply to, named in the toast (e.g. "3 torrents"). */
   target?: string;
   readOnly?: boolean;
@@ -155,7 +168,7 @@ export function ShareLimitsSection({
     return (
       <GroupedSection title={title} footer={footer}>
         {FIELDS.map(({ field, label, kind }) => {
-          const text = formatShareLimit(kind, values[field], effective?.[field]);
+          const text = formatShareLimit(kind, values[field], effective?.[field], sources?.[field]);
           return readOnly ? (
             <div key={field} className="grouped-row">
               <span className="text-sm">{label}</span>
@@ -193,7 +206,7 @@ export function ShareLimitsSection({
                   <SelectValue placeholder="Mixed: choose one" />
                 </SelectTrigger>
                 <SelectContent>
-                  {allowGlobal && <SelectItem value="global">Use global limit</SelectItem>}
+                  {allowGlobal && <SelectItem value="global">{SOURCE_LABELS[sources?.[field] ?? 'global'].choice}</SelectItem>}
                   <SelectItem value="unlimited">Unlimited</SelectItem>
                   <SelectItem value="custom">Custom</SelectItem>
                 </SelectContent>

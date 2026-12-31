@@ -8,7 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Loader2, AlertTriangle, Eye, ChevronRight } from 'lucide-react';
-import { RunPreviewDialog, QueueDryRunDecision, DownloadDryRunDecision, RunPreviewPendingStrike, CleanupRunOutcome } from './run-preview-dialog';
+import { RunPreviewDialog, queueConfirmation, queueRemovals, QueueDryRunDecision, DownloadDryRunDecision, RunPreviewPendingStrike, CleanupRunOutcome } from './run-preview-dialog';
 import type { AutoRunMode } from '@/lib/cleanup/types';
 import { formatDelta } from '@/lib/cleanup/format-delta';
 import { jsonOk } from '@/lib/http';
@@ -223,7 +223,7 @@ export function CleanupDashboardTab({ onNavigate }: { onNavigate: (target: 'queu
   };
 
   const onConfirmQueue = () => {
-    if (queuePreview.decisions.length >= 5) {
+    if (queueRemovals(queuePreview.decisions).length >= 5) {
       setQueuePreview((p) => ({ ...p, confirmGate: true }));
     } else {
       void executeQueueRun();
@@ -441,8 +441,7 @@ export function CleanupDashboardTab({ onNavigate }: { onNavigate: (target: 'queu
         <ConfirmDialog
           open={queuePreview.confirmGate}
           onOpenChange={(o) => setQueuePreview((p) => ({ ...p, confirmGate: o }))}
-          title={`Remove ${queuePreview.decisions.length} torrents?`}
-          description="This will remove the torrents listed in the preview from qBittorrent (and blocklist/re-search via Sonarr/Radarr/Lidarr where applicable). This cannot be undone."
+          {...queueConfirmation(queuePreview.decisions)}
           confirmLabel="Yes, remove them"
           cancelLabel="Cancel"
           destructive

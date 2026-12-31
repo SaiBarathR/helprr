@@ -21,6 +21,7 @@ const target = (hash: string, dl_limit = 0, up_limit = 0): SpeedLimitTarget => (
 let root: Root;
 let queryClient: QueryClient;
 let posts: Record<string, unknown>[];
+let categories: Record<string, unknown>;
 let postResponse: () => Promise<Response>;
 
 beforeEach(async () => {
@@ -30,7 +31,9 @@ beforeEach(async () => {
   setSpeedLimitTargets([]);
   posts = [];
   postResponse = async () => Response.json({ success: true });
-  vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => {
+  categories = {};
+  vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+    if (url.startsWith('/api/qbittorrent/categories')) return Response.json(categories);
     posts.push(JSON.parse(String(init?.body)));
     return postResponse();
   }));
@@ -185,6 +188,22 @@ describe('bulk speed limits page', () => {
     expect(rowText('Ratio Limit')).toBe('Ratio LimitGlobal (Unlimited)');
     expect(rowText('Inactive Seeding Limit')).toBe('Inactive Seeding LimitGlobal (1 d)');
     expect(rowText('Seeding Time Limit')).toBe('Seeding Time Limit1 h');
+  });
+
+  it("names a category's limit as the category's, and neither one when the torrents' limits come from both", async () => {
+    categories = {
+      tv: { ratio_limit: 7, seeding_time_limit: 60, inactive_seeding_time_limit: -2 },
+      films: { ratio_limit: 7, seeding_time_limit: -2, inactive_seeding_time_limit: -2 },
+    };
+    const limits = { share_limit_action: 'Default', ratio_limit: -2, max_ratio: 7, seeding_time_limit: -2, inactive_seeding_time_limit: -2, max_inactive_seeding_time: 1440 };
+    setSpeedLimitTargets([
+      { ...target('a'), ...limits, category: 'tv', max_seeding_time: 60 },
+      { ...target('b'), ...limits, category: 'films', max_seeding_time: -1 },
+    ]);
+    await renderPage();
+    await waitFor(() => expect(rowText('Ratio Limit')).toBe('Ratio LimitCategory (7)'));
+    expect(rowText('Seeding Time Limit')).toBe('Seeding Time LimitGlobal or category');
+    expect(rowText('Inactive Seeding Limit')).toBe('Inactive Seeding LimitGlobal (1 d)');
   });
 
   it('explains when the user may not change speed limits', async () => {

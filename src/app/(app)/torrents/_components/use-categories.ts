@@ -28,6 +28,18 @@ export function useCategoryDetails() {
   });
 }
 
+/** The chosen qBittorrent's categories, for the share limits they set (undefined until read). */
+export function useLimitCategories(enabled: boolean): Record<string, QBittorrentCategory> | undefined {
+  const { instanceId } = useQbitInstance();
+  return useQuery({
+    // The add page's list.
+    queryKey: ['qbittorrent', 'categories', qbitInstanceKey(instanceId)],
+    queryFn: jsonFetcher<Record<string, QBittorrentCategory>>(CATEGORIES_URL, instanceId),
+    staleTime: 0,
+    enabled,
+  }).data;
+}
+
 export type CategoryChangeResult =
   | { ok: true }
   | {

@@ -9,6 +9,7 @@ import { Copy, Download, FolderOpen, Hash, Loader2, Pencil, SlidersHorizontal, U
 import type { QBittorrentTorrent } from '@/types';
 import type { TorrentFile, TorrentTracker } from '@/lib/qbittorrent-client';
 import { formatSpeedLimit } from './speed-limit-input';
+import { shareLimitSource, type LimitCategories } from './category-share-limits';
 import { formatShareLimit } from './share-limits-section';
 import { realTrackers, trackerCount, trackerStatusLabel } from './torrent-trackers';
 import { formatBytes, formatEta, formatSeedingTime, formatSpeed, torrentSizeUnknown } from './torrent-list';
@@ -66,6 +67,7 @@ export function TorrentDetailDrawer({
   detailLoading,
   detailData,
   detailTorrent,
+  limitCategories,
   canBandwidthTorrents,
   canManageTorrents,
   instanceId,
@@ -78,6 +80,8 @@ export function TorrentDetailDrawer({
   detailLoading: boolean;
   detailData: TorrentDetailData | null;
   detailTorrent: QBittorrentTorrent | null | undefined;
+  /** For whose share limits the torrent follows where it has none of its own (undefined until read). */
+  limitCategories?: LimitCategories;
   canBandwidthTorrents: boolean;
   canManageTorrents: boolean;
   /** The qBittorrent the torrent is in (undefined: the default one). */
@@ -156,9 +160,9 @@ export function TorrentDetailDrawer({
                       <DetailRow label="Sequential Download" value={detailTorrent.seq_dl ? 'On' : 'Off'} />
                       <DetailRow label="First/Last Piece Priority" value={detailTorrent.f_l_piece_prio ? 'On' : 'Off'} />
                       <DetailRow label="Auto Torrent Management" value={detailTorrent.auto_tmm ? 'On' : 'Off'} />
-                      <DetailRow label="Ratio Limit" value={formatShareLimit('ratio', detailTorrent.ratio_limit ?? -2, detailTorrent.max_ratio)} />
-                      <DetailRow label="Seeding Time Limit" value={formatShareLimit('time', detailTorrent.seeding_time_limit ?? -2, detailTorrent.max_seeding_time)} />
-                      <DetailRow label="Inactive Seeding Limit" value={formatShareLimit('time', detailTorrent.inactive_seeding_time_limit ?? -2, detailTorrent.max_inactive_seeding_time)} />
+                      <DetailRow label="Ratio Limit" value={formatShareLimit('ratio', detailTorrent.ratio_limit ?? -2, detailTorrent.max_ratio, shareLimitSource(detailTorrent, 'ratio_limit', limitCategories))} />
+                      <DetailRow label="Seeding Time Limit" value={formatShareLimit('time', detailTorrent.seeding_time_limit ?? -2, detailTorrent.max_seeding_time, shareLimitSource(detailTorrent, 'seeding_time_limit', limitCategories))} />
+                      <DetailRow label="Inactive Seeding Limit" value={formatShareLimit('time', detailTorrent.inactive_seeding_time_limit ?? -2, detailTorrent.max_inactive_seeding_time, shareLimitSource(detailTorrent, 'inactive_seeding_time_limit', limitCategories))} />
                     </>
                   )}
                 </div>

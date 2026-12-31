@@ -2,7 +2,7 @@
 // Characterization tests for the torrents page: what it lists and what it sends,
 // with real queries over a stubbed fetch. Written before the page is split into
 // smaller modules (Workstream 15).
-import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
   sent: [] as Array<{ path: string; body: Record<string, unknown> }>,
   asked: [] as string[],
+  categories: {} as Record<string, unknown>,
   summary: (() => new Response('{}')) as (url: URL) => Response | Promise<Response>,
   action: (() => Response.json({ success: true })) as (body: Record<string, unknown>) => Response,
 }));
@@ -158,6 +159,7 @@ beforeEach(() => {
   mocks.asked = [];
   mocks.summary = () => full([ALPHA, BRAVO, CHARLIE]);
   mocks.action = () => Response.json({ success: true });
+  mocks.categories = { tv: { name: 'tv', savePath: '/data/tv' }, radarr: { name: 'radarr', savePath: '' } };
   window.sessionStorage.clear();
   resetRouteViewStateForTests();
   useUIStore.setState({ torrentsFilter: [], torrentsCategoryFilter: [], torrentsTagFilter: [], torrentsTrackerFilter: [], torrentsSortKey: 'name', torrentsSortDir: 'asc', torrentsView: 'auto', torrentsTableColumns: [...DEFAULT_TORRENTS_TABLE_COLUMNS] });
@@ -170,7 +172,7 @@ beforeEach(() => {
     else mocks.sent.push({ path: url.pathname, body: init?.body ? JSON.parse(String(init.body)) : {} });
     if (url.pathname === '/api/qbittorrent/summary') return mocks.summary(url);
     if (url.pathname === '/api/qbittorrent' && method === 'POST') return mocks.action(JSON.parse(String(init!.body)));
-    if (url.pathname === '/api/qbittorrent/categories') return Response.json({ tv: { name: 'tv', savePath: '/data/tv' }, radarr: { name: 'radarr', savePath: '' } });
+    if (url.pathname === '/api/qbittorrent/categories') return Response.json(mocks.categories);
     if (url.pathname === '/api/qbittorrent/transfer/limits') return Response.json({ success: true });
     if (url.pathname === '/api/qbittorrent/aaa/details') {
       return Response.json({
@@ -424,6 +426,7 @@ describe('torrents page (characterization)', () => {
     const bulk = screen.getByText('2').parentElement!;
     await user.click(within(bulk).getByRole('button', { name: 'Stop' }));
     await waitFor(() => expect(posted()).toEqual([{ hash: 'aaa|bbb', action: 'stop' }]));
+    await waitFor(() => expect(mocks.toast.success).toHaveBeenCalledWith('Stopped 2 torrents'));
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull());
 
     await user.click(screen.getByRole('checkbox', { name: 'Select all' }));
@@ -446,13 +449,13 @@ describe('torrents page (characterization)', () => {
     await select();
     await user.click(within(more()).getByRole('menuitem', { name: 'Recheck' }));
     await waitFor(() => expect(posted()).toEqual([{ hash: 'aaa|ccc', action: 'recheck' }]));
-    expect(mocks.toast.success).toHaveBeenCalledWith('recheck 2 torrents');
+    expect(mocks.toast.success).toHaveBeenCalledWith('Rechecking 2 torrents');
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull());
 
     await select();
     await user.click(within(more()).getByRole('menuitem', { name: 'Reannounce' }));
     await waitFor(() => expect(posted()).toContainEqual({ hash: 'aaa|ccc', action: 'reannounce' }));
-    expect(mocks.toast.success).toHaveBeenCalledWith('reannounce 2 torrents');
+    expect(mocks.toast.success).toHaveBeenCalledWith('Reannounced 2 torrents');
 
     await select();
     await user.click(within(more()).getByRole('menuitem', { name: 'Set Category' }));
@@ -461,7 +464,7 @@ describe('torrents page (characterization)', () => {
     await user.click(await within(drawer).findByRole('button', { name: /^tv/ }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(posted()).toContainEqual({ hash: 'aaa|ccc', action: 'setCategory', category: 'tv' });
-    expect(mocks.toast.success).toHaveBeenCalledWith('set category for 2 torrents');
+    expect(mocks.toast.success).toHaveBeenCalledWith('Set category for 2 torrents');
     expect(mocks.toast.success).not.toHaveBeenCalledWith('Category set');
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull());
     for (const name of ['Alpha.Movie', 'Charlie']) {
@@ -483,7 +486,7 @@ describe('torrents page (characterization)', () => {
     await waitFor(() => expect(names()).toEqual(['Alpha.Movie', 'Bravo.Show']));
     await user.click(await within(drawer).findByRole('button', { name: /^tv/ }));
     await waitFor(() => expect(posted()).toEqual([{ hash: 'aaa|ccc', action: 'setCategory', category: 'tv' }]));
-    expect(mocks.toast.success).toHaveBeenCalledWith('set category for 2 torrents');
+    expect(mocks.toast.success).toHaveBeenCalledWith('Set category for 2 torrents');
   });
 
   it('keeps the selection and says so when a bulk action fails', async () => {
@@ -546,6 +549,8 @@ describe('torrents page (characterization)', () => {
     await user.click(screen.getByRole('checkbox', { name: 'Select Charlie' }));
     await user.click(screen.getByRole('button', { name: 'Delete' }));
     expect(within(screen.getByRole('dialog')).getByText('Are you sure you want to delete “2 torrents”?')).toBeTruthy();
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(mocks.toast.success).toHaveBeenLastCalledWith('Deleted 2 torrents'));
   });
 
   it('sets a category from the picker', async () => {
@@ -753,6 +758,35 @@ describe('torrents page (characterization)', () => {
     expect(limits('Charlie')).toEqual(['Global (1.5)', 'Global (1 d 1 h)']);
   });
 
+  it("names a limit the torrent's category sets as the category's, in the table and the drawer", async () => {
+    mocks.mobile = false;
+    mocks.categories = {
+      tv: { name: 'tv', savePath: '', ratio_limit: 7, seeding_time_limit: -2 },
+      // A subcategory without its own limit takes its parent's, as in qBittorrent.
+      'tv/hd': { name: 'tv/hd', savePath: '', ratio_limit: -2, seeding_time_limit: 60 },
+      radarr: { name: 'radarr', savePath: '', ratio_limit: -2, seeding_time_limit: -2 },
+    };
+    const newer = { share_limit_action: 'Default', ratio_limit: -2, seeding_time_limit: -2, max_seeding_time: -1 };
+    mocks.summary = () => full([
+      { ...ALPHA, ...newer, category: 'tv/hd', max_ratio: 7, max_seeding_time: 60 },
+      { ...BRAVO, ...newer, category: 'radarr', max_ratio: 3 },
+      { ...CHARLIE, ...newer, category: 'tv', ratio_limit: 2, max_ratio: 2 },
+    ]);
+    const { user } = renderPage();
+    await waitFor(() => expect(names()).toHaveLength(3));
+    // Nothing shows a limit yet, so nothing asks for the categories.
+    expect(mocks.asked.filter((path) => path.startsWith('/api/qbittorrent/categories'))).toEqual([]);
+    const picker = within(screen.getByRole('button', { name: 'Columns' }).nextElementSibling as HTMLElement);
+    await user.click(picker.getByRole('menuitemcheckbox', { name: 'Ratio limit' }));
+    await user.click(picker.getByRole('menuitemcheckbox', { name: 'Seeding limit' }));
+    const limits = (name: string) => [...screen.getByRole('button', { name }).closest('tr')!.querySelectorAll('td')].slice(-3, -1).map((cell) => cell.textContent);
+    await waitFor(() => expect(limits('Alpha.Movie')).toEqual(['Category (7)', 'Category (1 h)']));
+    expect(limits('Bravo.Show')).toEqual(['Global (3)', 'Global (Unlimited)']);
+    expect(limits('Charlie')).toEqual(['2', 'Global (Unlimited)']);
+    await user.click(screen.getByRole('button', { name: 'Alpha.Movie' }));
+    await waitFor(() => expect(within(screen.getByRole('dialog')).getByText('Ratio Limit').nextElementSibling?.textContent).toBe('Category (7)'));
+  });
+
   it('shows the picker only with the table', async () => {
     renderPage();
     await waitFor(() => expect(names()).toHaveLength(3));
@@ -824,20 +858,80 @@ describe('torrents page (characterization)', () => {
     await user.click(screen.getByRole('checkbox', { name: 'Select Charlie' }));
     await user.click(screen.getByRole('button', { name: 'Speed & Share Limits' }));
     expect(getSpeedLimitTargets()).toEqual([
-      { hash: 'aaa', name: 'Alpha.Movie', dl_limit: 0, up_limit: 0 },
-      { hash: 'ccc', name: 'Charlie', dl_limit: 0, up_limit: 0 },
+      { hash: 'aaa', name: 'Alpha.Movie', category: 'radarr', dl_limit: 0, up_limit: 0 },
+      { hash: 'ccc', name: 'Charlie', category: '', dl_limit: 0, up_limit: 0 },
     ]);
   });
 
   it('keeps the list on a failed poll with a banner, and explains a list it could not load', async () => {
     let fail = false;
     mocks.summary = () => (fail ? Response.json({ error: 'qBittorrent is not reachable' }, { status: 502 }) : full([ALPHA]));
-    const { client } = renderPage();
+    const { client, user } = renderPage();
     await waitFor(() => expect(names()).toEqual(['Alpha.Movie']));
     fail = true;
     await act(() => client.refetchQueries({ queryKey: ['torrents'] }));
-    expect(await screen.findByText('Failed to fetch')).toBeTruthy();
+    expect(await screen.findByText("Couldn't refresh the torrents. Showing the last loaded list.")).toBeTruthy();
     expect(names()).toEqual(['Alpha.Movie']);
+    fail = false;
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() => expect(screen.queryByText(/Showing the last loaded list/)).toBeNull());
+  });
+
+  it('says the list is out of date while qBittorrent leaves a refresh unanswered, until it answers', async () => {
+    const { client } = renderPage();
+    await waitFor(() => expect(names()).toHaveLength(3));
+    const answers: Array<() => void> = [];
+    mocks.summary = () => new Promise((resolve) => { answers.push(() => resolve(full([ALPHA]))); });
+    vi.useFakeTimers();
+    try {
+      act(() => { void client.refetchQueries({ queryKey: ['torrents'] }); });
+      await act(() => vi.advanceTimersByTimeAsync(9_000));
+      expect(screen.queryByText(/Showing the last loaded list/)).toBeNull();
+      await act(() => vi.advanceTimersByTimeAsync(2_000));
+      expect(screen.getByText(/Showing the last loaded list/)).toBeTruthy();
+      expect(names()).toHaveLength(3);
+      // Retry asks again at once instead of waiting for the request that hangs.
+      const lists = () => mocks.asked.filter((path) => path.startsWith('/api/qbittorrent/summary')).length;
+      const asked = lists();
+      fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+      // Read at once: a refresh an earlier test left pending may ask too, a moment later.
+      expect(lists()).toBe(asked + 1);
+      await act(() => vi.advanceTimersByTimeAsync(0));
+      expect(screen.getByText(/Showing the last loaded list/)).toBeTruthy();
+      answers.forEach((answer) => answer());
+      await act(() => vi.advanceTimersByTimeAsync(100));
+      expect(screen.queryByText(/Showing the last loaded list/)).toBeNull();
+      expect(names()).toEqual(['Alpha.Movie']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('says the device is offline over the last list when a filter picked offline cannot load', async () => {
+    renderPage();
+    await waitFor(() => expect(names()).toHaveLength(3));
+    onlineManager.setOnline(false);
+    try {
+      act(() => useUIStore.getState().setTorrentsFilter(['downloading']));
+      expect(await screen.findByText("You're offline")).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    } finally {
+      onlineManager.setOnline(true);
+    }
+  });
+
+  it('says the device is offline over a loaded list whose refresh waits for a connection', async () => {
+    const { client } = renderPage();
+    await waitFor(() => expect(names()).toHaveLength(3));
+    onlineManager.setOnline(false);
+    try {
+      act(() => { void client.refetchQueries({ queryKey: ['torrents'] }); });
+      expect(await screen.findByText("You're offline")).toBeTruthy();
+      expect(names()).toHaveLength(3);
+    } finally {
+      onlineManager.setOnline(true);
+    }
+    await waitFor(() => expect(screen.queryByText("You're offline")).toBeNull());
   });
 
   it('says what to check when the first load fails', async () => {

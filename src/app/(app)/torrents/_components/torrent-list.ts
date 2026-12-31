@@ -5,20 +5,23 @@ import { parseTorrentTags } from './torrent-tags';
 
 export const TORRENT_ROW_HEIGHT = 160;
 
-const TORRENT_ACTION_MESSAGES: Record<string, { single: string; bulk?: string }> = {
-  start: { single: 'Started', bulk: 'start' },
-  stop: { single: 'Stopped', bulk: 'stop' },
-  forceStart: { single: 'Force started', bulk: 'force start' },
-  delete: { single: 'Deleted', bulk: 'delete' },
-  recheck: { single: 'Rechecking', bulk: 'recheck' },
-  reannounce: { single: 'Reannounced', bulk: 'reannounce' },
-  setCategory: { single: 'Category set', bulk: 'set category for' },
+// `bulk`: how a message about several starts (reportBulkTorrent), when it worked and when it didn't.
+const TORRENT_ACTION_MESSAGES: Record<string, { single: string; bulk: { done: string; verb: string } }> = {
+  start: { single: 'Started', bulk: { done: 'Started', verb: 'start' } },
+  stop: { single: 'Stopped', bulk: { done: 'Stopped', verb: 'stop' } },
+  forceStart: { single: 'Force started', bulk: { done: 'Force started', verb: 'force start' } },
+  delete: { single: 'Deleted', bulk: { done: 'Deleted', verb: 'delete' } },
+  recheck: { single: 'Rechecking', bulk: { done: 'Rechecking', verb: 'recheck' } },
+  reannounce: { single: 'Reannounced', bulk: { done: 'Reannounced', verb: 'reannounce' } },
+  setCategory: { single: 'Category set', bulk: { done: 'Set category for', verb: 'set category for' } },
 };
 
-export function torrentActionMessage(action: string, mode: 'single' | 'bulk'): string {
-  const message = TORRENT_ACTION_MESSAGES[action];
-  if (!message) return mode === 'bulk' ? 'Updated' : 'Action successful';
-  return mode === 'bulk' ? message.bulk ?? message.single : message.single;
+export function torrentActionMessage(action: string): string {
+  return TORRENT_ACTION_MESSAGES[action]?.single ?? 'Action successful';
+}
+
+export function torrentBulkWords(action: string): { done: string; verb: string } {
+  return TORRENT_ACTION_MESSAGES[action]?.bulk ?? { done: 'Updated', verb: 'update' };
 }
 
 export function formatBytes(bytes: number): string {
@@ -223,6 +226,7 @@ function sameTorrent(a: QBittorrentTorrent, b: QBittorrentTorrent): boolean {
     && a.last_activity === b.last_activity
     && a.max_ratio === b.max_ratio
     && a.max_seeding_time === b.max_seeding_time
+    && a.share_limit_action === b.share_limit_action
   );
 }
 

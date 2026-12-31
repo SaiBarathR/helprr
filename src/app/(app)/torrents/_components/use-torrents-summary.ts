@@ -11,6 +11,9 @@ import type { TorrentsFilterPreference as FilterType } from '@/lib/store';
 import { mergeTorrents, type PendingFieldOverride } from './torrent-list';
 import { qbitInstanceKey } from './use-qbit-instance';
 
+/** A refresh still unanswered after this long leaves the list out of date: qBittorrent itself is given 30 s to answer. */
+const SLOW_REFRESH_MS = 10_000;
+
 /**
  * The torrent list as qBittorrent reports it, polled as deltas, with the
  * optimistic overrides (row fields, delete tombstones, alt speed mode) that a
@@ -139,7 +142,8 @@ export function useTorrentsSummary(filter: FilterType[], hasHydrated: boolean, i
   // that gap — treat it as loading to avoid a brief "No torrents found" flash.
   const loading = !hasHydrated || summaryQuery.isLoading;
   const { refreshing, refresh } = useRefreshAction(refetchSummary);
-  const offline = isQueryOffline(summaryQuery);
+  // A poll waits ('paused') while offline, also over a list that already loaded.
+  const offline = isQueryOffline(summaryQuery) || summaryQuery.fetchStatus === 'paused';
   const error = offline
     ? "You're offline"
     : summaryQuery.isError
@@ -147,6 +151,17 @@ export function useTorrentsSummary(filter: FilterType[], hasHydrated: boolean, i
         ? summaryQuery.error.message
         : 'Failed to fetch torrents'
       : null;
+
+  const { isFetching } = summaryQuery;
+  const [slowRefresh, setSlowRefresh] = useState(false);
+  useEffect(() => {
+    if (!isFetching) return;
+    const timer = setTimeout(() => setSlowRefresh(true), SLOW_REFRESH_MS);
+    return () => {
+      clearTimeout(timer);
+      setSlowRefresh(false);
+    };
+  }, [isFetching]);
 
   useEffect(() => {
     async function loadRefreshInterval() {
@@ -173,6 +188,8 @@ export function useTorrentsSummary(filter: FilterType[], hasHydrated: boolean, i
     refreshing,
     refresh,
     error,
+    /** The list shown is older than it should be: the last refresh failed, waits for a connection, or is taking too long. */
+    outOfDate: offline || summaryQuery.isError || slowRefresh,
     offline,
   };
 }
