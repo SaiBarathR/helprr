@@ -1942,7 +1942,8 @@ multi-architecture manifest only after both pass.
 A push to `development` publishes `edge`. A version tag builds only the exact
 version image and a draft release with the no-clone deployment assets. Stable,
 minor, and major aliases move only after the exact digest has been backed up,
-deployed, and smoke-tested through the manual promotion workflow. See
+deployed, and smoke-tested through the manual promotion workflow, which scans both
+images again first. See
 `maintainer-development-release-workflow.md` for the complete runbook.
 
 ## Current Technology Constraints
