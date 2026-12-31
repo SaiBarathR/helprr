@@ -9,9 +9,9 @@ import type { ReadableStream } from 'node:stream/web';
 import { TOOLS_DIR } from './env';
 import { run } from './process';
 
-// Tested on this project's host on 2026-10-29.
+// Tested on this project's host: td on 2026-10-29, both yt-dlp on 2026-12-31.
 // YouTube has its own yt-dlp: it needs updating often, and that must not move Twitch's tested one.
-export const KNOWN_GOOD = { ytdlp: '2026.10.26', td: '1.56.5', ytdlpYoutube: '2026.10.26' } as const;
+export const KNOWN_GOOD = { ytdlp: '2026.12.12', td: '1.56.5', ytdlpYoutube: '2026.12.12' } as const;
 export type ToolName = keyof typeof KNOWN_GOOD;
 export const TWITCH_TOOLS: ToolName[] = ['ytdlp', 'td'];
 export const YOUTUBE_TOOLS: ToolName[] = ['ytdlpYoutube'];
@@ -142,7 +142,6 @@ export async function latestVersion(tool: ToolName): Promise<string> {
   return (await fetchRelease(tool, 'latest')).tag_name;
 }
 
-/** First start, or a pin that changed. */
 /** Whether any tool moved. Pins are the owner's word, so a pinned tool stays put. */
 export async function updateTools(pins: Partial<Record<ToolName, string>>, tools: ToolName[]): Promise<boolean> {
   let updated = false;
@@ -156,9 +155,33 @@ export async function updateTools(pins: Partial<Record<ToolName, string>>, tools
   return updated;
 }
 
-export async function ensureTools(pins: Partial<Record<ToolName, string>>, tools: ToolName[]): Promise<void> {
-  for (const tool of tools) {
-    const wanted = pins[tool] ?? KNOWN_GOOD[tool];
-    if ((await activeVersion(tool)) !== wanted) await installTool(tool, wanted);
+/** By number, part by part: 1.56.10 is newer than 1.56.5. Anything but a version is never newer. */
+function isNewer(version: string, than: string): boolean {
+  if (!/^\d+(?:\.\d+)*$/.test(version)) return false;
+  const parts = version.split('.').map(Number);
+  const base = than.split('.').map(Number);
+  for (let i = 0; i < Math.max(parts.length, base.length); i += 1) {
+    const difference = (parts[i] ?? 0) - (base[i] ?? 0);
+    if (difference !== 0) return difference > 0;
   }
+  return false;
+}
+
+/**
+ * Every start, and a pin that changed. A pin wins. Without one, the known good version is the
+ * least a tool may be: an update or a repair can have installed a newer one, which stays.
+ * Says whether any tool moved.
+ */
+export async function ensureTools(pins: Partial<Record<ToolName, string>>, tools: ToolName[]): Promise<boolean> {
+  let moved = false;
+  for (const tool of tools) {
+    const active = await activeVersion(tool);
+    const pin = pins[tool];
+    if (!pin && active && isNewer(active, KNOWN_GOOD[tool])) continue;
+    const wanted = pin ?? KNOWN_GOOD[tool];
+    if (active === wanted) continue;
+    await installTool(tool, wanted);
+    moved = true;
+  }
+  return moved;
 }

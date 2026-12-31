@@ -2022,6 +2022,11 @@ The section below describes the engine through Twitch. YouTube differs as follow
   tested version. `extractorFailures` and `toolsPausedAt` are per platform, and `claimJob`
   takes the platforms it may claim. A failed YouTube install or smoke test turns YouTube off
   and never stops Twitch. `main.ts` cannot be unit tested, because it starts on import.
+  `KNOWN_GOOD` in `tools.ts` is the least a tool may be: a start installs it over an older
+  version, which also ends a pause, and keeps a newer one that an update or a repair installed.
+  So a restart no longer undoes a bad update. A pin wins, up or down, but exists only for
+  `ytdlp` and `td`, not for YouTube's yt-dlp. Clearing a pin keeps a newer version and moves an
+  older one forward to the known good one.
 - **Library:** Compose mounts `/dev/null` at `/media/youtube` when no folder is chosen, so
   nothing is created and nothing can be written. YouTube joins `PLATFORMS` only after
   `isMountedFolder` confirms a mounted directory.

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { run } from './process';
-import { noteAccount, readAccountFailure } from './youtube-account';
+import { classifyYoutubeError, noteAccount, readAccountFailure } from './youtube-account';
 
 // yt-dlp 2026.10.26's wording, from its source (extractor/youtube/_video.py, _base.py) and from
 // the public issues named below. The video id is made up.
@@ -15,6 +15,9 @@ const SIGN_IN = `ERROR: ${ID} Sign in to confirm your age. This video may be ina
 const REFUSED = `ERROR: ${ID} Sorry, this content is age-restricted`;
 const NO_FORMAT = `ERROR: ${ID} Requested format is not available. Use --list-formats for a list of available formats`;
 const NETWORK = `ERROR: ${ID} Unable to download API page: [Errno 104] Connection reset by peer (caused by TransportError('[Errno 104] Connection reset by peer'))`;
+// 2026.12.12's wording of the same two.
+const N_FAILED_NEW = N_FAILED.replace('Some formats', 'Some (or all) formats');
+const SIGNED_IN_NOTE_NEW = `WARNING: ${SIGNED_IN_NOTE.replace('some formats', 'some (or all) formats')}`;
 const PO_TOKEN = `WARNING: ${ID} web_creator client https formats require a GVS PO Token which was not provided. They will be skipped as they may yield HTTP Error 403. You can manually pass a GVS PO Token for this client with --extractor-args "youtube:po_token=web_creator.gvs+XXX". For more information, refer to  https://github.com/yt-dlp/yt-dlp/wiki/PO-Token-Guide`;
 const FORBIDDEN = 'ERROR: unable to download video data: HTTP Error 403: Forbidden';
 
@@ -30,6 +33,8 @@ describe('a YouTube failure while the spare account is in use', () => {
     ['the same with YouTube’s second sentence (#18148)', [N_FAILED, `${REFUSED}. This video is age-restricted and only available on YouTube`], 'extractor', true],
     ['a failed challenge that ends in a sign-in request', [N_FAILED, SIGN_IN], 'extractor', true],
     ['a failed challenge pushed out of the short message', [N_FAILED, `WARNING: ${ID} ${'x'.repeat(900)}`, SIGN_IN], 'extractor', true],
+    ['the same in 2026.12.12’s words', [SIGNED_IN_NOTE_NEW, N_FAILED_NEW, REFUSED], 'extractor', true],
+    ['a network failure after 2026.12.12’s age warning', [SIGNED_IN_NOTE_NEW, NETWORK], 'transient', false],
     ['a failed signature', [SIGNATURE_FAILED, REFUSED], 'extractor', true],
     ['a failed challenge with no format left (#18125)', [SIGNED_IN_NOTE, N_FAILED, NO_FORMAT], 'extractor', true],
     // Signed in, and refused all the same. Three such videos must not pause every download.
@@ -54,6 +59,34 @@ describe('a YouTube failure while the spare account is in use', () => {
 
   it('does not blame the account when Helprr stopped a slow read', () => {
     expect(readAccountFailure(new Error('Reading the video took over 5 minutes, so it was stopped')).errorClass).toBe('transient');
+  });
+});
+
+describe('a YouTube failure without the account', () => {
+  const classify = async (...lines: string[]) => classifyYoutubeError(await failWith(...lines));
+  const ASKED = `WARNING: ${ID} One or more player clients are being asked to sign in; some (or all) formats may be missing without authentication. ${HINT}`;
+  const AGE_REMARK = `WARNING: ${ID} This video is age-restricted; some (or all) formats may be missing without authentication. ${HINT}`;
+
+  // yt-dlp 2026.12.12 prints these as warnings, and their links name "Extractors".
+  it.each([[ASKED, FORBIDDEN], [ASKED, NETWORK], [AGE_REMARK, NETWORK]])('is not read from a passing remark', async (remark, error) => {
+    expect(await classify(remark, error)).toBe('transient');
+  });
+
+  // yt-dlp prints one player's refusal as a warning, then ends with a vaguer error.
+  it.each([
+    [`WARNING: ${ID} Unable to download API page: HTTP Error 429: Too Many Requests`, 'ERROR: [youtube] AAAAAAAAAAA: Failed to extract any player response', 'rateLimited'],
+    [`WARNING: ${ID} Unable to download API page: HTTP Error 429: Too Many Requests`, NO_FORMAT, 'rateLimited'],
+    [`WARNING: ${ID} Sign in to confirm you’re not a bot.`, NO_FORMAT, 'blocked'],
+  ])('still slows down when only a warning says so', async (warning, error, errorClass) => {
+    expect(await classify(warning, error)).toBe(errorClass);
+  });
+
+  it('still says when the video needs the account', async () => {
+    expect(await classify(AGE_REMARK, SIGN_IN)).toBe('ageRestricted');
+  });
+
+  it('reads the whole message of a failure that is not yt-dlp’s', () => {
+    expect(classifyYoutubeError(new Error('validation failed: no video formats'))).toBe('validation');
   });
 });
 
