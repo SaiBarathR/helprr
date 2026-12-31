@@ -5,14 +5,13 @@ import { cn } from '@/lib/utils';
 export const bellLabel = (on: boolean) => `Turn ${on ? 'off' : 'on'} notifications and new count`;
 
 /** The bell of a followed channel or playlist, on its own page. */
-export function BellSwitch({ on, disabled, onChange }: { on: boolean; disabled: boolean; onChange: (on: boolean) => void }) {
+export function BellSwitch({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
   const Icon = on ? Bell : BellOff;
   return (
     <button
       type="button"
       role="switch"
       aria-checked={on}
-      disabled={disabled}
       onClick={() => onChange(!on)}
       className="press-feedback flex min-h-11 w-full items-center gap-3 rounded-xl bg-card px-3 py-2 text-left text-sm"
     >

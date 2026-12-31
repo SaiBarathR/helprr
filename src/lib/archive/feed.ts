@@ -37,6 +37,11 @@ export interface FeedScope {
   downloadedCountsAsSeen: boolean;
 }
 
+async function loadCountSettings(userId: string): Promise<Pick<FeedScope, 'showNewCounts' | 'downloadedCountsAsSeen'>> {
+  const saved = await prisma.userSettings.findUnique({ where: { userId }, select: { showNewVideoCounts: true, downloadedCountsAsSeen: true } });
+  return { showNewCounts: saved?.showNewVideoCounts ?? true, downloadedCountsAsSeen: saved?.downloadedCountsAsSeen ?? true };
+}
+
 export async function loadFeedScope(platform: ArchivePlatform, userId: string): Promise<FeedScope> {
   const [subscriptions, lists, settings] = await Promise.all([
     prisma.creatorSubscription.findMany({
@@ -50,7 +55,7 @@ export async function loadFeedScope(platform: ArchivePlatform, userId: string): 
         select: { playlistId: true, createdAt: true, notifyNewVideos: true, playlist: { select: { baselinedAt: true } } },
       })
       : [],
-    prisma.userSettings.findUnique({ where: { userId }, select: { showNewVideoCounts: true, downloadedCountsAsSeen: true } }),
+    loadCountSettings(userId),
   ]);
   return {
     platform,
@@ -61,8 +66,7 @@ export async function loadFeedScope(platform: ArchivePlatform, userId: string): 
     lists: lists.map(({ playlistId, createdAt, notifyNewVideos, playlist }) => (
       { id: playlistId, since: later(playlist.baselinedAt, createdAt), bell: notifyNewVideos }
     )),
-    showNewCounts: settings?.showNewVideoCounts ?? true,
-    downloadedCountsAsSeen: settings?.downloadedCountsAsSeen ?? true,
+    ...settings,
   };
 }
 
@@ -90,7 +94,7 @@ function arrived({ creators, lists }: Pick<FeedScope, 'creators' | 'lists'>, now
  *
  * `asOf` keeps a list still while it is read: what was seen, saved or deleted after it stays listed.
  */
-function notSeen({ userId, downloadedCountsAsSeen }: FeedScope, asOf: Date | null = null): Prisma.CreatorVideoWhereInput {
+function notSeen({ userId, downloadedCountsAsSeen }: Pick<FeedScope, 'userId' | 'downloadedCountsAsSeen'>, asOf: Date | null = null): Prisma.CreatorVideoWhereInput {
   const before = asOf ? { createdAt: { lte: asOf } } : {};
   return {
     userStates: { none: { userId, seenAt: asOf ? { lte: asOf } : { not: null } } },
@@ -199,9 +203,10 @@ const idsOf = async (where: Prisma.CreatorVideoWhereInput) => (
 );
 
 /** Which of these videos this user has seen, by the rules the New count goes by. */
-export async function seenVideos(scope: FeedScope, ids: string[]): Promise<Set<string>> {
+export async function loadSeenVideos(userId: string, ids: string[]): Promise<Set<string>> {
   if (ids.length === 0) return new Set();
-  const unseen = await idsOf({ AND: [{ id: { in: ids } }, notSeen(scope)] });
+  const { downloadedCountsAsSeen } = await loadCountSettings(userId);
+  const unseen = await idsOf({ AND: [{ id: { in: ids } }, notSeen({ userId, downloadedCountsAsSeen })] });
   return new Set(ids.filter((id) => !unseen.has(id)));
 }
 
@@ -217,12 +222,12 @@ export interface ViewerFlags {
 export async function viewerFlags(scope: FeedScope, ids: string[], now = new Date()): Promise<(id: string) => ViewerFlags> {
   if (ids.length === 0) return () => ({ seen: false, isNew: false, unread: false });
   const among = { id: { in: ids } };
-  const [seen, fresh, unread] = await Promise.all([
-    seenVideos(scope, ids),
+  const [unseen, fresh, unread] = await Promise.all([
+    idsOf({ AND: [among, notSeen(scope)] }),
     idsOf({ AND: [among, ...newConditions(scope, now, null)] }),
     idsOf({ AND: [among, unseenWhere(scope, now), { userStates: { none: { userId: scope.userId } } }] }),
   ]);
-  return (id) => ({ seen: seen.has(id), isNew: fresh.has(id), unread: unread.has(id) });
+  return (id) => ({ seen: !unseen.has(id), isNew: fresh.has(id), unread: unread.has(id) });
 }
 
 /** What the category filter offers. Helix has no category for a video, so older ones have none. */

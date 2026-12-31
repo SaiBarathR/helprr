@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireUserCapability } from '@/lib/auth';
 import { withApiLogging } from '@/lib/api-logger';
 import { prisma } from '@/lib/db';
-import { loadFeedScope, seenVideos } from '@/lib/archive/feed';
+import { loadSeenVideos } from '@/lib/archive/feed';
 import { decideForVideo } from '@/lib/archive/policy-store';
 import { VIDEO_SELECT } from '@/lib/archive/serialize-video';
 import { serializeVideo } from '@/lib/twitch/serialize';
@@ -30,7 +30,7 @@ async function getHandler(
   const [decision, settings, seen] = await Promise.all([
     decideForVideo({ ...rest, creatorId: rest.creator.id }),
     getTwitchSettings(),
-    loadFeedScope(TWITCH, auth.user.id).then((scope) => seenVideos(scope, [id])),
+    loadSeenVideos(auth.user.id, [id]),
   ]);
   return NextResponse.json({
     ...serializeVideo(rest, { seen: seen.has(id) }),

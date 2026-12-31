@@ -27,6 +27,7 @@ import { toCachedImageSrc } from '@/lib/image';
 import { cn } from '@/lib/utils';
 
 type VideoDetail = CreatorVideoItem & {
+  seenRecorded: boolean;
   autoDownload: { enabled: boolean; reason: string; trace: Record<string, string> };
 };
 

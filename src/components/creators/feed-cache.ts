@@ -34,11 +34,13 @@ export async function fetchFeedPage<T extends CreatorVideoPage | FeedGroupPage>(
   return { ...data, asOf: asOf ?? data.asOf, without };
 }
 
-/** Lets go of every list as it was held, so that the next read shows what is new now. */
-export function releaseFeed(queryClient: QueryClient, platform: CreatorPlatform['id']) {
+/** Lets go of every list as it was held, so that the next read shows what is new now. Says whether there was one. */
+export function releaseFeed(queryClient: QueryClient, platform: CreatorPlatform['id']): boolean {
+  const held = queryClient.getQueriesData<FeedData>({ queryKey: feedKey(platform) }).some(([, data]) => isFeed(data) && data.pages[0]?.asOf);
   queryClient.setQueriesData<FeedData>({ queryKey: feedKey(platform) }, (data) => (isFeed(data)
     ? { ...data, pages: data.pages.map((page) => ({ ...page, asOf: undefined, without: undefined })) }
     : data));
+  return held;
 }
 
 /** Marked seen by hand: gone from the New list at its next read, and not only when it is let go. */

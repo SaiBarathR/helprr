@@ -1,4 +1,4 @@
-import { PrismaClient, type ArchivePlatform, type CreatorVideoType } from '@prisma/client';
+import { PrismaClient, type ArchivePlatform, type CreatorVideoType, type User } from '@prisma/client';
 import { NextRequest } from 'next/server';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -23,6 +23,7 @@ import { buildFeedWhere, countNewVideos, NEW_MAX_AGE_DAYS } from './feed';
 import { feedGroups } from './feed-groups';
 import { markVideosWatchedInJellyfin, resetWatchedCheckForTests } from './jellyfin-watched';
 import { markAllSeen, markAllSeenResponse } from './mark-all-seen';
+import { markVideosResponse, videoStatesResponse } from './video-state';
 
 const DAY = 86_400_000;
 const ME = 'new-videos-me';
@@ -238,6 +239,27 @@ describe.skipIf(!url || !url.endsWith('/helprr_migration_test'))('which videos c
     await expectNew([]);
     await set(saved, { seen: false });
     await expectNew([saved]);
+  });
+
+  it('marks by hand and by scrolling, and only a hand undoes "Mark unseen"', async () => {
+    const channel = await creator();
+    const [saved, fresh] = [await video(channel), await video(channel)];
+    await save(saved);
+    const user = await db.user.findUniqueOrThrow({ where: { id: ME } }) as User;
+    const mark = (body: object) => markVideosResponse(new NextRequest('http://localhost/state', { method: 'POST', body: JSON.stringify(body) }), user, 'YOUTUBE');
+    const seen = async () => {
+      const { states } = await (await videoStatesResponse(new NextRequest(`http://localhost/state?ids=${saved},${fresh}`), user, 'YOUTUBE')).json();
+      return [states[saved].seen, states[fresh].seen];
+    };
+    expect(await seen()).toEqual([true, false]);
+    await mark({ value: false, seen: [saved] });
+    await expectNew([saved, fresh]);
+    await mark({ value: true, seen: [saved, fresh], scrolled: true });
+    await expectNew([saved]);
+    expect(await seen()).toEqual([false, true]);
+    await mark({ value: true, seen: [saved] });
+    await expectNew([]);
+    await expectNew([fresh], OTHER);
   });
 
   describe('mark all as seen', () => {

@@ -3,7 +3,7 @@ import { requireUserCapability } from '@/lib/auth';
 import { withApiLogging } from '@/lib/api-logger';
 import { serializeVideoRow, VIDEO_SELECT } from '@/lib/archive/serialize-video';
 import { prisma } from '@/lib/db';
-import { loadFeedScope, seenVideos } from '@/lib/archive/feed';
+import { loadSeenVideos } from '@/lib/archive/feed';
 import { YOUTUBE } from '@/lib/youtube/platform';
 import { decideForYoutubeVideo, optionsFromPolicy } from '@/lib/youtube/policy';
 
@@ -29,7 +29,7 @@ async function getHandler(
   const { userStates, ...rest } = video;
   const [decision, seen] = await Promise.all([
     decideForYoutubeVideo({ ...rest, creatorId: rest.creator.id }),
-    loadFeedScope(YOUTUBE, auth.user.id).then((scope) => seenVideos(scope, [id])),
+    loadSeenVideos(auth.user.id, [id]),
   ]);
   return NextResponse.json({
     ...serializeVideoRow(rest, { seen: seen.has(id) }),

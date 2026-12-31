@@ -25,7 +25,7 @@ import { useSeenOnOpen } from '@/components/creators/use-video-states';
 import { toCachedImageSrc } from '@/lib/image';
 import { cn } from '@/lib/utils';
 
-type VideoDetail = CreatorVideoItem & { liveEndedAt: string | null; ageRestricted: boolean };
+type VideoDetail = CreatorVideoItem & { seenRecorded: boolean; liveEndedAt: string | null; ageRestricted: boolean };
 
 const TYPE_LABELS: Partial<Record<CreatorVideoItem['type'], string>> = { UPLOAD: 'Video', ARCHIVE: 'Live replay', SHORT: 'Short' };
 

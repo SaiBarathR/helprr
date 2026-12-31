@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { CreatorPlatformProvider } from './platform';
 import type { CreatorVideoItem } from './types';
 
-const mocks = vi.hoisted(() => ({ passed: (_id: string) => {}, watch: vi.fn(() => () => {}), setPaused: vi.fn(), refreshBadges: vi.fn() }));
+const mocks = vi.hoisted(() => ({ passed: (() => {}) as (id: string) => void, watch: vi.fn(() => () => {}), setPaused: vi.fn(), refreshBadges: vi.fn() }));
 vi.mock('./scroll-tracker', () => ({
   createScrollTracker: (onPassed: (id: string) => void) => {
     mocks.passed = onPassed;
