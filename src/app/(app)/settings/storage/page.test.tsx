@@ -7,20 +7,23 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 vi.mock('@/components/ui/app-link', () => ({ default: ({ children }: { children: React.ReactNode }) => children }));
-vi.mock('@/components/settings/disk-low-space-alerts', () => ({ DiskLowSpaceAlerts: () => null }));
+const nav = vi.hoisted(() => ({ push: vi.fn() }));
+vi.mock('@/components/layout/navigation-provider', () => ({ useAppRouter: () => ({ push: nav.push }), canGoBackInApp: () => false }));
 vi.mock('@/lib/hooks/use-app-settings', () => ({
   useAppSettings: () => ({ settings: { cacheImagesEnabled: false }, loading: false, update: vi.fn() }),
 }));
 
 import StorageSettingsPage from './page';
 
-const summary = async () => Response.json({ total: 12, oldestAt: '2026-10-01T00:00:00.000Z' });
+const summary = async (url = '') => Response.json(url.includes('disk-thresholds') ? disks : { total: 12, oldestAt: '2026-10-01T00:00:00.000Z' });
 const fetchMock = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(summary);
 
 function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<QueryClientProvider client={client}><StorageSettingsPage /></QueryClientProvider>);
 }
+
+const disks = { thresholds: [], disks: [{ diskId: 'd1', label: 'media', path: '/media', freeSpace: 5e11, totalSpace: 1e12 }] };
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -70,4 +73,35 @@ describe('Clear all confirm', () => {
     expect(screen.getByRole('alertdialog')).toBeTruthy();
     expect((screen.getByRole('button', { name: 'Yes, delete all' }) as HTMLButtonElement).disabled).toBe(false);
   });
+});
+
+it('asks before leaving with low-space alerts that were never saved', async () => {
+  const user = userEvent.setup();
+  renderPage();
+  await user.click(await screen.findByRole('switch', { name: 'Enable low-space alert for /media' }));
+  await user.click(screen.getByRole('button', { name: 'Settings' }));
+  expect(await screen.findByText('Discard unsaved changes?')).toBeTruthy();
+  expect(nav.push).not.toHaveBeenCalled();
+
+  await user.click(screen.getByRole('button', { name: 'Discard changes' }));
+  expect(nav.push).toHaveBeenCalledWith('/settings');
+});
+
+it('leaves at once when the saved low-space alerts could not be loaded again', async () => {
+  const user = userEvent.setup();
+  renderPage();
+  await screen.findByRole('switch', { name: 'Enable low-space alert for /media' });
+  fetchMock.mockImplementation(async (_url, init) => Response.json({}, { status: init?.method === 'PUT' ? 200 : 500 }));
+  await user.click(screen.getByRole('button', { name: 'Save low-space alerts' }));
+  await screen.findByText('No disks detected');
+  await user.click(screen.getByRole('button', { name: 'Settings' }));
+  expect(nav.push).toHaveBeenCalledWith('/settings');
+});
+
+it('leaves at once when the low-space alerts are as saved', async () => {
+  const user = userEvent.setup();
+  renderPage();
+  await screen.findByRole('switch', { name: 'Enable low-space alert for /media' });
+  await user.click(screen.getByRole('button', { name: 'Settings' }));
+  expect(nav.push).toHaveBeenCalledWith('/settings');
 });

@@ -9,10 +9,11 @@ import type { ChannelSummary } from '@/lib/notification-channels/catalog';
 const mocks = vi.hoisted(() => ({
   data: null as unknown,
   invalidate: vi.fn(async () => {}),
+  setData: vi.fn(),
 }));
 vi.mock('@tanstack/react-query', () => ({
   useQuery: () => ({ data: mocks.data, isError: false }),
-  useQueryClient: () => ({ invalidateQueries: mocks.invalidate }),
+  useQueryClient: () => ({ invalidateQueries: mocks.invalidate, setQueryData: mocks.setData }),
 }));
 vi.mock('@/components/ui/app-link', () => ({
   default: ({ children }: { children: ReactNode }) => <a>{children}</a>,
@@ -66,6 +67,25 @@ describe('notification channels page', () => {
     expect(screen.getByRole('status').textContent).toContain('Failing (2 in a row): HTTP 401');
     expect(screen.getByText("Everyone's channels")).toBeDefined();
     expect(screen.getByText('Webhook 2 · ntfy 1')).toBeDefined();
+  });
+
+  it('flips a channel switch at once, before the server answers', async () => {
+    mocks.data = { channels: [channel], availableEvents: [] };
+    fetchMock.mockImplementationOnce(() => new Promise(() => {}));
+    render(<NotificationChannelsPage />);
+    await userEvent.setup().click(screen.getByRole('switch', { name: 'Send to Home Assistant' }));
+    const [, update] = mocks.setData.mock.calls[0];
+    expect(update(mocks.data).channels[0].enabled).toBe(false);
+  });
+
+  it('puts the switch back when the change fails', async () => {
+    mocks.setData.mockClear();
+    mocks.data = { channels: [channel], availableEvents: [] };
+    fetchMock.mockImplementationOnce(async () => Response.json({ error: 'No' }, { status: 500 }));
+    render(<NotificationChannelsPage />);
+    await userEvent.setup().click(screen.getByRole('switch', { name: 'Send to Home Assistant' }));
+    await waitFor(() => expect(mocks.setData).toHaveBeenCalledTimes(2));
+    expect(mocks.setData.mock.calls[1][1](mocks.data).channels[0].enabled).toBe(true);
   });
 
   it('adds an ntfy channel with the typed secret and the chosen events', async () => {

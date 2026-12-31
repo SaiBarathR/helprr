@@ -5,7 +5,7 @@ import Link from '@/components/ui/app-link';
 import { AlertTriangle, BellOff, ChevronLeft, Loader2, Smartphone } from 'lucide-react';
 import { toast } from 'sonner';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { jsonFetcher, ApiError } from '@/lib/query-fetch';
+import { jsonFetcher } from '@/lib/query-fetch';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { GroupedSection } from '@/components/settings/grouped-section';
@@ -68,20 +68,13 @@ export default function NotificationDevicesPage() {
   const {
     data: devices = null,
     isError,
-    error: queryError,
   } = useQuery({
     queryKey: queryKeys.notificationSubscriptions(),
     queryFn: jsonFetcher<Device[]>('/api/notifications/subscriptions'),
     staleTime: 0,
     refetchOnMount: 'always',
   });
-  const error = isError
-    ? queryError instanceof ApiError
-      ? `HTTP ${queryError.status}`
-      : queryError instanceof Error
-        ? queryError.message
-        : 'Failed to load devices'
-    : null;
+  const error = isError ? "Couldn't load your devices." : null;
 
   const isCurrent = (d: Device) => Boolean(subscriptionEndpoint && d.endpoint === subscriptionEndpoint);
 

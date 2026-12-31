@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   push: { isSupported: true, isStandalone: false, isSubscribed: false },
   role: 'admin' as 'admin' | 'member',
+  canManage: true,
   serverPush: undefined as undefined | { publicKey: string | null; configured?: boolean; missing?: string[] },
   queryEnabled: [] as boolean[],
 }));
@@ -34,7 +35,8 @@ vi.mock('@/hooks/use-push-notifications', () => ({
     subscriptionEndpoint: null,
   }),
 }));
-vi.mock('@/components/permission-provider', () => ({ useMe: () => ({ role: mocks.role }) }));
+vi.mock('@/components/permission-provider', () => ({ useMe: () => ({ role: mocks.role }), useCan: () => mocks.canManage }));
+vi.mock('@/components/layout/navigation-provider', () => ({ useAppRouter: () => ({ push: vi.fn() }), canGoBackInApp: () => false }));
 vi.mock('@/lib/hooks/use-app-settings', () => ({ useAppSettings: () => ({ settings: null, loading: false, update: vi.fn() }) }));
 vi.mock('@/components/ui/app-link', () => ({ default: ({ children }: { children: ReactNode }) => <a>{children}</a> }));
 vi.mock('@/components/notifications/event-type-prefs', () => ({ EventTypePrefs: () => null }));
@@ -52,6 +54,7 @@ const enableButton = () => screen.queryByRole('button', { name: /Enable on this 
 beforeEach(() => {
   mocks.push = { isSupported: true, isStandalone: false, isSubscribed: false };
   mocks.role = 'admin';
+  mocks.canManage = true;
   mocks.serverPush = { publicKey: 'key', configured: true };
   mocks.queryEnabled = [];
   secureContext(true);
@@ -119,5 +122,17 @@ describe('the push section', () => {
     mocks.push.isSupported = false;
     render(<NotificationsSettingsPage />);
     expect(screen.getByText('Push notifications are not supported in this browser.')).toBeDefined();
+  });
+});
+
+describe('without the notification settings permission', () => {
+  it.each([[true, 1], [false, 0]])('allowed %s: Send test, Devices and Other channels', (canManage, count) => {
+    mocks.role = 'member';
+    mocks.canManage = canManage;
+    mocks.push.isSubscribed = true;
+    render(<NotificationsSettingsPage />);
+    for (const label of ['Send test', 'Devices', 'Other channels']) expect(screen.queryAllByText(label)).toHaveLength(count);
+    // Their own device can always be turned off.
+    expect(screen.getByRole('button', { name: /Disable on this device/ })).toBeDefined();
   });
 });

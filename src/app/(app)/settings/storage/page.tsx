@@ -1,12 +1,12 @@
 'use client';
 
 import { useState } from 'react';
-import Link from '@/components/ui/app-link';
 import { toast } from 'sonner';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronLeft, Copy, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { useLeaveConfirm, useUnsavedChangesGuard } from '@/lib/hooks/use-unsaved-changes-guard';
 import { ErrorState } from '@/components/ui/error-state';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -43,6 +43,10 @@ interface CacheApiResponse {
 }
 
 export default function StorageSettingsPage() {
+  // Everything else here saves by itself; the low-space alerts wait for Save.
+  const [alertsDirty, setAlertsDirty] = useState(false);
+  useUnsavedChangesGuard(alertsDirty);
+  const leave = useLeaveConfirm(alertsDirty, '/settings');
   const { settings, loading, update } = useAppSettings();
   const queryClient = useQueryClient();
   const cacheImagesEnabled = settings?.cacheImagesEnabled ?? true;
@@ -171,13 +175,15 @@ export default function StorageSettingsPage() {
   return (
     <div className="animate-content-in pb-12">
       <div className="px-1 pt-1 pb-2">
-        <Link
-          href="/settings"
+        {/* Guarded: unsaved low-space alerts confirm before discarding. */}
+        <button
+          type="button"
+          onClick={leave.leave}
           className="inline-flex items-center gap-1 text-sm text-primary -ml-1 min-h-[44px] px-1"
         >
           <ChevronLeft className="h-5 w-5" />
           Settings
-        </Link>
+        </button>
       </div>
 
       <div className="px-4 mb-4">
@@ -355,7 +361,7 @@ export default function StorageSettingsPage() {
         ) : null}
       </GroupedSection>
 
-      <DiskLowSpaceAlerts />
+      <DiskLowSpaceAlerts onDirtyChange={setAlertsDirty} />
 
       <GroupedSection title="Cleanup history" footer="Server action — affects all devices">
         {/* A failed summary load must not sit on "Loading…" forever with the
@@ -463,6 +469,14 @@ export default function StorageSettingsPage() {
         destructive
         busy={deletingHistory}
         onConfirm={() => deleteCleanupHistory('all=true')}
+      />
+      <ConfirmDialog
+        {...leave.dialog}
+        title="Discard unsaved changes?"
+        description="Your low-space alert edits haven't been saved. Leaving now will discard them."
+        confirmLabel="Discard changes"
+        cancelLabel="Keep editing"
+        destructive
       />
     </div>
   );

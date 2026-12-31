@@ -141,6 +141,11 @@ export function QuietHoursSection() {
                 </SelectContent>
               </Select>
             </div>
+            {start === end && (
+              <div role="status" className="px-4 py-3 text-sm text-amber-400">
+                From and Until are the same hour, so nothing is muted.
+              </div>
+            )}
           </>
         )}
       </GroupedSection>

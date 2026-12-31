@@ -1,4 +1,5 @@
 import { WatchModalProvider } from '@/components/jellyfin-streaming/cinematic/watch-modal';
+import { assertPageCapability } from '@/lib/page-guard';
 import { CinematicHeader, CinematicPageHeading } from '@/components/jellyfin-streaming/cinematic/cinematic-header';
 
 /**
@@ -13,7 +14,8 @@ import { CinematicHeader, CinematicPageHeading } from '@/components/jellyfin-str
  * every route. Pages used to render it themselves, which on the home page put
  * it below the billboard.
  */
-export default function WatchLayout({ children }: { children: React.ReactNode }) {
+export default async function WatchLayout({ children }: { children: React.ReactNode }) {
+  await assertPageCapability('jellyfin.view');
   return (
     <div className="hpr-watch">
       <WatchModalProvider>

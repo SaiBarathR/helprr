@@ -81,12 +81,18 @@ export default function NotificationChannelsPage() {
   }
 
   async function setEnabled(channel: ChannelSummary, enabled: boolean) {
+    const show = (value: boolean) => queryClient.setQueryData<ChannelsResponse>(QUERY_KEY, (old) => old && {
+      ...old,
+      channels: old.channels.map((c) => (c.id === channel.id ? { ...c, enabled: value } : c)),
+    });
+    show(enabled);
     try {
       await sendJson(`/api/notifications/channels/${channel.id}`, 'PATCH', { enabled });
-      await refresh();
     } catch (err) {
+      show(!enabled);
       toast.error(err instanceof Error ? err.message : 'Could not change the channel');
     }
+    await refresh();
   }
 
   async function sendTest(channel: ChannelSummary) {

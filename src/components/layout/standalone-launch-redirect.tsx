@@ -3,7 +3,8 @@
 import { useEffect, useRef } from 'react';
 import { usePathname } from 'next/navigation';
 import { useAppRouter as useRouter } from '@/components/layout/navigation-provider';
-import { resolveDefaultPageHref } from '@/lib/nav-config';
+import { hasCapability, useMe } from '@/components/permission-provider';
+import { navItemAllowed, resolveDefaultPageHref } from '@/lib/nav-config';
 import { useUIStore } from '@/lib/store';
 
 function detectStandaloneMode(): boolean {
@@ -26,6 +27,7 @@ function detectStandaloneMode(): boolean {
 export function StandaloneLaunchRedirect() {
   const router = useRouter();
   const pathname = usePathname();
+  const me = useMe();
   const navOrder = useUIStore((s) => s.navOrder);
   const disabledNavItems = useUIStore((s) => s.disabledNavItems);
   const defaultPage = useUIStore((s) => s.defaultPage);
@@ -49,12 +51,13 @@ export function StandaloneLaunchRedirect() {
       defaultPage,
       navOrder,
       disabledNavItems,
+      isAllowed: (item) => navItemAllowed(item, (cap) => hasCapability(me, cap), me),
     });
 
     if (targetHref !== '/dashboard') {
       router.replace(targetHref);
     }
-  }, [defaultPage, disabledNavItems, hydrated, navOrder, pathname, router, standaloneMode]);
+  }, [defaultPage, disabledNavItems, hydrated, me, navOrder, pathname, router, standaloneMode]);
 
   return null;
 }

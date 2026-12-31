@@ -8,6 +8,7 @@ import type { BandwidthRule } from '@/lib/bandwidth-scheduler/types';
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('@/components/layout/navigation-provider', () => ({ useAppRouter: () => ({ push: vi.fn() }) }));
 
+import { toast } from 'sonner';
 import DownloadsSettingsPage from './page';
 
 const rule: BandwidthRule = {
@@ -53,4 +54,20 @@ it('is dirty after an edit and clean again once the edit is reverted', async () 
 
   await type(nameInput(), 'Evenings');
   expect(unsaved()).toBe(false);
+});
+
+const save = () => act(async () => [...document.querySelectorAll('button')].find((b) => b.textContent === 'Save')!.click());
+const puts = () => vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method === 'PUT');
+
+it('drops the space a phone keyboard leaves after the name', async () => {
+  await type(nameInput(), 'Weekends ');
+  await save();
+  expect(JSON.parse(String(puts()[0][1]!.body)).rules[0].name).toBe('Weekends');
+});
+
+it('asks for a name instead of sending a rule without one', async () => {
+  await type(nameInput(), ' ');
+  await save();
+  expect(puts()).toHaveLength(0);
+  expect(toast.error).toHaveBeenCalledWith('Give every rule a name');
 });
