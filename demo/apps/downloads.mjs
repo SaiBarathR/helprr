@@ -20,6 +20,11 @@ function torrentJson(lib, t) {
   };
 }
 
+function transferInfo(lib) {
+  return { connection_status: 'connected', dht_nodes: 312, dl_info_data: 48 * 1024 ** 3, dl_info_speed: lib.torrents.reduce((s, t) => s + t.dlspeed, 0), dl_rate_limit: 0,
+    last_external_address_v4: '', last_external_address_v6: '', up_info_data: 61 * 1024 ** 3, up_info_speed: lib.torrents.reduce((s, t) => s + t.upspeed, 0), up_rate_limit: 0 };
+}
+
 export function qbittorrent(lib, method, path, query) {
   if (method !== 'GET') return null;
   if (path === '/api/v2/app/version') return raw(200, 'v5.1.2', 'text/plain');
@@ -32,9 +37,11 @@ export function qbittorrent(lib, method, path, query) {
       .filter((t) => !query.get('category') || t.category === query.get('category'))
       .map((t) => torrentJson(lib, t));
   }
-  if (path === '/api/v2/transfer/info') {
-    return { connection_status: 'connected', dht_nodes: 312, dl_info_data: 48 * 1024 ** 3, dl_info_speed: lib.torrents.reduce((s, t) => s + t.dlspeed, 0), dl_rate_limit: 0,
-      last_external_address_v4: '', last_external_address_v6: '', up_info_data: 61 * 1024 ** 3, up_info_speed: lib.torrents.reduce((s, t) => s + t.upspeed, 0), up_rate_limit: 0 };
+  if (path === '/api/v2/transfer/info') return transferInfo(lib);
+  // The torrent list, always sent in full.
+  if (path === '/api/v2/sync/maindata') {
+    return { rid: 1, full_update: true, torrents: Object.fromEntries(lib.torrents.map((t) => [t.hash, torrentJson(lib, t)])),
+      server_state: { ...transferInfo(lib), use_alt_speed_limits: false, free_space_on_disk: 2 * 1024 ** 4, alltime_dl: 3 * 1024 ** 4, alltime_ul: 4 * 1024 ** 4, global_ratio: '1.33' } };
   }
   if (path === '/api/v2/transfer/speedLimitsMode') return raw(200, '0', 'text/plain');
   if (path === '/api/v2/transfer/downloadLimit' || path === '/api/v2/transfer/uploadLimit') return raw(200, '0', 'text/plain');
