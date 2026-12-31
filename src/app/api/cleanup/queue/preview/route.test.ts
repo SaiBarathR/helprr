@@ -39,7 +39,7 @@ const link: LinkedArr = {
   queueItem: { id: 5, downloadId: 'ABC' } as QueueItem,
 };
 
-function decision(isPrivate: boolean | null | undefined, options: { deletePrivate: boolean; changeCategory: boolean }, linked: boolean): QueueDecision {
+function decision(isPrivate: boolean | null | undefined, options: { deletePrivate: boolean; changeCategory: boolean; deleteUnknownPrivacy?: boolean }, linked: boolean): QueueDecision {
   return {
     torrent: { hash: 'ABC', qbitInstanceId: 'q1', name: 'T', size: 1, progress: 0, ratio: 0, private: isPrivate } as unknown as CleanupTorrent,
     strikeType: 'downloadingMetadata', ruleId: null, ruleName: null, strikeCount: 3, maxStrikes: 3, reason: 'Stuck',
@@ -67,10 +67,10 @@ beforeEach(() => vi.clearAllMocks());
 
 describe('queue cleaner preview', () => {
   const flags = [false, true];
-  const cases = [true, false, null, undefined].flatMap((isPrivate) => flags.flatMap((deletePrivate) => flags.flatMap((changeCategory) => flags.map((linked) => ({ isPrivate, deletePrivate, changeCategory, linked })))));
+  const cases = [true, false, null, undefined].flatMap((isPrivate) => flags.flatMap((deletePrivate) => flags.flatMap((changeCategory) => flags.flatMap((linked) => flags.map((deleteUnknownPrivacy) => ({ isPrivate, deletePrivate, changeCategory, linked, deleteUnknownPrivacy }))))));
 
-  it.each(cases)('says what the run does: private $isPrivate, deletePrivate $deletePrivate, changeCategory $changeCategory, linked $linked', async ({ isPrivate, deletePrivate, changeCategory, linked }) => {
-    const d = decision(isPrivate, { deletePrivate, changeCategory }, linked);
+  it.each(cases)('says what the run does: private $isPrivate, deletePrivate $deletePrivate, changeCategory $changeCategory, linked $linked, deleteUnknownPrivacy $deleteUnknownPrivacy', async ({ isPrivate, deletePrivate, changeCategory, linked, deleteUnknownPrivacy }) => {
+    const d = decision(isPrivate, { deletePrivate, changeCategory, deleteUnknownPrivacy }, linked);
     const shown = await preview(d);
     expect(shown.action).toBe(await run(d));
     expect(shown.private).toBe(isPrivate ?? null);
@@ -78,5 +78,11 @@ describe('queue cleaner preview', () => {
 
   it('shows a magnet stuck without metadata, which no app queued, as skipped', async () => {
     expect(await preview(decision(null, { deletePrivate: false, changeCategory: false }, false))).toMatchObject({ private: null, action: 'skip' });
+  });
+
+  it('shows it as deleted once the setting allows it, and still never one known to be private', async () => {
+    const options = { deletePrivate: false, changeCategory: false, deleteUnknownPrivacy: true };
+    expect(await preview(decision(null, options, false))).toMatchObject({ private: null, action: 'delete' });
+    expect(await preview(decision(true, options, false))).toMatchObject({ private: true, action: 'skip' });
   });
 });

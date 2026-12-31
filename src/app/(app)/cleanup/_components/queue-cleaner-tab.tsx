@@ -442,6 +442,19 @@ export function QueueCleanerTab({ onDirtyChange }: Props) {
                 />
               </div>
             </div>
+
+            <div className="grouped-row">
+              <div>
+                <Label>Also remove when it may be private</Label>
+                <p className="text-xs text-muted-foreground mt-0.5">For torrents stuck on metadata only. qBittorrent can&apos;t tell yet whether such a torrent is private, so a private one could be removed too. Off: these torrents are skipped. A torrent known to be private is never removed by this.</p>
+              </div>
+              <Switch
+                aria-label="Also remove when it may be private"
+                checked={cfg.removeUnknownPrivacyMetadata}
+                disabled={cfg.downloadingMetadataMaxStrikes === 0}
+                onCheckedChange={(v) => setCfg({ ...cfg, removeUnknownPrivacyMetadata: v })}
+              />
+            </div>
           </div>
         </section>
 

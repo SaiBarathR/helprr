@@ -134,6 +134,7 @@ describe('migration readiness', () => {
     expect(names).toContain('20261124140000_health_restored_preferences');
     expect(names).toContain('20261125120000_torrent_stalled_alert');
     expect(names).toContain('20261126120000_calendar_monitored_defaults');
-    expect(names).toHaveLength(51);
+    expect(names).toContain('20261231120000_queue_cleaner_unknown_privacy');
+    expect(names).toHaveLength(52);
   });
 });

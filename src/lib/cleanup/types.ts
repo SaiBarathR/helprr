@@ -69,6 +69,8 @@ export interface QueueCleanerConfigShape {
   ignoredDownloads: string[];
   processNoContentId: boolean;
   downloadingMetadataMaxStrikes: number;
+  // The metadata rule may also remove a torrent whose privacy qBittorrent can't tell yet.
+  removeUnknownPrivacyMetadata: boolean;
   failedImport: FailedImportConfig;
   reSearchAfterRemoval: boolean;
   autoRunMode: AutoRunMode;
@@ -183,6 +185,8 @@ export interface QueueDecision {
   options: {
     changeCategory: boolean;
     deletePrivate: boolean;
+    // Only the metadata rule sets it, by the owner's setting (removeUnknownPrivacyMetadata).
+    deleteUnknownPrivacy?: boolean;
     reSearch: boolean;
   };
 }

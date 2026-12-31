@@ -32,6 +32,19 @@ describe('settings import: cleaner auto-run mode', () => {
   });
 });
 
+describe('settings import: removing magnets of unknown privacy', () => {
+  it.each([[true, true], [false, false], [undefined, false], ['true', false], [1, false]])('stores %s as %s', async (sent, kept) => {
+    const tx = { queueCleanerConfig: { upsert: vi.fn() }, downloadCleanerConfig: { upsert: vi.fn() } };
+    const data = {
+      queueConfig: { enabled: true, intervalMinutes: 30, removeUnknownPrivacyMetadata: sent },
+      downloadConfig: { enabled: true, intervalMinutes: 60 },
+    } as unknown as ExportedCleanup;
+    await applyCleanupInTxn(tx as unknown as Prisma.TransactionClient, data, []);
+    const { create, update } = tx.queueCleanerConfig.upsert.mock.calls[0][0];
+    expect([create.removeUnknownPrivacyMetadata, update.removeUnknownPrivacyMetadata]).toEqual([kept, kept]);
+  });
+});
+
 describe('settings import: Queue Cleaner app switches', () => {
   it('keeps an app turned off, and turns on apps an older export does not name', async () => {
     const tx = { queueCleanerConfig: { upsert: vi.fn() }, downloadCleanerConfig: { upsert: vi.fn() } };

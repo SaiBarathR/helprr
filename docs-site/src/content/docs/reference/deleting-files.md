@@ -15,6 +15,12 @@ history for 90 days:
 - **Cleanup** (queue, download, and seeding rules) — can remove downloads from
   qBittorrent *including their files* when a rule says so. Disabled by
   default; supports dry-run previews, and automatic mode is opt-in per cleaner.
+  A torrent qBittorrent doesn't call public is treated as private and left in
+  qBittorrent unless a rule allows deleting private torrents. A magnet still
+  waiting for its metadata is one of these, because qBittorrent can't tell yet.
+  **Cleanup → Queue → Also remove when it may be private** (off by default) lets
+  the "Stuck on metadata" rule remove such a magnet, so a private one could be
+  removed too. It changes no other rule, and a torrent known to be private stays.
 - **Library cleanup** (Cleanup → Library, admins only) — deletes whole movies
   and series *with their files*, never on its own. An admin previews what a
   rule matches (not watched by anyone on Jellyfin in N days, added more than M

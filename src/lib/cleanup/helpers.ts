@@ -6,6 +6,7 @@ import type {
   LinkedArr,
   PatternMode,
   PrivacyType,
+  QueueDecision,
   SeedingRuleShape,
   SlowRuleShape,
   StallRuleShape,
@@ -47,6 +48,16 @@ export function torrentTags(t: QBittorrentTorrent): string[] {
  */
 export function isTorrentPrivate(t: QBittorrentTorrent): boolean | null {
   return typeof t.private === 'boolean' ? t.private : null;
+}
+
+/**
+ * Whether a removal may delete the torrent itself. The preview and the run both
+ * ask here. Unknown privacy counts as private unless this decision's own rule
+ * was allowed to remove such a torrent.
+ */
+export function mayDeleteTorrent({ torrent, options }: Pick<QueueDecision, 'torrent' | 'options'>): boolean {
+  const isPrivate = isTorrentPrivate(torrent);
+  return isPrivate === false || options.deletePrivate || (isPrivate === null && options.deleteUnknownPrivacy === true);
 }
 
 export function matchesPrivacy(t: QBittorrentTorrent, type: PrivacyType): boolean {
@@ -348,8 +359,9 @@ export function buildSeedingReason(
   return `Seeding rule '${rule.name}'${detail}`;
 }
 
-export function buildMetadataReason(count: number, max: number): string {
-  return `Downloading-metadata strike — ${count}/${max}`;
+export function buildMetadataReason(count: number, max: number, unknownPrivacyAllowed = false): string {
+  const reason = `Downloading-metadata strike — ${count}/${max}`;
+  return unknownPrivacyAllowed ? `${reason}. qBittorrent can't tell yet whether it is private; settings allow removing it.` : reason;
 }
 
 export function buildFailedImportReason(count: number, max: number): string {

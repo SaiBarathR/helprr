@@ -197,6 +197,28 @@ describe('cleanup result reconciliation', () => {
     })]);
   });
 
+  it('says in the audit and the history why a magnet of unknown privacy was removed', async () => {
+    let listed = [{ hash: 'ABC123' }];
+    mocks.getQBittorrentClient.mockResolvedValue({ deleteTorrent: vi.fn(async () => { listed = []; }), getTorrents: vi.fn(async () => listed) });
+    const reason = "Stuck on metadata. qBittorrent can't tell yet whether it is private; settings allow removing it.";
+    const outcome = await executeQueueCleanerRemoval({
+      torrent: { ...torrent(), private: null } as unknown as QueueDecision['torrent'],
+      strikeType: 'downloadingMetadata', ruleId: null, ruleName: null, strikeCount: 3, maxStrikes: 3, reason, linked: null,
+      options: { changeCategory: false, deletePrivate: false, deleteUnknownPrivacy: true, reSearch: false },
+    }, auto);
+    expect(outcome.status).toBe('succeeded');
+    expect(auditRows()[0]).toMatchObject({ operation: 'DELETE_TORRENT', success: true, details: { reason, private: null } });
+  });
+
+  it('says a skipped torrent of unknown privacy is not known to be private', async () => {
+    const outcome = await executeQueueCleanerRemoval({
+      torrent: { ...torrent(), private: null } as unknown as QueueDecision['torrent'],
+      strikeType: 'downloadingMetadata', ruleId: null, ruleName: null, strikeCount: 3, maxStrikes: 3, reason: 'Stuck', linked: null,
+      options: { changeCategory: false, deletePrivate: false, reSearch: false },
+    }, auto);
+    expect(outcome).toMatchObject({ status: 'skipped', message: "Skipped: qBittorrent hasn't said whether this torrent is private" });
+  });
+
   it('marks a qBittorrent deletion partial when its final state cannot be read', async () => {
     const qbit = {
       deleteTorrent: vi.fn().mockRejectedValue(new Error('delete timed out')),
