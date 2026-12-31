@@ -55,8 +55,12 @@ case " $* " in
     [ "\${FAKE_RECORD_FAILURE:-}" != 1 ] || { echo 'ERROR:  column "lastDatabaseBackupAt" does not exist' >&2; exit 3; }
     printf '%s\\n' "\${FAKE_RECORDED_ROWS-1}"
     ;;
+  *" exec -T -u 0 helprr tar -C /app/secrets -cf - . "*)
+    [ "\${FAKE_APP_RUNNING:-}" = 1 ] || { echo 'service "helprr" is not running' >&2; exit 1; }
+    tar -cf - -C "\$FAKE_SECRETS_DIR" .
+    ;;
   *" run --rm --no-deps -T --entrypoint tar helprr-init "*)
-    [ "\${FAKE_SECRETS_FAILURE:-}" != 1 ] || exit 47
+    [ "\${FAKE_SECRETS_FAILURE:-}" != 1 ] || { echo 'manifest unknown' >&2; exit 47; }
     tar -cf - -C "\$FAKE_SECRETS_DIR" .
     ;;
   *)
@@ -402,6 +406,18 @@ for a in "$@"; do case "$a" in *-${'20260701'}-000000.dump) /bin/rm -f "$a" "\${
       expect(result.stdout).not.toContain('not-a-real-secret');
     });
 
+    it('reads them in the running app, so the image of a release not yet pulled is not needed', () => {
+      const { root, fakeBin, dockerLog } = createFixture();
+      const result = runBackup(root, fakeBin, [], {
+        FAKE_SERVICES: 'helprr\nhelprr-init', FAKE_SECRETS_DIR: secretsDir(), FAKE_APP_RUNNING: '1', FAKE_SECRETS_FAILURE: '1',
+      });
+      expect(result.status).toBe(0);
+      expect(result.stderr).toBe('');
+      const tarFile = path.join(root, 'backups/stable/helprr-pre-upgrade-20260714-120000.secrets.tar');
+      expect(spawnSync('tar', ['-tf', tarFile], { encoding: 'utf8' }).stdout).toContain('jwt_secret');
+      expect(readFileSync(dockerLog, 'utf8')).not.toContain('compose run');
+    });
+
     it('does nothing extra without helprr-init', () => {
       const { root, fakeBin } = createFixture();
       const result = runBackup(root, fakeBin);
@@ -414,6 +430,7 @@ for a in "$@"; do case "$a" in *-${'20260701'}-000000.dump) /bin/rm -f "$a" "\${
       const result = runBackup(root, fakeBin, [], { FAKE_SERVICES: 'helprr-init', FAKE_SECRETS_FAILURE: '1' });
       expect(result.status).toBe(1);
       expect(result.stderr).toContain('but the generated secrets could not be saved');
+      expect(result.stderr).toContain('manifest unknown');
       expect(backupFiles(path.join(root, 'backups/stable'))).toHaveLength(1);
       expect(readdirSync(path.join(root, 'backups/stable')).filter((n) => n.startsWith('.helprr-secrets.'))).toEqual([]);
     });
