@@ -70,7 +70,10 @@ check and a per-item access check on every item path; libass's fallback font is 
 static asset under `/libass`. The proxy rewrites
 HLS playlist entries on the Jellyfin origin onto Helprr URLs and strips token
 query parameters (`ApiKey`, legacy `api_key`) from them; an entry on any other
-origin is passed through unchanged. Playback DeviceId is per-browser, with a
+origin is passed through unchanged. Next drops `Content-Length` from route
+handlers' responses, and Safari's engine does not play a video file without it, so
+the proxy sends the length in an internal header that `src/lib/response-length.ts`
+turns back into `Content-Length`. Playback DeviceId is per-browser, with a
 shared `helprr-pwa` fallback when browser storage is unavailable, so Helprr users
 do not clobber one shared Jellyfin session. PGS
 bitmaps are not advertised for client-side overlay so the server can burn them
