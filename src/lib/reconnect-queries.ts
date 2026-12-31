@@ -1,5 +1,20 @@
 import type { QueryClient } from '@tanstack/react-query';
 
+/**
+ * The server answers again after a restart (no `online` event): what is on screen
+ * may be a saved copy however new it looks, so it counts as stale first. Not data
+ * that is loaded once and kept (staleTime Infinity).
+ */
+export async function refreshAfterRestart(client: QueryClient, pathname: string): Promise<void> {
+  await client.invalidateQueries({
+    type: 'active',
+    refetchType: 'none',
+    predicate: (query) => query.meta?.refetchOnReconnect !== false
+      && !query.observers.some((observer) => observer.options.staleTime === Infinity),
+  });
+  await refreshAfterReconnect(client, pathname, new AbortController().signal);
+}
+
 export async function refreshAfterReconnect(client: QueryClient, pathname: string, signal: AbortSignal): Promise<void> {
   const route = pathname.split('/')[1];
   const foreground = ({ movies: 'radarr', series: 'sonarr', music: 'lidarr', torrents: 'torrents', jellyfin: 'jellyfin', anime: 'anime' } as Record<string, string>)[route] ?? route;
