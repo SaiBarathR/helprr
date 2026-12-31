@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { classifyJobError } from '@/lib/archive/job-errors';
 import { run } from './process';
-import { noteAccount, readAccountFailure, youtubeErrors } from './youtube-account';
+import { classifyYoutubeError, noteAccount, readAccountFailure } from './youtube-account';
 
 // yt-dlp 2026.10.26's wording, from its source (extractor/youtube/_video.py, _base.py) and from
 // the public issues named below. The video id is made up.
@@ -64,7 +63,7 @@ describe('a YouTube failure while the spare account is in use', () => {
 });
 
 describe('a YouTube failure without the account', () => {
-  const classify = async (...lines: string[]) => classifyJobError(youtubeErrors(await failWith(...lines)), 'YOUTUBE');
+  const classify = async (...lines: string[]) => classifyYoutubeError(await failWith(...lines));
   const ASKED = `WARNING: ${ID} One or more player clients are being asked to sign in; some (or all) formats may be missing without authentication. ${HINT}`;
   const AGE_REMARK = `WARNING: ${ID} This video is age-restricted; some (or all) formats may be missing without authentication. ${HINT}`;
 
@@ -73,12 +72,21 @@ describe('a YouTube failure without the account', () => {
     expect(await classify(remark, error)).toBe('transient');
   });
 
+  // yt-dlp prints one player's refusal as a warning, then ends with a vaguer error.
+  it.each([
+    [`WARNING: ${ID} Unable to download API page: HTTP Error 429: Too Many Requests`, 'ERROR: [youtube] AAAAAAAAAAA: Failed to extract any player response', 'rateLimited'],
+    [`WARNING: ${ID} Unable to download API page: HTTP Error 429: Too Many Requests`, NO_FORMAT, 'rateLimited'],
+    [`WARNING: ${ID} Sign in to confirm you’re not a bot.`, NO_FORMAT, 'blocked'],
+  ])('still slows down when only a warning says so', async (warning, error, errorClass) => {
+    expect(await classify(warning, error)).toBe(errorClass);
+  });
+
   it('still says when the video needs the account', async () => {
     expect(await classify(AGE_REMARK, SIGN_IN)).toBe('ageRestricted');
   });
 
   it('reads the whole message of a failure that is not yt-dlp’s', () => {
-    expect(youtubeErrors(new Error('validation failed: no video formats'))).toBe('validation failed: no video formats');
+    expect(classifyYoutubeError(new Error('validation failed: no video formats'))).toBe('validation');
   });
 });
 

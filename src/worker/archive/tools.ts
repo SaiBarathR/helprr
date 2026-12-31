@@ -170,13 +170,18 @@ function isNewer(version: string, than: string): boolean {
 /**
  * Every start, and a pin that changed. A pin wins. Without one, the known good version is the
  * least a tool may be: an update or a repair can have installed a newer one, which stays.
+ * Says whether any tool moved.
  */
-export async function ensureTools(pins: Partial<Record<ToolName, string>>, tools: ToolName[]): Promise<void> {
+export async function ensureTools(pins: Partial<Record<ToolName, string>>, tools: ToolName[]): Promise<boolean> {
+  let moved = false;
   for (const tool of tools) {
     const active = await activeVersion(tool);
     const pin = pins[tool];
     if (!pin && active && isNewer(active, KNOWN_GOOD[tool])) continue;
     const wanted = pin ?? KNOWN_GOOD[tool];
-    if (active !== wanted) await installTool(tool, wanted);
+    if (active === wanted) continue;
+    await installTool(tool, wanted);
+    moved = true;
   }
+  return moved;
 }

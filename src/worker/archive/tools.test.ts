@@ -56,15 +56,17 @@ describe('the version a worker start leaves active', () => {
     expect(await active(tool)).toBe('2099.01.02');
   });
 
-  it.each(TOOLS)('moves an older %s forward to the known good one', async (tool) => {
+  it.each(TOOLS)('moves an older %s forward to the known good one, and says so', async (tool) => {
     await activate(tool, '2025.01.01');
-    await ensureTools({}, [tool]);
+    expect(await ensureTools({}, [tool])).toBe(true);
     expect(await active(tool)).toBe(KNOWN_GOOD[tool]);
   });
 
   it.each([
     ['a nightly of the same day', '2099.01.02.123456', true],
     ['a month with more digits', '2099.10.01', true],
+    ['a nightly of the known good day', `${KNOWN_GOOD.ytdlp}.123456`, true],
+    ['a year with fewer digits', '999.12.31', false],
     ['a name that is not a version', 'nightly', false],
   ])('judges %s', async (_label, version, kept) => {
     await activate('ytdlp', version);
@@ -88,9 +90,10 @@ describe('the version a worker start leaves active', () => {
   });
 
   it('leaves the active version alone, and asks GitHub for nothing, when it is kept', async () => {
-    await activate('td', '99.0.0');
-    await ensureTools({}, ['td']);
-    expect(await active('td')).toBe('99.0.0');
+    // Not as text, where 1.56.10 sorts before 1.56.5.
+    await activate('td', '1.56.10');
+    expect(await ensureTools({}, ['td'])).toBe(false);
+    expect(await active('td')).toBe('1.56.10');
     expect(fetch).not.toHaveBeenCalled();
   });
 });

@@ -13,10 +13,16 @@ const outputOf = (error: unknown) => {
   return { message, output: error instanceof ProcessFailedError ? error.output : message };
 };
 
-/** Only what yt-dlp called an error: its passing remarks name the age limit and its own options. */
-export function youtubeErrors(error: unknown): string {
+/**
+ * From what yt-dlp called an error, because its passing remarks name the age limit and its own
+ * options. A block or a rate limit counts from a remark too: the error after it can be vaguer.
+ */
+export function classifyYoutubeError(error: unknown): TwitchErrorClass {
   const { message, output } = outputOf(error);
-  return output.match(ERROR_LINES)?.join('\n') ?? message;
+  const errorClass = classifyJobError(output.match(ERROR_LINES)?.join('\n') ?? message, 'YOUTUBE');
+  if (errorClass !== 'transient' && errorClass !== 'extractor') return errorClass;
+  const remarked = classifyJobError(message, 'YOUTUBE');
+  return remarked === 'blocked' || remarked === 'rateLimited' ? remarked : errorClass;
 }
 
 /**
@@ -36,7 +42,7 @@ export function readAccountFailure(error: unknown): { errorClass: TwitchErrorCla
     // Without a failed challenge it is this video alone, which must not pause every download.
     return { errorClass: 'extractor', toolsFailed: challengeFailed };
   }
-  const errorClass = classifyJobError(youtubeErrors(error), 'YOUTUBE');
+  const errorClass = classifyYoutubeError(error);
   return { errorClass, toolsFailed: errorClass === 'extractor' };
 }
 
