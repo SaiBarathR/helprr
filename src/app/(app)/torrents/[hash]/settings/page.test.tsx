@@ -40,6 +40,7 @@ let queryClient: QueryClient;
 let torrents: unknown[];
 let options: { tags: string[]; queueingEnabled: boolean };
 let posts: Record<string, unknown>[];
+let categories: Record<string, unknown>;
 let postResponse: () => Promise<Response>;
 
 beforeEach(async () => {
@@ -49,9 +50,10 @@ beforeEach(async () => {
   torrents = [TORRENT];
   options = { tags: ['4k', 'movies'], queueingEnabled: true };
   posts = [];
+  categories = {};
   postResponse = async () => Response.json({ success: true });
   vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => {
-    if (init?.method !== 'POST') return Response.json(_url.includes('/options') ? options : torrents);
+    if (init?.method !== 'POST') return Response.json(_url.includes('/options') ? options : _url.includes('/categories') ? categories : torrents);
     posts.push(JSON.parse(String(init.body)));
     return postResponse();
   }));
@@ -240,6 +242,29 @@ describe('torrent settings page', () => {
 
     expect(posts).toEqual([{ hash: 'abc', action: 'setShareLimits', ratioLimit: 2.25, seedingTimeLimit: 120, inactiveSeedingTimeLimit: -2 }]);
     await waitFor(() => expect(document.body.textContent).toContain('Ratio Limit2.25'));
+  });
+
+  it("names the category's limit, and offers to follow it, on a qBittorrent whose categories have limits", async () => {
+    torrents = [{ ...TORRENT, category: 'tv', share_limit_action: 'Default', ratio_limit: -2, max_ratio: 7 }];
+    categories = { tv: { ratio_limit: 7, seeding_time_limit: -2, inactive_seeding_time_limit: -2 } };
+    await renderPage();
+    await waitFor(() => expect(document.body.textContent).toContain('Ratio LimitCategory (7)'));
+    expect(document.body.textContent).toContain('Inactive Seeding LimitGlobal (Unlimited)');
+    const row = [...document.querySelectorAll<HTMLButtonElement>('button.grouped-row')]
+      .find((el) => el.textContent?.startsWith('Ratio Limit'))!;
+    await act(async () => row.click());
+    expect(document.querySelector('[aria-label="Ratio Limit setting"]')!.textContent).toBe('Use category limit');
+    expect(document.querySelector('[aria-label="Inactive Seeding Limit setting"]')!.textContent).toBe('Use global limit');
+  });
+
+  it("does not claim either source while the category's limits are unknown", async () => {
+    torrents = [{ ...TORRENT, category: 'tv', share_limit_action: 'Default', ratio_limit: -2, max_ratio: 7 }];
+    const answer = fetch as unknown as (url: string, init?: RequestInit) => Promise<Response>;
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => (
+      url.includes('/categories') ? Response.json({ error: 'down' }, { status: 500 }) : answer(url, init)
+    )));
+    await renderPage();
+    await waitFor(() => expect(document.body.textContent).toContain('Ratio LimitGlobal or category (7)'));
   });
 
   it('refuses a share limit qBittorrent would read as infinite', async () => {

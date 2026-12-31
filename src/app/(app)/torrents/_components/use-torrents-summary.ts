@@ -11,6 +11,9 @@ import type { TorrentsFilterPreference as FilterType } from '@/lib/store';
 import { mergeTorrents, type PendingFieldOverride } from './torrent-list';
 import { qbitInstanceKey } from './use-qbit-instance';
 
+/** A refresh still unanswered after this long leaves the list out of date: qBittorrent itself is given 30 s to answer. */
+const SLOW_REFRESH_MS = 10_000;
+
 /**
  * The torrent list as qBittorrent reports it, polled as deltas, with the
  * optimistic overrides (row fields, delete tombstones, alt speed mode) that a
@@ -148,6 +151,17 @@ export function useTorrentsSummary(filter: FilterType[], hasHydrated: boolean, i
         : 'Failed to fetch torrents'
       : null;
 
+  const { isFetching } = summaryQuery;
+  const [slowRefresh, setSlowRefresh] = useState(false);
+  useEffect(() => {
+    if (!isFetching) return;
+    const timer = setTimeout(() => setSlowRefresh(true), SLOW_REFRESH_MS);
+    return () => {
+      clearTimeout(timer);
+      setSlowRefresh(false);
+    };
+  }, [isFetching]);
+
   useEffect(() => {
     async function loadRefreshInterval() {
       const intervalMs = await getRefreshIntervalMs('torrentsRefreshIntervalSecs', 5);
@@ -173,6 +187,9 @@ export function useTorrentsSummary(filter: FilterType[], hasHydrated: boolean, i
     refreshing,
     refresh,
     error,
+    /** The list shown is older than it should be: the last refresh failed, or one is taking too long. */
+    outOfDate: summaryQuery.isError || slowRefresh,
+    fetching: isFetching,
     offline,
   };
 }

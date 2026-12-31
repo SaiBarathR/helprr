@@ -8,6 +8,8 @@ import { Button } from '@/components/ui/button';
 import { useCan } from '@/components/permission-provider';
 import { SpeedLimitInput } from '../_components/speed-limit-input';
 import { ShareLimitsSection, type ShareLimitField, type ShareLimitValues } from '../_components/share-limits-section';
+import { categoryShareLimit, mayHaveCategoryLimits, shareLimitSource, type LimitCategories, type ShareLimitSource } from '../_components/category-share-limits';
+import { useLimitCategories } from '../_components/use-categories';
 import { getSpeedLimitTargets, type SpeedLimitTarget } from '../_components/speed-limit-targets';
 import { useTorrentAction } from '../_components/use-torrent';
 
@@ -47,6 +49,20 @@ function globalShareLimits(targets: SpeedLimitTarget[]): Partial<Record<ShareLim
   return known;
 }
 
+/** Whose limit each one is for targets without their own, and the limit itself where they all get the same. */
+function inheritedShareLimits(targets: SpeedLimitTarget[], categories: LimitCategories | undefined) {
+  const effective = globalShareLimits(targets);
+  const sources = {} as Record<ShareLimitField, ShareLimitSource>;
+  for (const field of SHARE_FIELDS) {
+    const found = new Set(targets.map((t) => shareLimitSource(t, field, categories)));
+    sources[field] = found.size === 1 ? [...found][0] : 'either';
+    if (sources[field] === 'global') continue;
+    const limits = new Set(sources[field] === 'category' ? targets.map((t) => categoryShareLimit(categories!, t.category!, field)!) : []);
+    effective[field] = limits.size === 1 ? [...limits][0] : undefined;
+  }
+  return { effective, sources };
+}
+
 export default function BulkSpeedLimitsPage() {
   const router = useRouter();
   const canBandwidth = useCan('torrents.bandwidth');
@@ -58,7 +74,7 @@ export default function BulkSpeedLimitsPage() {
   }));
   const [shareLimits, setShareLimits] = useState(() =>
     Object.fromEntries(SHARE_FIELDS.map((field) => [field, sharedShareLimit(targets.map((t) => t[field]))])) as Record<ShareLimitField, number | null>);
-  const [globalLimits] = useState(() => globalShareLimits(targets));
+  const { effective, sources } = inheritedShareLimits(targets, useLimitCategories(targets.some(mayHaveCategoryLimits)));
   const count = targets.length;
   const countLabel = `${count} ${count === 1 ? 'torrent' : 'torrents'}`;
 
@@ -129,7 +145,7 @@ export default function BulkSpeedLimitsPage() {
           />
         </GroupedSection>
 
-        <ShareLimitsSection values={shareLimits} effective={globalLimits} target={countLabel} onSave={saveShareLimits} />
+        <ShareLimitsSection values={shareLimits} effective={effective} sources={sources} target={countLabel} onSave={saveShareLimits} />
 
         <GroupedSection title={count === 1 ? 'Torrent' : 'Torrents'}>
           {targets.slice(0, SHOWN_NAMES).map((target) => (

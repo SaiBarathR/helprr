@@ -13,7 +13,10 @@ export interface QueueDryRunDecision {
   reason: string;
   linkedArrSource: string | null;
   linkedArrTitle: string | null;
-  private: boolean;
+  /** null: qBittorrent hasn't said (no metadata yet, or older than 5.0). */
+  private: boolean | null;
+  /** What a run does with it: the preview route works it out. */
+  action: 'delete' | 'removeFromQueue' | 'changeCategory' | 'skip';
   options: { reSearch: boolean; deletePrivate: boolean; changeCategory: boolean };
 }
 
@@ -44,6 +47,21 @@ export interface CleanupRunOutcome {
   errorMessage: string | null;
 }
 
+/** The decisions a run acts on, without the ones it would skip. */
+export function queueRemovals(decisions: QueueDryRunDecision[]): QueueDryRunDecision[] {
+  return decisions.filter((d) => d.action !== 'skip');
+}
+
+/** Why a run leaves the torrent, or all of it, alone; null when it doesn't. */
+function keptReason(d: QueueDryRunDecision): string | null {
+  if (d.action !== 'skip' && d.action !== 'removeFromQueue') return null;
+  const lead = d.action === 'skip' ? 'Left alone' : "Leaves the app's queue only. The torrent and its files stay";
+  if (d.private !== false && !d.options.deletePrivate) {
+    return `${lead}: ${d.private ? 'it is private' : "qBittorrent hasn't said whether it is private, so it is treated as private"}.`;
+  }
+  return `${lead}: only Sonarr, Radarr or Lidarr can change its category, and none has it queued.`;
+}
+
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -61,6 +79,8 @@ interface Props {
 export function RunPreviewDialog(props: Props) {
   const { open, onOpenChange, title, loading, decisions, pendingStrikes, warnings = [], onConfirm, confirming, cleaner, outcomes = [] } = props;
   const showingResults = outcomes.length > 0;
+  const removals = cleaner === 'queue' ? queueRemovals(decisions as QueueDryRunDecision[]) : decisions;
+  const skipped = cleaner === 'queue' ? (decisions as QueueDryRunDecision[]).filter((d) => d.action === 'skip') : [];
 
   // Identify destructive options for an extra warning banner.
   const hasDeleteSourceFiles = cleaner === 'download'
@@ -68,9 +88,9 @@ export function RunPreviewDialog(props: Props) {
   // Only warn when a matched torrent is actually private — deletePrivate on a
   // rule that matched only public torrents is not an H&R risk.
   const hasDeletePrivate = cleaner === 'queue'
-    && (decisions as QueueDryRunDecision[]).some((d) => d.private && d.options.deletePrivate);
+    && (decisions as QueueDryRunDecision[]).some((d) => d.private && d.action === 'delete');
   const hasQueueDataDeletes = cleaner === 'queue'
-    && (decisions as QueueDryRunDecision[]).some((d) => !d.options.changeCategory && (!d.private || d.options.deletePrivate));
+    && (decisions as QueueDryRunDecision[]).some((d) => d.action === 'delete');
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -158,18 +178,18 @@ export function RunPreviewDialog(props: Props) {
             )}
 
             {!showingResults && <section>
-              <h3 className="text-sm font-medium mb-2">Would be removed now ({decisions.length})</h3>
-              {decisions.length === 0 ? (
+              <h3 className="text-sm font-medium mb-2">Would be removed now ({removals.length})</h3>
+              {removals.length === 0 ? (
                 <div className="text-sm text-muted-foreground rounded-md border px-4 py-6 text-center">
-                  Nothing matches removal thresholds right now.
+                  {skipped.length > 0 ? 'Nothing would be removed right now.' : 'Nothing matches removal thresholds right now.'}
                 </div>
               ) : (
                 <div className="rounded-md border sm:max-h-72 sm:overflow-y-auto">
                   <ul className="divide-y">
-                    {decisions.map((d, idx) => {
+                    {removals.map((d, idx) => {
                       const willDeleteData = cleaner === 'queue'
-                        && !(d as QueueDryRunDecision).options.changeCategory
-                        && (!(d as QueueDryRunDecision).private || (d as QueueDryRunDecision).options.deletePrivate);
+                        && (d as QueueDryRunDecision).action === 'delete';
+                      const kept = cleaner === 'queue' ? keptReason(d as QueueDryRunDecision) : null;
                       return (
                       <li key={idx} className="px-3 py-2 text-sm">
                         <div className="flex items-center justify-between gap-2">
@@ -185,6 +205,7 @@ export function RunPreviewDialog(props: Props) {
                           </div>
                         </div>
                         <div className="text-xs text-muted-foreground mt-1">{d.reason}</div>
+                        {kept && <div className="text-xs mt-1">{kept}</div>}
                         <div className="text-xs text-muted-foreground mt-0.5 flex flex-wrap gap-x-3">
                           {cleaner === 'download' && (
                             <>
@@ -207,6 +228,23 @@ export function RunPreviewDialog(props: Props) {
                 </div>
               )}
             </section>}
+
+            {!showingResults && skipped.length > 0 && (
+              <section>
+                <h3 className="text-sm font-medium mb-2">Would be skipped ({skipped.length})</h3>
+                <div className="rounded-md border sm:max-h-72 sm:overflow-y-auto">
+                  <ul className="divide-y">
+                    {skipped.map((d, idx) => (
+                      <li key={idx} className="px-3 py-2 text-sm">
+                        <div className="font-medium truncate">{d.torrentName}</div>
+                        <div className="text-xs text-muted-foreground mt-1">{d.reason}</div>
+                        <div className="text-xs mt-1">{keptReason(d)}</div>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </section>
+            )}
           </div>
         )}
 
@@ -217,17 +255,17 @@ export function RunPreviewDialog(props: Props) {
           {!showingResults && (
             <Button
               onClick={onConfirm}
-              disabled={confirming || loading || decisions.length === 0}
-              variant={decisions.length === 0 ? 'outline' : 'destructive'}
+              disabled={confirming || loading || removals.length === 0}
+              variant={removals.length === 0 ? 'outline' : 'destructive'}
             >
               {confirming ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
-              {decisions.length === 0 ? (
+              {removals.length === 0 ? (
                 'Nothing to remove'
               ) : (
                 <>
                   <span className="hidden sm:inline">Confirm and remove</span>
                   <span className="sm:hidden">Remove</span>
-                  &nbsp;({decisions.length})
+                  &nbsp;({removals.length})
                 </>
               )}
             </Button>

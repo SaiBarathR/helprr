@@ -81,11 +81,12 @@ export function reportBulk(
   else toast.success(`${verb} ${ok} ${word}`);
 }
 
-export function reportBulkTorrent(verb: string, ok: number, fail: number) {
+/** `done` starts what worked ("Stopped 2 torrents"), `verb` what didn't ("Failed to stop 2 torrents"). */
+export function reportBulkTorrent({ done, verb }: { done: string; verb: string }, ok: number, fail: number) {
   const word = ok + fail === 1 ? 'torrent' : 'torrents';
-  if (fail && !ok) toast.error(`Failed to ${verb.toLowerCase()} ${fail} ${word}`);
-  else if (fail) toast.error(`${verb} ${ok} ${word}, ${fail} failed`);
-  else toast.success(`${verb} ${ok} ${word}`);
+  if (fail && !ok) toast.error(`Failed to ${verb} ${fail} ${word}`);
+  else if (fail) toast.error(`${done} ${ok} ${word}, ${fail} failed`);
+  else toast.success(`${done} ${ok} ${word}`);
 }
 
 export async function parseSeriesSearchTallies(

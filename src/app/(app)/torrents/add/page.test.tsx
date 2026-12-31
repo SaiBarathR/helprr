@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ caps: new Set<string>(), params: new URLSearchParams(), adds: [] as Array<() => Response>, replace: vi.fn() }));
+const mocks = vi.hoisted(() => ({ caps: new Set<string>(), instances: [] as Array<{ id: string; type: string }>, instancesStatus: 200, params: new URLSearchParams(), adds: [] as Array<() => Response>, replace: vi.fn() }));
 vi.mock('next/navigation', () => ({ useSearchParams: () => mocks.params }));
 vi.mock('@/components/permission-provider', () => ({ useCan: (cap: string) => mocks.caps.has(cap) }));
 vi.mock('@/components/layout/navigation-provider', () => ({ useAppRouter: () => ({ push: vi.fn(), replace: mocks.replace }) }));
@@ -15,7 +15,7 @@ vi.mock('@/components/torrents/manual-download-form', async () => {
   const MANUAL_DOWNLOAD_MUTATION_KEY = ['manual-downloads', 'submit'];
   return {
     MANUAL_DOWNLOAD_MUTATION_KEY,
-    ManualDownloadForm: function Form({ prefill, onChooseFiles, sourceHint }: { prefill: { title: string } | null; onChooseFiles?: (draft: unknown) => void; sourceHint?: string }) {
+    ManualDownloadForm: function Form({ prefill, onChooseFiles, sourceHint, defaultService }: { defaultService?: string; prefill: { title: string } | null; onChooseFiles?: (draft: unknown) => void; sourceHint?: string }) {
       const [title, setTitle] = useState('');
       // A send that has not answered yet.
       const send = useMutation({ mutationKey: MANUAL_DOWNLOAD_MUTATION_KEY, mutationFn: () => new Promise(() => {}) });
@@ -23,6 +23,7 @@ vi.mock('@/components/torrents/manual-download-form', async () => {
         <div>
           Arr form{prefill ? ` for ${prefill.title}` : ''}
           {sourceHint && <p>{sourceHint}</p>}
+          {defaultService && <p>Starts with {defaultService}</p>}
           <input aria-label="Arr title" value={title} onChange={(event) => setTitle(event.target.value)} />
           {onChooseFiles && (
             <button type="button" onClick={() => onChooseFiles({ service: 'RADARR', instanceId: 'r1', externalId: 10331, title: 'Night of the Living Dead' })}>Next: choose files</button>
@@ -42,11 +43,14 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 beforeEach(() => {
   mocks.params = new URLSearchParams();
   mocks.adds = [];
+  mocks.instances = [{ id: 'r1', type: 'RADARR' }, { id: 's1', type: 'SONARR' }];
+  mocks.instancesStatus = 200;
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
     if (url === '/api/qbittorrent' && init?.method === 'POST') return mocks.adds.shift()!();
     if (url === '/api/qbittorrent/abc/files') return json({ files: [{ index: 0, name: 'Film/a.mkv', size: 10, priority: 1, progress: 0 }] });
     // The fallback's check: still running.
     if (url === '/api/manual-downloads/fallback/check') return new Promise<Response>(() => {});
+    if (url === '/api/instances') return json(mocks.instances, mocks.instancesStatus);
     return json({});
   }));
 });
@@ -62,7 +66,7 @@ describe('Add Torrent: where it goes', () => {
     mocks.caps = new Set(LINKER);
     renderPage();
     expect((await screen.findByRole('radio', { name: /Send to Sonarr or Radarr/ })).getAttribute('aria-checked')).toBe('true');
-    expect(screen.getByText('Arr form')).toBeTruthy();
+    expect(await screen.findByText('Arr form')).toBeTruthy();
     expect(screen.queryByLabelText('Save at')).toBeNull();
 
     await userEvent.type(screen.getByLabelText('Arr title'), 'Night');
@@ -74,6 +78,43 @@ describe('Add Torrent: where it goes', () => {
     await userEvent.click(screen.getByRole('radio', { name: /Send to Sonarr or Radarr/ }));
     expect((screen.getByRole('textbox', { name: 'Arr title' }) as HTMLInputElement).value).toBe('Night');
     expect(screen.queryByLabelText('Save at')).toBeNull();
+  });
+
+  it('adds to qBittorrent only when neither Sonarr nor Radarr is connected, without opening their form', async () => {
+    mocks.caps = new Set(LINKER);
+    mocks.instances = [{ id: 'l1', type: 'LIDARR' }];
+    renderPage();
+    expect(await screen.findByLabelText('Save at')).toBeTruthy();
+    expect(screen.getByRole('radio', { name: /Add to qBittorrent only/ }).getAttribute('aria-checked')).toBe('true');
+    expect(screen.queryByText('Arr form')).toBeNull();
+    await userEvent.click(screen.getByRole('radio', { name: /Send to Sonarr or Radarr/ }));
+    expect(screen.getByText('Neither Sonarr nor Radarr is connected.')).toBeTruthy();
+    expect(screen.queryByText('Arr form')).toBeNull();
+  });
+
+  it('starts the form with the one app that is connected, and drops a "Send again" for the other', async () => {
+    mocks.caps = new Set([...LINKER, 'series.add']);
+    mocks.instances = [{ id: 's1', type: 'SONARR' }];
+    mocks.params = new URLSearchParams({ linkService: 'RADARR', linkInstance: 'r1', linkExternalId: '10331', linkTitle: 'Night of the Living Dead', linkRelease: 'R' });
+    renderPage();
+    expect(await screen.findByText('Starts with SONARR')).toBeTruthy();
+    expect(screen.getByText('Arr form')).toBeTruthy();
+    expect(screen.queryByText(/Sending Night of the Living Dead again/)).toBeNull();
+  });
+
+  it('counts only the apps this user may add to', async () => {
+    mocks.caps = new Set(LINKER);
+    mocks.instances = [{ id: 's1', type: 'SONARR' }];
+    renderPage();
+    expect(await screen.findByLabelText('Save at')).toBeTruthy();
+    expect(screen.queryByText('Arr form')).toBeNull();
+  });
+
+  it('still offers the form when the connected apps could not be read', async () => {
+    mocks.caps = new Set(LINKER);
+    mocks.instancesStatus = 500;
+    renderPage();
+    expect(await screen.findByText('Arr form')).toBeTruthy();
   });
 
   it('is the plain qBittorrent add for a user who may not send to Sonarr/Radarr', async () => {
@@ -105,7 +146,7 @@ describe('Add Torrent: where it goes', () => {
     const qbittorrent = await screen.findByRole('radio', { name: /Add to qBittorrent only/ });
     expect((qbittorrent as HTMLButtonElement).disabled).toBe(false);
 
-    await userEvent.click(screen.getByRole('button', { name: 'Arr send' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Arr send' }));
 
     expect((qbittorrent as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByRole('radio', { name: /Send to Sonarr or Radarr/ }) as HTMLButtonElement).disabled).toBe(true);
@@ -116,7 +157,7 @@ describe('Add Torrent: where it goes', () => {
   it('holds the choice of where it goes while a qBittorrent add is on its way', async () => {
     mocks.caps = new Set(LINKER);
     vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => (
-      url === '/api/qbittorrent' && init?.method === 'POST' ? new Promise<Response>(() => {}) : new Response('{}')
+      url === '/api/qbittorrent' && init?.method === 'POST' ? new Promise<Response>(() => {}) : new Response(url === '/api/instances' ? JSON.stringify(mocks.instances) : '{}')
     )));
     renderPage();
     await userEvent.click(await screen.findByRole('radio', { name: /Add to qBittorrent only/ }));
