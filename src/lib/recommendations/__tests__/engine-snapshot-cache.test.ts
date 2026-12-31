@@ -59,7 +59,7 @@ import { getRecommendationRails, invalidateRecommendations } from '@/lib/recomme
 import { buildTmdbDiscoveryCandidates } from '../candidates';
 import { setCachedJson } from '@/lib/cache/json-cache';
 
-const user = { id: 'user-1', role: 'member' as const, jellyfinUserId: null };
+const user = { id: 'user-1', role: 'member' as const, jellyfinUserId: null, template: 'member', permissions: {} };
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -89,6 +89,14 @@ describe('recommendation snapshot cache', () => {
 
     expect(mocks.compose).toHaveBeenCalledTimes(2);
     expect(rails.rails[0]).toMatchObject({ items: ['tmdb:movie:1'] });
+  });
+
+  it('composes again as soon as the user loses or regains a library', async () => {
+    await getRecommendationRails(user);
+    await getRecommendationRails({ ...user, permissions: { 'movies.view': false } });
+    expect(mocks.compose).toHaveBeenCalledTimes(2);
+    await getRecommendationRails(user);
+    expect(mocks.compose).toHaveBeenCalledTimes(2);
   });
 
   it('never serves a build that started before an invalidation', async () => {

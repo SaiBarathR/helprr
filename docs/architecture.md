@@ -279,12 +279,13 @@ Each app's titles are its library's, so they also need that library's view
 wherever they surface outside /series, /movies and /music. `visibleArrSources`
 in `src/lib/arr-visibility.ts` is the one rule: Activity's queue, Needs import,
 history, wanted and blocklist (`activity.view`) and their badge, the dashboard's
-Recently added, the Calendar and its feeds, the random pick, past activity in
-global search and the manual downloads list leave out an app the user may not
+Recently added, the Calendar and its feeds, the random pick, the owned titles in
+Recommendations, past activity in global search and the manual downloads list leave out an app the user may not
 see, without asking it; queue, history, blocklist, manual-download and
 manual-import actions on its items are refused (`activitySourceForbidden`), and
 its release, rename, command and download-client routes need the view beside
-`activity.manage`. The status API counts and lists downloads and releases only
+`activity.manage`. Sending a manual download needs the view as well as the add
+capability (`maySendManualDownload`). The status API counts and lists downloads and releases only
 of the apps the token's owner may see. An answer with an app left out is cached
 under its own key (`hiddenArrKey`), since its totals differ from the full one.
 A user's own reminders stay on their Calendar unless they read a hidden library.

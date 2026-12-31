@@ -27,7 +27,7 @@ async function getHandler(request: NextRequest): Promise<NextResponse> {
   if (cursor && !after) {
     return NextResponse.json({ error: 'Invalid cursor' }, { status: 400 });
   }
-  return NextResponse.json(await listExcludedTitles(auth.user.id, after));
+  return NextResponse.json(await listExcludedTitles(auth.user, after));
 }
 
 async function deleteHandler(request: NextRequest): Promise<NextResponse> {
