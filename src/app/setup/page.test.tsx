@@ -72,10 +72,13 @@ describe('/setup', () => {
     expect(mocks.replace).toHaveBeenCalledWith('/');
   });
 
-  it.each([404, 409])('sends the loser of a race (%i) to sign in', async (status) => {
+  it.each([404, 409])('tells the loser of a race (%i) that their admin was not created', async (status) => {
     claim = () => Promise.resolve(Response.json({ error: 'An admin already exists. Sign in instead.' }, { status }));
     await open();
     await submit(PASSWORD);
+    expect(screen.getByRole('alert').textContent).toContain('An admin account already exists, so this one was not created.');
+    expect(mocks.replace).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Go to sign in' }));
     expect(mocks.replace).toHaveBeenCalledWith('/login');
   });
 

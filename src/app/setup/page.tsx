@@ -18,7 +18,8 @@ export default function SetupPage() {
   const router = useRouter();
   // 'checking' until the server answers; 'unreachable' keeps the person here with a
   // retry, since sending a brand-new install to a sign-in page would be a dead end.
-  const [status, setStatus] = useState<'checking' | 'ready' | 'unreachable'>('checking');
+  // 'taken': the admin was created elsewhere while this form was open.
+  const [status, setStatus] = useState<'checking' | 'ready' | 'unreachable' | 'taken'>('checking');
   const [username, setUsername] = useState('admin');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -81,7 +82,7 @@ export default function SetupPage() {
         return;
       }
       if (res.status === 404 || res.status === 409) {
-        router.replace('/login');
+        setStatus('taken');
         return;
       }
       let message = 'Could not create the admin';
@@ -123,6 +124,15 @@ export default function SetupPage() {
               <p className="text-sm text-muted-foreground" role="alert">Couldn&apos;t reach Helprr. It may still be starting.</p>
               <Button type="button" variant="outline" className="w-full" onClick={retry}>
                 Try again
+              </Button>
+            </div>
+          ) : status === 'taken' ? (
+            <div className="space-y-4 text-center">
+              <p className="text-sm text-muted-foreground" role="alert">
+                An admin account already exists, so this one was not created. Sign in with it, or ask whoever made it to add you.
+              </p>
+              <Button type="button" className="w-full" onClick={() => router.replace('/login')}>
+                Go to sign in
               </Button>
             </div>
           ) : (
