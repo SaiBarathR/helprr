@@ -1,4 +1,4 @@
-import { PrismaClient, type User } from '@prisma/client';
+import { type Prisma, PrismaClient, type User } from '@prisma/client';
 import { NextRequest } from 'next/server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -34,6 +34,8 @@ import * as twitchPolicies from '@/app/api/twitch/policies/route';
 import * as permissionsRoute from '@/app/api/users/[id]/permissions/route';
 import * as youtubePolicies from '@/app/api/youtube/policies/route';
 
+const originalStringify = JSON.stringify;
+type Tx = Prisma.TransactionClient;
 type Json = Record<string, unknown>;
 type Handler = (request: NextRequest, context?: unknown) => Promise<Response>;
 const call = (handler: unknown, body?: unknown, query = '', context?: unknown) => (handler as Handler)(
@@ -183,6 +185,33 @@ describe.skipIf(!enabled)('a save from a page that is out of date', () => {
       await page.save(older, 0);
       expect((await page.save(older, 1, false)).status).toBe(200);
     });
+  });
+
+  it.each([
+    ['Library cleanup', (tx: Tx) => tx.libraryCleanupConfig.updateMany({ data: { countdownDays: 5 } })],
+    ['Twitch rules for one creator', (tx: Tx) => tx.creatorPolicy.updateMany({ data: { policy: { quality: 'best' } } })],
+    ['YouTube rules for one creator', (tx: Tx) => tx.creatorPolicy.updateMany({ data: { policy: { quality: 'best' } } })],
+  ])('%s: waits for a settings import that is writing, and is refused after it', async (name, write) => {
+    const page = pages[name];
+    await page.save(await page.open(), 0);
+    const opened = await page.open();
+    let refused: Promise<Response> | undefined;
+    await db.$transaction(async (tx) => {
+      await write(tx);
+      refused = page.save(opened, 1);
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    });
+    expect((await refused!).status).toBe(409);
+  });
+
+  it.each(Object.keys(pages))('%s: refuses anything else it is given as loaded', async (name) => {
+    const { open, save } = pages[name];
+    const opened = await open();
+    for (const loaded of [null, 'junk', 5, {}]) {
+      const sent = vi.spyOn(JSON, 'stringify').mockImplementationOnce((body) => originalStringify({ ...body, loaded }));
+      expect((await save(opened, 0)).status).toBe(409);
+      sent.mockRestore();
+    }
   });
 
   it.each([

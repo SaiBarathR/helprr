@@ -198,6 +198,12 @@ function WordsRow({ label, value, inherited, onChange }: {
 }) {
   // Kept as typed: splitting on every key would swallow the comma just entered.
   const [text, setText] = useState(value?.join(', ') ?? '');
+  // Other words than the ones typed here: someone else's, just loaded.
+  const [seen, setSeen] = useState(value);
+  if (value !== seen) {
+    setSeen(value);
+    if (splitWords(text).join('\n') !== (value ?? []).join('\n')) setText(value?.join(', ') ?? '');
+  }
   return (
     <TextRow
       label={label}

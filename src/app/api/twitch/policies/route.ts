@@ -4,7 +4,7 @@ import { requireUserCapability } from '@/lib/auth';
 import { withApiLogging } from '@/lib/api-logger';
 import { recordSettingsUpdated } from '@/lib/security-audit';
 import { prisma } from '@/lib/db';
-import { cleanLayers, layerMap, sanitizeLayer } from '@/lib/archive/policy';
+import { cleanLayers, isLayers, layerMap, sanitizeLayer } from '@/lib/archive/policy';
 import { isOutOfDate, staleSaveResponse } from '@/lib/stale-save';
 import { getTwitchSettings } from '@/lib/twitch/settings';
 import { TWITCH } from '@/lib/twitch/platform';
@@ -34,14 +34,15 @@ async function putHandler(request: NextRequest): Promise<NextResponse> {
   const body = await request.json().catch(() => null) as Record<string, unknown> | null;
   if (!body) return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 });
 
-  const loaded = body.loaded === undefined ? undefined : cleanLayers(body.loaded as Parameters<typeof cleanLayers>[0]);
+  const loaded = isLayers(body.loaded) ? cleanLayers(body.loaded) : body.loaded;
   if (typeof body.streamerId === 'string') {
     const streamer = await prisma.creator.findUnique({ where: { id: body.streamerId, platform: TWITCH }, select: { id: true } });
     if (!streamer) return NextResponse.json({ error: 'Streamer not found' }, { status: 404 });
     const data = { policy: json(sanitizeLayer(body.policy)), typePolicies: json(layerMap(body.typePolicies)) };
     const saved = await prisma.$transaction(async (tx) => {
-      // The creator's row: before the first save there is no policy row to lock.
+      // The creator's row too: before the first save there is no policy row to lock.
       await tx.$executeRaw`SELECT 1 FROM "TwitchStreamer" WHERE "id" = ${streamer.id} FOR UPDATE`;
+      await tx.$executeRaw`SELECT 1 FROM "TwitchStreamerPolicy" WHERE "streamerId" = ${streamer.id} FOR UPDATE`;
       const stored = await tx.creatorPolicy.findUnique({ where: { creatorId: streamer.id } });
       if (isOutOfDate(loaded, cleanLayers(stored))) return false;
       await tx.creatorPolicy.upsert({ where: { creatorId: streamer.id }, update: data, create: { creatorId: streamer.id, ...data } });

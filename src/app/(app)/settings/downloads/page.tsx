@@ -136,6 +136,8 @@ export default function DownloadsSettingsPage() {
 
   const saveMutation = useMutation({
     mutationFn: async (rulesToSave: BandwidthRule[]) => {
+      // A read still on its way would bring back what was there before this save.
+      await queryClient.cancelQueries({ queryKey: SCHEDULE_KEY });
       const res = await fetch('/api/qbittorrent/bandwidth-schedule', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },

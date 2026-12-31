@@ -157,9 +157,10 @@ async function postHandler(req: NextRequest) {
   // partial state. autoRunMode/interval restart happens after a successful tx.
   const config = cfgResult.value;
   const saved = await prisma.$transaction(async (tx) => {
+    // The settings first, as a settings import writes them in that order too.
+    await tx.$executeRaw`SELECT 1 FROM "QueueCleanerConfig" FOR UPDATE`;
     await tx.$executeRaw`SELECT 1 FROM "StallRule" ORDER BY "id" FOR UPDATE`;
     await tx.$executeRaw`SELECT 1 FROM "SlowRule" ORDER BY "id" FOR UPDATE`;
-    await tx.$executeRaw`SELECT 1 FROM "QueueCleanerConfig" FOR UPDATE`;
     const stored = {
       config: await loadQueueCleanerConfig(tx),
       stallRules: await loadStallRules(tx),

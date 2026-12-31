@@ -110,8 +110,8 @@ export function DiskLowSpaceAlerts({ onDirtyChange }: { onDirtyChange: (dirty: b
     try {
       const res = await fetch('/api/settings/disk-thresholds');
       if (!res.ok) {
-        setRows([]);
-        setSaved([]);
+        setRows((current) => current ?? []);
+        setSaved((current) => current ?? []);
         toast.error('Failed to load low-space alerts');
         return;
       }
@@ -151,8 +151,8 @@ export function DiskLowSpaceAlerts({ onDirtyChange }: { onDirtyChange: (dirty: b
       setRows(next);
       setSaved(next);
     } catch {
-      setRows([]);
-      setSaved([]);
+      setRows((current) => current ?? []);
+      setSaved((current) => current ?? []);
       toast.error('Failed to load low-space alerts');
     }
   }, []);
@@ -200,6 +200,9 @@ export function DiskLowSpaceAlerts({ onDirtyChange }: { onDirtyChange: (dirty: b
         return;
       }
       toast.success('Low-space alerts saved');
+      // Reading them again below may fail.
+      loaded.current = payload.thresholds;
+      setSaved(rows);
       await load();
     } catch {
       toast.error('Failed to save low-space alerts');

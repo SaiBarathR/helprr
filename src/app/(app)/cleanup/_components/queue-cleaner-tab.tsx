@@ -81,6 +81,8 @@ export function QueueCleanerTab({ onDirtyChange, active = true }: Props) {
   const remember = (saved: SaveAllResponse) => {
     serverSnapshot.current = queryClient.setQueryData<SaveAllResponse>(CONFIG_KEY, saved) ?? saved;
   };
+  // A read still on its way would bring back what was there before the change being sent.
+  const stopReading = () => queryClient.cancelQueries({ queryKey: CONFIG_KEY });
   const [confirmAutoDelete, setConfirmAutoDelete] = useState(false);
   // Pinned card refs — used to scroll a newly-created rule into view.
   const cardRefs = useRef<Map<string, HTMLDivElement>>(new Map());
@@ -146,6 +148,7 @@ export function QueueCleanerTab({ onDirtyChange, active = true }: Props) {
     setSaving(true);
     setFieldErrors([]);
     try {
+      await stopReading();
       const r = await fetch('/api/cleanup/queue/save-all', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -221,6 +224,7 @@ export function QueueCleanerTab({ onDirtyChange, active = true }: Props) {
 
   const createStallRule = async () => {
     try {
+      await stopReading();
       const r = await fetch('/api/cleanup/queue/stall-rules', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -251,6 +255,7 @@ export function QueueCleanerTab({ onDirtyChange, active = true }: Props) {
 
   const createSlowRule = async () => {
     try {
+      await stopReading();
       const r = await fetch('/api/cleanup/queue/slow-rules', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -282,6 +287,7 @@ export function QueueCleanerTab({ onDirtyChange, active = true }: Props) {
     setDeletingRule(true);
     try {
       const path = `/api/cleanup/queue/${pendingDelete.kind}-rules/${pendingDelete.rule.id}`;
+      await stopReading();
       const r = await fetch(path, { method: 'DELETE' });
       if (!r.ok) {
         const j = await r.json().catch(() => null);

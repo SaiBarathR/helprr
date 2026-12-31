@@ -162,6 +162,11 @@ export function layerMap(value: unknown): Partial<Record<VideoTypeKey, PolicyLay
   );
 }
 
+export function isLayers(value: unknown): value is { policy: object; typePolicies: object } {
+  const { policy, typePolicies } = (value ?? {}) as Record<string, unknown>;
+  return Boolean(policy && typeof policy === 'object' && typePolicies && typeof typePolicies === 'object');
+}
+
 /** The rules a page was opened with (`loaded` in a save) or the stored ones, cleaned alike to compare them. */
 export function cleanLayers(rules: { policy?: unknown; typePolicies?: unknown } | null) {
   return { policy: sanitizeLayer(rules?.policy), typePolicies: layerMap(rules?.typePolicies) };

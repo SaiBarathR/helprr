@@ -24,8 +24,9 @@ async function putHandler(req: NextRequest) {
   const parsed = normalizeLibraryCleanupSettings(body);
   if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
   const saved = await prisma.$transaction(async (tx) => {
-    // Not a row lock: before the first save there is no row.
+    // Before the first save there is no row to lock.
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('library-cleanup-settings'))`;
+    await tx.$executeRaw`SELECT 1 FROM "LibraryCleanupConfig" FOR UPDATE`;
     if (isOutOfDate(body.loaded, await loadLibraryCleanupSettings(tx))) return false;
     await saveLibraryCleanupSettings(parsed.value, tx);
     return true;

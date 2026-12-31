@@ -72,6 +72,8 @@ export function DownloadCleanerTab({ onDirtyChange, active = true }: Props) {
   const remember = (saved: SaveAllResponse) => {
     serverSnapshot.current = queryClient.setQueryData<SaveAllResponse>(CONFIG_KEY, saved) ?? saved;
   };
+  // A read still on its way would bring back what was there before the change being sent.
+  const stopReading = () => queryClient.cancelQueries({ queryKey: CONFIG_KEY });
   const [confirmAutoDelete, setConfirmAutoDelete] = useState(false);
   const cardRefs = useRef<Map<string, HTMLDivElement>>(new Map());
 
@@ -137,6 +139,7 @@ export function DownloadCleanerTab({ onDirtyChange, active = true }: Props) {
     setSaving(true);
     setFieldErrors([]);
     try {
+      await stopReading();
       const r = await fetch('/api/cleanup/download/save-all', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -210,6 +213,7 @@ export function DownloadCleanerTab({ onDirtyChange, active = true }: Props) {
 
   const createRule = async () => {
     try {
+      await stopReading();
       const r = await fetch('/api/cleanup/download/seeding-rules', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -254,6 +258,7 @@ export function DownloadCleanerTab({ onDirtyChange, active = true }: Props) {
     if (!pendingDelete) return;
     setDeletingRule(true);
     try {
+      await stopReading();
       const r = await fetch(`/api/cleanup/download/seeding-rules/${pendingDelete.id}`, { method: 'DELETE' });
       if (!r.ok) {
         const j = await r.json().catch(() => null);
