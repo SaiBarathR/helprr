@@ -14,6 +14,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { formatBytes } from '@/lib/format';
 import { jsonOk } from '@/lib/http';
+import { toastSaveError } from '@/lib/toast-save-error';
 import { formatDate } from '@/lib/date-format';
 import type { LibraryCleanupSettings, LibraryMediaType, LibraryRule } from '@/lib/library-cleanup/config';
 import {
@@ -190,9 +191,12 @@ export function LibraryCleanupTab({ onDirtyChange }: { onDirtyChange?: (dirty: b
       const res = await fetch('/api/cleanup/library/config', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(draft),
+        body: JSON.stringify({ ...draft, loaded: configQuery.data }),
       });
-      if (!res.ok) throw new Error(await errorOf(res, 'Could not save'));
+      if (!res.ok) {
+        toastSaveError(res.status, await errorOf(res, 'Could not save'), () => void configQuery.refetch());
+        return;
+      }
       queryClient.setQueryData(CONFIG_KEY, await res.json());
       toast.success('Library cleanup saved');
     } catch (error) {

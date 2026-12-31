@@ -47,7 +47,12 @@ vi.mock('@/lib/cleanup/preview-store', async (importOriginal) => ({
   consumeCleanupPreview: mocks.consume,
   issueCleanupPreview: mocks.issue,
 }));
-vi.mock('@/lib/db', () => ({ prisma: { leavingSoonItem: { findUnique: mocks.findItem } } }));
+vi.mock('@/lib/db', () => ({
+  prisma: {
+    leavingSoonItem: { findUnique: mocks.findItem },
+    $transaction: (run: (tx: unknown) => unknown) => run({ $executeRaw: async () => 0 }),
+  },
+}));
 vi.mock('@/lib/api-error', () => ({
   upstreamErrorResponse: (_e: unknown, fallback: string) => NextResponse.json({ error: fallback }, { status: 502 }),
 }));
@@ -104,7 +109,7 @@ describe('library cleanup admin routes', () => {
     expect((await config.PUT(req('/x', 'PUT', { ...DEFAULT_LIBRARY_CLEANUP_SETTINGS, keepTag: 'bad tag' }))).status).toBe(400);
     expect(mocks.save).not.toHaveBeenCalled();
     expect((await config.PUT(req('/x', 'PUT', DEFAULT_LIBRARY_CLEANUP_SETTINGS))).status).toBe(200);
-    expect(mocks.save).toHaveBeenCalledWith(DEFAULT_LIBRARY_CLEANUP_SETTINGS);
+    expect(mocks.save).toHaveBeenCalledWith(DEFAULT_LIBRARY_CLEANUP_SETTINGS, expect.anything());
   });
 
   it('rejects malformed mark requests', async () => {

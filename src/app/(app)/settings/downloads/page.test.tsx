@@ -16,6 +16,7 @@ const rule: BandwidthRule = {
   startHour: 18, startMinute: 0, endHour: 23, endMinute: 0, downloadLimitKbps: 5000, uploadLimitKbps: 1000, target: 'global',
 };
 let root: Root;
+let client: QueryClient;
 
 const nameInput = () => document.querySelector<HTMLInputElement>('input[placeholder="Rule name"]')!;
 const unsaved = () => document.body.textContent?.includes('Unsaved changes') ?? false;
@@ -33,8 +34,9 @@ beforeEach(async () => {
   )));
   document.body.innerHTML = '<div id="root"></div>';
   root = createRoot(document.getElementById('root')!);
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   await act(async () => root.render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <QueryClientProvider client={client}>
       <DownloadsSettingsPage />
     </QueryClientProvider>,
   ));
@@ -70,4 +72,35 @@ it('asks for a name instead of sending a rule without one', async () => {
   await save();
   expect(puts()).toHaveLength(0);
   expect(toast.error).toHaveBeenCalledWith('Give every rule a name');
+});
+
+const answer = (rules: BandwidthRule[], status = 200) => new Response(
+  JSON.stringify(status === 200 ? { schedule: { rules }, timeZone: 'UTC', activeRuleId: null } : { error: 'Changed' }),
+  { status },
+);
+const lastLoaded = () => JSON.parse(String(puts().at(-1)![1]!.body)).loaded;
+
+it('a refetch while editing neither replaces the edit nor makes it look current', async () => {
+  const theirs = { ...rule, name: 'Theirs' };
+  await type(nameInput(), 'Mine');
+  vi.mocked(fetch).mockImplementation(async (_url, init) => (init?.method === 'PUT' ? answer([], 409) : answer([theirs])));
+  await act(async () => client.invalidateQueries());
+  expect(nameInput().value).toBe('Mine');
+
+  await save();
+  expect(lastLoaded()).toEqual([rule]);
+  expect(nameInput().value).toBe('Mine');
+  const [, options] = vi.mocked(toast.error).mock.calls.at(-1) as unknown as [string, { action: { onClick: () => void } }];
+  await act(async () => options.action.onClick());
+  await vi.waitFor(() => expect(nameInput().value).toBe('Theirs'));
+  expect(unsaved()).toBe(false);
+});
+
+it('sends what the last save stored with the next one', async () => {
+  vi.mocked(fetch).mockImplementation(async (_url, init) => answer(init?.method === 'PUT' ? JSON.parse(String(init.body)).rules : [rule]));
+  await type(nameInput(), 'First');
+  await save();
+  await type(nameInput(), 'Second');
+  await save();
+  expect(lastLoaded()).toEqual([{ ...rule, name: 'First' }]);
 });

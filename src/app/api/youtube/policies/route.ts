@@ -3,7 +3,8 @@ import type { Prisma } from '@prisma/client';
 import { requireUserCapability } from '@/lib/auth';
 import { withApiLogging } from '@/lib/api-logger';
 import { recordSettingsUpdated } from '@/lib/security-audit';
-import { layerMap, sanitizeLayer } from '@/lib/archive/policy';
+import { cleanLayers, isLayers, layerMap, sanitizeLayer } from '@/lib/archive/policy';
+import { isOutOfDate, staleSaveResponse } from '@/lib/stale-save';
 import { prisma } from '@/lib/db';
 import { invalidateQueuedCleanup } from '@/lib/youtube/cleanup';
 import { YOUTUBE } from '@/lib/youtube/platform';
@@ -36,18 +37,35 @@ async function putHandler(request: NextRequest): Promise<NextResponse> {
   const body = await request.json().catch(() => null) as Record<string, unknown> | null;
   if (!body) return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 });
 
+  const loaded = isLayers(body.loaded) ? cleanLayers(body.loaded) : body.loaded;
   if (typeof body.channelId === 'string') {
     const channel = await prisma.creator.findUnique({ where: { id: body.channelId, platform: YOUTUBE }, select: { id: true } });
     if (!channel) return NextResponse.json({ error: 'Channel not found' }, { status: 404 });
     const data = { policy: json(sanitizeLayer(body.policy)), typePolicies: json(layerMap(body.typePolicies)) };
-    await prisma.creatorPolicy.upsert({ where: { creatorId: channel.id }, update: data, create: { creatorId: channel.id, ...data } });
+    const saved = await prisma.$transaction(async (tx) => {
+      // The creator's row too: before the first save there is no policy row to lock.
+      await tx.$executeRaw`SELECT 1 FROM "TwitchStreamer" WHERE "id" = ${channel.id} FOR UPDATE`;
+      await tx.$executeRaw`SELECT 1 FROM "TwitchStreamerPolicy" WHERE "streamerId" = ${channel.id} FOR UPDATE`;
+      const stored = await tx.creatorPolicy.findUnique({ where: { creatorId: channel.id } });
+      if (isOutOfDate(loaded, cleanLayers(stored))) return false;
+      await tx.creatorPolicy.upsert({ where: { creatorId: channel.id }, update: data, create: { creatorId: channel.id, ...data } });
+      return true;
+    });
+    if (!saved) return staleSaveResponse();
     await recordSettingsUpdated(request, auth.user, 'YouTube retention for one channel', ['policy', 'typePolicies'], channel.id);
   } else {
     await getYoutubeSettings();
-    await prisma.youtubeSettings.update({
-      where: { id: 'singleton' },
-      data: { defaultPolicy: json(sanitizeLayer(body.defaultPolicy)), typePolicies: json(layerMap(body.typePolicies)) },
+    const saved = await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT 1 FROM "YoutubeSettings" WHERE "id" = 'singleton' FOR UPDATE`;
+      const stored = await tx.youtubeSettings.findUniqueOrThrow({ where: { id: 'singleton' } });
+      if (isOutOfDate(loaded, cleanLayers({ policy: stored.defaultPolicy, typePolicies: stored.typePolicies }))) return false;
+      await tx.youtubeSettings.update({
+        where: { id: 'singleton' },
+        data: { defaultPolicy: json(sanitizeLayer(body.defaultPolicy)), typePolicies: json(layerMap(body.typePolicies)) },
+      });
+      return true;
     });
+    if (!saved) return staleSaveResponse();
     await recordSettingsUpdated(request, auth.user, 'YouTube retention', ['defaultPolicy', 'typePolicies']);
   }
   await invalidateQueuedCleanup();

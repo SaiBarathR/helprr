@@ -31,6 +31,7 @@ import { FieldRow, isArrayActive, isNumericActive } from './field-row';
 import { SeedingRuleSummary } from './rule-summary';
 import { useScopeOptions } from './use-scope-options';
 import { jsonOk } from '@/lib/http';
+import { toastSaveError } from '@/lib/toast-save-error';
 import { scrollBehavior } from '@/lib/reduced-motion';
 
 const COMMON_CATEGORIES = ['sonarr', 'radarr', 'tv-sonarr'] as const;
@@ -71,6 +72,8 @@ export function DownloadCleanerTab({ onDirtyChange, active = true }: Props) {
   const remember = (saved: SaveAllResponse) => {
     serverSnapshot.current = queryClient.setQueryData<SaveAllResponse>(CONFIG_KEY, saved) ?? saved;
   };
+  // A read still on its way would bring back what was there before the change being sent.
+  const stopReading = () => queryClient.cancelQueries({ queryKey: CONFIG_KEY });
   const [confirmAutoDelete, setConfirmAutoDelete] = useState(false);
   const cardRefs = useRef<Map<string, HTMLDivElement>>(new Map());
 
@@ -136,10 +139,11 @@ export function DownloadCleanerTab({ onDirtyChange, active = true }: Props) {
     setSaving(true);
     setFieldErrors([]);
     try {
+      await stopReading();
       const r = await fetch('/api/cleanup/download/save-all', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ config: cfg, seedingRules: rules }),
+        body: JSON.stringify({ config: cfg, seedingRules: rules, loaded: serverSnapshot.current }),
       });
       const json = await r.json();
       if (!r.ok) {
@@ -156,7 +160,7 @@ export function DownloadCleanerTab({ onDirtyChange, active = true }: Props) {
             });
           }
         }
-        toast.error(json.error ?? 'Save failed');
+        toastSaveError(r.status, json.error ?? 'Save failed', () => void configQuery.refetch());
         return;
       }
       setCfg(json.config);
@@ -209,6 +213,7 @@ export function DownloadCleanerTab({ onDirtyChange, active = true }: Props) {
 
   const createRule = async () => {
     try {
+      await stopReading();
       const r = await fetch('/api/cleanup/download/seeding-rules', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -253,6 +258,7 @@ export function DownloadCleanerTab({ onDirtyChange, active = true }: Props) {
     if (!pendingDelete) return;
     setDeletingRule(true);
     try {
+      await stopReading();
       const r = await fetch(`/api/cleanup/download/seeding-rules/${pendingDelete.id}`, { method: 'DELETE' });
       if (!r.ok) {
         const j = await r.json().catch(() => null);
