@@ -353,8 +353,8 @@ export default function SeasonDetailPage() {
               </button>
             )}
 
-            {/* 3-dot menu */}
-            <ResponsiveMenu
+            {/* 3-dot menu, for those who can do something in it */}
+            {(canManageActivity || canScheduleAlert || canDeleteSeries) && <ResponsiveMenu
               title="More actions"
               actions
               align="end"
@@ -364,14 +364,18 @@ export default function SeasonDetailPage() {
                 </button>
               )}
             >
-              <ResponsiveMenuActionItem onSelect={handleRefresh} disabled={!!actionLoading}>
-                <RefreshCw className="h-4 w-4" />
-                Refresh
-              </ResponsiveMenuActionItem>
-              <ResponsiveMenuActionItem onSelect={handleAutomaticSearch} disabled={!!actionLoading}>
-                <Search className="h-4 w-4" />
-                Automatic Search
-              </ResponsiveMenuActionItem>
+              {canManageActivity && (
+                <ResponsiveMenuActionItem onSelect={handleRefresh} disabled={!!actionLoading}>
+                  <RefreshCw className="h-4 w-4" />
+                  Refresh
+                </ResponsiveMenuActionItem>
+              )}
+              {canManageActivity && (
+                <ResponsiveMenuActionItem onSelect={handleAutomaticSearch} disabled={!!actionLoading}>
+                  <Search className="h-4 w-4" />
+                  Automatic Search
+                </ResponsiveMenuActionItem>
+              )}
               {canScheduleAlert && (
                 <ResponsiveMenuActionItem onSelect={() => setShowScheduleAlert(true)}>
                   <Bell className="h-4 w-4" />
@@ -380,7 +384,7 @@ export default function SeasonDetailPage() {
               )}
               {canDeleteSeries && (
                 <>
-                  <ResponsiveMenuSeparator />
+                  {(canManageActivity || canScheduleAlert) && <ResponsiveMenuSeparator />}
                   <ResponsiveMenuActionItem
                     onSelect={() => setShowDeleteDrawer(true)}
                     destructive
@@ -390,7 +394,7 @@ export default function SeasonDetailPage() {
                   </ResponsiveMenuActionItem>
                 </>
               )}
-            </ResponsiveMenu>
+            </ResponsiveMenu>}
           </div>
         }
       />

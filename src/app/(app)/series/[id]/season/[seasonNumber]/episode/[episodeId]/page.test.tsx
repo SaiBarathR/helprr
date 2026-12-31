@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   toast: { success: vi.fn(), error: vi.fn() },
   push: vi.fn(),
+  denied: '',
 }));
 vi.mock('next/navigation', () => ({
   useParams: () => ({ id: '7', seasonNumber: '4', episodeId: '101' }),
@@ -17,7 +18,7 @@ vi.mock('next/navigation', () => ({
 vi.mock('@/components/layout/navigation-provider', () => ({
   useAppRouter: () => ({ push: mocks.push, replace: vi.fn(), back: vi.fn() }),
 }));
-vi.mock('@/components/permission-provider', () => ({ useCan: () => true, useMe: () => null }));
+vi.mock('@/components/permission-provider', () => ({ useCan: (cap: string) => cap !== mocks.denied, useMe: () => null }));
 vi.mock('sonner', () => ({ toast: mocks.toast }));
 vi.mock('@/components/jellyfin/use-series-episode-watch', () => ({
   useSeriesEpisodeWatch: () => ({ episodes: {}, jellyfinSeriesId: null }),
@@ -41,6 +42,7 @@ let commandResponse: () => Response;
 beforeEach(() => {
   (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   vi.clearAllMocks();
+  mocks.denied = '';
   commands = [];
   commandResponse = () => Response.json({ id: 1 });
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
@@ -94,6 +96,19 @@ describe('episode page automatic search', () => {
     await clickAutomatic();
     await waitFor(() => expect(mocks.toast.error).toHaveBeenCalledWith('Search failed'));
     expect(mocks.toast.success).not.toHaveBeenCalled();
+  });
+});
+
+describe('episode page menu', () => {
+  it.each(['', 'activity.manage'])('offers Automatic Search only to those who can start one (without "%s")', async (denied) => {
+    mocks.denied = denied;
+    await act(async () => root.render(<QueryClientProvider client={queryClient}><EpisodeDetailPage /></QueryClientProvider>));
+    const menu = () => [...document.querySelectorAll<HTMLElement>('button')].find((b) => b.getAttribute('aria-haspopup') === 'menu');
+    await waitFor(() => expect(menu()).toBeDefined());
+    await act(async () => { menu()!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 })); menu()!.click(); });
+    await waitFor(() => expect(document.querySelector('[role="menuitem"]')).not.toBeNull());
+    const items = [...document.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent?.trim());
+    expect(items.includes('Automatic Search')).toBe(!denied);
   });
 });
 

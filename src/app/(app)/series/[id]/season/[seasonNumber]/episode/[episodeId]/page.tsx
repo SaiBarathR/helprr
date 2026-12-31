@@ -464,10 +464,12 @@ export default function EpisodeDetailPage() {
                 </>
               )}
               <ResponsiveMenuSeparator />
-              <ResponsiveMenuActionItem onSelect={handleAutomaticSearch} disabled={!!actionLoading}>
-                <Search className="h-4 w-4" />
-                Automatic Search
-              </ResponsiveMenuActionItem>
+              {canManageActivity && (
+                <ResponsiveMenuActionItem onSelect={handleAutomaticSearch} disabled={!!actionLoading}>
+                  <Search className="h-4 w-4" />
+                  Automatic Search
+                </ResponsiveMenuActionItem>
+              )}
               {canScheduleAlert && (
                 <ResponsiveMenuActionItem onSelect={() => setShowScheduleAlert(true)}>
                   <Bell className="h-4 w-4" />
