@@ -574,6 +574,19 @@ describe('library, file and app update events', () => {
     expect(sentTo()).toEqual(['admin-on']);
   });
 
+  it('"Playback Started" reaches admins only, not a member who had turned it on', async () => {
+    const eventType = 'jellyfinPlaybackStart';
+    mocks.findMany.mockResolvedValueOnce([
+      device('admin-unset', [], admin),
+      device('admin-off', [{ eventType, enabled: false }], admin),
+      device('member-unset', []),
+      device('member-on', [{ eventType, enabled: true }]),
+      device('member-granted', [{ eventType, enabled: true }], { permissions: { 'notify.jellyfin': true, 'jellyfin.sessions': true } }),
+    ]);
+    await notifyEvent({ eventType, title: 'Playback Started', body: 'Ann is watching Dune', metadata: { source: 'jellyfin', sessionId: 's1' } });
+    expect(sentTo()).toEqual(['admin-unset']);
+  });
+
   it('nobody could receive them until someone turns them on', async () => {
     const user = (id: string, preferences: Array<{ enabled: boolean }>, extra: Record<string, unknown> = {}) => ({
       id, status: 'active', role: 'admin', template: 'admin', permissions: {}, settings: null,

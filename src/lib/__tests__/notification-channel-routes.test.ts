@@ -87,6 +87,23 @@ describe('GET /api/notifications/channels', () => {
     expect(body.availableEvents).toContain('imported');
     expect(body.availableEvents).not.toContain('healthWarning');
     expect(body.availableEvents).not.toContain('securityAlert');
+    expect(body.availableEvents).not.toContain('jellyfinPlaybackStart');
+  });
+
+  it('does not list an event saved earlier that the caller no longer receives', async () => {
+    mocks.findMany.mockResolvedValue([stored({ events: ['imported', 'jellyfinPlaybackStart'] })]);
+    expect((await (await GET()).json()).channels[0].events).toEqual(['imported']);
+
+    mocks.findFirst.mockResolvedValue(stored({ events: ['imported', 'jellyfinPlaybackStart'] }));
+    mocks.update.mockResolvedValue(stored({ events: ['imported', 'jellyfinPlaybackStart'] }));
+    const renamed = await PATCH(request('PATCH', { name: 'Phone' }), ctx('ch-1'));
+    expect((await renamed.json()).events).toEqual(['imported']);
+
+    mocks.requireUserCapability.mockResolvedValue({ ok: true, user: admin });
+    mocks.findMany.mockReset().mockResolvedValueOnce([stored({ events: ['imported', 'jellyfinPlaybackStart'] })]).mockResolvedValueOnce([]);
+    const forAdmin = await (await GET()).json();
+    expect(forAdmin.channels[0].events).toEqual(['imported', 'jellyfinPlaybackStart']);
+    expect(forAdmin.availableEvents).toContain('jellyfinPlaybackStart');
   });
 
   it('gives an admin their own channels plus counts of everyone\'s, not their settings', async () => {
@@ -110,7 +127,7 @@ describe('GET /api/notifications/channels', () => {
 describe('POST /api/notifications/channels', () => {
   it('creates the channel for the caller with encrypted secrets and only events they may receive', async () => {
     const res = await POST(request('POST', {
-      type: 'ntfy', name: 'Phone', events: ['imported', 'healthWarning', 'securityAlert', 'bogus'],
+      type: 'ntfy', name: 'Phone', events: ['imported', 'healthWarning', 'securityAlert', 'jellyfinPlaybackStart', 'bogus'],
       config: { serverUrl: 'https://ntfy.sh' }, secrets: { topic: 'my-topic' },
     }));
     expect(res.status).toBe(201);

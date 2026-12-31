@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { requireUserCapability } from '@/lib/auth';
+import { ADMIN_ONLY_EVENT_TYPES } from '@/lib/capabilities';
 import { ownerScope } from '@/lib/user-dto';
 import { EVENT_TYPES, ensureNotificationPreferences } from '@/lib/notification-events';
 import { withApiLogging } from '@/lib/api-logger';
@@ -42,7 +43,11 @@ async function getHandler(request: NextRequest): Promise<NextResponse> {
 
     await ensureNotificationPreferences(resolvedSubscriptionId);
 
-    const where = { subscriptionId: resolvedSubscriptionId };
+    // Every device has a row for each event; a member is not shown the ones only admins receive.
+    const where = {
+      subscriptionId: resolvedSubscriptionId,
+      ...(auth.user.role === 'admin' ? {} : { eventType: { notIn: [...ADMIN_ONLY_EVENT_TYPES] } }),
+    };
 
     const preferences = await prisma.notificationPreference.findMany({
       where,
@@ -71,6 +76,9 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
       || !EVENT_TYPES.includes(eventType as (typeof EVENT_TYPES)[number])
     ) {
       return NextResponse.json({ error: 'Invalid event type' }, { status: 400 });
+    }
+    if (auth.user.role !== 'admin' && ADMIN_ONLY_EVENT_TYPES.has(eventType as (typeof EVENT_TYPES)[number])) {
+      return NextResponse.json({ error: 'Only admins receive this notification' }, { status: 403 });
     }
     if (typeof enabled !== 'boolean') {
       return NextResponse.json({ error: 'enabled must be a boolean' }, { status: 400 });
