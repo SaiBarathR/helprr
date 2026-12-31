@@ -4,7 +4,13 @@ import { NextRequest } from 'next/server';
 const mocks = vi.hoisted(() => ({ user: {} as Record<string, unknown> }));
 const RECORD = {
   id: 40, status: 2, type: 'movie', rootFolder: null,
-  media: { id: 3, tmdbId: 9, status: 3, serviceUrl: 'http://radarr.internal:7878/movie/9', serviceUrl4k: 'http://radarr4k.internal:7878/movie/9' },
+  media: {
+    id: 3, tmdbId: 9, status: 3, jellyfinMediaId: 'jf9',
+    serviceUrl: 'http://radarr.internal:7878/movie/9', serviceUrl4k: 'http://radarr4k.internal:7878/movie/9',
+    mediaUrl: 'http://jellyfin.internal:8096/web/#/details?id=jf9',
+    // What Seerr loads with the title when it answers a new request.
+    requests: [{ id: 12, requestedBy: { id: 23, email: 'other@example.test' }, modifiedBy: { id: 1, email: 'admin@example.test' } }],
+  },
   requestedBy: { id: 22, email: 'member@example.test', displayName: 'Member' },
   modifiedBy: { id: 1, email: 'admin@example.test', displayName: 'Admin' },
 };
@@ -34,7 +40,7 @@ const read = async (user: Record<string, unknown>) => {
 it('leaves the admin who changed a request and the service address out for the member who made it', async () => {
   const shown = {
     id: 40, status: 2, type: 'movie', rootFolder: null,
-    media: { id: 3, tmdbId: 9, status: 3 }, requestedBy: RECORD.requestedBy,
+    media: { id: 3, tmdbId: 9, status: 3, jellyfinMediaId: 'jf9' }, requestedBy: RECORD.requestedBy,
   };
   expect(await read({ id: 'm1', role: 'member', seerrUserId: '22' })).toEqual([shown, { ...PAGE, results: [shown] }]);
   expect(await read({ id: 'a1', role: 'admin' })).toEqual([RECORD, PAGE]);
@@ -52,7 +58,7 @@ it('leaves them out of the request list and of the answer to a new request too',
   const member = { id: 'm1', role: 'member', template: 'member', permissions: { 'requests.autoApprove': true }, seerrUserId: '22' };
   for (const request of await seen(member)) {
     expect(request.id).toBe(40);
-    expect(JSON.stringify(request)).not.toMatch(/admin@example|internal/);
+    expect(JSON.stringify(request)).not.toMatch(/admin@example|other@example|internal/);
   }
   for (const request of await seen({ id: 'a1', role: 'admin' })) expect(request).toMatchObject(RECORD);
 });

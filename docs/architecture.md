@@ -302,8 +302,8 @@ reminder is cancelled and the alert stays active. Later release reminders are
 planned again once the owner has it back; a custom-date reminder is checked only
 when due, so one cancelled then is not sent later. Previewing, creating and
 editing such an alert answer with that library's titles and dates, so they are
-refused (403) without it too (`maySeeAlertLibrary` is the one rule for all of
-these). TMDB, TVDB and AniList alerts need none.
+refused (403) without it too, and an imported one gets no reminders
+(`maySeeAlertLibrary` is the one rule for all of these). TMDB, TVDB and AniList alerts need none.
 
 Stored service API keys and custom header values never leave the server; the
 settings API returns a mask. A mask sent back means "keep the stored value", and
@@ -312,8 +312,8 @@ connection under another URL needs the secret typed again, and a URL change drop
 stored headers the request does not carry. Otherwise managing instances would be
 enough to read a key by pointing its connection at another address.
 
-Service addresses are for those who manage the connections (`settings.instances`).
-`GET /api/services/health` tells everyone else that a service is down, without the
+The addresses Helprr reaches the services at are for those who manage the connections
+(`settings.instances`). `GET /api/services/health` tells everyone else that a service is down, without the
 probe's error, which names its host and port.
 
 For the same reason the service clients do not follow a redirect to another
@@ -728,7 +728,7 @@ requests parked for approval:
   values are the admin's and go to Seerr unchecked. If Seerr cannot list its options,
   both routes answer 503 and store or send nothing. A request without choices needs no check.
   A member with `requests.autoApprove` passes the same check before the request goes to
-  Seerr; only an admin's own choices go unchecked.
+  Seerr. What an admin requests, or an approver chooses, goes unchecked.
 
 `GET` and `PUT /api/settings` are readable by every user, so they leave out the fields
 that have their own closed route: database backups, low-space alerts (which name mount
