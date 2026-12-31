@@ -74,7 +74,7 @@ describe('useFileActions', () => {
   it('offers a viewer nothing that changes a file', () => {
     mocks.capabilities = { 'twitch.view': true };
     const { result } = setup();
-    expect(ids(result.current.groupsFor(reencoded))).toEqual(['open', 'video', 'play', 'twitch']);
+    expect(ids(result.current.groupsFor(reencoded))).toEqual(['open', 'video', 'play', 'twitch', 'seen']);
     expect(result.current.swipeFor(reencoded)).toEqual({ leftAction: undefined, rightAction: undefined });
   });
 

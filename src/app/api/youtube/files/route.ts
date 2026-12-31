@@ -3,7 +3,7 @@ import { requireUserCapability } from '@/lib/auth';
 import { withApiLogging } from '@/lib/api-logger';
 import { prisma } from '@/lib/db';
 import { parsePageParams } from '@/lib/pagination';
-import { buildFileWhere, listFiles, serializeFile } from '@/lib/archive/files';
+import { buildFileWhere, listFiles, loadSeenVideoIds, serializeFile } from '@/lib/archive/files';
 import { loadPlayedDates } from '@/lib/archive/retention';
 import { YOUTUBE } from '@/lib/youtube/platform';
 
@@ -18,9 +18,12 @@ async function getHandler(request: NextRequest): Promise<NextResponse> {
     listFiles(where, YOUTUBE, searchParams.get('sort'), skip, take),
     prisma.archiveMediaFile.count({ where }),
   ]);
-  const played = await loadPlayedDates(auth.user, files.flatMap((file) => file.jellyfinItemId ?? []));
+  const [played, seen] = await Promise.all([
+    loadPlayedDates(auth.user, files.flatMap((file) => file.jellyfinItemId ?? [])),
+    loadSeenVideoIds(auth.user.id, files.map((file) => file.videoId)),
+  ]);
   return NextResponse.json({
-    files: files.map((file) => serializeFile(file, file.jellyfinItemId ? played.get(file.jellyfinItemId) : undefined)),
+    files: files.map((file) => serializeFile(file, file.jellyfinItemId ? played.get(file.jellyfinItemId) : undefined, seen.has(file.videoId))),
     total,
     page,
     pageSize,

@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => {
 
 vi.mock('@/lib/db', () => ({ prisma: { $transaction: mocks.$transaction, archiveMediaFile: { findMany: mocks.findMany, aggregate: mocks.aggregate } } }));
 
-import { buildFileWhere, listFiles, requestOriginalJob, requestReencode, serializeFile, typicalSavingPercent, type FileRow } from './files';
+import { buildFileWhere, listFiles, requestFileDelete, requestOriginalJob, requestReencode, serializeFile, typicalSavingPercent, type FileRow } from './files';
 import { REENCODE_NOW_PRIORITY } from './reencode-window';
 
 const actor = { id: 'u', username: 'sai' };
@@ -185,5 +185,34 @@ describe('requestOriginalJob', () => {
     tx.archiveJob.findFirst.mockResolvedValueOnce({ id: 'j' });
     expect(await requestOriginalJob('f', 'DELETE_ORIGINAL', actor, 'TWITCH')).toBe('busy');
     expect(tx.archiveJob.create).not.toHaveBeenCalled();
+  });
+});
+
+describe('requestFileDelete', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    tx.archiveMediaFile.findUnique.mockResolvedValue({ videoId: 'v' });
+    tx.archiveJob.findFirst.mockResolvedValue(null);
+  });
+
+  it('queues the delete under the file lock, for this platform only', async () => {
+    expect(await requestFileDelete('f', actor, 'TWITCH')).toBe('queued');
+    expect(tx.$executeRaw.mock.invocationCallOrder[0]).toBeLessThan(tx.archiveMediaFile.findUnique.mock.invocationCallOrder[0]);
+    expect(tx.archiveMediaFile.findUnique.mock.calls[0][0].where).toEqual({ id: 'f', platform: 'TWITCH' });
+    expect(tx.archiveJob.create.mock.calls[0][0].data).toMatchObject({ kind: 'DELETE_FILES', mediaFileId: 'f', videoId: 'v', requestedByUsername: 'sai' });
+  });
+
+  it.each([
+    ['any job is on the file', () => tx.archiveJob.findFirst.mockResolvedValueOnce({ id: 'j' })],
+    ['the video is being downloaded again', () => tx.archiveJob.findFirst.mockResolvedValueOnce(null).mockResolvedValueOnce({ id: 'download' })],
+  ])('refuses while %s', async (_name, arrange) => {
+    arrange();
+    expect(await requestFileDelete('f', actor, 'TWITCH')).toBe('busy');
+    expect(tx.archiveJob.create).not.toHaveBeenCalled();
+  });
+
+  it('reports a file that is gone', async () => {
+    tx.archiveMediaFile.findUnique.mockResolvedValue(null);
+    expect(await requestFileDelete('f', actor, 'TWITCH')).toBe('missing');
   });
 });

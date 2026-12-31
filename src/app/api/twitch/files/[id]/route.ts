@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireUserCapability } from '@/lib/auth';
 import { withApiLogging } from '@/lib/api-logger';
 import { prisma } from '@/lib/db';
-import { fileSelect, fileTimeline, serializeFile, setKeepForever, typicalSavingPercent } from '@/lib/archive/files';
+import { fileSelect, fileTimeline, loadSeenVideoIds, serializeFile, setKeepForever, typicalSavingPercent } from '@/lib/archive/files';
 import { enqueueFileDelete, fileCleanupStatus, loadPlayedDates } from '@/lib/archive/retention';
 import { TWITCH } from '@/lib/twitch/platform';
 
@@ -34,12 +34,13 @@ async function getHandler(_request: NextRequest, { params }: RouteContext): Prom
 
   const played = await loadPlayedDates(auth.user, file.jellyfinItemId ? [file.jellyfinItemId] : []);
   const watchedAt = file.jellyfinItemId ? played.get(file.jellyfinItemId) : undefined;
-  const [cleanup, timeline, typicalSaving] = await Promise.all([
+  const [cleanup, timeline, typicalSaving, seen] = await Promise.all([
     fileCleanupStatus(file, watchedAt, TWITCH),
     fileTimeline(file.id, file.videoId, TWITCH),
     typicalSavingPercent(TWITCH),
+    loadSeenVideoIds(auth.user.id, [file.videoId]),
   ]);
-  return NextResponse.json({ ...serializeFile(file, watchedAt), cleanup, timeline, typicalSaving });
+  return NextResponse.json({ ...serializeFile(file, watchedAt, seen.has(file.videoId)), cleanup, timeline, typicalSaving });
 }
 
 async function patchHandler(request: NextRequest, { params }: RouteContext): Promise<NextResponse> {

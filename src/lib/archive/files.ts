@@ -54,7 +54,7 @@ const sidecarNames = (sidecars: Prisma.JsonValue): string[] => (
 );
 
 /** BigInt does not survive JSON, and a path never leaves the server. */
-export function serializeFile(file: FileRow, watchedAt?: Date) {
+export function serializeFile(file: FileRow, watchedAt?: Date, seen = false) {
   const sidecars = sidecarNames(file.sidecars);
   return {
     id: file.id,
@@ -75,6 +75,7 @@ export function serializeFile(file: FileRow, watchedAt?: Date) {
     clearsAt: file.clearsAt,
     jellyfinItemId: file.jellyfinItemId,
     watchedAt: watchedAt ?? null,
+    seen,
     chatArchived: sidecars.some((name) => name.endsWith('.chat.json.gz')),
     reencodedAt: file.reencodedAt,
     reencodeQuality: file.reencodeQuality,
@@ -87,6 +88,16 @@ export function serializeFile(file: FileRow, watchedAt?: Date) {
     originalVideoCodec: file.originalVideoCodec,
     activeJob: file.jobs[0] ?? null,
   };
+}
+
+/** Which of these videos this user has marked seen. */
+export async function loadSeenVideoIds(userId: string, videoIds: string[]): Promise<Set<string>> {
+  if (videoIds.length === 0) return new Set();
+  const states = await prisma.creatorVideoState.findMany({
+    where: { userId, videoId: { in: videoIds }, seenAt: { not: null } },
+    select: { videoId: true },
+  });
+  return new Set(states.map((state) => state.videoId));
 }
 
 export type LibraryFilter = 'reencoded' | 'not-reencoded' | 'original-kept' | 'keep-forever' | 'not-in-jellyfin';
@@ -305,6 +316,28 @@ export function requestOriginalJob(
         kind,
         // The worker refuses to act once this re-encode is no longer the current one.
         options: { generation: file.reencodedAt?.toISOString() ?? null },
+        videoId: file.videoId,
+        mediaFileId: fileId,
+        requestedByUserId: actor.id,
+        requestedByUsername: actor.username,
+      },
+    });
+    return 'queued';
+  });
+}
+
+/** A person deleting a saved video. Refused while anything else is working on it. */
+export function requestFileDelete(fileId: string, actor: Actor, platform: ArchivePlatform): Promise<Exclude<FileJobResult, 'nothing-to-do'>> {
+  return withFileLock(fileId, async (tx) => {
+    const file = await tx.archiveMediaFile.findUnique({ where: { id: fileId, platform }, select: { videoId: true } });
+    if (!file) return 'missing';
+    const active = await tx.archiveJob.findFirst({ where: { mediaFileId: fileId, state: { in: ACTIVE_JOB_STATES } }, select: { id: true } });
+    if (active || await activeDownload(tx, file.videoId)) return 'busy';
+
+    await tx.archiveJob.create({
+      data: {
+        platform,
+        kind: 'DELETE_FILES',
         videoId: file.videoId,
         mediaFileId: fileId,
         requestedByUserId: actor.id,

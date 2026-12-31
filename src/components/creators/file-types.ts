@@ -27,6 +27,8 @@ export interface ArchiveFile {
   clearsAt?: string | null;
   jellyfinItemId: string | null;
   watchedAt: string | null;
+  /** Marked seen in Helprr by the viewer. */
+  seen: boolean;
   chatArchived: boolean;
   reencodedAt: string | null;
   reencodeQuality: number | null;

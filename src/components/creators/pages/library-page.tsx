@@ -1,9 +1,9 @@
 'use client';
 
 import { useCreatorPlatform } from '@/components/creators/platform';
-import { useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowUpDown, ChevronRight, Filter, Loader2, RefreshCw } from 'lucide-react';
+import { ArrowUpDown, ChevronRight, Filter, ListChecks, Loader2, RefreshCw } from 'lucide-react';
 import Link from '@/components/ui/app-link';
 import { SearchBar } from '@/components/media/search-bar';
 import { ViewSelector } from '@/components/media/view-selector';
@@ -22,6 +22,7 @@ import type { DeletedFile, FileGroupPage, LibrarySummary, ArchiveFile } from '@/
 import { FilterGroup, type FilterOption } from '@/components/creators/filter-group';
 import { ToolbarButton, toolbarButtonClass, CreatorToolbar } from '@/components/creators/toolbar';
 import { useFileActions } from '@/components/creators/use-file-actions';
+import { useFileSelection } from '@/components/creators/use-file-selection';
 import { useLibraryView } from '@/components/creators/use-feed-view';
 import { formatBytes } from '@/lib/format';
 import { useRestorableInfiniteQuery } from '@/lib/hooks/use-restorable-infinite-query';
@@ -140,7 +141,18 @@ export function CreatorLibraryPage() {
     refetchIntervalInBackground: false,
   });
   const groups = useMemo(() => groupsQuery.data?.pages.flatMap((page) => page.groups) ?? [], [groupsQuery.data]);
-  const shown = useMemo(() => (grouped ? groups.flatMap((group) => group.files) : rows), [grouped, groups, rows]);
+  const [opened, setOpened] = useState<Record<string, ArchiveFile[]>>({});
+  const onOpened = useCallback((creatorId: string, files: ArchiveFile[] | null) => setOpened((before) => {
+    if ((before[creatorId] ?? null) === files) return before;
+    const next = { ...before };
+    if (files) next[creatorId] = files;
+    else delete next[creatorId];
+    return next;
+  }), []);
+  const shown = useMemo(
+    () => (grouped ? groups.flatMap((group) => opened[group.creator.id] ?? group.files) : rows),
+    [grouped, groups, opened, rows],
+  );
 
   // Only the rows poll, so the totals follow them through and catch the last job's result.
   const working = shown.some((file) => file.activeJob);
@@ -186,11 +198,14 @@ export function CreatorLibraryPage() {
 
   const active = showingDeleted ? history : grouped ? groupsQuery : files;
   const total = (grouped ? groupsQuery.data?.pages[0]?.videoTotal : (showingDeleted ? history : files).data?.pages[0]?.total) ?? 0;
+  const selection = useFileSelection(shown, total, actions);
+  // Deleted videos have nothing left to select.
+  const selecting = selection.active && !showingDeleted;
   const empty = showingDeleted ? deletions.length === 0 : shown.length === 0;
 
   return (
     <div className="space-y-3 animate-content-in">
-      <PullToRefresh onRefresh={refresh} />
+      <PullToRefresh onRefresh={refresh} disabled={selecting} />
       <PageTitle>{platform.name} library</PageTitle>
       <CreatorToolbar
         active="library"
@@ -252,9 +267,21 @@ export function CreatorLibraryPage() {
           </>
         )}
         trailing={(
-          <ToolbarButton label="Refresh" disabled={active.isRefetching} onClick={() => void refresh()}>
-            <RefreshCw className={`h-5 w-5 ${active.isRefetching ? 'animate-spin' : ''}`} />
-          </ToolbarButton>
+          <>
+            {!showingDeleted && (
+              <ToolbarButton
+                label={selecting ? 'Exit selection' : 'Select videos'}
+                pressed={selecting}
+                filled={selecting}
+                onClick={selection.toggleMode}
+              >
+                <ListChecks className="h-5 w-5" />
+              </ToolbarButton>
+            )}
+            <ToolbarButton label="Refresh" disabled={active.isRefetching} onClick={() => void refresh()}>
+              <RefreshCw className={`h-5 w-5 ${active.isRefetching ? 'animate-spin' : ''}`} />
+            </ToolbarButton>
+          </>
         )}
       >
         <SearchBar value={search} onChange={setSearch} placeholder="Search videos…" compactPlaceholder="Search…" historyKey={`${platform.id}-library`} debounceMs={250} />
@@ -334,12 +361,28 @@ export function CreatorLibraryPage() {
               : stats?.diskFreeBytes != null ? ` · ${formatBytes(stats.diskFreeBytes)} free on the disk` : ''}
           </p>
           {grouped ? (
-            <FileGroups groups={groups} params={params} actions={actions} cleanupDue={cleanupDue} />
+            <FileGroups
+              groups={groups}
+              params={params}
+              actions={actions}
+              cleanupDue={cleanupDue}
+              selection={selection}
+              onOpened={onOpened}
+            />
           ) : (
             <div className="divide-y divide-border/50 overflow-hidden rounded-xl bg-card">
               {showingDeleted
                 ? deletions.map((row) => <DeletedRow key={row.id} row={row} />)
-                : rows.map((file) => <FileRow key={file.id} file={file} actions={actions} cleanupDue={cleanupDue.has(file.id)} />)}
+                : rows.map((file) => (
+                    <FileRow
+                      key={file.id}
+                      file={file}
+                      actions={actions}
+                      cleanupDue={cleanupDue.has(file.id)}
+                      selection={selection.selectionFor(file)}
+                      onSelect={selection.startWith(file)}
+                    />
+                  ))}
             </div>
           )}
         </section>
@@ -352,6 +395,7 @@ export function CreatorLibraryPage() {
         </Button>
       )}
       {actions.dialogs}
+      {selecting && selection.bar}
     </div>
   );
 }

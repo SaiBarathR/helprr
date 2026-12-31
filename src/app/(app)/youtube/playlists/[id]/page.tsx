@@ -61,7 +61,7 @@ export default function YoutubePlaylistPage({ params }: { params: Promise<{ id: 
     getNextPageParam: (last: CreatorVideoPage) => (last.page * last.pageSize < last.total ? last.page + 1 : undefined),
   });
   const rows = videos.data?.pages.flatMap((page) => page.videos) ?? [];
-  const actions = useVideoActions();
+  const actions = useVideoActions(rows);
   const selection = useVideoSelection(rows, actions);
 
   const toggleNotify = useMutation({
@@ -124,11 +124,9 @@ export default function YoutubePlaylistPage({ params }: { params: Promise<{ id: 
         backHref="/youtube/channels"
         rightContent={(
           <>
-            {selection.canSelect && (
-              <button type="button" aria-label={selection.active ? 'Exit selection' : 'Select videos'} aria-pressed={selection.active} onClick={selection.toggleMode} className={HEADER_BUTTON}>
-                <ListChecks className="h-5 w-5" />
-              </button>
-            )}
+            <button type="button" aria-label={selection.active ? 'Exit selection' : 'Select videos'} aria-pressed={selection.active} onClick={selection.toggleMode} className={HEADER_BUTTON}>
+              <ListChecks className="h-5 w-5" />
+            </button>
             {playlist?.subscription && (
               <button
                 type="button"

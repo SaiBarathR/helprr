@@ -30,6 +30,8 @@ import { GET as getStreamerVideos } from './streamers/[id]/videos/route';
 import { DELETE as deleteSubscription, PATCH as patchSubscription } from './subscriptions/[id]/route';
 import { GET as getVideo } from './videos/[id]/route';
 import { POST as setVideoState } from './videos/[id]/state/route';
+import { GET as getVideoStates, POST as markVideos } from './videos/state/route';
+import { POST as deleteFiles } from './files/delete/route';
 import { GET as getPolicies, PUT as putPolicies } from './policies/route';
 import { POST as previewPolicies } from './policies/preview/route';
 import { DEFAULT_DOWNLOAD_OPTIONS, enqueueDownload } from '@/lib/archive/jobs';
@@ -132,6 +134,21 @@ describe.skipIf(!url || !url.endsWith('/helprr_migration_test'))('platform isola
     expect((await getFile(req('/'), ctx(id.file))).status).toBe(200);
     expect((await getStreamer(req('/'), ctx(id.creator))).status).toBe(200);
     expect((await getVideo(req('/'), ctx(id.video))).status).toBe(200);
+  });
+
+  it('marks and deletes only its own rows when a batch names both platforms', async () => {
+    const before = await youtubeRows();
+    const videos = [ids.twitch.video, ids.youtube.video];
+    const marked = await (await markVideos(req('/', { value: true, seen: videos }))).json();
+    expect(marked.results).toEqual([{ id: videos[0], seen: true }, { id: videos[1], seen: false }]);
+    const { states } = await (await getVideoStates(req(`/?ids=${videos.join(',')}`))).json();
+    expect(states).toEqual({ [videos[0]]: { seen: true, watched: false } });
+
+    const removed = await (await deleteFiles(req('/', { fileIds: [ids.twitch.file, ids.youtube.file] }))).json();
+    expect(removed).toEqual({ queued: [ids.twitch.file], busy: [], failed: [ids.youtube.file] });
+    // The first delete is now a job on that file.
+    expect(await (await deleteFiles(req('/', { fileIds: [ids.twitch.file] }))).json()).toMatchObject({ queued: [], busy: [ids.twitch.file] });
+    expect(await youtubeRows()).toBe(before);
   });
 
   it('answers not found for a YouTube id on every Twitch read', async () => {

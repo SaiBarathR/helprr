@@ -57,5 +57,17 @@ re-encoded, how much space that saved, and whether the original is still kept. F
 you can re-encode now or tonight, restore or delete a kept original, keep a video forever,
 and see what was deleted, when, and why.
 
+To act on many videos at once, press **Select**, or long-press a video and choose
+**Select**. By channel, you can also take a whole streamer. Then delete them, or mark them
+watched or unwatched. Deleting asks first, with the total size and how many are set to Keep
+forever, and leaves out any video a job is working on.
+
+**Mark as watched** and **Mark as unwatched** are in the menu of every video that is in your
+Jellyfin, and change it there too. Any other video has **Mark seen** and **Mark unseen**,
+which only change Helprr. So do your videos if your account is not linked to Jellyfin or may
+not change what is watched. Marking a video watched starts the days of the "after it is
+watched" cleanup rule, from that moment. If that applies to your selection, Helprr says so
+before it marks them.
+
 Downloading from Twitch is outside its terms unless through its own features. Keep
 this for personal use.

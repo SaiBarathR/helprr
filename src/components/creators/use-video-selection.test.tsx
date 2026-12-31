@@ -2,17 +2,10 @@
 
 import type { ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, renderHook } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, render, renderHook, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
 import type { CreatorVideoItem } from './types';
 import type { VideoActions } from './use-video-actions';
-
-const mocks = vi.hoisted(() => ({ capabilities: {} as Record<string, boolean> }));
-
-vi.mock('@/components/permission-provider', () => ({
-  useMe: () => ({ role: 'member', capabilities: mocks.capabilities }),
-  hasCapability: (_me: unknown, capability: string) => mocks.capabilities[capability] === true,
-}));
 
 import { useVideoSelection } from './use-video-selection';
 import { CreatorPlatformProvider } from './platform';
@@ -21,61 +14,52 @@ const video = { id: 'new', downloaded: false, fileId: null, activeJob: null, ava
 const saved = { id: 'saved', downloaded: true, fileId: 'file-1', activeJob: null } as CreatorVideoItem;
 const running = { id: 'running', downloaded: false, fileId: null, activeJob: { id: 'job-1' }, availability: 'PUBLISHED' } as CreatorVideoItem;
 
-function setup() {
+const actions = (can: { download?: boolean; remove?: boolean } = {}) => ({
+  isDownloadable: (item: CreatorVideoItem) => can.download === true && !item.downloaded && !item.activeJob,
+  isDeletable: (item: CreatorVideoItem) => can.remove === true && item.downloaded && !item.activeJob,
+  marks: { bulkActionsFor: () => [{ id: 'mark', label: 'Mark', icon: null }] },
+  markTarget: (item: CreatorVideoItem) => item,
+}) as unknown as VideoActions;
+
+function setup(can?: { download?: boolean; remove?: boolean }) {
   const client = new QueryClient();
   const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}><CreatorPlatformProvider platform="twitch">{children}</CreatorPlatformProvider></QueryClientProvider>;
-  return renderHook(() => useVideoSelection([video, saved, running], {} as VideoActions), { wrapper });
+  return renderHook(({ rows }) => useVideoSelection(rows, actions(can)), { wrapper, initialProps: { rows: [video, saved, running] } });
+}
+
+function bar(result: { current: ReturnType<typeof useVideoSelection> }) {
+  cleanup();
+  render(<>{result.current.bar}</>);
+  return screen.queryAllByRole('button').map((button) => button.getAttribute('aria-label') ?? button.textContent);
 }
 
 describe('useVideoSelection', () => {
-  beforeEach(() => {
-    mocks.capabilities = {};
-  });
+  afterEach(cleanup);
 
-  it('never starts a selection with a video that is being downloaded', () => {
-    mocks.capabilities = { 'twitch.download': true, 'twitch.manage': true };
-    expect(setup().result.current.startWith(running)).toBeUndefined();
-  });
-
-  it.each(['RECORDING', 'UNAVAILABLE'] as const)('never offers a %s video for download', (availability) => {
-    mocks.capabilities = { 'twitch.download': true, 'twitch.manage': true };
-    expect(setup().result.current.startWith({ ...video, availability })).toBeUndefined();
-  });
-
-  it('keeps a saved video out of reach of a user who cannot delete it', () => {
-    mocks.capabilities = { 'twitch.download': true };
+  // Marking works on every video, so nothing is out of reach of a selection.
+  it.each([['new', video], ['saved', saved], ['downloading', running]])('starts selecting with a %s video', (_name, item) => {
     const { result } = setup();
-    expect(result.current.startWith(saved)).toBeUndefined();
-    expect(result.current.startWith(video)).toBeTypeOf('function');
-  });
-
-  it('keeps a new video out of reach of a user who cannot download it', () => {
-    mocks.capabilities = { 'twitch.manage': true };
-    const { result } = setup();
-    expect(result.current.startWith(video)).toBeUndefined();
-    expect(result.current.startWith(saved)).toBeTypeOf('function');
-  });
-
-  it('drops a selected video from the bar once its download starts', () => {
-    mocks.capabilities = { 'twitch.download': true };
-    const client = new QueryClient();
-    const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}><CreatorPlatformProvider platform="twitch">{children}</CreatorPlatformProvider></QueryClientProvider>;
-    const { result, rerender } = renderHook(
-      ({ rows }) => useVideoSelection(rows, {} as VideoActions),
-      { wrapper, initialProps: { rows: [video] } },
-    );
-    act(() => result.current.startWith(video)?.());
-    expect(result.current.bar).toBeTruthy();
-
-    rerender({ rows: [{ ...video, activeJob: running.activeJob }] });
-    expect(result.current.bar).toBeFalsy();
-  });
-
-  it('starts selecting with the pressed video', () => {
-    mocks.capabilities = { 'twitch.download': true };
-    const { result } = setup();
-    act(() => result.current.startWith(video)?.());
+    act(() => result.current.startWith(item)());
     expect(result.current.active).toBe(true);
-    expect(result.current.selectionFor(video)?.selected).toBe(true);
+    expect(result.current.selectionFor(item)?.selected).toBe(true);
+  });
+
+  it('counts only what can be deleted or downloaded in each button', () => {
+    const { result } = setup({ download: true, remove: true });
+    act(() => { for (const item of [video, saved, running]) result.current.startWith(item)(); });
+    expect(bar(result)).toEqual(['Mark 3 selected', 'Delete 1', 'Download 1']);
+  });
+
+  it('offers only marking to someone who may do neither', () => {
+    const { result } = setup();
+    act(() => { for (const item of [video, saved]) result.current.startWith(item)(); });
+    expect(bar(result)).toEqual(['Mark 2 selected']);
+  });
+
+  it('stops offering a download once it has started', () => {
+    const { result, rerender } = setup({ download: true });
+    act(() => result.current.startWith(video)());
+    rerender({ rows: [{ ...video, activeJob: running.activeJob }] });
+    expect(bar(result)).toEqual(['Mark 1 selected']);
   });
 });
