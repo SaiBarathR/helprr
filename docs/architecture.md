@@ -878,6 +878,20 @@ replaces the stream must release the outgoing `playSessionId`: Jellyfin holds a
 transcode for its idle timeout after the client stops reading it, and a
 superseded start attempt has to hand back the session it was granted.
 
+### Live TV Tuners
+
+`PlaybackInfo` for a channel opens a live stream in Jellyfin, which counts its
+openings (viewers of one channel share a stream id) and frees the tuner at zero.
+Every opening must therefore be closed exactly once; releasing the encoder does
+not do it. A Stopped report with the stream id closes it, but only for a play
+that was announced: Jellyfin ignores one from a session it does not know while
+someone else watches. Otherwise `stream/stop-encodings` closes it directly.
+Jellyfin also finishes an opening whose caller has gone, so `stream/info` answers
+after 30 seconds but keeps that call open and hands back what it opened. Each
+opening is kept in Redis by its play session, and the Stopped report,
+`stop-encodings` or the session reaper has to take it before closing the stream,
+so whichever comes second closes nothing.
+
 ### Jellyfin's Internet streaming limits
 
 Jellyfin caps a remote client at the user's policy `RemoteClientBitrateLimit`,

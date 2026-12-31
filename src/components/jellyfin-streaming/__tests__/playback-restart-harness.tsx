@@ -83,6 +83,8 @@ export interface Harness {
   /** Session reports the provider sent, oldest first. */
   reports: SessionReport[];
   encodingStops: string[];
+  /** Play sessions whose live stream the provider had closed, one entry per close. */
+  liveCloses: string[];
   holdStopRequests: () => void;
   releaseStopReport: () => void;
   /** Hold the `playing` (start) report's answer, to catch a pause while it is in flight. */
@@ -141,6 +143,8 @@ export async function mountPlayback(options: {
   hls?: boolean;
   audioIds?: string[];
   progressive?: boolean;
+  /** Everything asked for is a channel, on one stream id as Jellyfin shares it. */
+  live?: boolean;
   /** Rendered inside the provider, for a test of the player's own UI. */
   children?: ReactNode;
 } = {}): Promise<Harness> {
@@ -150,6 +154,7 @@ export async function mountPlayback(options: {
   const requests: StreamRequest[] = [];
   const reports: SessionReport[] = [];
   const encodingStops: string[] = [];
+  const liveCloses: string[] = [];
   const granted: string[] = [];
   const mediaSession: Record<string, () => void> = {};
 
@@ -217,7 +222,9 @@ export async function mountPlayback(options: {
       }
       const stream: HelprrStreamInfo = {
         // The item asked for, as the real route returns it.
-        item: options.audioIds?.includes(body.itemId)
+        item: options.live
+          ? { ...ITEM, Id: body.itemId, Type: 'TvChannel', RunTimeTicks: undefined }
+          : options.audioIds?.includes(body.itemId)
           ? { ...ITEM, Id: body.itemId, Type: 'Audio', MediaType: 'Audio' }
           : { ...ITEM, Id: body.itemId },
         // Enough of a media source for the provider; the indexes are what the
@@ -234,18 +241,21 @@ export async function mountPlayback(options: {
         // as Jellyfin serves it without copied timestamps.
         transcodingOffsetTicks: options.progressive ? body.startTimeTicks ?? 0 : 0,
         subtitleTracks: [],
+        ...(options.live ? { liveStreamId: 'tuner-1' } : {}),
       };
       granted.push(stream.playSessionId);
       return ok(stream);
     }
     if (url.includes('/api/jellyfin/stream/session')) {
       reports.push({ event: body.event, isPaused: Boolean(body.isPaused), positionTicks: body.positionTicks ?? 0, playSessionId: body.playSessionId });
+      if (body.event === 'stopped' && body.liveStreamId) liveCloses.push(body.playSessionId);
       if (body.event === 'stopped' && stopReportGate) await waitForRequest(stopReportGate, init?.signal);
       if (body.event === 'playing' && startReportGate) await waitForRequest(startReportGate, init?.signal);
       return ok({});
     }
     if (url.includes('/api/jellyfin/stream/stop-encodings')) {
       encodingStops.push(body.playSessionId);
+      if (body.liveStreamId) liveCloses.push(body.playSessionId);
       if (encodingStopGate) await waitForRequest(encodingStopGate, init?.signal);
       return ok({});
     }
@@ -299,6 +309,7 @@ export async function mountPlayback(options: {
     },
     reports,
     encodingStops,
+    liveCloses,
     holdStopRequests: () => {
       stopReportGate = new Promise<void>((resolve) => { releaseStopReport = resolve; });
       encodingStopGate = new Promise<void>((resolve) => { releaseEncodingStop = resolve; });
