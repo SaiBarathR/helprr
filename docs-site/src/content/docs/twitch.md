@@ -69,5 +69,34 @@ not change what is watched, or cannot open that Jellyfin library. Marking a vide
 watched" cleanup rule, from that moment. If that applies to your selection, Helprr says so
 before it marks them.
 
+## What counts as new
+
+The number on **Twitch** in the menu, the feed's **New** filter and the "N new" on each
+streamer always agree. The number does not go into the badge on **More**. A video counts
+when it came out in the last 90 days, arrived after you started following, and you have not
+seen it.
+
+- **The bell** on a streamer covers both notifications and the new count. With it off, its
+  videos stay in the feed but do not count. Turn it back on, and the ones you have not seen
+  count again.
+- **Seen** means you opened it, marked it, or scrolled past it in the feed after it was on
+  screen for about a second. A video also counts as seen once you watched it in Jellyfin
+  with your linked account (checked every few minutes), once it is downloaded, and once its
+  file was deleted.
+- In the **New** filter, a video you scroll past stays where it is until you refresh.
+- **Mark all as seen** is in the feed's toolbar for everything you follow, and in the menu
+  at the top of a streamer's page for that streamer alone. It also covers videos that are
+  not on screen.
+- **Mark unseen** makes a video new again, and it stays new, also when it is downloaded or
+  watched, until you open it, mark it seen or watch it in Jellyfin again. Scrolling past it
+  changes nothing.
+- The **Library** shows only what you opened or marked as seen, not every downloaded video.
+
+Under **Settings → Appearance → New videos** you can turn the numbers off, or let downloaded
+videos count until you see them. Both are saved to your account, and everything here is only
+yours: nobody else's count changes.
+
+## Terms
+
 Downloading from Twitch is outside its terms unless through its own features. Keep
 this for personal use.

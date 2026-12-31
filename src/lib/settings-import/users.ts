@@ -287,6 +287,9 @@ export async function applyUsersInTxn(
           : WATCHING_EPISODE_DAYS_DEFAULT,
         // Older exports have none: show all, as before.
         calendarMonitoredOnly: s.calendarMonitoredOnly === true,
+        // Older exports have neither: both start on.
+        showNewVideoCounts: s.showNewVideoCounts !== false,
+        downloadedCountsAsSeen: s.downloadedCountsAsSeen !== false,
       };
       await tx.userSettings.upsert({
         where: { userId },

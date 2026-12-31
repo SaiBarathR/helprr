@@ -54,14 +54,16 @@ export function BottomNav() {
 
   // Roll the hidden items' badges into one count on the "More" button. The
   // Activity queue and Torrents largely count the same downloads, so when both
-  // are hidden only Torrents counts. It reads as unread only while unread
-  // notifications are all it holds.
+  // are hidden only Torrents counts. New videos stay on their own rows: they are
+  // nothing to act on, and they buried the unread notifications here. It reads
+  // as unread only while unread notifications are all it holds.
   const { moreBadge, moreOnlyUnread } = useMemo(
     () => {
       const hasDownloads = moreItems.some((item) => item.badgeArea === 'downloads');
       return moreItems.reduce(
         (acc, item) => {
           if (hasDownloads && item.badgeArea === 'activity') return acc;
+          if (item.badgeArea === 'twitch' || item.badgeArea === 'youtube') return acc;
           const slice = item.badgeArea ? counts[item.badgeArea] : undefined;
           if (slice && slice.total > 0) {
             acc.moreBadge.total += slice.total;

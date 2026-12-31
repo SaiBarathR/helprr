@@ -2,7 +2,7 @@
 
 import { use, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bell, BellOff, ExternalLink, ListChecks, Loader2, MoreHorizontal, Plus, Radio, RefreshCw, SlidersHorizontal, Trash2 } from 'lucide-react';
+import { CheckCheck, ExternalLink, ListChecks, Loader2, MoreHorizontal, Plus, Radio, RefreshCw, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { PageHeader } from '@/components/layout/page-header';
 import { useMe, hasCapability } from '@/components/permission-provider';
@@ -14,6 +14,7 @@ import type { ContextActionGroup } from '@/components/ui/quick-context-menu';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ActionsMenu } from '@/components/creators/actions-menu';
+import { BellSwitch } from '@/components/creators/bell';
 import { ClampedText } from '@/components/creators/clamped-text';
 import { CreatorAvatar } from '@/components/creators/creator-avatar';
 import { CreatorVideoCard } from '@/components/creators/video-card';
@@ -22,6 +23,7 @@ import { useCreatorPlatform } from '@/components/creators/platform';
 import { followedBy, showUnfollowNotice, turnOffAutoDownload, type UnfollowResult } from '@/components/creators/unfollow-notice';
 import { whileDownloading, type CreatorVideoPage } from '@/components/creators/types';
 import { useFeedLayout } from '@/components/creators/use-feed-view';
+import { useMarkAllSeen } from '@/components/creators/use-mark-all-seen';
 import { useVideoActions } from '@/components/creators/use-video-actions';
 import { useVideoSelection } from '@/components/creators/use-video-selection';
 import { useRestorableInfiniteQuery } from '@/lib/hooks/use-restorable-infinite-query';
@@ -121,11 +123,19 @@ export function CreatorPage({ params }: { params: Promise<{ id: string }> }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ notifyNewVods }),
       });
-      if (!res.ok) throw new Error('Could not change notifications');
+      if (!res.ok) throw new Error('Could not change the bell');
     },
-    onSuccess: () => void refresh(),
+    // The bell answers the tap; a failure puts it back.
+    onMutate: (notifyNewVods) => {
+      queryClient.setQueryData<Streamer>([platform.id, 'streamer', id], (data) => data?.subscription
+        ? { ...data, subscription: { ...data.subscription, notifyNewVods } }
+        : data);
+    },
+    onSettled: () => void refresh(),
     onError: (error) => toast.error(error.message),
   });
+
+  const markAll = useMarkAllSeen({ id, displayName: streamer?.displayName ?? '' });
 
   const getLatest = useMutation({
     mutationFn: async () => {
@@ -158,6 +168,7 @@ export function CreatorPage({ params }: { params: Promise<{ id: string }> }) {
         ...(canManage && platform.autoDownload
           ? [{ id: 'rules', label: 'Download rules', icon: <SlidersHorizontal className="h-4 w-4" />, href: `${platform.creatorsPath}/${id}/rules` }]
           : []),
+        { id: 'seen', label: 'Mark all as seen', icon: <CheckCheck className="h-4 w-4" />, onSelect: markAll.ask },
         ...(platform.id === 'youtube' ? [{ id: 'latest', label: 'Get latest videos', icon: <RefreshCw className="h-4 w-4" />, onSelect: () => getLatest.mutate() }] : []),
         { id: 'external', label: `Open on ${platform.name}`, icon: <ExternalLink className="h-4 w-4" />, href: platform.externalCreatorUrl(streamer), external: true },
       ],
@@ -196,17 +207,6 @@ export function CreatorPage({ params }: { params: Promise<{ id: string }> }) {
                 className={cn(HEADER_BUTTON, selection.active && 'rounded-lg bg-primary text-primary-foreground')}
               >
                 <ListChecks className="h-5 w-5" />
-              </button>
-            )}
-            {streamer?.subscription && (
-              <button
-                type="button"
-                aria-label={streamer.subscription.notifyNewVods ? 'Turn off notifications' : 'Turn on notifications'}
-                aria-pressed={streamer.subscription.notifyNewVods}
-                onClick={() => toggleNotify.mutate(!streamer.subscription!.notifyNewVods)}
-                className={HEADER_BUTTON}
-              >
-                {streamer.subscription.notifyNewVods ? <Bell className="h-5 w-5" /> : <BellOff className="h-5 w-5 text-muted-foreground" />}
               </button>
             )}
             <ActionsMenu label={`${streamer?.displayName ?? platform.creatorLabel} actions`} groups={menu} className={HEADER_BUTTON} icon={<MoreHorizontal className="h-5 w-5" />} />
@@ -252,6 +252,10 @@ export function CreatorPage({ params }: { params: Promise<{ id: string }> }) {
           </Button>
         )}
 
+        {streamer?.subscription && (
+          <BellSwitch on={streamer.subscription.notifyNewVods} onChange={(on) => toggleNotify.mutate(on)} />
+        )}
+
         {streamer?.description && <ClampedText text={streamer.description} />}
 
         <Tabs value={tab} onValueChange={setTab}>
@@ -295,6 +299,7 @@ export function CreatorPage({ params }: { params: Promise<{ id: string }> }) {
         )}
       </div>
       {actions.sheet}
+      {markAll.dialog}
       {selection.bar}
     </>
   );

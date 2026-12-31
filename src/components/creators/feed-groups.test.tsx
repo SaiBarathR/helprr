@@ -27,10 +27,11 @@ const group: FeedGroup = {
 };
 
 const actions = { groupsFor: () => [], swipeFor: () => ({}) } as unknown as VideoActions;
+const tracker = { watch: () => () => {} } as never;
 const selection = { selectionFor: () => undefined, startWith: () => () => undefined } as never;
 
 function show(groups: FeedGroup[]) {
-  return render(<CreatorPlatformProvider platform="youtube"><FeedGroups groups={groups} actions={actions} selection={selection} /></CreatorPlatformProvider>);
+  return render(<CreatorPlatformProvider platform="youtube"><FeedGroups groups={groups} actions={actions} selection={selection} tracker={tracker} /></CreatorPlatformProvider>);
 }
 
 describe('FeedGroups', () => {

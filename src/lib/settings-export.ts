@@ -335,6 +335,9 @@ export interface ExportedUserSettings {
   watchingEpisodeDays?: number;
   // Absent in exports made before it was saved per account (the switch was per device).
   calendarMonitoredOnly?: boolean;
+  // Absent in exports made before the Twitch and YouTube count settings existed.
+  showNewVideoCounts?: boolean;
+  downloadedCountsAsSeen?: boolean;
   // v2: the user's chosen default layouts by name (IDs are install-local).
   // Resolved against their own layouts first, then the global ones.
   defaultDesktopLayoutName?: string | null;

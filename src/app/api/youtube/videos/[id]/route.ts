@@ -3,6 +3,7 @@ import { requireUserCapability } from '@/lib/auth';
 import { withApiLogging } from '@/lib/api-logger';
 import { serializeVideoRow, VIDEO_SELECT } from '@/lib/archive/serialize-video';
 import { prisma } from '@/lib/db';
+import { loadSeenVideos } from '@/lib/archive/feed';
 import { YOUTUBE } from '@/lib/youtube/platform';
 import { decideForYoutubeVideo, optionsFromPolicy } from '@/lib/youtube/policy';
 
@@ -26,9 +27,13 @@ async function getHandler(
   if (!video) return NextResponse.json({ error: 'Video not found' }, { status: 404 });
 
   const { userStates, ...rest } = video;
-  const decision = await decideForYoutubeVideo({ ...rest, creatorId: rest.creator.id });
+  const [decision, seen] = await Promise.all([
+    decideForYoutubeVideo({ ...rest, creatorId: rest.creator.id }),
+    loadSeenVideos(auth.user.id, [id]),
+  ]);
   return NextResponse.json({
-    ...serializeVideoRow(rest, userStates[0]?.seenAt),
+    ...serializeVideoRow(rest, { seen: seen.has(id) }),
+    seenRecorded: Boolean(userStates[0]?.seenAt),
     hidden: userStates[0]?.hidden ?? false,
     autoDownload: { enabled: decision.policy.autoDownload, reason: decision.autoDownloadReason, trace: decision.trace },
     defaults: optionsFromPolicy(decision.policy),
