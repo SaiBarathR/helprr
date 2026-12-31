@@ -550,7 +550,9 @@ export async function sendPushNotification(
           where: { endpoint: subscription.endpoint },
           select: { consecutiveFailures: true },
         }).catch(() => null);
-        if (updated && updated.consecutiveFailures >= CONSECUTIVE_FAILURE_LIMIT) {
+        // No status means no answer: this server may be offline, which says nothing about
+        // the device. Deleting then took every device, with its choices, after about a day.
+        if (statusCode !== undefined && updated && updated.consecutiveFailures >= CONSECUTIVE_FAILURE_LIMIT) {
           await prisma.pushSubscription.delete({
             where: { endpoint: subscription.endpoint },
           }).catch(() => {});

@@ -104,6 +104,27 @@ describe('push urgency', () => {
   });
 });
 
+describe('a device that keeps failing', () => {
+  const failTen = async (error: Error) => {
+    mocks.sendNotification.mockRejectedValue(error);
+    mocks.updateMany.mockResolvedValue({ count: 1 });
+    mocks.findUnique.mockResolvedValue({ consecutiveFailures: 10 });
+    mocks.delete.mockResolvedValue({});
+    expect(await sendPushNotification(subscription, { title: 'Title', body: 'Body' })).toBe(false);
+  };
+
+  it('is kept while the push service cannot be reached at all (this server is offline)', async () => {
+    await failTen(Object.assign(new Error('getaddrinfo ENOTFOUND fcm.googleapis.com'), { code: 'ENOTFOUND' }));
+    expect(mocks.updateMany).toHaveBeenCalled();
+    expect(mocks.delete).not.toHaveBeenCalled();
+  });
+
+  it('is removed when the push service keeps refusing it', async () => {
+    await failTen(Object.assign(new Error('refused'), { statusCode: 400 }));
+    expect(mocks.delete).toHaveBeenCalled();
+  });
+});
+
 // A device shows one notification per tag: a push with the tag of one still on
 // screen takes its place without a sound.
 describe('push tag', () => {
