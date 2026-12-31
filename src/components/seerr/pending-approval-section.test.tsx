@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   me: null as { role: string; tmdbConfigured: boolean; capabilities: Record<string, boolean> } | null,
   sheet: null as Record<string, unknown> | null,
   search: '',
+  refreshBadges: vi.fn(),
 }));
 
 vi.mock('@/components/permission-provider', async (importOriginal) => ({
@@ -17,6 +18,7 @@ vi.mock('@/components/permission-provider', async (importOriginal) => ({
   useMe: () => mocks.me,
   useCan: (cap: string) => mocks.me?.role === 'admin' || mocks.me?.capabilities[cap] === true,
 }));
+vi.mock('@/components/layout/badge-provider', () => ({ useBadgeActions: () => ({ refreshBadges: mocks.refreshBadges }) }));
 vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams(mocks.search) }));
 vi.mock('@/components/seerr/seerr-request-modal', () => ({
   SeerrRequestModal: (props: Record<string, unknown>) => {
@@ -205,4 +207,15 @@ describe('PendingApprovalSection approve sheet', () => {
     await screen.findByRole('list', { name: 'Actions for Whalefall' });
     expect(document.querySelector('[data-poster]')?.parentElement?.className.split(' ')).toContain('relative');
   });
+});
+
+it('refreshes the menu badge once a request is declined', async () => {
+  mocks.me = { role: 'admin', tmdbConfigured: false, capabilities: {} };
+  mocks.refreshBadges.mockClear();
+  vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => (init?.method === 'DELETE'
+    ? Response.json({ ok: true })
+    : Response.json({ results: rows, pageInfo: { results: rows.length } }))));
+  renderSection();
+  fireEvent.click((await screen.findAllByRole('button', { name: /^Decline/ }))[0]);
+  await waitFor(() => expect(mocks.refreshBadges).toHaveBeenCalledOnce());
 });
