@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { hasNextItem, repeatLabel, transportShowsPlay, useJellyfinPlayback } from '@/components/jellyfin-streaming/playback-provider';
 import { LiveBadge } from '@/components/jellyfin-streaming/live-badge';
 import { jellyfinPosterUrl } from '@/lib/jellyfin-playback/image';
+import { returnFocusFromRemoved } from '@/lib/focus-return';
 import { formatClock } from '@/lib/jellyfin-playback/device';
 import { isLiveStream } from '@/lib/jellyfin-playback/live-stream';
 import { FadeInImage } from '@/components/media/fade-in-image';
@@ -85,7 +86,7 @@ export function NowPlayingBar() {
           <Button variant="ghost" size="icon-sm" onClick={() => playback.setQueueOpen(true)} aria-label="Queue">
             <ListMusic />
           </Button>
-          <Button variant="ghost" size="icon-sm" onClick={() => void playback.stop()} aria-label="Stop">
+          <Button variant="ghost" size="icon-sm" onClick={() => { void playback.stop(); returnFocusFromRemoved(); }} aria-label="Stop">
             <X />
           </Button>
         </div>

@@ -34,6 +34,7 @@ import { SizeInput } from './size-input';
 import { StallRuleSummary, SlowRuleSummary } from './rule-summary';
 import { useScopeOptions } from './use-scope-options';
 import { jsonOk } from '@/lib/http';
+import { scrollBehavior } from '@/lib/reduced-motion';
 
 const CONFIG_KEY = ['cleanup', 'queue', 'config'] as const;
 
@@ -213,7 +214,7 @@ export function QueueCleanerTab({ onDirtyChange, active = true }: Props) {
     // Defer until after the new card renders.
     requestAnimationFrame(() => {
       const el = cardRefs.current.get(id);
-      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (el) el.scrollIntoView({ behavior: scrollBehavior(), block: 'center' });
     });
   };
 

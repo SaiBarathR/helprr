@@ -36,6 +36,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { formatBytes } from '@/lib/format';
+import { scrollBehavior } from '@/lib/reduced-motion';
 import { isQueryOffline } from '@/lib/network-error';
 import { useCan } from '@/components/permission-provider';
 import { useManualDownloadApps } from '@/components/use-visible-arr';
@@ -906,7 +907,7 @@ function AddResults({ items, onDismiss }: {
   // the Add button, where only the toast said anything had failed. The scroll
   // margin clears the sticky page toolbar (about 3.5rem) below the inset.
   useEffect(() => {
-    ref.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    ref.current?.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() });
   }, [items]);
   return (
     <section

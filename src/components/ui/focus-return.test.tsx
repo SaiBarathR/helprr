@@ -10,7 +10,9 @@ import { Drawer, DrawerContent, DrawerTitle } from './drawer';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './dropdown-menu';
 import { Sheet, SheetContent, SheetTitle } from './sheet';
 import { Tabs, TabsList, TabsTrigger } from './tabs';
+import { Input } from './input';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './tooltip';
+import { returnFocusFromRemoved } from '@/lib/focus-return';
 import { skipAutoFocusOnTouch } from '@/lib/touch-autofocus';
 
 beforeAll(() => {
@@ -162,4 +164,86 @@ it('a dialog that keeps the keyboard down on a phone takes the focus itself', as
     </>,
   );
   await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('dialog')));
+});
+
+describe('a player that Stop takes away', () => {
+  function PlayerPage({ library = true }: { library?: boolean }) {
+    const [playing, setPlaying] = useState(false);
+    return (
+      <>
+        <main id="main">{library && <button onClick={() => setPlaying(true)}>Play album</button>}<button onClick={() => setPlaying(true)}>Play song</button></main>
+        <div tabIndex={-1} data-testid="stage" />
+        {playing && (
+          <div>
+            {Array.from({ length: 9 }, (_, i) => <button key={i}>{`Control ${i}`}</button>)}
+            <button onClick={() => { setPlaying(false); returnFocusFromRemoved(); }}>Stop</button>
+          </div>
+        )}
+      </>
+    );
+  }
+  const button = (name: string) => screen.getByRole('button', { name });
+
+  it('gives a keyboard its place on the page back, past all of its own buttons', async () => {
+    const user = userEvent.setup();
+    render(<PlayerPage />);
+    button('Play album').focus();
+    await user.keyboard('{Enter}');
+    screen.getByTestId('stage').focus();
+    button('Play song').focus();
+    for (let i = 0; i < 10; i += 1) await user.tab();
+    screen.getByTestId('stage').focus();
+    button('Stop').focus();
+    expect(document.activeElement).toBe(button('Stop'));
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(document.activeElement).toBe(button('Play song')));
+  });
+
+  it("goes to the page's content when nothing that was used is left", async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<PlayerPage />);
+    button('Play album').focus();
+    await user.keyboard('{Enter}');
+    button('Stop').focus();
+    rerender(<PlayerPage library={false} />);
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(document.activeElement).toBe(document.getElementById('main')));
+    button('Play song').focus();
+    expect(document.getElementById('main')!.hasAttribute('tabindex')).toBe(false);
+  });
+
+  it('moves nothing after a mouse', async () => {
+    render(<PlayerPage />);
+    fireEvent.click(button('Play album'));
+    const down = new MouseEvent('pointerdown', { bubbles: true });
+    Object.assign(down, { pointerType: 'mouse', pressure: 0.5 });
+    button('Stop').dispatchEvent(down);
+    fireEvent.click(button('Stop'));
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    expect(document.activeElement).toBe(document.body);
+  });
+});
+
+describe('a text field', () => {
+  it('is marked when a tap or click focused it, so only a keyboard gets the stronger ring', async () => {
+    const user = userEvent.setup();
+    render(<><button>Before</button><Input aria-label="Search" /></>);
+    const field = screen.getByRole('textbox');
+    const press = new MouseEvent('pointerdown', { bubbles: true });
+    Object.assign(press, { pointerType: 'touch', pressure: 1 });
+    field.dispatchEvent(press);
+    field.focus();
+    expect(field.hasAttribute('data-pointer-focus')).toBe(true);
+    // Typing in it does not bring the ring up.
+    await user.keyboard('a');
+    expect(field.hasAttribute('data-pointer-focus')).toBe(true);
+    // Nor does coming back from another tab or app.
+    window.dispatchEvent(new Event('blur'));
+    field.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    expect(field.hasAttribute('data-pointer-focus')).toBe(true);
+    await user.tab({ shift: true });
+    await user.tab();
+    expect(document.activeElement).toBe(field);
+    expect(field.hasAttribute('data-pointer-focus')).toBe(false);
+  });
 });

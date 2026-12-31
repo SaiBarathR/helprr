@@ -26,7 +26,8 @@ vi.mock('@/components/seerr/seerr-request-modal', () => ({
     return null;
   },
 }));
-vi.mock('@/components/media/fade-in-image', () => ({ FadeInImage: () => null }));
+// eslint-disable-next-line @next/next/no-img-element
+vi.mock('@/components/media/fade-in-image', () => ({ FadeInImage: () => <img alt="" data-poster="" /> }));
 // The long-press menu renders its actions inline, or nothing when the real
 // menu would not open (fewer than two actions).
 vi.mock('@/components/ui/quick-context-menu', () => ({
@@ -194,5 +195,14 @@ describe('PendingApprovalSection approve sheet', () => {
     expect(mocks.sheet).toMatchObject({ pendingId: 'p1' });
     fireEvent.click(second);
     expect(mocks.sheet).toMatchObject({ pendingId: 'p2' });
+  });
+
+  // The picture's placeholder fills its nearest positioned parent: without one
+  // it covered the whole page, buttons included, until the poster arrived.
+  it("keeps a poster's placeholder inside the poster", async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ results: [{ ...rows[0], posterUrl: '/p.jpg' }], pageInfo: { results: 1 } })));
+    renderSection();
+    await screen.findByRole('list', { name: 'Actions for Whalefall' });
+    expect(document.querySelector('[data-poster]')?.parentElement?.className.split(' ')).toContain('relative');
   });
 });
