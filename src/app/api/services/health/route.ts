@@ -53,7 +53,12 @@ async function getHandler() {
       await setCachedJson('health', '', statuses, 60);
     }
 
-    const visible = statuses.filter((status) => can(auth.user, SERVICE_VIEW_CAPABILITY[status.type]));
+    // The probe's error names the service's address (connect ECONNREFUSED 10.0.0.5:8989),
+    // which is only for those who manage the connections; others see that it is down.
+    const seesErrors = can(auth.user, 'settings.instances');
+    const visible = statuses
+      .filter((status) => can(auth.user, SERVICE_VIEW_CAPABILITY[status.type]))
+      .map((status) => (seesErrors ? status : { ...status, error: undefined }));
     return NextResponse.json(visible, { headers: HEALTH_CACHE_HEADERS });
   } catch {
     return NextResponse.json(

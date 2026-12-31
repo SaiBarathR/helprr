@@ -70,6 +70,10 @@ export interface QBittorrentCategory {
   savePath: string;
   /** qBittorrent 5: its own incomplete-downloads folder, false for none, absent or null for the global setting. */
   download_path?: string | false | null;
+  /** Share limits for its torrents, -2 where it sets none; qBittorrent 5.2 and newer. */
+  ratio_limit?: number;
+  seeding_time_limit?: number;
+  inactive_seeding_time_limit?: number;
 }
 
 /** qBittorrent's settings for where torrents save (getSavePathPreferences). */

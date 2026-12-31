@@ -304,8 +304,10 @@ so it waits until the others are recorded, and an admin's notification list
 same capability when it is refreshed and when it is due: without it the
 reminder is cancelled and the alert stays active. Later release reminders are
 planned again once the owner has it back; a custom-date reminder is checked only
-when due, so one cancelled then is not sent later. TMDB, TVDB and AniList alerts
-need none.
+when due, so one cancelled then is not sent later. Previewing, creating and
+editing such an alert answer with that library's titles and dates, so they are
+refused (403) without it too, and an imported one gets no reminders
+(`maySeeAlertLibrary` is the one rule for all of these). TMDB, TVDB and AniList alerts need none.
 
 Stored service API keys and custom header values never leave the server; the
 settings API returns a mask. A mask sent back means "keep the stored value", and
@@ -313,6 +315,10 @@ is honoured only with the URL that value was stored for. Testing or saving a
 connection under another URL needs the secret typed again, and a URL change drops
 stored headers the request does not carry. Otherwise managing instances would be
 enough to read a key by pointing its connection at another address.
+
+The addresses Helprr reaches the services at are for those who manage the connections
+(`settings.instances`). `GET /api/services/health` tells everyone else that a service is down, without the
+probe's error, which names its host and port.
 
 For the same reason the service clients do not follow a redirect to another
 host. The HTTP library drops `Authorization` and `Cookie` when a redirect leaves
@@ -725,6 +731,8 @@ requests parked for approval:
   stored choice, and a value that repeats the stored choice is checked like it; other
   values are the admin's and go to Seerr unchecked. If Seerr cannot list its options,
   both routes answer 503 and store or send nothing. A request without choices needs no check.
+  A member with `requests.autoApprove` passes the same check before the request goes to
+  Seerr. What an admin requests, or an approver chooses, goes unchecked.
 
 `GET` and `PUT /api/settings` are readable by every user, so they leave out the fields
 that have their own closed route: database backups, low-space alerts (which name mount
@@ -894,7 +902,8 @@ be one of that instance's root folders), moving one title's files from its Edit 
 the details; a member needs the service's `changePath` capability to ask for a move at all,
 even with the path unchanged, and the new path must be a folder directly in one of that
 instance's root folders, as it must for a member's path change. A path change without a move
-is not audited there),
+is not audited there. Adding takes a root folder only: a member who sends a `path` is refused,
+because the *arrs check it against no root folder),
 removing several queue items from Activity's Select mode (`REMOVE_QUEUE`: one
 row per request and instance, the queue ids and removal options in its details;
 the client sends at most 1000 ids per request, one request at a time per
