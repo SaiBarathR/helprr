@@ -7,6 +7,7 @@ it('offers only the events whose senders would reach this person', () => {
   const all = member({});
   expect(all).toEqual(expect.arrayContaining(['watchingNewEpisode', 'imported', 'upgraded']));
   expect(all).not.toContain('requestCreated');
+  expect(member({ 'notify.health': true })).not.toContain('databaseBackup');
 
   const moviesOnly = member({ 'series.view': false, 'music.view': false });
   expect(moviesOnly).toEqual(expect.arrayContaining(['imported', 'upgraded', 'watchlistAvailable']));

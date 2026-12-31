@@ -325,8 +325,8 @@ const EVENT_TYPE_ALSO_NEEDS_ANY: Partial<Record<NotificationEventType, readonly 
  */
 export function canReceiveEvent(type: NotificationEventType, isAdmin: boolean, may: (cap: Capability) => boolean): boolean {
   if (isAdmin) return true;
-  // New requests go to the admins, who approve them.
-  if (type === 'requestCreated' || ADMIN_ONLY_EVENT_TYPES.has(type)) return false;
+  // New requests go to the admins, who approve them; so do the database backup's alerts.
+  if (type === 'requestCreated' || type === 'databaseBackup' || ADMIN_ONLY_EVENT_TYPES.has(type)) return false;
   if (type === 'watchlistAvailable' && !may('watchlist.view')) return false;
   const also = EVENT_TYPE_ALSO_NEEDS_ANY[type];
   return may(EVENT_TYPE_TO_CAPABILITY[type]) && (!also || also.some(may));

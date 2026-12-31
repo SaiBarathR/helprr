@@ -20,3 +20,8 @@ it('retains the complete server response and genuine disconnection', async () =>
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(viewer)));
   expect(await fetchAnilistViewer()).toEqual(viewer);
 });
+
+it("keeps the server's status, so a refusal is not tried again or read as disconnected", async () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}', { status: 403 })));
+  await expect(fetchAnilistViewer()).rejects.toMatchObject({ status: 403 });
+});
