@@ -42,6 +42,18 @@ describe('POST /api/qbittorrent/shared-files', () => {
     await expect((await ask({ hashes: [A] }, '?instanceId=all')).json()).resolves.toEqual({ names: ['Other'], complete: true });
   });
 
+  it('does not let one that hangs hide what another found', async () => {
+    vi.useFakeTimers();
+    try {
+      mocks.first.getTorrents.mockReturnValue(new Promise(() => {}));
+      const answer = ask({ hashes: [A] }, '?instanceId=all');
+      await vi.advanceTimersByTimeAsync(8_000);
+      await expect((await answer).json()).resolves.toEqual({ names: ['Other'], complete: false });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('gives the names it has, marked incomplete, when one qBittorrent does not answer, and fails when none does', async () => {
     mocks.first.getTorrents.mockRejectedValue(new Error('offline'));
     await expect((await ask({ hashes: [A] }, '?instanceId=all')).json()).resolves.toEqual({ names: ['Other'], complete: false });

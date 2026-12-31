@@ -6,6 +6,8 @@ import { torrentsLosingFiles } from '@/lib/cleanup/shared-files';
 import { getQBittorrentClient, getQBittorrentClients } from '@/lib/service-helpers';
 import { qbittorrentInstanceOf } from '@/lib/server/qbittorrent-instance';
 
+/** Under the dialog's own limit, so one that hangs doesn't hide what the others found. */
+const LOOK_TIMEOUT_MS = 8_000;
 const HASH = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i;
 
 /**
@@ -32,7 +34,10 @@ async function postHandler(request: NextRequest) {
       if (!instance.ok) return instance.response;
       clients = [await getQBittorrentClient(instance.instanceId)];
     }
-    const looks = await Promise.allSettled(clients.map((client) => torrentsLosingFiles(client, hashes)));
+    const looks = await Promise.allSettled(clients.map((client) => Promise.race([
+      torrentsLosingFiles(client, hashes),
+      new Promise<never>((_, reject) => { setTimeout(() => reject(new Error('qBittorrent took too long to answer')), LOOK_TIMEOUT_MS); }),
+    ])));
     const answers = looks.flatMap((look) => (look.status === 'fulfilled' ? [look.value] : []));
     const failed = looks.find((look) => look.status === 'rejected');
     if (answers.length === 0 && failed) throw failed.reason;
