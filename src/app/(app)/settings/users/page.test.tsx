@@ -14,6 +14,7 @@ vi.mock('@/components/ui/app-link', () => ({
   default: ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href}>{children}</a>,
 }));
 
+import { toast } from 'sonner';
 import UsersAdminPage from './page';
 import { getQueryClient, resetLoginRedirect } from '@/lib/query-client';
 
@@ -82,6 +83,55 @@ describe('editing a user', () => {
 
     expect(await screen.findByText(/Can search, but can.t open the Prowlarr page/)).toBeTruthy();
     expect((screen.getByRole('switch', { name: /^Search Prowlarr indexers/ }) as HTMLButtonElement).disabled).toBe(false);
+  });
+});
+
+describe('permissions another admin changes meanwhile', () => {
+  const caps = { 'movies.add': true, 'series.add': true, 'music.view': true };
+  const names = { movies: 'Add movies to library', series: /Add series/ };
+  let stored: { template: string; effective: Record<string, boolean> };
+  let sent: Array<{ loaded: unknown; permissions: Record<string, boolean> }>;
+  const toggle = (name: string | RegExp) => screen.findByRole('switch', { name });
+  const isOn = async (name: string | RegExp) => (await toggle(name)).getAttribute('aria-checked') === 'true';
+
+  beforeEach(async () => {
+    vi.mocked(toast.error).mockClear();
+    stored = { template: 'member', effective: { ...caps } };
+    sent = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/api/users') return Response.json([member]);
+      if (url !== '/api/users/u2/permissions') return Response.json([]);
+      if (init?.method !== 'PUT') return Response.json(stored);
+      const body = JSON.parse(String(init.body));
+      sent.push(body);
+      if (JSON.stringify(body.loaded) !== JSON.stringify(stored)) return Response.json({ error: 'Changed' }, { status: 409 });
+      stored = { template: stored.template, effective: body.permissions };
+      return Response.json(stored);
+    }));
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><UsersAdminPage /></QueryClientProvider>);
+    await userEvent.click(await screen.findByRole('button', { name: /Iso/ }));
+    await toggle(names.movies);
+  });
+
+  it('are not given back: the switch goes back, the current ones appear, and the next one saves', async () => {
+    stored = { template: 'member', effective: { ...caps, 'series.add': false } };
+    await userEvent.click(await toggle(names.movies));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Changed'));
+    expect(stored.effective).toEqual({ ...caps, 'series.add': false });
+    await waitFor(async () => expect(await isOn(names.series)).toBe(false));
+    expect(await isOn(names.movies)).toBe(true);
+
+    await userEvent.click(await toggle(names.movies));
+    await waitFor(() => expect(stored.effective).toEqual({ ...caps, 'series.add': false, 'movies.add': false }));
+  });
+
+  it('two switches in a row both save', async () => {
+    await userEvent.click(await toggle(names.movies));
+    await waitFor(async () => expect(await toggle(names.series)).toHaveProperty('disabled', false));
+    await userEvent.click(await toggle(names.series));
+    await waitFor(() => expect(sent).toHaveLength(2));
+    await waitFor(() => expect(stored.effective).toEqual({ 'movies.add': false, 'series.add': false, 'music.view': true }));
+    expect(toast.error).not.toHaveBeenCalled();
   });
 });
 
@@ -544,7 +594,7 @@ describe('round 10: the Admin template, turning an admin back on, and another ad
     await userEvent.click(screen.getAllByRole('combobox').at(-1)!);
     await userEvent.click(await screen.findByRole('option', { name: 'Member template' }));
     await waitFor(() => expect(sent).toHaveLength(2));
-    expect(sent[1].body).toEqual({ template: 'member' });
+    expect(sent[1].body).toEqual({ template: 'member', loaded: expect.anything() });
   });
 
   it('backing out of the Admin template through the menu sends nothing (it would clear their overrides)', async () => {
