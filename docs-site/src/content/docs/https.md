@@ -376,6 +376,9 @@ location / {
   proxy_set_header X-Forwarded-For $remote_addr;
   proxy_set_header X-Forwarded-Proto $scheme;
   proxy_pass http://127.0.0.1:3050;
+  # Without a sign-in, go to Authelia's page and come back.
+  auth_request_set $redirection_url $upstream_http_location;
+  error_page 401 =302 $redirection_url;
 }
 ```
 
