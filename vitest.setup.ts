@@ -7,8 +7,14 @@ import { afterEach } from 'vitest';
 // and with several full suites sharing the CPU that alone can pass 1 s. Keep
 // the wait under Vitest's 5 s test timeout so a real failure still shows the DOM.
 if (typeof document !== 'undefined') {
-  const { configure } = await import('@testing-library/react');
+  const { configure, getByRole } = await import('@testing-library/react');
   configure({ asyncUtilTimeout: 3000 });
+  // The first role query and click in a file compile their code from cold, up to half of a
+  // short test's time. Done here, that is not on the first test's clock.
+  const { default: userEvent } = await import('@testing-library/user-event');
+  const button = document.body.appendChild(document.createElement('button'));
+  await userEvent.click(getByRole(document.body, 'button'));
+  button.remove();
 }
 
 // React Testing Library unmounts what a test rendered only when the runner
