@@ -14,18 +14,22 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/lib/auth', () => ({ requireUserCapability: mocks.requireUserCapability }));
 vi.mock('@/lib/api-logger', () => ({ withApiLogging: (handler: unknown) => handler }));
-vi.mock('@/lib/db', () => ({
-  prisma: {
-    notificationChannel: {
-      findMany: mocks.findMany,
-      findFirst: mocks.findFirst,
-      count: mocks.count,
-      create: mocks.create,
-      update: mocks.update,
-      deleteMany: mocks.deleteMany,
+vi.mock('@/lib/db', () => {
+  const notificationChannel = {
+    findMany: mocks.findMany,
+    findFirst: mocks.findFirst,
+    count: mocks.count,
+    create: mocks.create,
+    update: mocks.update,
+    deleteMany: mocks.deleteMany,
+  };
+  return {
+    prisma: {
+      notificationChannel,
+      $transaction: async (run: (tx: unknown) => unknown) => run({ $executeRaw: vi.fn(), notificationChannel }),
     },
-  },
-}));
+  };
+});
 vi.mock('@/lib/notification-channels/dispatch', () => ({ deliverToChannel: mocks.deliver }));
 // The test's "sent at" time is in the caller's own time zone.
 vi.mock('@/lib/app-settings', () => ({ getUserTimeZone: async () => 'UTC' }));

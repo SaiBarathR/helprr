@@ -15,13 +15,15 @@ vi.mock('@/lib/auth', () => ({
   requireUser: mocks.requireUser,
   requireUserCapability: mocks.requireUserCapability,
 }));
-vi.mock('@/lib/db', () => ({
-  prisma: {
-    calendarFeedToken: {
-      findMany: mocks.findMany, count: mocks.count, create: mocks.create, deleteMany: mocks.deleteMany,
+vi.mock('@/lib/db', () => {
+  const calendarFeedToken = { findMany: mocks.findMany, count: mocks.count, create: mocks.create, deleteMany: mocks.deleteMany };
+  return {
+    prisma: {
+      calendarFeedToken,
+      $transaction: async (run: (tx: unknown) => unknown) => run({ $executeRaw: vi.fn(), calendarFeedToken }),
     },
-  },
-}));
+  };
+});
 vi.mock('@/lib/security-audit', () => ({ recordSecurityEvent: mocks.recordSecurityEvent }));
 vi.mock('@/lib/api-logger', () => ({ withApiLogging: (fn: unknown) => fn }));
 
