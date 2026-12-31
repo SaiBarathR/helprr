@@ -10,6 +10,7 @@ import { formatBytes } from '@/lib/format';
 import { CreatorAvatar } from './creator-avatar';
 import { FileRow } from './file-row';
 import type { ArchiveFile, FileGroup } from './file-types';
+import { uniqueRows } from './feed-cache';
 import { useCreatorPlatform } from './platform';
 import type { FileActions } from './use-file-actions';
 import type { FileSelection } from './use-file-selection';
@@ -57,7 +58,7 @@ function FileGroupSection({ group, params, actions, cleanupDue, selection, onOpe
     refetchIntervalInBackground: false,
     enabled: open,
   });
-  const opened = useMemo(() => (open && all.data ? all.data.pages.flatMap((page) => page.files) : null), [open, all.data]);
+  const opened = useMemo(() => (open && all.data ? uniqueRows(all.data.pages.flatMap((page) => page.files), (file) => file.id) : null), [open, all.data]);
   const files = opened ?? group.files;
   const more = total > group.files.length;
   useEffect(() => {

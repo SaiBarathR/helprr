@@ -37,6 +37,7 @@ import { DiscoverHomeSections } from './_components/discover-home-sections';
 import { DiscoverResults } from './_components/discover-results';
 import { DiscoverFilterSheet } from './_components/discover-filter-sheet';
 import { useTmdbMissing } from '@/hooks/use-tmdb-missing';
+import { loadFailure } from '@/lib/network-error';
 import { ApiError } from '@/lib/query-fetch';
 import { PullToRefresh } from '@/components/ui/pull-to-refresh';
 import { PageTitle } from '@/components/layout/page-title';
@@ -173,7 +174,7 @@ export default function DiscoverPage() {
     gridMode,
   });
 
-  const { fetchNextPage, refetch: refetchGrid, isFetchingNextPage, isLoading: gridIsLoading } = gridQuery;
+  const { fetchNextPage, refetch: refetchGrid, isFetchingNextPage, isFetchNextPageError, isLoading: gridIsLoading } = gridQuery;
   const hasNextPage = gridQuery.hasNextPage;
   const loadingItems = gridIsLoading;
   const loadingMore = isFetchingNextPage;
@@ -287,7 +288,8 @@ export default function DiscoverPage() {
     if (!node) return;
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries[0]?.isIntersecting && hasNextPage && !loadingMore && !loadingItems) {
+        // After a failure it waits for a tap: the end is still in view, so it would ask again without end.
+        if (entries[0]?.isIntersecting && hasNextPage && !loadingMore && !loadingItems && !isFetchNextPageError) {
           void fetchNextPage();
         }
       },
@@ -295,7 +297,7 @@ export default function DiscoverPage() {
     );
     observer.observe(node);
     return () => observer.disconnect();
-  }, [gridMode, hasNextPage, loadingMore, loadingItems, fetchNextPage, items.length]);
+  }, [gridMode, hasNextPage, loadingMore, loadingItems, isFetchNextPageError, fetchNextPage, items.length]);
 
   const goToDiscoverHome = useCallback(() => {
     // Leaving a link's view returns to the saved Discover instead of resetting it.
@@ -496,7 +498,11 @@ export default function DiscoverPage() {
           hasNextPage={hasNextPage}
           sentinelRef={sentinelRef}
           loadingMore={loadingMore}
-          tmdbMissing={tmdbMissing}
+          loadMoreFailed={isFetchNextPageError}
+          onLoadMore={() => void fetchNextPage()}
+          failure={(gridQuery.data === undefined && tmdbMissing) || loadFailure(gridQuery, "Couldn't load the results.")}
+          onRetry={tmdbMissing ? undefined : () => void refetchGrid()}
+          retrying={gridQuery.isFetching}
         />
       )}
 

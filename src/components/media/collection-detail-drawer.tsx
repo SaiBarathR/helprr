@@ -246,7 +246,7 @@ export function CollectionDetailDrawer({ collection, multiInstance, onClose }: P
                   <DrawerTitle className="text-base leading-tight line-clamp-2">{collection.title}</DrawerTitle>
                   <p className="mt-1 text-[11px] text-muted-foreground">
                     {yearRange && <span>{yearRange} · </span>}
-                    {collection.movieCount} films · {inLibraryCount} in library
+                    {collection.movieCount} {collection.movieCount === 1 ? 'film' : 'films'} · {inLibraryCount} in library
                     {missingMovies.length > 0 && (
                       <span className="text-[var(--hpr-amber)] font-medium"> · {missingMovies.length} missing</span>
                     )}

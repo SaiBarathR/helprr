@@ -394,7 +394,7 @@ export interface DownloadClient {
   implementation: string;
   /** A tagged client is used only for titles sharing one of its tags. */
   tags?: number[];
-  /** Sonarr and Radarr only: Arr takes a finished download, and a failed one, out of the client itself, with its files. */
+  /** Arr takes a finished download, and a failed one, out of the client itself, with its files. */
   removeCompletedDownloads?: boolean;
   removeFailedDownloads?: boolean;
   /** Implementation settings, e.g. qBittorrent's movieCategory / tvCategory. */

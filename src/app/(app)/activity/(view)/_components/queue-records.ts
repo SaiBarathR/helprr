@@ -209,12 +209,14 @@ export function torrentHashes(items: QueueRecord[]): string[] {
   )))].sort();
 }
 
-/** Sonarr's and Radarr's torrents among these records, with where each one is. */
+/** The torrents among these records, with where each one is. */
 export function arrTorrents(items: QueueRecord[]): ArrDownload[] {
-  return items.flatMap((item) => (item.source !== 'lidarr' && torrentHashes([item]).length > 0
-    ? [{ service: item.source === 'radarr' ? 'RADARR' as const : 'SONARR' as const, instanceId: item.instanceId, instanceLabel: item.instanceLabel, client: item.downloadClient }]
+  return items.flatMap((item) => (torrentHashes([item]).length > 0
+    ? [{ service: ARR_SERVICE[item.source ?? ''] ?? 'SONARR', instanceId: item.instanceId, instanceLabel: item.instanceLabel, client: item.downloadClient }]
     : []));
 }
+
+const ARR_SERVICE: Partial<Record<string, ArrDownload['service']>> = { radarr: 'RADARR', lidarr: 'LIDARR' };
 
 /** Badge delta for removing a whole download: total = record count, attention = flagged subset. */
 export function queueRemovalDelta(items: QueueRecord[]): { count: number; attention: number } {
