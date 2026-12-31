@@ -120,8 +120,8 @@ function SortableNavItem({
         } ${isDisabled ? 'opacity-40' : ''}`}
       >
         <button
-          className="relative touch-none p-1 -m-1 text-muted-foreground/50 cursor-grab active:cursor-grabbing touch-target"
-          aria-label="Drag to reorder"
+          className="relative touch-none p-1 -m-1 text-muted-foreground cursor-grab active:cursor-grabbing touch-target"
+          aria-label={`Reorder ${item.label}`}
           {...attributes}
           {...listeners}
         >
@@ -134,7 +134,7 @@ function SortableNavItem({
             onClick={onSetDefault}
             className="relative p-1 -m-0.5 rounded-md transition-colors touch-target"
             title={isDefault ? 'Default page' : 'Set as default page'}
-            aria-label={isDefault ? 'Default page' : 'Set as default page'}
+            aria-label={isDefault ? `${item.label} is the default page` : `Set ${item.label} as default page`}
           >
             <Home
               className={`h-3.5 w-3.5 ${
@@ -235,6 +235,7 @@ export function NavOrderSettings() {
           <div className="flex items-center rounded-lg bg-muted/60 p-0.5">
             {(['top', 'bottom'] as const).map((pos) => (
               <button
+                aria-pressed={navPosition === pos}
                 key={pos}
                 onClick={() => setNavPosition(pos)}
                 className={`relative px-3 py-1 text-xs font-medium rounded-md transition-all capitalize touch-target-y ${
@@ -280,7 +281,7 @@ export function NavOrderSettings() {
                   {showDivider && (
                     <div className="flex items-center gap-2 px-3 py-1.5 bg-background/50">
                       <div className="flex-1 border-t border-dashed border-muted-foreground/20" />
-                      <span className="text-[10px] uppercase tracking-wider text-muted-foreground/50 font-medium">
+                      <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium">
                         More menu
                       </span>
                       <div className="flex-1 border-t border-dashed border-muted-foreground/20" />

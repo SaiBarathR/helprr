@@ -125,7 +125,7 @@ function CountInput({ label, value, onSave }: { label: string; value: number; on
       />
       <div className="flex gap-2">
         <Button type="submit" size="sm" className="flex-1" disabled={saving}>
-          {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Save'}
+          {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-label="Saving" /> : 'Save'}
         </Button>
         <Button type="button" size="sm" variant="outline" className="flex-1" onClick={() => void save(-1)} disabled={saving}>
           No limit

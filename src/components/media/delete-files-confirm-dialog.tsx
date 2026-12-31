@@ -166,6 +166,7 @@ export function DeleteFilesConfirmDialog({
               confirm.
             </label>
             <Input
+              aria-label={`Type ${CONFIRM_PHRASE} to confirm`}
               value={typed}
               disabled={busy}
               autoCapitalize="characters"

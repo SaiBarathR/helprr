@@ -37,7 +37,7 @@ async function send(method: 'PUT' | 'DELETE', body?: unknown) {
 function statusText({ set, valid, checkedAt }: AccountStatus): { text: string; tone: string; detail?: string } {
   if (!set) return { text: 'Not added', tone: 'text-muted-foreground' };
   if (valid === false) return { text: 'Needs signing in again', tone: 'text-amber-400 light:text-amber-700' };
-  if (valid) return { text: 'Working', tone: 'text-emerald-400' };
+  if (valid) return { text: 'Working', tone: 'text-emerald-400 light:text-emerald-700' };
   if (!checkedAt) return { text: 'Added, not used yet', tone: 'text-muted-foreground' };
   return {
     text: 'Not confirmed yet',

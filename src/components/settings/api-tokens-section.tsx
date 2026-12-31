@@ -168,7 +168,7 @@ export function ApiTokensSection() {
             <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
           </div>
         ) : status.isError ? (
-          <div className="px-4 py-3 text-sm text-red-400">Couldn&apos;t load your API tokens.</div>
+          <div className="px-4 py-3 text-sm text-red-400 light:text-red-700">Couldn&apos;t load your API tokens.</div>
         ) : (
           <>
             {tokens.map((token) => {

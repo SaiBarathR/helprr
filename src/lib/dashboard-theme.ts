@@ -8,6 +8,7 @@
  */
 
 import type * as React from 'react';
+import { ROOT_MARKS_SCRIPT } from './root-marks';
 import { blendOver, contrastRatio, darkenToContrast, generatePaletteFromBase, relativeLuminance, scaleColor, type PaletteTokens } from './color-utils';
 
 export type DashboardAccent = string;
@@ -53,7 +54,7 @@ export const PALETTES: Record<DashboardPalette, { label: string; tokens: Palette
       hairline2: 'rgba(255,214,160,0.16)',
       fg: '#f4ead7',
       fgMute: '#b9a98c',
-      fgSubtle: '#7a6c54',
+      fgSubtle: '#93846a',
     },
   },
   slate: {
@@ -68,7 +69,7 @@ export const PALETTES: Record<DashboardPalette, { label: string; tokens: Palette
       hairline2: 'rgba(180,210,255,0.15)',
       fg: '#e6edf3',
       fgMute: '#9aa7b6',
-      fgSubtle: '#6a7685',
+      fgSubtle: '#7e8a99',
     },
   },
   pure: {
@@ -83,7 +84,7 @@ export const PALETTES: Record<DashboardPalette, { label: string; tokens: Palette
       hairline2: 'rgba(255,255,255,0.13)',
       fg: '#f5f5f5',
       fgMute: '#a0a0a0',
-      fgSubtle: '#666666',
+      fgSubtle: '#808080',
     },
   },
   cream: {
@@ -98,7 +99,7 @@ export const PALETTES: Record<DashboardPalette, { label: string; tokens: Palette
       hairline2: 'rgba(60,40,15,0.20)',
       fg: '#2a2218',
       fgMute: '#6e604a',
-      fgSubtle: '#9a8c73',
+      fgSubtle: '#73654f',
     },
   },
 };
@@ -594,6 +595,9 @@ export type PersistedThemeVars =
  * Screen app's screen, so globals.css lowers the top nav there. It never
  * changes during a visit, so it is set once, before the theme's early returns
  * and before localStorage, which can throw.
+ *
+ * v8: also defines <root-mark> (root-marks.ts), which marks <html> with what is
+ * on the page as the markup is parsed.
  */
 const DEFAULT_BOOT_PAYLOAD = JSON.stringify({
   __glass: {
@@ -605,7 +609,7 @@ const DEFAULT_BOOT_PAYLOAD = JSON.stringify({
   __dark: buildGlassThemeStyle('dark', DEFAULT_GLASS_INTENSITY),
 });
 
-export const THEME_BOOTSTRAP_SCRIPT = `(function(){try{var e=document.documentElement;try{var u=navigator;if((/iP(hone|ad|od)/.test(u.userAgent)||(u.platform==='MacIntel'&&u.maxTouchPoints>1))&&(u.standalone===true||matchMedia('(display-mode: standalone)').matches))e.setAttribute('data-ios-app','');}catch(i){}var p=localStorage.getItem(${JSON.stringify(
+export const THEME_BOOTSTRAP_SCRIPT = `${ROOT_MARKS_SCRIPT}(function(){try{var e=document.documentElement;try{var u=navigator;if((/iP(hone|ad|od)/.test(u.userAgent)||(u.platform==='MacIntel'&&u.maxTouchPoints>1))&&(u.standalone===true||matchMedia('(display-mode: standalone)').matches))e.setAttribute('data-ios-app','');}catch(i){}var p=localStorage.getItem(${JSON.stringify(
   UI_PREFS_STORAGE_KEY,
 )});try{var q=p?JSON.parse(p).state:null;if(!q||q.navPosition==='bottom')e.dataset.navPosition='bottom';if(q&&q.watchSkin==='cinematic')e.dataset.watchSkin='cinematic';}catch(n){}var r=localStorage.getItem(${JSON.stringify(
   THEME_VARS_STORAGE_KEY,

@@ -9,6 +9,7 @@ import { useParams } from 'next/navigation';
 import { sanitizeHtml } from '@/lib/sanitize-html';
 import { useRestorableInfiniteQuery as useInfiniteQuery } from '@/lib/hooks/use-restorable-infinite-query';
 import { PageHeader } from '@/components/layout/page-header';
+import { ErrorState } from '@/components/ui/error-state';
 import { PageSpinner } from '@/components/ui/page-spinner';
 import { Badge } from '@/components/ui/badge';
 import { Heart, Loader2, Star, ChevronDown, Eye, EyeOff } from 'lucide-react';
@@ -19,6 +20,7 @@ import type {
   AniListCharacterDetailResponse,
   AniListCharacterMediaEdge,
 } from '@/types/anilist';
+import { usePopupDismiss } from '@/hooks/use-popup-dismiss';
 
 const SORT_OPTIONS = [
   { value: 'POPULARITY_DESC', label: 'Popularity' },
@@ -51,6 +53,7 @@ export default function CharacterDetailPage() {
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
+    isFetchNextPageError,
   } = useInfiniteQuery({
     queryKey: ['anime', 'character', id, sort],
     queryFn: ({ pageParam, signal }) =>
@@ -81,7 +84,7 @@ export default function CharacterDetailPage() {
     if (!sentinelRef.current) return;
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries[0]?.isIntersecting && hasNextPage && !isFetchingNextPage) {
+        if (entries[0]?.isIntersecting && hasNextPage && !isFetchingNextPage && !isFetchNextPageError) {
           void fetchNextPage();
         }
       },
@@ -89,19 +92,9 @@ export default function CharacterDetailPage() {
     );
     observer.observe(sentinelRef.current);
     return () => observer.disconnect();
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
+  }, [hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage]);
 
-  // Close sort dropdown on outside click
-  useEffect(() => {
-    if (!sortOpen) return;
-    const handler = (e: MouseEvent) => {
-      if (sortDropdownRef.current && !sortDropdownRef.current.contains(e.target as Node)) {
-        setSortOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
-  }, [sortOpen]);
+  usePopupDismiss(sortDropdownRef, sortOpen, setSortOpen);
 
   if (loading && !detail) {
     return <><PageHeader title="Character" /><PageSpinner /></>;
@@ -177,7 +170,7 @@ export default function CharacterDetailPage() {
           {spoilerNames.length > 0 && (
             <button
               onClick={() => setSpoilerNamesVisible(!spoilerNamesVisible)}
-              className="flex items-center gap-1 text-xs text-muted-foreground/60 hover:text-muted-foreground mt-0.5 transition-colors"
+              className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground mt-0.5 transition-colors"
             >
               {spoilerNamesVisible ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
               {spoilerNamesVisible ? spoilerNames.join(', ') : 'Spoiler names'}
@@ -237,6 +230,7 @@ export default function CharacterDetailPage() {
             <div className="relative" ref={sortDropdownRef}>
               <button
                 className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                aria-expanded={sortOpen}
                 onClick={() => setSortOpen(!sortOpen)}
               >
                 <span>{SORT_OPTIONS.find((o) => o.value === sort)?.label || 'Sort'}</span>
@@ -246,6 +240,7 @@ export default function CharacterDetailPage() {
                 <div className="app-glass-overlay absolute right-0 top-full mt-1 bg-popover border border-border rounded-lg shadow-xl z-50 py-1 min-w-[140px]">
                   {SORT_OPTIONS.map((opt) => (
                     <button
+                      aria-pressed={sort === opt.value}
                       key={opt.value}
                       className={`w-full text-left px-3 py-1.5 text-sm hover:bg-muted/50 transition-colors cursor-pointer ${sort === opt.value ? 'text-primary font-medium' : 'text-foreground'}`}
                       onClick={() => { setSort(opt.value); setSortOpen(false); }}
@@ -319,6 +314,9 @@ export default function CharacterDetailPage() {
             <div className="flex justify-center py-4">
               <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
             </div>
+          )}
+          {isFetchNextPageError && (
+            <ErrorState message="Couldn't load more titles." onRetry={() => void fetchNextPage()} retrying={isFetchingNextPage} compact />
           )}
         </div>
       )}

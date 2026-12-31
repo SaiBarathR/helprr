@@ -11,6 +11,9 @@ vi.mock('next/navigation', () => ({
   notFound: () => {
     throw new Error('NEXT_NOT_FOUND');
   },
+  redirect: (to: string) => {
+    throw new Error(`NEXT_REDIRECT ${to}`);
+  },
 }));
 // The client home pages are not rendered here, only the server guard around them.
 vi.mock('@/app/(app)/discover/discover-home', () => ({ default: () => null }));
@@ -39,6 +42,7 @@ async function outcome(render: () => Promise<unknown>) {
     return 'renders';
   } catch (error) {
     if (error instanceof Error && error.message === 'NEXT_NOT_FOUND') return 'notFound';
+    if (error instanceof Error && error.message === 'NEXT_REDIRECT /login') return 'signIn';
     throw error;
   }
 }
@@ -75,9 +79,9 @@ describe('Discover page guards', () => {
     expect(await outcome(() => DiscoverPage())).toBe('renders');
   });
 
-  it('denies a request with no user', async () => {
-    expect(await outcome(() => DiscoverLayout({ children }))).toBe('notFound');
-    expect(await outcome(() => DiscoverPage())).toBe('notFound');
+  it('sends a request with no user to sign in', async () => {
+    expect(await outcome(() => DiscoverLayout({ children }))).toBe('signIn');
+    expect(await outcome(() => DiscoverPage())).toBe('signIn');
   });
 });
 
@@ -118,7 +122,7 @@ describe('AniList library page (the server account)', () => {
     mocks.user = member(Object.fromEntries(CAPABILITIES.map((cap) => [cap, true])));
     expect(await outcome(() => AnimeLibraryLayout({ children }))).toBe('notFound');
     mocks.user = null;
-    expect(await outcome(() => AnimeLibraryLayout({ children }))).toBe('notFound');
+    expect(await outcome(() => AnimeLibraryLayout({ children }))).toBe('signIn');
   });
 
   it('opens for an admin', async () => {

@@ -13,3 +13,11 @@ it('lets a long title give way before the instance name', () => {
   expect(screen.getByText('Radarr').classList.contains('shrink-0')).toBe(true);
   expect(screen.getByText('A very long movie title').classList.contains('truncate')).toBe(true);
 });
+
+it('counts one album as 1 album', () => {
+  const artist = (albumCount: number) => <MediaOverviewItem title="Band" year={0} images={[]} href="/music/1" type="artist" monitored visibleFields={['title', 'albumCount']} albumCount={albumCount} />;
+  const view = render(artist(1));
+  expect(screen.getByText('1 album')).toBeTruthy();
+  view.rerender(artist(2));
+  expect(screen.getByText('2 albums')).toBeTruthy();
+});

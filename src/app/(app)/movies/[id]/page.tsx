@@ -732,7 +732,7 @@ export default function MovieDetailPage() {
                                 <Star className={`h-3 w-3 ${ri.color}`} />
                                 <span className="text-sm font-semibold">{ri.score}</span>
                                 <span className="text-[10px] text-muted-foreground">{ri.label}</span>
-                                {ri.votes > 0 && <span className="text-[9px] text-muted-foreground/60">{formatRatingVotes(ri.votes)}</span>}
+                                {ri.votes > 0 && <span className="text-[9px] text-muted-foreground">{formatRatingVotes(ri.votes)}</span>}
                               </div>
                             ))}
                           </div>
@@ -814,7 +814,7 @@ export default function MovieDetailPage() {
                             <Star className={`h-3 w-3 ${ri.color}`} />
                             <span className="text-sm font-semibold">{ri.score}</span>
                             <span className="text-[10px] text-muted-foreground">{ri.label}</span>
-                            {ri.votes > 0 && <span className="text-[9px] text-muted-foreground/60">{formatRatingVotes(ri.votes)}</span>}
+                            {ri.votes > 0 && <span className="text-[9px] text-muted-foreground">{formatRatingVotes(ri.votes)}</span>}
                           </div>
                         ))}
                       </div>

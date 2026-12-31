@@ -34,7 +34,9 @@ const tabsListVariants = cva(
         line: "gap-1 bg-transparent",
         // A page's section switch: full width on phones, its own width from sm up.
         // Starts at the left, so a strip that scrolls sideways can reach its first tab.
-        segmented: "flex w-full justify-start gap-0.5 bg-muted/50 p-0.5 sm:w-fit",
+        // With the browser's text at twice its size (a phone is then under 17rem) the
+        // tabs wrap; the last ones were off the screen.
+        segmented: "flex w-full justify-start gap-0.5 bg-muted/50 p-0.5 sm:w-fit max-[17rem]:h-auto! max-[17rem]:flex-wrap",
       },
     },
     defaultVariants: {
@@ -93,13 +95,13 @@ function TabsTrigger({
         onBlur?.(event)
       }}
       className={cn(
-        "focus-key:border-ring focus-key:ring-ring/50 focus-key:outline-ring data-[pointer-focus]:outline-none text-foreground/60 hover:text-foreground dark:text-muted-foreground dark:hover:text-foreground relative inline-flex h-[calc(100%-1px)] flex-1 items-center justify-center gap-1.5 rounded-md border border-transparent px-2 py-1 text-sm font-medium whitespace-nowrap transition-all group-data-[orientation=vertical]/tabs:w-full group-data-[orientation=vertical]/tabs:justify-start focus-key:ring-[3px] focus-key:outline-1 disabled:pointer-events-none disabled:opacity-50 group-data-[variant=default]/tabs-list:data-[state=active]:shadow-sm group-data-[variant=line]/tabs-list:data-[state=active]:shadow-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        "focus-key:border-ring focus-key:ring-ring/50 focus-key:outline-ring data-[pointer-focus]:outline-none text-muted-foreground hover:text-foreground relative inline-flex h-[calc(100%-1px)] flex-1 items-center justify-center gap-1.5 rounded-md border border-transparent px-2 py-1 text-sm font-medium whitespace-nowrap transition-all group-data-[orientation=vertical]/tabs:w-full group-data-[orientation=vertical]/tabs:justify-start focus-key:ring-[3px] focus-key:outline-1 disabled:pointer-events-none disabled:opacity-50 group-data-[variant=default]/tabs-list:data-[state=active]:shadow-sm group-data-[variant=line]/tabs-list:data-[state=active]:shadow-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         "group-data-[variant=line]/tabs-list:bg-transparent group-data-[variant=line]/tabs-list:data-[state=active]:bg-transparent dark:group-data-[variant=line]/tabs-list:data-[state=active]:border-transparent dark:group-data-[variant=line]/tabs-list:data-[state=active]:bg-transparent",
         // Below 360px narrower sides let a five-tab strip fit a 320px phone (4px
         // sides still overflowed Insights by 3px there, cutting the track's
         // rounded end); the tabs share the strip's width, so the sides only
         // matter where it is tight.
-        "group-data-[variant=segmented]/tabs-list:py-1.5 group-data-[variant=segmented]/tabs-list:text-xs group-data-[variant=segmented]/tabs-list:data-[state=active]:shadow-sm max-[359px]:group-data-[variant=segmented]/tabs-list:px-0.5 sm:group-data-[variant=segmented]/tabs-list:flex-none sm:group-data-[variant=segmented]/tabs-list:px-3",
+        "group-data-[variant=segmented]/tabs-list:py-1.5 group-data-[variant=segmented]/tabs-list:text-xs group-data-[variant=segmented]/tabs-list:data-[state=active]:shadow-sm max-[359px]:group-data-[variant=segmented]/tabs-list:px-0.5 sm:group-data-[variant=segmented]/tabs-list:flex-none sm:group-data-[variant=segmented]/tabs-list:px-3 max-[17rem]:h-auto",
         "data-[state=active]:bg-background dark:data-[state=active]:text-foreground dark:data-[state=active]:border-input dark:data-[state=active]:bg-input/30 data-[state=active]:text-foreground",
         // A 44px-tall hit area on ::before (::after draws the line indicator);
         // the width stays, since tabs sit edge to edge.

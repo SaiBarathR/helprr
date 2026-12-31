@@ -140,7 +140,7 @@ export function SpeedLimitInput({
       </div>
       <div className="flex gap-2">
         <Button type="submit" size="sm" className="flex-1" disabled={saving}>
-          {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Save'}
+          {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-label="Saving" /> : 'Save'}
         </Button>
         <Button type="button" size="sm" variant="outline" className="flex-1" onClick={handleUnlimited} disabled={saving}>
           Unlimited

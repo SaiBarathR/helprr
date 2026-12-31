@@ -519,7 +519,7 @@ export default function ScheduledAlertsPage() {
                             <button
                               type="button"
                               className="relative touch-target p-1.5 rounded-md text-muted-foreground hover:bg-muted"
-                              aria-label="Alert actions"
+                              aria-label={`Actions for ${alert.title}`}
                             >
                               <MoreHorizontal className="h-4 w-4" />
                             </button>
@@ -558,7 +558,7 @@ export default function ScheduledAlertsPage() {
                             <button
                               type="button"
                               className="relative touch-target p-1.5 rounded-md text-muted-foreground hover:bg-muted"
-                              aria-label="Alert actions"
+                              aria-label={`Actions for ${alert.title}`}
                             >
                               <MoreHorizontal className="h-4 w-4" />
                             </button>
@@ -603,6 +603,7 @@ export default function ScheduledAlertsPage() {
               <div className="grid grid-cols-3 gap-1 p-1 rounded-md bg-muted/40">
                 {(['all', 'active', 'upcoming', 'sent', 'failed', 'cancelled'] as const).map((opt) => (
                   <button
+                    aria-pressed={statusFilter === opt}
                     key={opt}
                     type="button"
                     onClick={() => setStatusFilter(opt)}
@@ -620,6 +621,7 @@ export default function ScheduledAlertsPage() {
               <div className="grid grid-cols-3 gap-1 p-1 rounded-md bg-muted/40">
                 {(['all', 'release_relative', 'absolute'] as const).map((opt) => (
                   <button
+                    aria-pressed={modeFilter === opt}
                     key={opt}
                     type="button"
                     onClick={() => setModeFilter(opt)}
@@ -637,6 +639,7 @@ export default function ScheduledAlertsPage() {
               <div className="grid grid-cols-5 gap-1 p-1 rounded-md bg-muted/40">
                 {(['all', 'movie', 'series', 'anime', 'music'] as const).map((opt) => (
                   <button
+                    aria-pressed={mediaTypeFilter === opt}
                     key={opt}
                     type="button"
                     onClick={() => setMediaTypeFilter(opt)}

@@ -19,3 +19,24 @@ export function expectServiceVersion(value: unknown): string {
   }
   throw new NotServiceApiError();
 }
+
+/** Another of the *arr apps answered: Sonarr and Radarr share an API version, and so do Lidarr and Prowlarr. */
+export class OtherArrAppError extends Error {
+  constructor(readonly appName: string) {
+    super(`The address answered as ${appName}`);
+    this.name = 'OtherArrAppError';
+  }
+}
+
+const ARR_APPS = ['Sonarr', 'Radarr', 'Lidarr', 'Prowlarr'] as const;
+
+/**
+ * The version of the *arr app that was asked for. Only the name of one of the
+ * others is refused: a fork may report a name of its own.
+ */
+export function expectArrVersion(app: (typeof ARR_APPS)[number], status: { version?: unknown; appName?: unknown } | null | undefined): string {
+  const version = expectServiceVersion(status?.version);
+  const other = ARR_APPS.find((name) => name === status?.appName);
+  if (other && other !== app) throw new OtherArrAppError(other);
+  return version;
+}

@@ -43,7 +43,7 @@ function ReleaseBody({ body }: { body: string }) {
       {parseNotes(body).map((block, index) => {
         if (block.type === 'heading') {
           return (
-            <div key={index} className="pt-2 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground/80">
+            <div key={index} className="pt-2 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
               {block.text}
             </div>
           );

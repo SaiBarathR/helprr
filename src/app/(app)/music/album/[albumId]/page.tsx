@@ -462,7 +462,7 @@ export default function AlbumDetailPage() {
               <div className="flex items-center gap-1 mt-2">
                 <Star className="h-3 w-3 text-yellow-500 fill-yellow-500" />
                 <span className="text-sm font-semibold">{rating.toFixed(1)}</span>
-                {album.ratings?.votes ? <span className="text-[10px] text-muted-foreground">{album.ratings.votes} votes</span> : null}
+                {album.ratings?.votes ? <span className="text-[10px] text-muted-foreground">{album.ratings.votes} {album.ratings.votes === 1 ? 'vote' : 'votes'}</span> : null}
               </div>
             )}
           </div>
@@ -520,6 +520,7 @@ export default function AlbumDetailPage() {
         {album.releases.length > 1 && (
           <div>
             <button
+              aria-expanded={showReleases}
               onClick={() => setShowReleases((v) => !v)}
               className="flex items-center gap-1.5 text-base font-semibold mb-2"
             >
@@ -532,6 +533,7 @@ export default function AlbumDetailPage() {
                   const selected = release.monitored;
                   return (
                     <button
+                      aria-pressed={selected}
                       key={release.id}
                       onClick={() => canEditMonitoring && !selected && handleSelectRelease(release.id)}
                       disabled={!canEditMonitoring || selectingRelease !== null}
@@ -548,7 +550,7 @@ export default function AlbumDetailPage() {
                         ) : null}
                       </div>
                       <div className="flex flex-wrap items-center gap-1.5 mt-1 text-xs text-muted-foreground">
-                        <span>{release.trackCount} tracks</span>
+                        <span>{release.trackCount} {release.trackCount === 1 ? 'track' : 'tracks'}</span>
                         {release.format && <Badge variant="outline" className="text-[10px] px-1.5 py-0">{release.format}</Badge>}
                         {(release.country ?? []).slice(0, 1).map((c) => <span key={c}>{c}</span>)}
                         {(release.label ?? []).slice(0, 1).map((l) => <span key={l} className="truncate max-w-[140px]">{l}</span>)}

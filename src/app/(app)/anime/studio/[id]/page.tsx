@@ -8,6 +8,7 @@ import Link from '@/components/ui/app-link';
 import { useParams } from 'next/navigation';
 import { useRestorableInfiniteQuery as useInfiniteQuery } from '@/lib/hooks/use-restorable-infinite-query';
 import { PageHeader } from '@/components/layout/page-header';
+import { ErrorState } from '@/components/ui/error-state';
 import { PageSpinner } from '@/components/ui/page-spinner';
 import { Badge } from '@/components/ui/badge';
 import { Heart, Loader2, Star, ChevronDown } from 'lucide-react';
@@ -18,6 +19,7 @@ import type {
   AniListStudioDetailResponse,
   AniListStudioMediaNode,
 } from '@/types/anilist';
+import { usePopupDismiss } from '@/hooks/use-popup-dismiss';
 
 const SORT_OPTIONS = [
   { value: 'START_DATE_DESC', label: 'Newest' },
@@ -55,6 +57,7 @@ export default function StudioDetailPage() {
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
+    isFetchNextPageError,
   } = useInfiniteQuery({
     queryKey: ['anime', 'studio', id, sort],
     queryFn: ({ pageParam, signal }) =>
@@ -69,7 +72,8 @@ export default function StudioDetailPage() {
   const detail = data?.pages[0] ?? null;
   // Initial load (no cached data) OR a sort refetch with nothing yet rendered.
   const loading = isLoading || (isFetching && !isFetchingNextPage && !detail);
-  const error = isError ? (queryError instanceof Error ? queryError.message : 'Failed to load') : null;
+  // Titles already loaded stay when a later page or a refresh fails.
+  const error = !data && isError ? (queryError instanceof Error ? queryError.message : 'Failed to load') : null;
   const media = useMemo<AniListStudioMediaNode[]>(
     () => data?.pages.flatMap((p) => p.media) ?? [],
     [data]
@@ -83,7 +87,7 @@ export default function StudioDetailPage() {
     if (!sentinelRef.current) return;
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries[0]?.isIntersecting && hasNextPage && !isFetchingNextPage && !contentLoading) {
+        if (entries[0]?.isIntersecting && hasNextPage && !isFetchingNextPage && !isFetchNextPageError && !contentLoading) {
           void fetchNextPage();
         }
       },
@@ -91,19 +95,9 @@ export default function StudioDetailPage() {
     );
     observer.observe(sentinelRef.current);
     return () => observer.disconnect();
-  }, [hasNextPage, isFetchingNextPage, contentLoading, fetchNextPage]);
+  }, [hasNextPage, isFetchingNextPage, isFetchNextPageError, contentLoading, fetchNextPage]);
 
-  // Close dropdown
-  useEffect(() => {
-    if (!sortOpen) return;
-    const handler = (e: MouseEvent) => {
-      if (sortDropdownRef.current && !sortDropdownRef.current.contains(e.target as Node)) {
-        setSortOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
-  }, [sortOpen]);
+  usePopupDismiss(sortDropdownRef, sortOpen, setSortOpen);
 
   if (loading && !detail) {
     return <><PageHeader title="Studio" /><PageSpinner /></>;
@@ -160,6 +154,7 @@ export default function StudioDetailPage() {
         <div className="relative" ref={sortDropdownRef}>
           <button
             className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+            aria-expanded={sortOpen}
             onClick={() => setSortOpen(!sortOpen)}
           >
             <span>{SORT_OPTIONS.find((o) => o.value === sort)?.label || 'Sort'}</span>
@@ -169,6 +164,7 @@ export default function StudioDetailPage() {
             <div className="app-glass-overlay absolute right-0 top-full mt-1 bg-popover border border-border rounded-lg shadow-xl z-50 py-1 min-w-[140px]">
               {SORT_OPTIONS.map((opt) => (
                 <button
+                  aria-pressed={sort === opt.value}
                   key={opt.value}
                   className={`w-full text-left px-3 py-1.5 text-sm hover:bg-muted/50 transition-colors cursor-pointer ${sort === opt.value ? 'text-primary font-medium' : 'text-foreground'}`}
                   onClick={() => { setSort(opt.value); setSortOpen(false); }}
@@ -212,6 +208,9 @@ export default function StudioDetailPage() {
         <div className="flex justify-center py-4">
           <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
         </div>
+      )}
+      {isFetchNextPageError && (
+        <ErrorState message="Couldn't load more titles." onRetry={() => void fetchNextPage()} retrying={isFetchingNextPage} compact />
       )}
 
       {/* Bottom padding */}

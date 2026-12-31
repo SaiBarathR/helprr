@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import Link from '@/components/ui/app-link';
 import { completeBrowserSignIn, setDeviceCookieFromMatchMedia } from '@/lib/client-sign-in';
+import { requestFailureMessage } from '@/lib/network-error';
 import { countPasswordCodePoints, LOCAL_PASSWORD_MIN_LENGTH } from '@/lib/password-policy';
 
 interface LinkInfo {
@@ -176,7 +177,7 @@ export default function InvitePage() {
       }
       setError(await errorMessage(res, 'Could not set the password'));
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Something went wrong');
+      setError(requestFailureMessage(err));
     } finally {
       setPending(false);
     }
@@ -185,7 +186,7 @@ export default function InvitePage() {
   const isReset = info?.purpose === 'reset';
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background p-4">
+    <main className="min-h-screen flex items-center justify-center bg-background p-4">
       <Card className="w-full max-w-sm">
         <CardHeader className="text-center">
           <div className="flex justify-center mb-2">
@@ -194,9 +195,11 @@ export default function InvitePage() {
             </div>
           </div>
           <CardTitle className="text-2xl font-bold">
-            {status === 'ready' && info
-              ? isReset ? 'Reset your password' : `Welcome, ${info.displayName}`
-              : 'Helprr'}
+            <h1>
+              {status === 'ready' && info
+                ? isReset ? 'Reset your password' : `Welcome, ${info.displayName}`
+                : 'Helprr'}
+            </h1>
           </CardTitle>
           {status === 'ready' && info && (
             <p className="text-sm text-muted-foreground">
@@ -268,6 +271,6 @@ export default function InvitePage() {
           )}
         </CardContent>
       </Card>
-    </div>
+    </main>
   );
 }

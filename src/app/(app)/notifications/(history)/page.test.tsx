@@ -121,10 +121,11 @@ describe('Notification history against a server', () => {
   const row = (n: number, read = false): Row => ({
     id: `t${path.n}-${n}`, eventType: 'imported', title: `Row ${n}`, body: '', read, createdAt: '2026-12-31T10:00:00.000Z', metadata: { redirect: `/item/${n}` },
   });
-  const titles = () => screen.queryAllByTestId('row').map((r) => r.querySelector('p')!.textContent);
+  const titles = () => screen.queryAllByTestId('row').map((r) => r.querySelector('button span.block')!.textContent);
   const rowMenu = (title: string) => within(screen.getByText(title).closest('[data-testid="row"]') as HTMLElement);
   const deleteRow = (title: string) => userEvent.setup().click(rowMenu(title).getByRole('button', { name: 'Delete' }));
-  const loadMore = async () => userEvent.setup().click(screen.getByRole('button', { name: 'Load more' }));
+  // By text: working out the role and name of every button on the page took most of the test's time.
+  const loadMore = async () => userEvent.setup().click(screen.getByText('Load more', { selector: 'button' }));
   const lastToast = () => vi.mocked(toast).mock.calls.at(-1)![1] as unknown as { action: { onClick: () => void }; onAutoClose: () => void };
 
   beforeEach(() => {
@@ -176,7 +177,7 @@ describe('Notification history against a server', () => {
     await waitFor(() => expect(titles()).toHaveLength(60));
     await loadMore();
     await waitFor(() => expect(titles()).toEqual(rows.map((r) => r.title)));
-    expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
+    expect(screen.queryByText('Load more')).toBeNull();
   });
 
   it('shows each row once when new ones arrived before Load more', async () => {
@@ -237,6 +238,16 @@ describe('Notification history against a server', () => {
     await userEvent.setup().click(await screen.findByText('Row 1'));
     await waitFor(() => expect(push).toHaveBeenCalledWith('/item/1'));
     expect(rowMenu('Row 1').queryByRole('button', { name: 'Mark as read' })).toBeNull();
+  });
+
+  it('gives each row two buttons side by side, named after it, and says it is unread', async () => {
+    renderPage();
+    const details = await screen.findByRole('button', { name: 'View details of Row 1' });
+    // A screen reader can't reach a button inside a button.
+    expect(details.parentElement!.closest('button, [role="button"]')).toBeNull();
+    expect(screen.getByRole('button', { name: /^Unread\. ?Row 1$/ })).toBeTruthy();
+    await userEvent.setup().click(details);
+    expect(push).not.toHaveBeenCalled();
   });
 
   it('makes it unread again when marking it read fails', async () => {

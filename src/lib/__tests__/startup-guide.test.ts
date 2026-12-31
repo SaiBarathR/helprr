@@ -92,7 +92,7 @@ describe('logStartupGuide', () => {
     // needsFirstAdmin counts every user (1: a member), the admin count finds none.
     mocks.localAdmins.mockImplementation(async (args?: unknown) => (args ? 0 : 1));
     await logStartupGuide();
-    expect(printed[1]).toBe('[Helprr] No admin can sign in yet: set APP_PASSWORD in your .env file, then restart Helprr.');
+    expect(printed[1]).toBe('[Helprr] No admin can sign in yet: set APP_PASSWORD in your .env file, then recreate the container (a plain restart does not read it again): https://saibarathr.github.io/helprr/troubleshooting/#signing-in');
   });
 
   it('reads the port it runs on', async () => {

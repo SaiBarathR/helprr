@@ -9,6 +9,7 @@ import type { EnrichedSeerrRequest } from '@/types/seerr';
 const mocks = vi.hoisted(() => ({
   me: null as { role: string; tmdbConfigured: boolean; seerrConfigured?: boolean; capabilities: Record<string, boolean> } | null,
   results: [] as unknown[],
+  total: null as number | null,
   pendingApproval: false,
 }));
 
@@ -19,7 +20,7 @@ vi.mock('@/components/permission-provider', async (importOriginal) => ({
 }));
 vi.mock('@/lib/widgets/use-widget-data', () => ({
   useWidgetData: () => ({
-    data: { pageInfo: { page: 1, pages: 1, pageSize: 50, results: mocks.results.length }, results: mocks.results },
+    data: { pageInfo: { page: 1, pages: 1, pageSize: 50, results: mocks.total ?? mocks.results.length }, results: mocks.results },
     loading: false,
     error: null,
     refresh: vi.fn(),
@@ -61,7 +62,7 @@ function request(overrides: Partial<EnrichedSeerrRequest> & Pick<EnrichedSeerrRe
 async function openHrefs(title: string) {
   const user = userEvent.setup();
   const row = screen.getByText(title).closest('div.border') as HTMLElement;
-  await user.click(within(row).getByRole('button', { name: 'Request actions' }));
+  await user.click(within(row).getByRole('button', { name: `Actions for ${title}` }));
   const menu = await screen.findByRole('menu');
   const hrefs = within(menu).queryAllByRole('menuitem', { name: 'Open in Helprr' }).map((item) => item.getAttribute('href'));
   await user.keyboard('{Escape}');
@@ -74,6 +75,7 @@ beforeAll(() => {
 beforeEach(() => {
   mocks.me = { role: 'admin', tmdbConfigured: true, capabilities: {} };
   mocks.pendingApproval = false;
+  mocks.total = null;
   mocks.results = [
     request({ id: 1, type: 'movie' }, 'Whalefall'),
     request({ id: 2, type: 'tv' }, 'Pending Show'),
@@ -108,6 +110,35 @@ describe('RequestsListWidget empty results', () => {
     render(<RequestsListWidget refreshInterval={0} filter="pending" unbounded={unbounded} />);
     expect(screen.getByText('No pending requests')).toBeTruthy();
     expect(screen.queryByText(/Seerr/)).toBeNull();
+  });
+});
+
+describe('RequestsListWidget next page', () => {
+  it('asks again for a page that failed only on Retry', async () => {
+    mocks.total = 6;
+    // The end of the list is always in view, as on a tall screen.
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(private callback: (entries: Array<{ isIntersecting: boolean }>) => void) {}
+      observe() { setTimeout(() => this.callback([{ isIntersecting: true }]), 1); }
+      disconnect() { this.callback = () => {}; }
+    });
+    const fetchMock = vi.fn(async () => Response.json({ error: 'Seerr is down' }, { status: 502 }));
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      render(<RequestsListWidget refreshInterval={0} filter="all" unbounded />);
+      expect((await screen.findByRole('alert')).textContent).toContain("Couldn't load more requests.");
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(screen.getByText('Whalefall')).toBeTruthy();
+
+      fetchMock.mockImplementation(async () => Response.json({ pageInfo: { results: 6 }, results: [request({ id: 6, type: 'movie' }, 'Sixth')] }));
+      await userEvent.setup().click(screen.getByRole('button', { name: 'Retry' }));
+      expect(await screen.findByText('Sixth')).toBeTruthy();
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 

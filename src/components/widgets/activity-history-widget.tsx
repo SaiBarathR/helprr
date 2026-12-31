@@ -462,7 +462,7 @@ export function ActivityHistoryWidget({
                     <span className="@max-[219px]/cell:hidden">
                       {r.source === 'radarr' ? <Film size={13} /> : r.source === 'lidarr' ? <Disc3 size={13} /> : <Tv size={13} />}
                     </span>
-                    <DetailButton onClick={() => openDetail(r)} />
+                    <DetailButton title={title} onClick={() => openDetail(r)} />
                   </span>
                 </div>
               );
@@ -597,7 +597,7 @@ export function ActivityHistoryWidget({
                     >
                       {r.eventType ? getEventLabel(r.eventType) : ''}
                     </span>
-                    <DetailButton onClick={() => openDetail(r)} />
+                    <DetailButton title={title} onClick={() => openDetail(r)} />
                   </div>
 
                   <div
@@ -657,11 +657,11 @@ export function ActivityHistoryWidget({
   );
 }
 
-function DetailButton({ onClick }: { onClick: () => void }) {
+function DetailButton({ title, onClick }: { title: string; onClick: () => void }) {
   return (
     <button
       type="button"
-      aria-label="View details"
+      aria-label={`View details of ${title}`}
       className="relative touch-target"
       onClick={(e) => {
         e.preventDefault();

@@ -277,7 +277,6 @@ describe('download clients', () => {
     }]);
     const body = await (await route(new NextRequest(`http://localhost/api/${service.toLowerCase()}/downloadclient`))).json();
     expect(body).toEqual([{ id: 1, name: 'qBittorrent', enable: true, protocol: 'torrent', priority: 1, implementation: 'QBittorrent', tags: [2],
-      // Lidarr's are not read by anything.
-      ...(service === 'Lidarr' ? {} : { removeCompletedDownloads: true, removeFailedDownloads: false }) }]);
+      removeCompletedDownloads: true, removeFailedDownloads: false }]);
   });
 });

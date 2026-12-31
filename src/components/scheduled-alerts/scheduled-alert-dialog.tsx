@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { Bell, ChevronDown, ChevronUp, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -21,6 +21,7 @@ import { DEFAULT_HORIZON_DAYS, RELEASE_KIND_LABELS, defaultScopeForDraft, releas
 import { cn } from '@/lib/utils';
 import { useCan } from '@/components/permission-provider';
 import { skipAutoFocusOnTouch } from '@/lib/touch-autofocus';
+import { useStableValue } from '@/lib/hooks/use-stable-value';
 
 export type { ScheduledAlertDraft };
 
@@ -61,15 +62,19 @@ const MUSIC_RELEASE_OPTIONS: ReleaseKind[] = ['album'];
 export function ScheduledAlertDialog({
   open,
   onOpenChange,
-  draft,
+  draft: draftProp,
   onSaved,
   alertId,
   initialScheduleMode,
-  initialReleaseTypes,
+  initialReleaseTypes: initialReleaseTypesProp,
   initialOffsetMinutes,
   initialAbsoluteNotifyAt,
   allowTitleEdit = false,
 }: Props) {
+  // Pages build these inline: a page that renders again (a background refresh)
+  // must not fill the open form anew.
+  const draft = useStableValue(draftProp);
+  const initialReleaseTypes = useStableValue(initialReleaseTypesProp);
   const [scheduleMode, setScheduleMode] = useState<'absolute' | 'release_relative'>('release_relative');
   const [releaseTypes, setReleaseTypes] = useState<ReleaseKind[]>(['episode']);
   const [offsetMinutes, setOffsetMinutes] = useState(60);
@@ -77,6 +82,11 @@ export function ScheduledAlertDialog({
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [previewCount, setPreviewCount] = useState(0);
   const [titleValue, setTitleValue] = useState('');
+  // The title alerted on, whatever else the page learns about it while the dialog is open.
+  const draftKey = draft ? [draft.source, draft.externalId, draft.instanceId, draft.seasonNumber, draft.episodeId, draft.albumId].join(':') : null;
+  // The first preview fills the form; a later one (a date came in) keeps the choices made since.
+  const form = useRef({ filled: false, chosen: false });
+  useEffect(() => { form.current = { filled: false, chosen: false }; }, [open, draftKey]);
 
   // The server's word (from the preview) that the album, film or episode is
   // already out: a release reminder on it would never go off.
@@ -95,12 +105,12 @@ export function ScheduledAlertDialog({
           ? MUSIC_RELEASE_OPTIONS
           : SERIES_RELEASE_OPTIONS;
 
-  // Seed the form whenever the dialog opens (or its inputs change while open).
+  // Seed the form whenever the dialog opens (or is given another title while open).
   // Guarded during render; the preview fetch below fills defaults when no
   // initial values were passed.
   const [prev, setPrev] = useState<{
     open: boolean;
-    draft: typeof draft;
+    draftKey: typeof draftKey;
     initialScheduleMode: typeof initialScheduleMode;
     initialReleaseTypes: typeof initialReleaseTypes;
     initialOffsetMinutes: typeof initialOffsetMinutes;
@@ -109,13 +119,13 @@ export function ScheduledAlertDialog({
   if (
     !prev ||
     prev.open !== open ||
-    prev.draft !== draft ||
+    prev.draftKey !== draftKey ||
     prev.initialScheduleMode !== initialScheduleMode ||
     prev.initialReleaseTypes !== initialReleaseTypes ||
     prev.initialOffsetMinutes !== initialOffsetMinutes ||
     prev.initialAbsoluteNotifyAt !== initialAbsoluteNotifyAt
   ) {
-    setPrev({ open, draft, initialScheduleMode, initialReleaseTypes, initialOffsetMinutes, initialAbsoluteNotifyAt });
+    setPrev({ open, draftKey, initialScheduleMode, initialReleaseTypes, initialOffsetMinutes, initialAbsoluteNotifyAt });
     if (open && draft) {
       setTitleValue(draft.title);
       setPreviewCount(0);
@@ -144,10 +154,13 @@ export function ScheduledAlertDialog({
       .then((r) => (r.ok ? r.json() : null))
       .then((data: { defaults?: PreviewDefaults; candidates?: unknown[]; released?: ReleasedKind; tooSoon?: true } | null) => {
         if (controller.signal.aborted || !data?.defaults) return;
-        setScheduleMode(data.defaults.scheduleMode);
-        setReleaseTypes(data.defaults.releaseTypes);
-        setOffsetMinutes(data.defaults.offsetMinutes);
-        setAbsoluteValue(toDatetimeLocalValue(data.defaults.absoluteNotifyAt));
+        if (!form.current.filled || !form.current.chosen) {
+          form.current.filled = true;
+          setScheduleMode(data.defaults.scheduleMode);
+          setReleaseTypes(data.defaults.releaseTypes);
+          setOffsetMinutes(data.defaults.offsetMinutes);
+          setAbsoluteValue(toDatetimeLocalValue(data.defaults.absoluteNotifyAt));
+        }
         setPreviewCount(data.candidates?.length ?? 0);
         setReleased(data.released ?? null);
         setPreviewTypes(data.defaults.releaseTypes);
@@ -183,6 +196,7 @@ export function ScheduledAlertDialog({
   });
 
   const toggleReleaseType = useCallback((kind: ReleaseKind) => {
+    form.current.chosen = true;
     setReleaseTypes((prev) =>
       prev.includes(kind) ? prev.filter((k) => k !== kind) : [...prev, kind],
     );
@@ -268,7 +282,7 @@ export function ScheduledAlertDialog({
                   type="button"
                   disabled={saving || released != null}
                   aria-pressed={scheduleMode === 'release_relative'}
-                  onClick={() => setScheduleMode('release_relative')}
+                  onClick={() => { form.current.chosen = true; setScheduleMode('release_relative'); }}
                   className={cn(
                     'py-2 rounded text-xs font-medium transition-colors disabled:opacity-50',
                     scheduleMode === 'release_relative'
@@ -282,7 +296,7 @@ export function ScheduledAlertDialog({
                   type="button"
                   disabled={saving}
                   aria-pressed={scheduleMode === 'absolute'}
-                  onClick={() => setScheduleMode('absolute')}
+                  onClick={() => { form.current.chosen = true; setScheduleMode('absolute'); }}
                   className={cn(
                     'py-2 rounded text-xs font-medium transition-colors',
                     scheduleMode === 'absolute'
@@ -310,7 +324,7 @@ export function ScheduledAlertDialog({
                   // dialog's padding; without its native look it fills the row.
                   className="appearance-none [&::-webkit-date-and-time-value]:text-left"
                   value={absoluteValue}
-                  onChange={(e) => setAbsoluteValue(e.target.value)}
+                  onChange={(e) => { form.current.chosen = true; setAbsoluteValue(e.target.value); }}
                   disabled={saving}
                 />
               </div>
@@ -383,7 +397,7 @@ export function ScheduledAlertDialog({
                     min={0}
                     max={10080}
                     value={offsetMinutes}
-                    onChange={(e) => setOffsetMinutes(Number(e.target.value) || 0)}
+                    onChange={(e) => { form.current.chosen = true; setOffsetMinutes(Number(e.target.value) || 0); }}
                     disabled={saving}
                   />
                 </div>
@@ -441,7 +455,7 @@ export function ScheduledAlertButton({
       {variant === 'icon' ? (
         <button
           type="button"
-          aria-label="Schedule alert"
+          aria-label={`Schedule alert for ${draft.title}`}
           onClick={(e) => {
             e.preventDefault();
             e.stopPropagation();

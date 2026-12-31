@@ -7,6 +7,9 @@ import { cn } from "@/lib/utils"
 import { useSafeAreaPadding } from "@/lib/hooks/use-safe-area-padding"
 import { useBackClosableOpen } from "@/lib/overlay-history"
 
+/** A popover is a dialog, and has the name of the button that opens it unless it gets its own. */
+const TriggerIdContext = React.createContext<string | undefined>(undefined)
+
 function Popover({
   backCloses = true,
   ...props
@@ -16,8 +19,12 @@ function Popover({
    *  history and take it off again as the pointer or the text moves. */
   backCloses?: boolean
 }) {
-  if (!backCloses) return <PopoverPrimitive.Root data-slot="popover" {...props} />
-  return <BackClosablePopover {...props} />
+  const triggerId = React.useId()
+  return (
+    <TriggerIdContext.Provider value={triggerId}>
+      {backCloses ? <BackClosablePopover {...props} /> : <PopoverPrimitive.Root data-slot="popover" {...props} />}
+    </TriggerIdContext.Provider>
+  )
 }
 
 function BackClosablePopover({
@@ -34,7 +41,7 @@ function BackClosablePopover({
 function PopoverTrigger({
   ...props
 }: React.ComponentProps<typeof PopoverPrimitive.Trigger>) {
-  return <PopoverPrimitive.Trigger data-slot="popover-trigger" {...props} />
+  return <PopoverPrimitive.Trigger data-slot="popover-trigger" id={React.useContext(TriggerIdContext)} {...props} />
 }
 
 function PopoverContent({
@@ -45,10 +52,12 @@ function PopoverContent({
   ...props
 }: React.ComponentProps<typeof PopoverPrimitive.Content>) {
   const padding = useSafeAreaPadding(collisionPadding)
+  const triggerId = React.useContext(TriggerIdContext)
   return (
     <PopoverPrimitive.Portal>
       <PopoverPrimitive.Content
         data-slot="popover-content"
+        aria-labelledby={props["aria-label"] ? undefined : triggerId}
         align={align}
         sideOffset={sideOffset}
         collisionPadding={padding}

@@ -65,7 +65,6 @@ export function BrowseFreshnessNotice({ onRetry, onRecovered }: { onRetry: () =>
  */
 export function BrowseFreshnessBanner({ at, onRetry }: { at: number; onRetry: () => void }) {
   return <div
-    data-browse-notice
     className="pointer-events-none fixed right-0 z-30 flex justify-center"
     style={{
       left: 'var(--app-main-left, 0px)',
@@ -77,6 +76,7 @@ export function BrowseFreshnessBanner({ at, onRetry }: { at: number; onRetry: ()
       bottom: 'calc(var(--footer-height) + var(--player-bar-height, 0px) + var(--floating-bar-clearance, 0px) + var(--mini-player-clearance, 0px) + 8px)',
     }}
   >
+    <root-mark name="browse-notice" />
     <div role="status" className="pointer-events-auto flex max-w-full items-center gap-2 rounded-full bg-amber-950 pl-4 text-xs text-amber-100 shadow-lg"
       style={{ position: 'relative' }}>
       <span className="min-w-0">Showing saved browse data from {formatTime(at)}. Updates are unavailable.</span>

@@ -139,7 +139,7 @@ export function DeviceItem({ device, variant, isSelf = false, onDelete }: Device
 function DetailField({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div className="min-w-0">
-      <p className="text-[10px] uppercase tracking-wider text-muted-foreground/70">{label}</p>
+      <p className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</p>
       <p className="text-xs truncate">{value || '—'}</p>
     </div>
   );

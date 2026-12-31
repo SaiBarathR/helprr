@@ -172,7 +172,7 @@ export default function PreferencesPage() {
               onValueChange={(v) => void update({ pollingIntervalSecs: parseInt(v, 10) })}
               disabled={loading}
             >
-              <SelectTrigger className="w-auto h-auto border-0 bg-transparent px-2 py-1 gap-1 text-sm text-muted-foreground shadow-none focus:ring-0 [&>svg]:h-3.5 [&>svg]:w-3.5">
+              <SelectTrigger aria-label="Polling" className="w-auto h-auto border-0 bg-transparent px-2 py-1 gap-1 text-sm text-muted-foreground shadow-none focus:ring-0 [&>svg]:h-3.5 [&>svg]:w-3.5">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -190,7 +190,7 @@ export default function PreferencesPage() {
               onValueChange={(v) => void update({ activityRefreshIntervalSecs: parseInt(v, 10) })}
               disabled={loading}
             >
-              <SelectTrigger className="w-auto h-auto border-0 bg-transparent px-2 py-1 gap-1 text-sm text-muted-foreground shadow-none focus:ring-0 [&>svg]:h-3.5 [&>svg]:w-3.5">
+              <SelectTrigger aria-label="Activity refresh" className="w-auto h-auto border-0 bg-transparent px-2 py-1 gap-1 text-sm text-muted-foreground shadow-none focus:ring-0 [&>svg]:h-3.5 [&>svg]:w-3.5">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -208,7 +208,7 @@ export default function PreferencesPage() {
               onValueChange={(v) => void update({ torrentsRefreshIntervalSecs: parseInt(v, 10) })}
               disabled={loading}
             >
-              <SelectTrigger className="w-auto h-auto border-0 bg-transparent px-2 py-1 gap-1 text-sm text-muted-foreground shadow-none focus:ring-0 [&>svg]:h-3.5 [&>svg]:w-3.5">
+              <SelectTrigger aria-label="Torrents refresh" className="w-auto h-auto border-0 bg-transparent px-2 py-1 gap-1 text-sm text-muted-foreground shadow-none focus:ring-0 [&>svg]:h-3.5 [&>svg]:w-3.5">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

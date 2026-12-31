@@ -149,7 +149,7 @@ export default function MapFilesPage() {
             ? `Choose which files to import and the episodes each one holds. ${app}'s own reading is shown; it is a suggestion.`
             : `Choose the file to import as ${download.arrItemTitle}. ${app}'s own reading is shown; it is a suggestion.`}
         </p>
-        {!waiting && <p className="text-sm text-amber-500">This download is not waiting for a mapping now.</p>}
+        {!waiting && <p className="text-sm text-amber-500 light:text-amber-700">This download is not waiting for a mapping now.</p>}
         {files.length === 0 && <p className="text-sm text-muted-foreground">{app} found no video among the chosen files.</p>}
 
         {files.map((file) => {
@@ -170,7 +170,7 @@ export default function MapFilesPage() {
               {fileObjections.length > 0 && (
                 <ul className="space-y-1">
                   {fileObjections.map((reason) => (
-                    <li key={reason} className="flex gap-2 text-xs text-amber-500"><AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />{reason}</li>
+                    <li key={reason} className="flex gap-2 text-xs text-amber-500 light:text-amber-700"><AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />{reason}</li>
                   ))}
                 </ul>
               )}

@@ -33,7 +33,7 @@ describe('landscape safe areas', () => {
     expect(root['']['--main-inset-left']).toBe('env(safe-area-inset-left, 0px)');
     expect(root['']['--main-inset-right']).toBe('env(safe-area-inset-right, 0px)');
     expect(root['(min-width: 768px)']['--main-inset-left']).toBe('0px');
-    expect(decls("html[data-watch-skin='cinematic']:has(.hpr-watch)")['']['--main-inset-left'])
+    expect(decls("html[data-watch-skin='cinematic'][data-mark-watch]")['']['--main-inset-left'])
       .toBe('env(safe-area-inset-left, 0px)');
   });
 

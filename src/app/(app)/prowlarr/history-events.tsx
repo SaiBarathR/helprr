@@ -2,10 +2,10 @@ import { Download, Info, KeyRound, Rss, Search, XCircle, type LucideIcon } from 
 
 /** Prowlarr's history event names (its HistoryEventType enum, camelCased by the API). */
 const HISTORY_EVENTS: Record<string, { label: string; icon: LucideIcon; color: string }> = {
-  releaseGrabbed: { label: 'Grab', icon: Download, color: 'text-green-400' },
-  indexerQuery: { label: 'Search', icon: Search, color: 'text-blue-400' },
-  indexerRss: { label: 'RSS', icon: Rss, color: 'text-amber-400' },
-  indexerAuth: { label: 'Auth', icon: KeyRound, color: 'text-violet-400' },
+  releaseGrabbed: { label: 'Grab', icon: Download, color: 'text-green-400 light:text-green-700' },
+  indexerQuery: { label: 'Search', icon: Search, color: 'text-blue-400 light:text-blue-700' },
+  indexerRss: { label: 'RSS', icon: Rss, color: 'text-amber-400 light:text-amber-700' },
+  indexerAuth: { label: 'Auth', icon: KeyRound, color: 'text-violet-400 light:text-violet-700' },
   indexerInfo: { label: 'Info', icon: Info, color: 'text-muted-foreground' },
 };
 
@@ -21,6 +21,6 @@ export function historyEventLabel(eventType: string): string {
 export function HistoryEventIcon({ eventType, successful }: { eventType: string; successful?: boolean }) {
   const event = HISTORY_EVENTS[eventType];
   const Icon = successful === false ? XCircle : event?.icon ?? Search;
-  const color = successful === false ? 'text-rose-400' : event?.color ?? 'text-blue-400';
+  const color = successful === false ? 'text-rose-400 light:text-rose-700' : event?.color ?? 'text-blue-400 light:text-blue-700';
   return <Icon className={`h-3.5 w-3.5 shrink-0 ${color}`} aria-label={successful === false ? 'Failed' : undefined} />;
 }

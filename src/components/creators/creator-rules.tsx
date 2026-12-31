@@ -164,7 +164,7 @@ export function CreatorRules({ platform, creatorId, draft, setDraft }: {
             Discard
           </Button>
           <Button size="sm" disabled={save.isPending} onClick={() => save.mutate(draft)}>
-            {save.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Save'}
+            {save.isPending ? <Loader2 className="h-4 w-4 animate-spin" aria-label="Saving" /> : 'Save'}
           </Button>
         </FloatingActionBar>
       )}

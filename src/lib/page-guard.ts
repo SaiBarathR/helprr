@@ -1,7 +1,17 @@
-import { notFound } from 'next/navigation';
+import type { User } from '@prisma/client';
+import { notFound, redirect } from 'next/navigation';
 import { getCurrentUser } from '@/lib/auth';
 import { can } from '@/lib/permissions';
 import type { Capability } from '@/lib/capabilities';
+
+/**
+ * A tap on a link does not run the app layout's own check again, so a session
+ * that ended (signed out elsewhere, user disabled or deleted) is met here
+ * first: to sign in, not "Page not found".
+ */
+async function pageUser(): Promise<User> {
+  return (await getCurrentUser()) ?? redirect('/login');
+}
 
 /**
  * Server-side page guard: render a 404 for users who lack `cap`. Used by thin
@@ -10,8 +20,8 @@ import type { Capability } from '@/lib/capabilities';
  * are the real boundary; this is the page-level half of defense-in-depth.
  */
 export async function assertPageCapability(cap: Capability): Promise<void> {
-  const user = await getCurrentUser();
-  if (!user || !can(user, cap)) {
+  const user = await pageUser();
+  if (!can(user, cap)) {
     notFound();
   }
 }
@@ -22,8 +32,8 @@ export async function assertPageCapability(cap: Capability): Promise<void> {
  * data routes.
  */
 export async function assertPageAnyCapability(caps: readonly [Capability, ...Capability[]]): Promise<void> {
-  const user = await getCurrentUser();
-  if (!user || !caps.some((cap) => can(user, cap))) {
+  const user = await pageUser();
+  if (!caps.some((cap) => can(user, cap))) {
     notFound();
   }
 }
@@ -34,8 +44,8 @@ export async function assertPageAnyCapability(caps: readonly [Capability, ...Cap
  * account). Renders a 404 for non-admins.
  */
 export async function assertPageAdmin(): Promise<void> {
-  const user = await getCurrentUser();
-  if (!user || user.role !== 'admin') {
+  const user = await pageUser();
+  if (user.role !== 'admin') {
     notFound();
   }
 }

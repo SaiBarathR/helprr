@@ -70,7 +70,10 @@ check and a per-item access check on every item path; libass's fallback font is 
 static asset under `/libass`. The proxy rewrites
 HLS playlist entries on the Jellyfin origin onto Helprr URLs and strips token
 query parameters (`ApiKey`, legacy `api_key`) from them; an entry on any other
-origin is passed through unchanged. Playback DeviceId is per-browser, with a
+origin is passed through unchanged. Next drops `Content-Length` from route
+handlers' responses, and Safari's engine does not play a video file without it, so
+the proxy sends the length in an internal header that `src/lib/response-length.ts`
+turns back into `Content-Length`. Playback DeviceId is per-browser, with a
 shared `helprr-pwa` fallback when browser storage is unavailable, so Helprr users
 do not clobber one shared Jellyfin session. PGS
 bitmaps are not advertised for client-side overlay so the server can burn them
@@ -1480,7 +1483,9 @@ and must not be dropped; those checks fail closed when a write fails. Because Re
 refuse writes while it still answers reads, every route that checks a password or the
 trusted-header secret first makes one write (`enforceLoginWritable`, after the read checks)
 and answers 503 without checking the credential when Redis refuses it: a 503 only for wrong
-guesses would otherwise let guessing go on uncounted. Every code at sign-in, and an
+guesses would otherwise let guessing go on uncounted. That write counts the check itself:
+checks started in the current 20-second window count next to the recorded failures, so requests
+sent together stay near the global cap instead of all passing the read checks. Every code at sign-in, and an
 authenticator code anywhere, is counted by `startMfaAttempt` before it is checked, which
 fails closed the same way; a recovery code at step-up comes after that request's password
 write check. As a backstop, a failure the username backoff or the global

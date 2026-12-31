@@ -13,6 +13,7 @@ import {
   userScopedCachesMayRemain,
 } from '@/lib/client-cache';
 import { completeBrowserSignIn, setDeviceCookieFromMatchMedia } from '@/lib/client-sign-in';
+import { requestFailureMessage } from '@/lib/network-error';
 import { SIGN_IN_HELP_URL } from '@/lib/docs-links';
 
 // Where to land after a successful login. The share-target fallback sends
@@ -172,7 +173,7 @@ export default function LoginPage() {
         if (isActive() && typeof data.error === 'string') setError(data.error);
       }
     } catch (error) {
-      if (isActive()) setError(error instanceof Error ? error.message : 'Something went wrong');
+      if (isActive()) setError(requestFailureMessage(error));
     } finally {
       // Stays pending once signed in, so the button cannot sign in twice while the app loads.
       if (isActive() && !signedIn) setPending((current) => (current === 'trusted' ? null : current));
@@ -272,7 +273,7 @@ export default function LoginPage() {
       if (mfaExpired) leaveCodeStep();
       setError(message);
     } catch (error) {
-      setError(error instanceof Error ? error.message : 'Something went wrong');
+      setError(requestFailureMessage(error));
     } finally {
       setPending(null);
     }
@@ -295,16 +296,19 @@ export default function LoginPage() {
     setPassword('');
   }
 
+  const retryMinutes = Math.ceil(retrySeconds / 60);
   const errorText = retrySeconds > 0 ? (
-    <p className="text-sm text-destructive text-center">
-      Too many login attempts. Try again in {retrySeconds}s.
+    <p role="alert" className="text-sm text-destructive text-center">
+      Too many login attempts. Try again in <span aria-hidden>{retrySeconds}s.</span>
+      {/* A screen reader would read the alert again at every second. */}
+      <span className="sr-only">{retryMinutes} minute{retryMinutes === 1 ? '' : 's'}.</span>
     </p>
   ) : error ? (
-    <p className="text-sm text-destructive text-center">{error}</p>
+    <p role="alert" className="text-sm text-destructive text-center">{error}</p>
   ) : null;
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background p-4">
+    <main className="min-h-screen flex items-center justify-center bg-background p-4">
       <Card className="w-full max-w-sm">
         <CardHeader className="text-center">
           <div className="flex justify-center mb-2">
@@ -312,7 +316,7 @@ export default function LoginPage() {
               <Clapperboard className="h-8 w-8 text-primary" />
             </div>
           </div>
-          <CardTitle className="text-2xl font-bold">Helprr</CardTitle>
+          <CardTitle className="text-2xl font-bold"><h1>Helprr</h1></CardTitle>
           <p className="text-sm text-muted-foreground">
             {mfaToken
               ? 'Two-step sign-in'
@@ -398,6 +402,9 @@ export default function LoginPage() {
               type="text"
               placeholder="Username"
               autoComplete="username"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               autoFocus
@@ -460,6 +467,6 @@ export default function LoginPage() {
           )}
         </CardContent>
       </Card>
-    </div>
+    </main>
   );
 }

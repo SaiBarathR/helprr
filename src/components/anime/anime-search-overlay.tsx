@@ -5,12 +5,14 @@ import { createPortal } from 'react-dom';
 import Link from '@/components/ui/app-link';
 import { useRestorableInfiniteQuery as useInfiniteQuery } from '@/lib/hooks/use-restorable-infinite-query';
 import { History, Loader2, Search, X } from 'lucide-react';
+import { ErrorState } from '@/components/ui/error-state';
 import { Input } from '@/components/ui/input';
 import { jsonFetcher } from '@/lib/query-fetch';
 import { useCloseOnBack } from '@/lib/overlay-history';
 import { useSearchHistory } from '@/lib/hooks/use-search-history';
 import { AnimeCard, type AnimeItemWithLibrary } from '@/components/anime/anime-card';
 import type { AniListPageInfo } from '@/types/anilist';
+import { useAnnounceResults } from '@/lib/announce';
 
 interface ListResponse {
   mode: 'browse' | 'search';
@@ -57,7 +59,7 @@ export function AnimeSearchOverlay({
 
   const searchActive = debouncedQuery.length >= 3;
 
-  const { data, isLoading, isFetchingNextPage, hasNextPage, fetchNextPage } = useInfiniteQuery({
+  const { data, isLoading, isError, isFetching, isFetchingNextPage, isFetchNextPageError, hasNextPage, fetchNextPage, refetch } = useInfiniteQuery({
     queryKey: ['anime', 'list', 'search', debouncedQuery],
     queryFn: ({ pageParam, signal }) =>
       jsonFetcher<ListResponse>(
@@ -73,6 +75,7 @@ export function AnimeSearchOverlay({
     () => data?.pages.flatMap((p) => p.items) ?? [],
     [data],
   );
+  useAnnounceResults(expanded && searchActive && data ? items.length : null, hasNextPage);
 
   // Anchor the panel just under the search field, kept in sync on scroll/resize.
   // Left edge tracks the <main> content area so the fixed panel never covers
@@ -110,7 +113,7 @@ export function AnimeSearchOverlay({
     if (!el) return;
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries[0]?.isIntersecting && hasNextPage && !isFetchingNextPage && !isLoading) {
+        if (entries[0]?.isIntersecting && hasNextPage && !isFetchingNextPage && !isFetchNextPageError && !isLoading) {
           void fetchNextPage();
         }
       },
@@ -118,7 +121,7 @@ export function AnimeSearchOverlay({
     );
     observer.observe(el);
     return () => observer.disconnect();
-  }, [hasNextPage, isFetchingNextPage, isLoading, fetchNextPage, items.length]);
+  }, [hasNextPage, isFetchingNextPage, isFetchNextPageError, isLoading, fetchNextPage, items.length]);
 
   const open = () => {
     setExpanded(true);
@@ -205,6 +208,8 @@ export function AnimeSearchOverlay({
                 <div className="flex justify-center py-10">
                   <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
                 </div>
+              ) : isError && !data ? (
+                <ErrorState message="Couldn't load the results." onRetry={() => void refetch()} retrying={isFetching} />
               ) : items.length === 0 ? (
                 <p className="py-12 text-center text-muted-foreground">No results found</p>
               ) : (
@@ -226,6 +231,9 @@ export function AnimeSearchOverlay({
                       <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
                     </div>
                   )}
+                  {isFetchNextPageError && (
+                    <ErrorState message="Couldn't load more results." onRetry={() => void fetchNextPage()} retrying={isFetchingNextPage} compact />
+                  )}
                 </div>
               )
             ) : (
@@ -238,24 +246,22 @@ export function AnimeSearchOverlay({
                     {recentSuggestions.map((term) => (
                       <div
                         key={term}
-                        role="button"
-                        tabIndex={0}
-                        onClick={() => runSearch(term)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') runSearch(term);
-                        }}
-                        className="group flex cursor-pointer items-center gap-2 rounded-md px-3 py-2.5 text-sm hover:bg-accent"
+                        className="group relative flex cursor-pointer items-center gap-2 rounded-md px-3 py-2.5 text-sm hover:bg-accent"
                       >
                         <History className="h-4 w-4 shrink-0 text-muted-foreground" />
-                        <span className="flex-1 truncate">{term}</span>
+                        {/* Stretched over the row; a button inside a button can't be reached by a screen reader. */}
+                        <button
+                          type="button"
+                          onClick={() => runSearch(term)}
+                          className="flex-1 truncate text-left after:absolute after:inset-0 after:rounded-md focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
+                        >
+                          {term}
+                        </button>
                         <button
                           type="button"
                           aria-label={`Remove ${term} from recent searches`}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            remove(term);
-                          }}
-                          className="shrink-0 rounded-sm p-0.5 text-muted-foreground opacity-60 hover:text-foreground hover:opacity-100"
+                          onClick={() => remove(term)}
+                          className="relative z-10 shrink-0 rounded-sm p-0.5 text-muted-foreground opacity-60 hover:text-foreground hover:opacity-100"
                         >
                           <X className="h-3.5 w-3.5" />
                         </button>

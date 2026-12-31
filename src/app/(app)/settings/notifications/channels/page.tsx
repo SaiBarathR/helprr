@@ -148,7 +148,7 @@ export default function NotificationChannelsPage() {
 
       {isError && (
         <GroupedSection>
-          <div className="px-4 py-3 text-sm text-red-400">Could not load your channels.</div>
+          <div className="px-4 py-3 text-sm text-red-400 light:text-red-700">Could not load your channels.</div>
         </GroupedSection>
       )}
 

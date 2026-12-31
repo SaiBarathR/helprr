@@ -12,7 +12,7 @@ vi.mock('@/lib/db', () => ({ prisma: { serviceConnection: { findFirst: mocks.fin
 vi.mock('@/lib/sonarr-client', () => ({ SonarrClient: class { getSystemStatus = mocks.status; } }));
 vi.mock('@/lib/radarr-client', () => ({ RadarrClient: class { getSystemStatus = mocks.status; } }));
 vi.mock('@/lib/lidarr-client', () => ({ LidarrClient: class { getSystemStatus = mocks.status; } }));
-vi.mock('@/lib/prowlarr-client', () => ({ ProwlarrClient: class {} }));
+vi.mock('@/lib/prowlarr-client', () => ({ ProwlarrClient: class { getSystemStatus = mocks.status; } }));
 vi.mock('@/lib/qbittorrent-client', () => ({ QBittorrentLoginError: class extends Error {}, QBittorrentClient: class {} }));
 vi.mock('@/lib/tmdb-client', () => ({ TmdbClient: class {} }));
 vi.mock('@/lib/seerr-client', () => ({ SeerrClient: class {} }));
@@ -85,5 +85,26 @@ describe('connection test and the polling skip', () => {
   it('keeps the skip for a test without an instance id', async () => {
     await test({ instanceId: undefined });
     expect(arrInstanceBackoff.remainingMs(instance)).toBeGreaterThan(0);
+  });
+});
+
+describe('the address and key of another *arr app', () => {
+  it.each([
+    ['SONARR', 'Radarr', 'This is Radarr, not Sonarr.'],
+    ['RADARR', 'Sonarr', 'This is Sonarr, not Radarr.'],
+    ['LIDARR', 'Prowlarr', 'This is Prowlarr, not Lidarr.'],
+    ['PROWLARR', 'Lidarr', 'This is Lidarr, not Prowlarr.'],
+  ])('fails the %s test when %s answers', async (type, appName, message) => {
+    mocks.status.mockResolvedValue({ version: '4.0.10', appName });
+    const body = await (await test({ type, instanceId: undefined })).json();
+    expect(body).toMatchObject({ success: false, help: 'it-answered-but-not-as-that-app' });
+    expect(body.error).toContain(message);
+  });
+
+  it('passes for the app itself and for a fork with a name of its own', async () => {
+    for (const appName of ['Sonarr', 'Another fork']) {
+      mocks.status.mockResolvedValue({ version: '4.0.10', appName });
+      expect((await (await test({})).json()).success).toBe(true);
+    }
   });
 });

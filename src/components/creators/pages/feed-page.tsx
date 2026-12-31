@@ -315,7 +315,7 @@ export function CreatorFeedPage() {
                   </span>
                   <span className="min-w-0">
                     <span className="block truncate text-xs font-medium">{item.displayName}</span>
-                    <span className="block truncate text-[10px] text-red-400">{item.liveCategory ?? 'Live'}</span>
+                    <span className="block truncate text-[10px] text-red-400 light:text-red-700">{item.liveCategory ?? 'Live'}</span>
                   </span>
                 </Link>
               );

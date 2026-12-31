@@ -90,7 +90,7 @@ function SavedCard({ file }: { file: TwitchFileDetail }) {
   if (saved === null || percent === null || !file.originalSizeBytes) return null;
   return (
     <section aria-label="Space saved" className="rounded-xl bg-card p-4">
-      <p className="text-2xl font-semibold tabular-nums text-emerald-500">{percent}% smaller</p>
+      <p className="text-2xl font-semibold tabular-nums text-emerald-500 light:text-emerald-700">{percent}% smaller</p>
       <p className="text-sm text-muted-foreground">Saved {formatBytes(saved)}</p>
       <div className="mt-3 space-y-2">
         <SizeBar label="Original" value={formatBytes(file.originalSizeBytes)} width={100} className="bg-muted-foreground/50" />
@@ -368,7 +368,7 @@ export function CreatorFilePage({ params }: { params: Promise<{ id: string }> })
                       ? <HardDrive className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
                       : <Clock className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />}
                   <span className="min-w-0 flex-1">
-                    <span className={cn('block text-sm', entry.failed && 'text-red-400')}>{entry.title}</span>
+                    <span className={cn('block text-sm', entry.failed && 'text-red-400 light:text-red-700')}>{entry.title}</span>
                     <span className="block text-[11px] text-muted-foreground">
                       {[format(entry.at, DATE_TIME), entry.detail].filter(Boolean).join(' · ')}
                     </span>

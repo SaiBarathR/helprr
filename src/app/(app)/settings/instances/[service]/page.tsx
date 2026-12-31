@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, use } from 'react';
+import { useEffect, useRef, useState, use } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, jsonFetcher } from '@/lib/query-fetch';
 import { handleAuthError } from '@/lib/query-client';
@@ -304,7 +304,10 @@ export default function ServiceDetailPage({ params }: { params: Promise<{ servic
     })();
   }, [isJellyfin, jfUrl, jfApiKey, jfSavedUser]);
 
+  // A new test replaces the last one's answer, which can stay up for 15 seconds.
+  const testToast = useRef<string | number | undefined>(undefined);
   const testMutation = useMutation({
+    onMutate: () => { if (testToast.current !== undefined) toast.dismiss(testToast.current); },
     mutationFn: async (vars: { url: string; apiKey: string; username: string }) => {
       const res = await fetch('/api/services/test', {
         method: 'POST',
@@ -352,7 +355,7 @@ export default function ServiceDetailPage({ params }: { params: Promise<{ servic
           setJellyfinUsers([]);
         }
         const help = isTroubleshootingSection(data.help) ? data.help : null;
-        toast.error(data.error || 'Connection failed', {
+        testToast.current = toast.error(data.error || 'Connection failed', {
           icon: <XCircle className="h-4 w-4 text-red-500" />,
           // Long enough to read the reason and reach the link.
           ...(help && {
@@ -665,6 +668,9 @@ export default function ServiceDetailPage({ params }: { params: Promise<{ servic
               <Input
                 id="conn-username"
                 placeholder="admin"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 className="h-10"
@@ -754,7 +760,7 @@ export default function ServiceDetailPage({ params }: { params: Promise<{ servic
                 </Select>
                 <FieldError id="conn-jellyfinUser-error" message={fieldErrors.jellyfinUser} />
                 {jellyfinLocked ? null : jellyfinValidated ? (
-                  <p className="text-xs text-green-500">Admin API key validated — ready to save</p>
+                  <p className="text-xs text-green-500 light:text-green-700">Admin API key validated — ready to save</p>
                 ) : apiKey ? (
                   <p className="text-xs text-muted-foreground">
                     Test connection to validate your API key before saving
@@ -898,7 +904,7 @@ export default function ServiceDetailPage({ params }: { params: Promise<{ servic
             <Button
               variant="outline"
               size="sm"
-              className="flex-1 h-9 text-red-500 hover:text-red-500"
+              className="flex-1 h-9 text-red-500 light:text-red-700 hover:text-red-500"
               onClick={handleDelete}
             >
               Delete instance

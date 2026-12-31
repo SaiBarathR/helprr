@@ -79,7 +79,7 @@ export function TorrentLocationSection({
           </p>
           <div ref={actionsRef} className="flex gap-2 scroll-mb-[calc(var(--footer-height)+1rem)]">
             <Button type="submit" size="sm" className="flex-1 pointer-coarse:h-11" disabled={saving}>
-              {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Move'}
+              {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-label="Moving" /> : 'Move'}
             </Button>
             <Button type="button" size="sm" variant="ghost" className="pointer-coarse:h-11" onClick={() => setEditing(false)} disabled={saving}>
               Cancel

@@ -27,6 +27,7 @@ import {
 import { toast } from 'sonner';
 import { GrabAnywayDialog, ManualGrabSheet, type GrabOutcome, type SearchedItem } from '@/components/media/manual-grab';
 import type { Release, DownloadClient } from '@/types';
+import { useAnnounceResults } from '@/lib/announce';
 
 interface InteractiveSearchProps {
   /** What is being searched for, shown under the page title. */
@@ -442,6 +443,7 @@ export function InteractiveSearch({
       return sortAsc ? -cmp : cmp;
     });
   }, [releases, textFilter, indexerFilter, qualityFilter, languageFilter, seasonPackFilter, activeSortKey, sortAsc]);
+  useAnnounceResults(releasesQuery.isSuccess && !loading ? filteredAndSorted.length : null);
 
   const hasActiveFilters = !!textFilter || indexerFilter.length > 0 || qualityFilter.length > 0 || languageFilter.length > 0 || seasonPackFilter !== 'any';
 
@@ -514,7 +516,7 @@ export function InteractiveSearch({
                 {/* Filter dropdowns */}
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <button className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg hover:bg-accent">
+                    <button aria-label="Sort releases" className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg hover:bg-accent">
                       <ArrowUpDown className="h-4 w-4" />
                     </button>
                   </DropdownMenuTrigger>
@@ -618,6 +620,7 @@ export function InteractiveSearch({
                 <span className="text-muted-foreground mr-1">Sort:</span>
                 {(['quality', 'size', 'seeders', 'age', ...(hasCfScores ? ['customFormatScore'] as const : [])] as SortKey[]).map((key) => (
                   <Button
+                    aria-pressed={activeSortKey === key}
                     key={key}
                     variant={activeSortKey === key ? 'secondary' : 'ghost'}
                     size="sm"
@@ -669,6 +672,7 @@ export function InteractiveSearch({
                             <button
                               className="min-w-[28px] min-h-[28px] flex items-center justify-center rounded hover:bg-accent text-muted-foreground hover:text-foreground"
                               title="Copy indexer page URL"
+                              aria-label={`Copy indexer page URL: ${release.title}`}
                               onClick={() => copyToClipboard(infoUrl)}
                             >
                               <Copy className="h-3.5 w-3.5" />
@@ -682,7 +686,7 @@ export function InteractiveSearch({
                               rel="noopener noreferrer"
                               className="min-w-[28px] min-h-[28px] flex items-center justify-center rounded hover:bg-accent text-muted-foreground hover:text-foreground"
                               title="Open indexer page in new tab"
-                              aria-label='Open indexer page in new tab'
+                              aria-label={`Open indexer page in new tab: ${release.title}`}
                             >
                               <ExternalLink className="h-3.5 w-3.5" />
                             </a>
@@ -690,7 +694,7 @@ export function InteractiveSearch({
                           {/* Add to download queue; then, as in Sonarr's list, whether it was grabbed */}
                           <button
                             className={`min-w-[28px] min-h-[28px] flex items-center justify-center rounded hover:bg-accent disabled:opacity-50 ${
-                              rowGrab?.status === 'grabbed' ? 'text-emerald-500 disabled:opacity-100'
+                              rowGrab?.status === 'grabbed' ? 'text-emerald-500 light:text-emerald-700 disabled:opacity-100'
                                 : rowGrab?.status === 'failed' ? 'text-destructive'
                                   : 'text-muted-foreground hover:text-foreground'
                             }`}
@@ -699,9 +703,9 @@ export function InteractiveSearch({
                                 : 'Add to download queue'}
                             onClick={() => handleGrab(release)}
                             disabled={rowGrab?.status === 'grabbing' || rowGrab?.status === 'grabbed'}
-                            aria-label={rowGrab?.status === 'grabbed' ? 'Added to download queue'
+                            aria-label={`${rowGrab?.status === 'grabbed' ? 'Added to download queue'
                               : rowGrab?.status === 'failed' ? `Grab failed: ${rowGrab.error ?? 'Grab failed'}. Add to download queue`
-                                : 'Add to download queue'}
+                                : 'Add to download queue'}: ${release.title}`}
                           >
                             {rowGrab?.status === 'grabbing' ? (
                               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -717,7 +721,7 @@ export function InteractiveSearch({
                           <button
                             className="min-w-[28px] min-h-[28px] flex items-center justify-center rounded hover:bg-accent text-muted-foreground hover:text-foreground disabled:opacity-50"
                             title="Override and add to download queue"
-                            aria-label="Override and add to download queue"
+                            aria-label={`Override and add to download queue: ${release.title}`}
                             onClick={() => openOverride(release)}
                             disabled={rowGrab?.status === 'grabbing'}
                           >
@@ -796,6 +800,7 @@ export function InteractiveSearch({
               <div className="space-y-1.5">
                 {downloadClients.map((client) => (
                   <button
+                    aria-pressed={selectedClientId === client.id}
                     key={client.id}
                     onClick={() => setSelectedClientId(client.id)}
                     className={`w-full flex items-center justify-between gap-3 rounded-lg border px-3 py-2.5 text-sm transition-colors ${selectedClientId === client.id

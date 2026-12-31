@@ -6,6 +6,7 @@ import { Dialog as SheetPrimitive } from "radix-ui"
 
 import { cn } from "@/lib/utils"
 import { useBackClosableOpen } from "@/lib/overlay-history"
+import { useFocusReturn } from "@/lib/focus-return"
 
 function Sheet({
   open: openProp,
@@ -57,11 +58,22 @@ function SheetContent({
   children,
   side = "right",
   showCloseButton = true,
+  onCloseAutoFocus,
+  ref,
   ...props
 }: React.ComponentProps<typeof SheetPrimitive.Content> & {
   side?: "top" | "right" | "bottom" | "left"
   showCloseButton?: boolean
 }) {
+  const { track, handBack } = useFocusReturn(onCloseAutoFocus)
+  const contentRef = React.useCallback(
+    (node: HTMLDivElement | null) => {
+      track(node)
+      if (typeof ref === "function") ref(node)
+      else if (ref) ref.current = node
+    },
+    [ref, track]
+  )
   return (
     <SheetPortal>
       <SheetOverlay />
@@ -85,6 +97,8 @@ function SheetContent({
             "data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom inset-x-0 bottom-0 h-auto border-t pb-[env(safe-area-inset-bottom)]",
           className
         )}
+        ref={contentRef}
+        onCloseAutoFocus={handBack}
         {...props}
       >
         {children}

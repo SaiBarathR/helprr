@@ -24,6 +24,7 @@ import { formatDistanceToNowSafe } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { ErrorState } from '@/components/ui/error-state';
 import {
   QuickContextMenu,
   type ContextAction,
@@ -160,7 +161,7 @@ function mediaStatusBadge(status: number | undefined): { label: string; classNam
   if (status === SEERR_MEDIA_STATUS.PARTIALLY_AVAILABLE) return { label: 'Partial', className: 'bg-emerald-500/15 text-emerald-400' };
   if (status === SEERR_MEDIA_STATUS.PROCESSING) return { label: 'Processing', className: 'bg-cyan-500/15 text-cyan-400' };
   if (status === SEERR_MEDIA_STATUS.PENDING) return { label: 'Queued', className: 'bg-muted text-muted-foreground' };
-  if (status === SEERR_MEDIA_STATUS.DELETED) return { label: 'Deleted', className: 'bg-muted text-muted-foreground/70' };
+  if (status === SEERR_MEDIA_STATUS.DELETED) return { label: 'Deleted', className: 'bg-muted text-muted-foreground' };
   return null;
 }
 
@@ -263,6 +264,9 @@ export function RequestsListWidget({
   const [extraPages, setExtraPages] = useState<EnrichedSeerrRequest[]>([]);
   const [loadingMore, setLoadingMore] = useState(false);
   const [exhausted, setExhausted] = useState(false);
+  // The end of the list is still in view after a failure, so without this it
+  // would ask (and show an error) again without end.
+  const [moreFailed, setMoreFailed] = useState(false);
 
   // Independent cursor — advances by the size of the fetched page, not by how
   // many rows we ended up rendering. If the upstream window shifts (a new
@@ -275,6 +279,7 @@ export function RequestsListWidget({
     // eslint-disable-next-line react-hooks/set-state-in-effect -- discard accumulated pages and reset the cursor when request query filters change
     setExtraPages([]);
     setExhausted(false);
+    setMoreFailed(false);
     skipRef.current = 0;
   }, [filter, take, requestedBy, sort, sortDirection, serverMediaType]);
 
@@ -316,6 +321,7 @@ export function RequestsListWidget({
     }
 
     setLoadingMore(true);
+    setMoreFailed(false);
     try {
       const next = await fetchRequestsPage(
         filter,
@@ -344,8 +350,8 @@ export function RequestsListWidget({
       if (next.results.length === 0 || appended === 0) {
         setExhausted(true);
       }
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : 'Failed to load more');
+    } catch {
+      setMoreFailed(true);
     } finally {
       setLoadingMore(false);
     }
@@ -358,7 +364,7 @@ export function RequestsListWidget({
   // observer on mount and chains every page in without user interaction.
   const sentinelRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
-    if (!unbounded || !hasMore) return;
+    if (!unbounded || !hasMore || moreFailed) return;
     const sentinel = sentinelRef.current;
     if (!sentinel) return;
     const observer = new IntersectionObserver(
@@ -374,7 +380,7 @@ export function RequestsListWidget({
     );
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [unbounded, hasMore, loadMore]);
+  }, [unbounded, hasMore, moreFailed, loadMore]);
 
   const [busy, setBusy] = useState<Set<number>>(new Set());
   // Approve/edit open the full Seerr modal (overrides, seasons, Request As).
@@ -499,9 +505,9 @@ export function RequestsListWidget({
         {header}
         {pendingNode}
         {unbounded ? (
-          <div className="flex flex-col items-center gap-2 py-10 text-center text-sm text-rose-400">{error}</div>
+          <div className="flex flex-col items-center gap-2 py-10 text-center text-sm text-rose-400 light:text-rose-700">{error}</div>
         ) : (
-          <div className="flex flex-1 items-start overflow-hidden py-1.5 text-[11px] text-rose-400">{error}</div>
+          <div className="flex flex-1 items-start overflow-hidden py-1.5 text-[11px] text-rose-400 light:text-rose-700">{error}</div>
         )}
       </div>
     );
@@ -730,7 +736,7 @@ export function RequestsListWidget({
                 <div className="hidden shrink-0 items-center gap-0.5 lg:flex">
                   <button
                     type="button"
-                    aria-label="Approve request"
+                    aria-label={`Approve ${title}`}
                     title="Approve"
                     disabled={isBusy}
                     onClick={() => setModal({ req, mode: 'approve' })}
@@ -740,7 +746,7 @@ export function RequestsListWidget({
                   </button>
                   <button
                     type="button"
-                    aria-label="Decline request"
+                    aria-label={`Decline ${title}`}
                     title="Decline"
                     disabled={isBusy}
                     onClick={() => void runAction(req.id, 'decline')}
@@ -755,7 +761,7 @@ export function RequestsListWidget({
                   <DropdownMenuTrigger asChild>
                     <button
                       type="button"
-                      aria-label="Request actions"
+                      aria-label={`Actions for ${title}`}
                       disabled={isBusy}
                       className="relative touch-target flex shrink-0 items-center justify-center rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:cursor-wait disabled:opacity-50"
                     >
@@ -781,6 +787,8 @@ export function RequestsListWidget({
               <>
                 <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading more…
               </>
+            ) : moreFailed ? (
+              <ErrorState message="Couldn't load more requests." onRetry={() => void loadMore()} compact />
             ) : (
               <span>Scroll for more · {typeFilteredItems.length}/{totalResults}</span>
             )}
@@ -788,7 +796,7 @@ export function RequestsListWidget({
         ) : null}
 
         {unbounded && !hasMore && totalResults > 0 ? (
-          <div className="col-span-full py-2 text-center text-[11px] text-muted-foreground/70">
+          <div className="col-span-full py-2 text-center text-[11px] text-muted-foreground">
             All {totalResults} requests loaded
           </div>
         ) : null}

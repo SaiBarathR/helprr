@@ -25,6 +25,7 @@ import { toast } from 'sonner';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/query-keys';
 import { usePinInstance } from '@/lib/hooks/use-pin-instance';
+import { useEditedValue } from '@/lib/hooks/use-edited-value';
 import { invalidateMusic } from '@/lib/query-invalidation';
 import {
   useQualityProfiles,
@@ -59,28 +60,15 @@ export default function ArtistEditPage() {
   const canChangePath = useCan('music.changePath');
   const { data: rootFolders = [] } = useRootFolders('lidarr', instance, canChangePath);
 
-  const [qualityProfileId, setQualityProfileId] = useState<number>(0);
-  const [metadataProfileId, setMetadataProfileId] = useState<number>(0);
-  const [monitorNewItems, setMonitorNewItems] = useState('all');
-  const [rootFolder, setRootFolder] = useState('');
-  const [folderName, setFolderName] = useState('');
-  const [selectedTags, setSelectedTags] = useState<number[]>([]);
+  const [qualityProfileId, setQualityProfileId] = useEditedValue(artistId, artist?.qualityProfileId ?? 0);
+  const [metadataProfileId, setMetadataProfileId] = useEditedValue(artistId, artist?.metadataProfileId ?? 0);
+  const [monitorNewItems, setMonitorNewItems] = useEditedValue(artistId, artist?.monitorNewItems || 'all');
+  const [rootFolder, setRootFolder] = useEditedValue(artistId, artist?.path ? parentPath(artist.path) : '');
+  const [folderName, setFolderName] = useEditedValue(artistId, artist?.path ? lastPathSegment(artist.path) : '');
+  const [selectedTags, setSelectedTags] = useEditedValue(artistId, artist?.tags ?? []);
   // Without a move Lidarr points the artist at a folder its files are not in.
   const [moveFiles, setMoveFiles] = useState(true);
   const [confirmMove, setConfirmMove] = useState(false);
-
-  // Seed the form once the artist loads (and re-seed if the cached artist
-  // changes). Guarded during render.
-  const [seededArtist, setSeededArtist] = useState<LidarrArtist | null>(null);
-  if (artist && artist !== seededArtist) {
-    setSeededArtist(artist);
-    setQualityProfileId(artist.qualityProfileId);
-    setMetadataProfileId(artist.metadataProfileId);
-    setMonitorNewItems(artist.monitorNewItems || 'all');
-    setSelectedTags([...artist.tags]);
-    setRootFolder(artist.path ? parentPath(artist.path) : '');
-    setFolderName(artist.path ? lastPathSegment(artist.path) : '');
-  }
 
   const saveMutation = useMutation({
     mutationFn: async ({ updated, move }: { updated: LidarrArtist; move: boolean }) => {
@@ -169,7 +157,7 @@ export default function ArtistEditPage() {
             <div className="grouped-row">
               <Label className="text-sm shrink-0">Quality Profile</Label>
               <Select value={String(qualityProfileId)} onValueChange={(v) => setQualityProfileId(Number(v))}>
-                <SelectTrigger className="w-[180px] min-w-0 ml-3"><SelectValue placeholder="Select profile" /></SelectTrigger>
+                <SelectTrigger aria-label="Quality profile" className="w-[180px] min-w-0 ml-3"><SelectValue placeholder="Select profile" /></SelectTrigger>
                 <SelectContent>
                   {qualityProfiles.map((qp) => (
                     <SelectItem key={qp.id} value={String(qp.id)}>{qp.name}</SelectItem>
@@ -181,7 +169,7 @@ export default function ArtistEditPage() {
             <div className="grouped-row">
               <Label className="text-sm shrink-0">Metadata Profile</Label>
               <Select value={String(metadataProfileId)} onValueChange={(v) => setMetadataProfileId(Number(v))}>
-                <SelectTrigger className="w-[180px] min-w-0 ml-3"><SelectValue placeholder="Select profile" /></SelectTrigger>
+                <SelectTrigger aria-label="Metadata profile" className="w-[180px] min-w-0 ml-3"><SelectValue placeholder="Select profile" /></SelectTrigger>
                 <SelectContent>
                   {metadataProfiles.map((mp) => (
                     <SelectItem key={mp.id} value={String(mp.id)}>{mp.name}</SelectItem>
@@ -193,7 +181,7 @@ export default function ArtistEditPage() {
             <div className="grouped-row">
               <Label className="text-sm shrink-0">Monitor New Albums</Label>
               <Select value={monitorNewItems} onValueChange={setMonitorNewItems}>
-                <SelectTrigger className="w-[180px] min-w-0 ml-3"><SelectValue placeholder="Select" /></SelectTrigger>
+                <SelectTrigger aria-label="Monitor new albums" className="w-[180px] min-w-0 ml-3"><SelectValue placeholder="Select" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All new albums</SelectItem>
                   {/* Lidarr's third choice (Sonarr has only the two): without it the field showed empty. */}
@@ -207,7 +195,7 @@ export default function ArtistEditPage() {
               <div className="grouped-row">
                 <Label className="text-sm shrink-0">Root Folder</Label>
                 <Select value={rootFolder} onValueChange={setRootFolder}>
-                  <SelectTrigger className="w-[180px] min-w-0 ml-3 sm:w-auto sm:min-w-[180px] sm:max-w-md" title={rootFolder || undefined}><SelectValue placeholder="Select folder">{rootFolder ? <span className="truncate">{rootFolder}</span> : null}</SelectValue></SelectTrigger>
+                  <SelectTrigger aria-label="Root folder" className="w-[180px] min-w-0 ml-3 sm:w-auto sm:min-w-[180px] sm:max-w-md" title={rootFolder || undefined}><SelectValue placeholder="Select folder">{rootFolder ? <span className="truncate">{rootFolder}</span> : null}</SelectValue></SelectTrigger>
                   <SelectContent>
                     {rootFolders.map((rf) => (
                       <SelectItem key={rf.id} value={rf.path}>{rf.path}</SelectItem>

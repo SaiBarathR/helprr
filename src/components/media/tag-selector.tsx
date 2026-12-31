@@ -108,6 +108,7 @@ export function TagSelector({ service, instanceId, value, onChange, className }:
     <>
       {filtered.map((tag) => (
         <button
+          aria-pressed={value.includes(tag.id)}
           key={tag.id}
           type="button"
           onClick={() => toggle(tag.id)}

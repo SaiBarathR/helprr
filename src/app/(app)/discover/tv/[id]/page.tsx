@@ -322,6 +322,7 @@ function SeasonCard({
   return (
     <div className="rounded-xl border border-border/50 overflow-hidden">
       <button
+        aria-expanded={expanded}
         onClick={onToggle}
         className="w-full flex items-center gap-3 p-3 text-left"
       >
@@ -340,7 +341,7 @@ function SeasonCard({
         <div className="flex-1 min-w-0">
           <p className="text-sm font-semibold line-clamp-1">{season.name}</p>
           <p className="text-xs text-muted-foreground">
-            {season.episodeCount} episodes
+            {season.episodeCount} {season.episodeCount === 1 ? 'episode' : 'episodes'}
             {season.airDate ? ` · ${season.airDate.slice(0, 4)}` : ''}
           </p>
           {season.voteAverage > 0 && (

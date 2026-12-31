@@ -77,7 +77,7 @@ export function PosterQuickActions({
           <DropdownMenuTrigger asChild>
             <button
               type="button"
-              aria-label="Watchlist or alert"
+              aria-label={`Watchlist or alert for ${watchlistDraft.title}`}
               // The menu opens as a finger lands, which would pop it up when a
               // swipe of the poster rail starts here. A touch opens it on the
               // tap (click) instead; a mouse and the keyboard work as before.

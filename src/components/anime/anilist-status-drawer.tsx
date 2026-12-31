@@ -300,7 +300,7 @@ export function AnilistStatusDrawer({
             {entry && (
               <Button
                 variant="outline"
-                className="text-red-400 hover:text-red-500"
+                className="text-red-400 light:text-red-700 hover:text-red-500"
                 onClick={handleDelete}
                 disabled={deleting || saving}
                 aria-label="Remove from AniList"

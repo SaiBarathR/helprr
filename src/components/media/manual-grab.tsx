@@ -412,6 +412,7 @@ export function ManualGrabSheet({
           <div className="space-y-1.5">
             {[{ id: null, name: 'Default' } as { id: number | null; name: string }, ...protocolClients].map((client) => (
               <button
+                aria-pressed={draft.downloadClientId === client.id}
                 key={client.id ?? 'default'}
                 onClick={() => { edit({ downloadClientId: client.id }); setDialog(null); }}
                 className={cn(

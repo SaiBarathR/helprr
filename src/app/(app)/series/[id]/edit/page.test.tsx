@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -30,6 +30,7 @@ vi.mock('@/components/ui/select', () => ({
 }));
 
 import SeriesEditPage from './page';
+import { queryKeys } from '@/lib/query-keys';
 
 const SERIES = {
   id: 7, title: 'Show', qualityProfileId: 4, seriesType: 'standard', seasonFolder: true,
@@ -62,7 +63,7 @@ afterEach(() => {
 
 function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={client}><SeriesEditPage /></QueryClientProvider>);
+  return { client, ...render(<QueryClientProvider client={client}><SeriesEditPage /></QueryClientProvider>) };
 }
 
 const rootFolderSelect = () =>
@@ -74,6 +75,19 @@ const monitorNewSeasonsSelect = () =>
     Array.from((select as HTMLSelectElement).options, (o) => o.value).join() === 'all,none') as HTMLSelectElement;
 
 describe('edit series page', () => {
+  it('takes in what changed elsewhere, so an untouched form does not save the old values', async () => {
+    const { client } = renderPage();
+    await waitFor(() => expect(rootFolderSelect().value).toBe('/tv'));
+    await act(async () => {
+      client.setQueryData(queryKeys.detail('sonarr', 7, 'son-2'), { ...SERIES, qualityProfileId: 9, tags: [3], path: '/tv2/Show' });
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await waitFor(() => expect(puts).toHaveLength(1));
+    expect(puts[0].url).toBe('/api/sonarr/7?instanceId=son-2');
+    expect(puts[0].body).toEqual(expect.objectContaining({ qualityProfileId: 9, tags: [3], path: '/tv2/Show' }));
+  });
+
   it("shows the series' own Monitor New Seasons setting and saves the change on its instance", async () => {
     renderPage();
     await screen.findByText('Monitor New Seasons');

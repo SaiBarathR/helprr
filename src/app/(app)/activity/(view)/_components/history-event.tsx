@@ -608,7 +608,7 @@ function RecursiveField({
           {hasName && (
             <span className="text-[11px] font-mono text-muted-foreground min-w-[110px] break-all">{name}</span>
           )}
-          <span className={`text-[11px] text-orange-400 break-all flex-1 ${hasName ? 'text-right' : 'text-left'}`}>
+          <span className={`text-[11px] text-orange-400 light:text-orange-700 break-all flex-1 ${hasName ? 'text-right' : 'text-left'}`}>
             [Circular]
           </span>
         </div>

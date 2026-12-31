@@ -59,6 +59,7 @@ import {
 import type { LidarrArtistListItem } from '@/types';
 import type { MediaViewMode } from '@/lib/store';
 import { PageTitle } from '@/components/layout/page-title';
+import { useAnnounceResults } from '@/lib/announce';
 
 // Stable empty reference so memo deps don't churn before the query resolves.
 const EMPTY_ARTISTS: LidarrArtistListItem[] = [];
@@ -321,6 +322,7 @@ export default function MusicPage() {
     () => preparedItems(searchPreparedRows(baseRows, deferredSearch)),
     [baseRows, deferredSearch],
   );
+  useAnnounceResults(deferredSearch.trim() && !loading ? filtered.length : null);
 
   // ── Bulk selection ────────────────────────────────────────────────────────
   const allFilteredSelected = filtered.length > 0 && filtered.every((a) => selectedKeys.has(keyOf(a)));

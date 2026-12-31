@@ -146,16 +146,18 @@ export const REMOVE_BUTTON = { offset: 11, size: 22, hitArea: 44 } as const;
 const REMOVE_BUTTON_CLASS = "after:absolute after:top-[11px] after:left-[11px] after:size-11 after:content-['']";
 
 export interface BentoEditChromeProps {
+  /** The widget's name, so each remove button says which one it takes away. */
+  name: string;
   onRemove?: () => void;
 }
 
-export function BentoEditChrome({ onRemove }: BentoEditChromeProps) {
+export function BentoEditChrome({ name, onRemove }: BentoEditChromeProps) {
   return (
     <>
       {/* drag handle */}
       <button
         type="button"
-        aria-label="Drag widget"
+        aria-label={`Drag ${name}`}
         className="bento-drag-handle"
         style={{
           position: 'absolute',
@@ -181,7 +183,7 @@ export function BentoEditChrome({ onRemove }: BentoEditChromeProps) {
           left. Outside the card only the round button itself takes taps. */}
       <button
         type="button"
-        aria-label="Remove widget"
+        aria-label={`Remove ${name}`}
         className={REMOVE_BUTTON_CLASS}
         onClick={(e) => {
           e.stopPropagation();

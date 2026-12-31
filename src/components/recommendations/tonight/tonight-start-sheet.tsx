@@ -115,7 +115,7 @@ export function TonightStartSheet({
               ))}
             </ul>
           )}
-          {error && <p role="alert" className="mt-3 text-sm text-red-400">{error}</p>}
+          {error && <p role="alert" className="mt-3 text-sm text-red-400 light:text-red-700">{error}</p>}
         </div>
         <DrawerFooter>
           <Button size="lg" className="h-11" disabled={selected.length === 0 || starting} onClick={() => void start()}>

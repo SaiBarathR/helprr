@@ -7,7 +7,7 @@ let h: Harness;
 afterEach(() => h.cleanup());
 
 const MOVIE = (id: string) => ({ ...ITEM, Id: id, Type: 'Movie' }) as typeof ITEM;
-const barNext = () => document.querySelector('[data-now-playing-bar] button[aria-label="Next"]') as HTMLButtonElement;
+const barNext = () => document.querySelector('root-mark[name="player-bar"] ~ * button[aria-label="Next"]') as HTMLButtonElement;
 
 // Next past the last title stops playback, so on a lone film a press on the
 // lock screen or a headphone's double tap closed the player.

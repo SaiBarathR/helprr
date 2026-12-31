@@ -19,6 +19,7 @@ import { ErrorState } from '@/components/ui/error-state';
 import type { CatalogCardShape } from '@/lib/jellyfin-playback/image';
 import type { CatalogItemsResponse } from '@/types/jellyfin-streaming';
 import type { JellyfinItem } from '@/types/jellyfin';
+import { useAnnounceResults } from '@/lib/announce';
 
 const GROUPS: Array<{ type: string; title: string; shape: CatalogCardShape }> = [
   { type: 'Movie', title: 'Movies', shape: 'portrait' },
@@ -80,6 +81,7 @@ export default function JellyfinSearchPage() {
   });
 
   const groups = useMemo(() => groupItems(query.data?.items ?? []), [query.data?.items]);
+  useAnnounceResults(debounced && query.data ? query.data.items.length : null);
 
   if (suggestions.data?.linked === false) return <JellyfinLinkPage title="Search" />;
 

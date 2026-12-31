@@ -261,6 +261,7 @@ export function TokenInput({
             role={suggestions ? 'combobox' : undefined}
             aria-expanded={suggestions ? open : undefined}
             aria-controls={open ? listboxId : undefined}
+            aria-activedescendant={open && highlight >= 0 ? `${listboxId}-${highlight}` : undefined}
             aria-autocomplete={suggestions ? 'list' : undefined}
             autoComplete="off"
             autoCapitalize="none"
@@ -294,6 +295,7 @@ export function TokenInput({
                   return (
                     <div
                       key={opt}
+                      id={`${listboxId}-${idx}`}
                       role="option"
                       aria-selected={idx === highlight}
                       data-index={idx}

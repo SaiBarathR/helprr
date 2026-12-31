@@ -65,7 +65,7 @@ export function ActiveFilterBar({
       {filters.map((filter) => (
         <span
           key={filter.id}
-          className="inline-flex max-w-full items-center rounded-full bg-primary/15 pl-2.5 text-xs font-medium text-primary"
+          className="inline-flex max-w-full items-center rounded-full bg-primary/10 pl-2.5 text-xs font-medium text-primary"
         >
           <span className="truncate">{filter.label}</span>
           <button

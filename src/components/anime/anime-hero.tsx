@@ -205,7 +205,7 @@ export function AnimeHero({
               <div className="text-sm">
                 <span className="font-medium">Ep {nextAiringEpisode.episode}</span>
                 <span className="text-muted-foreground"> airing in </span>
-                <span className="font-medium text-blue-400">{nextAiringSeconds}</span>
+                <span className="font-medium text-blue-400 light:text-blue-700">{nextAiringSeconds}</span>
               </div>
             </div>
           )}

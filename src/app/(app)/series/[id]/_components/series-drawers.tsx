@@ -30,6 +30,7 @@ export function SeriesMonitorDrawer({ title, seriesMonitored, actions }: { title
             <div className="grouped-section-content">
               {SERIES_MONITOR_OPTIONS.map((option) => (
                 <button
+                  aria-pressed={monitorOption === option.value}
                   key={option.value}
                   onClick={() => setMonitorOption(option.value)}
                   className={`grouped-row w-full text-left active:bg-foreground/5 transition-colors ${monitorOption === option.value ? 'text-primary' : ''

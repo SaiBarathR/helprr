@@ -20,14 +20,17 @@ export function NowPlayingBar() {
   return (
     // Sits on the tab bar when the nav is at the bottom, else on the screen's
     // foot (home indicator in its padding), and starts after the sidebar.
-    // data-now-playing-bar lets the page, toasts and floating bars clear it.
+    // The root-mark lets the page, toasts and floating bars clear it (root-marks.ts).
     <div
-      data-now-playing-bar
       className="fixed right-0 left-[var(--app-main-left,0px)] bottom-[var(--footer-bar-bottom)] z-40 border-t pl-[calc(0.75rem+var(--main-inset-left))] pr-[calc(0.75rem+var(--main-inset-right))] pt-2 pb-[calc(0.5rem+var(--footer-bar-inset))] app-chrome-bar bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80"
     >
+      <root-mark name="player-bar" />
       <div className="mx-auto flex max-w-5xl items-center gap-3">
         <button
           type="button"
+          // The title next to it does the same and carries the name.
+          aria-hidden
+          tabIndex={-1}
           className="relative size-11 shrink-0 overflow-hidden rounded-md bg-muted"
           onClick={() => playback.setVideoExpanded(true)}
         >

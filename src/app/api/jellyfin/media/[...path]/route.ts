@@ -17,6 +17,7 @@ import {
   stripSensitiveQuery,
 } from '@/lib/jellyfin-playback/media-path';
 import { rewriteHlsPlaylist } from '@/lib/jellyfin-playback/hls-rewrite';
+import { RESPONSE_LENGTH_HEADER } from '@/lib/response-length';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -36,7 +37,6 @@ const HOP_BY_HOP = new Set([
 const PASS_REQUEST_HEADERS = ['range', 'accept', 'accept-encoding', 'if-range', 'if-modified-since', 'if-none-match'];
 const PASS_RESPONSE_HEADERS = [
   'content-type',
-  'content-length',
   'content-range',
   'accept-ranges',
   'etag',
@@ -61,8 +61,9 @@ const sameItemId = (id: string) => id.toLowerCase().replace(/-/g, '');
 
 // Jellyfin is away or dropped the connection: its fault and worth another try, unlike a 500.
 function connectionLost(request: NextRequest, error: unknown): Response {
-  // The viewer went away, so there is no one to answer.
-  if (request.signal.aborted) throw error;
+  // The viewer went away (a seek, a closed tab), so there is no one to answer.
+  // Not thrown: Next logs what a route throws as an error.
+  if (request.signal.aborted) return new NextResponse(null, { status: 499 });
   // fetch only says "fetch failed"; the reason, like ECONNREFUSED, is its cause's code.
   const cause = error instanceof Error ? (error.cause as { code?: string } | undefined) : undefined;
   console.error('[api] Jellyfin dropped a media request:', error instanceof Error ? error.message : error, cause?.code ?? '');
@@ -210,6 +211,10 @@ async function forward(request: NextRequest, pathSegments: string[], user: User)
     const value = upstream.headers.get(name);
     if (value && !HOP_BY_HOP.has(name)) responseHeaders.set(name, value);
   }
+  // Not for a compressed answer, which fetch has unpacked, nor for HEAD on a
+  // playlist, which GET rewrites: the body's length is another.
+  const length = upstream.headers.get('content-length');
+  if (length && !upstream.headers.has('content-encoding') && !isHlsPlaylist(path, contentType)) responseHeaders.set(RESPONSE_LENGTH_HEADER, length);
   responseHeaders.set('Cache-Control', 'private, no-store');
   responseHeaders.set('Vary', 'Cookie');
 

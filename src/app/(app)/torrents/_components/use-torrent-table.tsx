@@ -188,7 +188,7 @@ export function useTorrentTable({
       align: 'right',
       sortKey: 'dlspeed',
       cell: (t) => t.dlspeed > 0
-        ? <span className="text-xs text-green-500">{formatSpeed(t.dlspeed)}</span>
+        ? <span className="text-xs text-green-500 light:text-green-700">{formatSpeed(t.dlspeed)}</span>
         : <span className="text-xs text-muted-foreground">&mdash;</span>,
     },
     {
@@ -198,7 +198,7 @@ export function useTorrentTable({
       align: 'right',
       sortKey: 'upspeed',
       cell: (t) => t.upspeed > 0
-        ? <span className="text-xs text-blue-500">{formatSpeed(t.upspeed)}</span>
+        ? <span className="text-xs text-blue-500 light:text-blue-700">{formatSpeed(t.upspeed)}</span>
         : <span className="text-xs text-muted-foreground">&mdash;</span>,
     },
     {

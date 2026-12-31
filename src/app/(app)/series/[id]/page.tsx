@@ -423,7 +423,7 @@ export default function SeriesDetailPage() {
                   ) : (
                     <button
                       onClick={() => anime.setShowAniListRemap(true)}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-[var(--hpr-amber)]/20 px-3 py-1.5 text-xs font-medium text-[var(--hpr-amber)] transition-colors active:bg-[var(--hpr-amber)]/30"
+                      className="inline-flex items-center gap-1.5 rounded-full bg-[var(--hpr-amber)]/10 px-3 py-1.5 text-xs font-medium text-[var(--hpr-amber)] transition-colors active:bg-[var(--hpr-amber)]/30"
                     >
                       <TriangleAlert className="h-3.5 w-3.5" />
                       Map to AniList

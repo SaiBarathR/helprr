@@ -121,7 +121,7 @@ export default function UsersAdminPage() {
       const res = await fetch(`/api/users/${user.id}`, { method: 'DELETE' });
       if (!res.ok) {
         const data = (await res.json().catch(() => ({}))) as { error?: string };
-        throw new Error(data.error ?? 'Failed to delete user');
+        throw new ApiError(res.status, data.error ?? 'Failed to delete user');
       }
     },
     onSuccess: (_data, user) => {
@@ -166,7 +166,7 @@ export default function UsersAdminPage() {
 
       {error && (
         <GroupedSection>
-          <div className="px-4 py-3 text-sm text-red-400">{error}</div>
+          <div className="px-4 py-3 text-sm text-red-400 light:text-red-700">{error}</div>
         </GroupedSection>
       )}
 
@@ -324,7 +324,7 @@ function ExternalLinkFields({
           value={jellyfinUserId ?? NONE}
           onValueChange={(v) => onJellyfin(v === NONE ? null : v)}
         >
-          <SelectTrigger>
+          <SelectTrigger aria-label="Jellyfin account">
             <SelectValue placeholder="Not linked" />
           </SelectTrigger>
           <SelectContent>
@@ -346,7 +346,7 @@ function ExternalLinkFields({
       <div className="space-y-2">
         <Label>Seerr account</Label>
         <Select value={seerrUserId ?? NONE} onValueChange={(v) => onSeerr(v === NONE ? null : v)}>
-          <SelectTrigger>
+          <SelectTrigger aria-label="Seerr account">
             <SelectValue placeholder="Not linked" />
           </SelectTrigger>
           <SelectContent>
@@ -465,7 +465,7 @@ function CreateUserDialog({
       if (!res.ok) {
         const data = (await res.json().catch(() => ({}))) as { error?: string; needsStepUp?: boolean; needsCode?: boolean };
         if (stepUp.onRefused(data, res.status)) throw new StepUpRefusal(data.error);
-        throw new Error(data.error ?? 'Failed to create user');
+        throw new ApiError(res.status, data.error ?? 'Failed to create user');
       }
       return (await res.json()) as SafeUser & { linkToken?: string; linkOrigin?: string | null };
     },
@@ -523,7 +523,7 @@ function CreateUserDialog({
         <div className="space-y-4">
           <div className="space-y-2">
             <Label htmlFor="cu-username">Username</Label>
-            <Input id="cu-username" value={username} onChange={(e) => setUsername(e.target.value)} />
+            <Input id="cu-username" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={username} onChange={(e) => setUsername(e.target.value)} />
           </div>
           <div className="space-y-2">
             <Label htmlFor="cu-name">Display name</Label>
@@ -559,7 +559,7 @@ function CreateUserDialog({
           <div className="space-y-2">
             <Label>Role</Label>
             <Select value={role} onValueChange={(v) => setRole(v as 'admin' | 'member')}>
-              <SelectTrigger>
+              <SelectTrigger aria-label="Role">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -679,7 +679,7 @@ function EditUserDialog({
       if (!res.ok) {
         const data = (await res.json().catch(() => ({}))) as { error?: string; needsStepUp?: boolean; needsCode?: boolean };
         if (stepUp.onRefused(data, res.status)) throw new StepUpRefusal(data.error);
-        throw new Error(data.error ?? 'Failed to save user');
+        throw new ApiError(res.status, data.error ?? 'Failed to save user');
       }
     },
     onSuccess: () => {
@@ -715,7 +715,7 @@ function EditUserDialog({
       if (!res.ok) {
         const data = (await res.json().catch(() => ({}))) as { error?: string; needsStepUp?: boolean; needsCode?: boolean };
         if (templateStepUp.onRefused(data, res.status)) throw new StepUpRefusal(data.error);
-        throw new Error(data.error ?? 'Failed to apply template');
+        throw new ApiError(res.status, data.error ?? 'Failed to apply template');
       }
       return (await res.json()) as {
         template: string;
@@ -752,7 +752,7 @@ function EditUserDialog({
       if (!res.ok) {
         const data = (await res.json().catch(() => ({}))) as { error?: string; needsStepUp?: boolean; needsCode?: boolean };
         if (templateStepUp.onRefused(data, res.status)) throw new StepUpRefusal(data.error);
-        throw new Error(data.error ?? 'Failed to update permission');
+        throw new ApiError(res.status, data.error ?? 'Failed to update permission');
       }
       return (await res.json()) as { effective: Partial<Record<Capability, boolean>> };
     },
@@ -823,7 +823,7 @@ function EditUserDialog({
         <div className="space-y-4">
           <div className="space-y-2">
             <Label htmlFor="eu-username">Username</Label>
-            <Input id="eu-username" value={username} onChange={(e) => setUsername(e.target.value)} />
+            <Input id="eu-username" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={username} onChange={(e) => setUsername(e.target.value)} />
           </div>
           <div className="space-y-2">
             <Label htmlFor="eu-name">Display name</Label>
@@ -833,7 +833,7 @@ function EditUserDialog({
             <div className="space-y-2">
               <Label>Role</Label>
               <Select value={role} onValueChange={(v) => setRole(v as 'admin' | 'member')}>
-                <SelectTrigger>
+                <SelectTrigger aria-label="Role">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -845,7 +845,7 @@ function EditUserDialog({
             <div className="space-y-2">
               <Label>Status</Label>
               <Select value={status} onValueChange={(v) => setStatus(v as typeof status)}>
-                <SelectTrigger>
+                <SelectTrigger aria-label="Status">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -871,7 +871,7 @@ function EditUserDialog({
               {passwordError ?? `Use at least ${LOCAL_PASSWORD_MIN_LENGTH} characters; leave blank to keep the current password.`}
             </p>
             {isSelf && (
-              <p className="text-xs text-amber-500">
+              <p className="text-xs text-amber-500 light:text-amber-700">
                 Setting your own password here signs you out everywhere, including this device.
                 {me?.hasLocalPassword && (
                   <>
@@ -922,7 +922,7 @@ function EditUserDialog({
               onValueChange={(v) => void applyTemplate(v)}
               disabled={permBusy || isAdmin}
             >
-              <SelectTrigger>
+              <SelectTrigger aria-label="Permissions">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -1006,14 +1006,14 @@ function EditUserDialog({
                     {item.cap === 'prowlarr.search'
                       && (effective['prowlarr.search'] === true || searchInManage)
                       && effective['prowlarr.view'] !== true && (
-                      <p className="pb-1.5 text-xs text-amber-500">
+                      <p className="pb-1.5 text-xs text-amber-500 light:text-amber-700">
                         Can search, but can&apos;t open the Prowlarr page: turn on View Prowlarr too.
                       </p>
                     )}
                     {item.cap === 'requests.create'
                       && effective['requests.create'] === true
                       && effective['discover.view'] !== true && (
-                      <p className="pb-1.5 text-xs text-amber-500">
+                      <p className="pb-1.5 text-xs text-amber-500 light:text-amber-700">
                         Can request, but can&apos;t browse Discover: they can only find new titles by searching.
                       </p>
                     )}
@@ -1079,7 +1079,7 @@ function PasswordLinkSection({ user, isSelf, myTwoStep }: { user: SafeUser; isSe
         };
         if (data.needsSecondFactor === true) setServerAsked(true);
         if (otherAdminStepUp.onRefused(data, res.status)) throw new StepUpRefusal(data.error);
-        throw new Error(data.error ?? 'Failed to make the link');
+        throw new ApiError(res.status, data.error ?? 'Failed to make the link');
       }
       return (await res.json()) as IssuedLink;
     },
@@ -1097,7 +1097,7 @@ function PasswordLinkSection({ user, isSelf, myTwoStep }: { user: SafeUser; isSe
   const revokeMutation = useMutation({
     mutationFn: async () => {
       const res = await fetch(`/api/users/${user.id}/password-link`, { method: 'DELETE' });
-      if (!res.ok) throw new Error('Failed to revoke the link');
+      if (!res.ok) throw new ApiError(res.status, 'Failed to revoke the link');
     },
     onSuccess: () => {
       setIssued(null);
@@ -1128,7 +1128,7 @@ function PasswordLinkSection({ user, isSelf, myTwoStep }: { user: SafeUser; isSe
                 : 'They choose a new password from the link; it signs them out everywhere.'}
         </p>
         {isSelf && purpose === 'reset' && (
-          <p className="text-xs text-amber-500">Using a reset link for yourself signs out this device too.</p>
+          <p className="text-xs text-amber-500 light:text-amber-700">Using a reset link for yourself signs out this device too.</p>
         )}
       </div>
       {needsFactors && (
@@ -1213,7 +1213,7 @@ function TwoStepSection({ user, isSelf, myTwoStep }: { user: SafeUser; isSelf: b
       if (!res.ok) {
         const data = (await res.json().catch(() => ({}))) as { error?: string; needsStepUp?: boolean; needsCode?: boolean };
         if (stepUp.onRefused(data, res.status)) throw new StepUpRefusal(data.error);
-        throw new Error(data.error ?? 'Failed to turn off two-step sign-in');
+        throw new ApiError(res.status, data.error ?? 'Failed to turn off two-step sign-in');
       }
     },
     onSuccess: () => {
@@ -1319,7 +1319,7 @@ function UserApiTokensSection({ user }: { user: SafeUser }) {
     mutationFn: async (token: UserApiToken) => {
       const res = await fetch(`/api/users/${user.id}/api-tokens/${encodeURIComponent(token.id)}`, { method: 'DELETE' });
       // Already gone (turned off meanwhile) is what was asked for.
-      if (!res.ok && res.status !== 404) throw new Error('Failed to turn off the API token');
+      if (!res.ok && res.status !== 404) throw new ApiError(res.status, 'Failed to turn off the API token');
       return token;
     },
     onSuccess: (token) => {
@@ -1367,7 +1367,7 @@ function UserApiTokensSection({ user }: { user: SafeUser }) {
                   {token.scopes.map((scope) => API_SCOPE_LABEL.get(scope) ?? scope).join(', ')}
                 </div>
                 {tokensQuery.data.allowed && token.scopes.some((scope) => !token.activeScopes.includes(scope)) && (
-                  <div className="text-xs text-amber-500">
+                  <div className="text-xs text-amber-500 light:text-amber-700">
                     Not used now, as they no longer have access:{' '}
                     {token.scopes.filter((scope) => !token.activeScopes.includes(scope)).map((scope) => API_SCOPE_LABEL.get(scope) ?? scope).join(', ')}
                   </div>

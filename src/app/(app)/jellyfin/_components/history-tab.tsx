@@ -167,7 +167,7 @@ export function HistoryTab() {
       {/* User + type filters */}
       <div className="flex gap-2">
         <Select value={selectedUserId || 'all'} onValueChange={(v) => setSelectedUserId(v === 'all' ? '' : v)}>
-          <SelectTrigger className="h-8 text-xs flex-1"><SelectValue placeholder="All users" /></SelectTrigger>
+          <SelectTrigger aria-label="User" className="h-8 text-xs flex-1"><SelectValue placeholder="All users" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All users</SelectItem>
             {users.map((u) => <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>)}
@@ -175,7 +175,7 @@ export function HistoryTab() {
         </Select>
         {filters.length > 0 && (
           <Select value={selectedFilter || 'all'} onValueChange={(v) => setSelectedFilter(v === 'all' ? '' : v)}>
-            <SelectTrigger className="h-8 text-xs flex-1"><SelectValue placeholder="All types" /></SelectTrigger>
+            <SelectTrigger aria-label="Type" className="h-8 text-xs flex-1"><SelectValue placeholder="All types" /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All types</SelectItem>
               {filters.map((f) => <SelectItem key={f} value={f}>{f}</SelectItem>)}
