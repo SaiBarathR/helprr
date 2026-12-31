@@ -98,10 +98,13 @@ const TMDB_RESULTS: SearchProviderResult[] = [
 ];
 
 let localResults: SearchResult[] = [];
+let degraded: string[] = [];
+let broken = false;
 const fetchMock = vi.fn(async (input: string) => {
   const url = new URL(input, 'http://localhost');
+  if (broken) return new Response(null, { status: 500 });
   const body = url.pathname === '/api/search'
-    ? { results: localResults, searched: [], degraded: [] }
+    ? { results: localResults, searched: [], degraded }
     : { results: url.pathname === '/api/search/providers/tmdb' ? TMDB_RESULTS : [], searched: [], degraded: [] };
   return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
 });
@@ -117,6 +120,8 @@ beforeAll(() => {
 
 beforeEach(() => {
   localResults = [];
+  degraded = [];
+  broken = false;
   fetchMock.mockClear();
   vi.stubGlobal('fetch', fetchMock);
   useSearchPalette.setState({ open: true });
@@ -262,5 +267,33 @@ describe('CommandPaletteDialog scope hint', () => {
     renderPalette(MEMBER_LIBRARY_ONLY);
 
     expect(screen.getByText(/to search one place/).textContent).toBe('Type ser, mov… to search one place');
+  });
+});
+
+describe('CommandPaletteDialog when an app is down', () => {
+  it('does not say a title is missing when the library could not be searched', async () => {
+    degraded = ['series', 'movies'];
+    renderPalette(ADMIN);
+    await typeQuery('dune');
+    expect(await screen.findByText("Couldn't search all of TV Series and Movies.")).toBeTruthy();
+    expect(screen.queryByText(/No library matches found/)).toBeNull();
+  });
+
+  it('says so next to the matches it did find', async () => {
+    localResults = [DUNE_LOCAL];
+    degraded = ['music'];
+    renderPalette(ADMIN);
+    await typeQuery('dune');
+    expect(await screen.findByText("Couldn't search all of Music.")).toBeTruthy();
+    expect(screen.getByRole('option', { name: /Dune/ })).toBeTruthy();
+  });
+
+  it('says the search failed when it did', async () => {
+    broken = true;
+    renderPalette(ADMIN);
+    await typeQuery('dune');
+    expect(await screen.findByText('Search failed.')).toBeTruthy();
+    await userEvent.click(screen.getByRole('option', { name: /Search TMDB for “dune”/ }));
+    expect(await screen.findByText("Couldn't search TMDB.")).toBeTruthy();
   });
 });

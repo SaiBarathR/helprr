@@ -2,7 +2,7 @@
 
 import { useRouteViewState } from '@/lib/hooks/use-route-view-state';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { PullToRefresh } from '@/components/ui/pull-to-refresh';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -14,8 +14,8 @@ import { CleanupHistoryTab } from './_components/cleanup-history-tab';
 import { LibraryCleanupTab } from './_components/library-cleanup-tab';
 import { useCan, useMe } from '@/components/permission-provider';
 import { PageTitle } from '@/components/layout/page-title';
+import { useLeaveConfirm, useUnsavedChangesGuard } from '@/lib/hooks/use-unsaved-changes-guard';
 import { useActiveTabInView } from '@/lib/hooks/use-active-tab-in-view';
-import { markPageDirty } from '@/lib/unsaved-input';
 
 export default function CleanupPage() {
   const [tab, setTab] = useRouteViewState<'dashboard' | 'queue' | 'download' | 'library' | 'history'>('CleanupPage:tab', 'dashboard');
@@ -27,9 +27,11 @@ export default function CleanupPage() {
   const tabScrollerRef = useActiveTabInView(activeTab);
   const queryClient = useQueryClient();
   // A refetch can re-seed the cleaner forms, so a pull over unsaved edits asks first.
-  const editingUnsaved = (activeTab === 'queue' && dirty.queue) || (activeTab === 'download' && dirty.download) || (activeTab === 'library' && dirty.library);
-  // An ended session asks before it leaves them.
-  useEffect(() => (editingUnsaved ? markPageDirty() : undefined), [editingUnsaved]);
+  // A tab with unsaved edits stays mounted while another is open (see below), so
+  // any of them counts, as long as the person may still open it.
+  const editingUnsaved = (canManage && (dirty.queue || dirty.download)) || (isAdmin && dirty.library);
+  useUnsavedChangesGuard(editingUnsaved);
+  const leave = useLeaveConfirm(editingUnsaved, '/dashboard');
   const [confirmRefresh, setConfirmRefresh] = useState(false);
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['cleanup'] });
 
@@ -59,6 +61,14 @@ export default function CleanupPage() {
           setConfirmRefresh(false);
           void refresh();
         }}
+      />
+      <ConfirmDialog
+        {...leave.dialog}
+        title="Discard unsaved changes?"
+        description="Your cleaner changes haven't been saved. Leaving now will discard them."
+        confirmLabel="Discard changes"
+        cancelLabel="Keep editing"
+        destructive
       />
       <PageTitle>Cleanup</PageTitle>
       <Tabs value={activeTab} onValueChange={(v) => setTab(v as typeof tab)}>
@@ -112,18 +122,20 @@ export default function CleanupPage() {
         <TabsContent value="dashboard" className="readable-column-wide">
           <CleanupDashboardTab onNavigate={(target) => setTab(target)} />
         </TabsContent>
+        {/* Radix takes a tab away when another opens, and its unsaved edits went
+            with it. One that has any stays, hidden, until they are saved or discarded. */}
         {canManage && (
-          <TabsContent value="queue" className="readable-column-wide">
-            <QueueCleanerTab onDirtyChange={onQueueDirty} />
+          <TabsContent value="queue" forceMount={dirty.queue || undefined} className="readable-column-wide data-[state=inactive]:hidden">
+            <QueueCleanerTab active={activeTab === 'queue'} onDirtyChange={onQueueDirty} />
           </TabsContent>
         )}
         {canManage && (
-          <TabsContent value="download" className="readable-column-wide">
-            <DownloadCleanerTab onDirtyChange={onDownloadDirty} />
+          <TabsContent value="download" forceMount={dirty.download || undefined} className="readable-column-wide data-[state=inactive]:hidden">
+            <DownloadCleanerTab active={activeTab === 'download'} onDirtyChange={onDownloadDirty} />
           </TabsContent>
         )}
         {isAdmin && (
-          <TabsContent value="library" className="readable-column-wide">
+          <TabsContent value="library" forceMount={dirty.library || undefined} className="readable-column-wide data-[state=inactive]:hidden">
             <LibraryCleanupTab onDirtyChange={onLibraryDirty} />
           </TabsContent>
         )}

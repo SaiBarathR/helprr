@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { HPR, mix } from '@/components/widgets/bento-primitives';
 import { formatBytes } from '@/lib/format';
-import { Panel, PanelLoading, PanelEmpty, Stat, useInsightsResource } from './insights-shared';
+import { Panel, PanelLoading, PanelEmpty, PanelFailed, Stat, useInsightsResource } from './insights-shared';
 import type { MediaAnalysisDistEntry, MediaAnalysisResponse } from '@/types/insights';
 
 // MediaLyze-style technical breakdown, sourced from the mediaInfo Sonarr/Radarr
@@ -77,7 +77,7 @@ export function TechnicalBreakdownCard({
   canMovies: boolean;
   canSeries: boolean;
 }) {
-  const { data, loading } = useInsightsResource<MediaAnalysisResponse>(
+  const { data, loading, failure } = useInsightsResource<MediaAnalysisResponse>(
     `/api/insights/media-analysis${kindQuery(kind)}`
   );
 
@@ -110,8 +110,10 @@ export function TechnicalBreakdownCard({
     <Panel title="Technical breakdown" right={chips}>
       {loading && !data ? (
         <PanelLoading height={260} />
+      ) : failure ? (
+        <PanelFailed failure={failure} height={260} />
       ) : !hasData ? (
-        <PanelEmpty message="No media files with technical metadata found." height={260} />
+        <PanelEmpty message={data && !data.available.movies && !data.available.series ? 'No library data available.' : 'No media files with technical metadata found.'} height={260} />
       ) : (
         <div className="flex flex-col gap-4">
           <div className="grid grid-cols-2 gap-x-4 gap-y-3 min-[480px]:grid-cols-4">

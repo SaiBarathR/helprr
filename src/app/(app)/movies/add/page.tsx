@@ -12,6 +12,7 @@ import { PageHeader } from '@/components/layout/page-header';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { SearchInput } from '@/components/media/search-input';
+import { ErrorState } from '@/components/ui/error-state';
 import { Label } from '@/components/ui/label';
 import {
   Select,
@@ -475,6 +476,8 @@ function AddMoviePageContent() {
                     <PageSpinner />
                   </div>
                 )
+              : lookupQuery.isError && !lookupQuery.data
+              ? <ErrorState className="col-span-full" message="Couldn't search. Radarr may be unreachable." onRetry={() => void lookupQuery.refetch()} />
               : results.length === 0
               ? (
                   <div className="col-span-full flex flex-col items-center gap-2 py-16 text-center text-muted-foreground">

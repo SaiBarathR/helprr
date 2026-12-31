@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { Film, Tv, Disc3, Layers, Video, Library, type LucideIcon } from 'lucide-react';
 import { HPR, Pill, mix } from '@/components/widgets/bento-primitives';
-import { Panel, PanelLoading, PanelEmpty, useInsightsResource } from './insights-shared';
+import { Panel, PanelLoading, PanelEmpty, PanelFailed, useInsightsResource } from './insights-shared';
 import type { JellyfinLibrariesResponse, JellyfinLibrarySummary } from '@/types/jellyfin';
 
 const TYPE_META: Record<string, { icon: LucideIcon; color: string }> = {
@@ -78,7 +78,7 @@ function LibraryRow({ lib, max, total }: { lib: JellyfinLibrarySummary; max: num
 }
 
 export function JellyfinLibrariesCard() {
-  const { data, loading } = useInsightsResource<JellyfinLibrariesResponse>('/api/insights/jellyfin-libraries');
+  const { data, loading, failure } = useInsightsResource<JellyfinLibrariesResponse>('/api/insights/jellyfin-libraries');
   const libraries = data?.libraries ?? [];
   const max = libraries.reduce((m, lib) => Math.max(m, lib.itemCount), 0);
   const hasLibraryItems = libraries.length > 0 && (data?.totalItems ?? 0) > 0;
@@ -96,6 +96,8 @@ export function JellyfinLibrariesCard() {
     >
       {loading && !data ? (
         <PanelLoading height={160} />
+      ) : failure ? (
+        <PanelFailed failure={failure} height={160} />
       ) : !hasLibraryItems ? (
         <PanelEmpty message="No Jellyfin library items found." height={120} />
       ) : (

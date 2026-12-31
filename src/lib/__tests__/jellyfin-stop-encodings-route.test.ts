@@ -4,12 +4,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 // The device id and name become part of the Authorization header Helprr sends
 // to Jellyfin, so this route bounds them as the other stream routes do.
 
-const mocks = vi.hoisted(() => ({ auth: vi.fn(), stopActiveEncodings: vi.fn() }));
+const mocks = vi.hoisted(() => ({ auth: vi.fn(), stopActiveEncodings: vi.fn(), closeLiveStream: vi.fn(), take: vi.fn() }));
 vi.mock('@/lib/auth', () => ({ requireUserCapability: mocks.auth }));
 vi.mock('@/lib/api-logger', () => ({ withApiLogging: (fn: unknown) => fn }));
 vi.mock('@/lib/service-helpers', () => ({
-  getJellyfinPlaybackContext: async () => ({ client: { stopActiveEncodings: mocks.stopActiveEncodings } }),
+  getJellyfinPlaybackContext: async () => ({ client: { stopActiveEncodings: mocks.stopActiveEncodings, closeLiveStream: mocks.closeLiveStream } }),
 }));
+vi.mock('@/lib/jellyfin-playback/live-stream-binding', () => ({ takeLiveStreamOpening: mocks.take }));
 vi.mock('@/lib/api-error', () => ({
   jellyfinConnectGateResponse: async () => null,
   upstreamErrorResponse: () => new Response(null, { status: 502 }),
@@ -43,5 +44,20 @@ describe('POST /api/jellyfin/stream/stop-encodings', () => {
   it('cuts a long device name to the length the other stream routes allow', async () => {
     await post({ playSessionId: 'session-1', deviceId: 'helprr-pwa-0123', deviceName: 'n'.repeat(5000) });
     expect(mocks.stopActiveEncodings).toHaveBeenCalledWith('session-1', 'helprr-pwa-0123', 'n'.repeat(80));
+  });
+
+  it('frees a channel\'s tuner, which ending the encoder leaves open', async () => {
+    mocks.take.mockResolvedValue(true);
+    mocks.stopActiveEncodings.mockRejectedValueOnce(new Error('no such encoder'));
+    await post({ playSessionId: 'session-1', deviceId: 'helprr-pwa-0123', liveStreamId: 'tuner' });
+    expect(mocks.take).toHaveBeenCalledWith('member', 'session-1', 'tuner');
+    expect(mocks.closeLiveStream).toHaveBeenCalledWith('tuner', 'helprr-pwa-0123', 'Helprr');
+  });
+
+  it('does not close a stream this member did not open, or has closed already', async () => {
+    mocks.take.mockResolvedValue(false);
+    const res = await post({ playSessionId: 'session-1', deviceId: 'helprr-pwa-0123', liveStreamId: 'someone-elses' });
+    expect(res.status).toBe(200);
+    expect(mocks.closeLiveStream).not.toHaveBeenCalled();
   });
 });

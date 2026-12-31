@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireUser } from '@/lib/auth';
 import { can } from '@/lib/permissions';
 import { withApiLogging } from '@/lib/api-logger';
-import { getModuleIndex, getWatchlistDocs } from '@/lib/search/index-builder';
+import { getModuleIndex, getWatchlistDocs, type ModuleIndex } from '@/lib/search/index-builder';
 import { mergeAndRank } from '@/lib/search/score';
 import { withTimeout } from '@/lib/search/with-timeout';
 import {
@@ -44,25 +44,25 @@ async function getHandler(request: NextRequest): Promise<NextResponse> {
   if (gated.length === 0) return NextResponse.json(EMPTY);
 
   // Fan out the gated module loads concurrently; a slow/failed one is omitted and
-  // flagged `degraded` rather than blocking the whole response.
+  // flagged `degraded` rather than blocking the whole response. One with an
+  // instance missing is searched for what it has, and flagged too.
   const loaded = await Promise.all(
-    gated.map(async (module): Promise<{ module: SearchModule; docs: SearchDoc[] | null }> => {
+    gated.map(async (module): Promise<{ module: SearchModule; index: ModuleIndex | null }> => {
       const loader = module === 'watchlist' ? getWatchlistDocs(user.id) : getModuleIndex(module);
-      const docs = await withTimeout<SearchDoc[] | null>(loader, MODULE_TIMEOUT_MS, null);
-      return { module, docs };
+      const index = await withTimeout<ModuleIndex | null>(loader, MODULE_TIMEOUT_MS, null);
+      return { module, index };
     })
   );
 
   const searched: SearchModule[] = [];
   const degraded: SearchModule[] = [];
   const docsByModule: Record<string, SearchDoc[]> = {};
-  for (const { module, docs } of loaded) {
-    if (docs) {
-      docsByModule[module] = docs;
+  for (const { module, index } of loaded) {
+    if (index) {
+      docsByModule[module] = index.docs;
       searched.push(module);
-    } else {
-      degraded.push(module);
     }
+    if (!index?.complete) degraded.push(module);
   }
 
   const results = mergeAndRank(docsByModule, q, limit);

@@ -9,6 +9,8 @@ export interface ProviderSearchContext {
 
 export interface ProviderHandlerResult {
   results: SearchProviderResult[];
+  /** An app didn't answer, so matches may be missing. */
+  incomplete?: boolean;
   rateLimited?: SearchProviderRateLimit;
 }
 

@@ -32,19 +32,21 @@ interface HistoryClient {
   ) => Promise<HistoryResponse>;
 }
 
-// Pull every in-range history record's (dayKey, category) from one instance.
+// Pull every in-range history record's (dayKey, category) from one instance, or
+// null when it doesn't answer at all.
 async function collectEvents(
   client: HistoryClient,
   from: string,
   to: string,
   tz: string
-): Promise<Array<{ day: string; cat: DownloadCategory }>> {
+): Promise<Array<{ day: string; cat: DownloadCategory }> | null> {
   const out: Array<{ day: string; cat: DownloadCategory }> = [];
   for (let page = 1; page <= MAX_PAGES; page++) {
     let res: HistoryResponse;
     try {
       res = await client.getHistory(page, PAGE_SIZE, 'date', 'descending');
     } catch {
+      if (page === 1) return null;
       break;
     }
     const records = res.records ?? [];
@@ -93,7 +95,13 @@ async function getHandler(request: NextRequest) {
   if (can(user, 'movies.view')) clients.push(...(await getRadarrClients().catch(() => [])).map((i) => i.client));
   if (can(user, 'music.view')) clients.push(...(await getLidarrClients().catch(() => [])).map((i) => i.client));
 
-  const events = (await Promise.all(clients.map((c) => collectEvents(c, from, to, tz)))).flat();
+  const perClient = await Promise.all(clients.map((c) => collectEvents(c, from, to, tz)));
+  // One app that doesn't answer is left out. When none does, there is no
+  // history to report on, which is not the same as an empty one.
+  if (perClient.length > 0 && perClient.every((events) => events === null)) {
+    return NextResponse.json({ error: 'No app answered' }, { status: 502 });
+  }
+  const events = perClient.flatMap((list) => list ?? []);
 
   const byDay = new Map<string, { grabbed: number; imported: number; failed: number }>();
   for (const day of days) byDay.set(day, { grabbed: 0, imported: 0, failed: 0 });

@@ -65,11 +65,12 @@ function elements(): Element[] {
 // it is told its name: the words beside it in the row are not tied to it.
 it('gives every select and number box a name', { timeout: 20_000 }, () => {
   const nameless = elements().filter(({ tag, attributes, labelled }) => (
-    (tag === 'SelectTrigger' || (/^input$/i.test(tag) && attributes.get('type') === '"number"'))
+    (tag === 'SelectTrigger' || tag === 'NumberInput' || (/^input$/i.test(tag) && attributes.get('type') === '"number"'))
     && !labelled
     && !['aria-label', 'aria-labelledby', 'id'].some((name) => attributes.has(name))
   ));
-  expect(nameless.map(({ at }) => at)).toEqual([]);
+  // NumberInput's own box is named by whoever uses it, each checked above.
+  expect(nameless.map(({ at }) => at).filter((at) => !at.startsWith('components/ui/number-input.tsx'))).toEqual([]);
 });
 
 // The accent colour alone tells a screen reader nothing.

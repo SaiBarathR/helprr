@@ -2,6 +2,7 @@
 
 import { cloneElement, isValidElement, useId, type ReactNode } from 'react';
 import { Input } from '@/components/ui/input';
+import { NumberInput } from '@/components/ui/number-input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { TokenInput } from '@/components/ui/token-input';
@@ -27,7 +28,7 @@ export function FieldRow({ label, hint, active, children }: FieldRowProps) {
   // their own parts.
   const generatedId = useId();
   const control =
-    isValidElement<{ id?: string }>(children) && (children.type === Input || children.type === Switch || children.type === TokenInput)
+    isValidElement<{ id?: string }>(children) && (children.type === Input || children.type === NumberInput || children.type === Switch || children.type === TokenInput)
       ? children
       : null;
   const controlId = control ? (control.props.id ?? generatedId) : undefined;

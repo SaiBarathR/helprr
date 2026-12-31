@@ -2,7 +2,7 @@
 
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { NumberInput } from '@/components/ui/number-input';
 import { Label } from '@/components/ui/label';
 
 interface PageControlsProps {
@@ -27,16 +27,12 @@ export function PageControls({ page, total, pageSize, onPage, loading = false }:
       </Button>
       <div className="flex items-center gap-2">
         <Label className="text-xs text-muted-foreground">Page</Label>
-        <Input
+        <NumberInput
           aria-label="Page"
-          type="number"
           min={1}
           max={totalPages}
           value={page}
-          onChange={(e) => {
-            const next = Math.max(1, Math.min(totalPages, Number(e.target.value) || 1));
-            onPage(next);
-          }}
+          onChange={onPage}
           className="w-16 h-8"
         />
         <span className="text-xs text-muted-foreground">/ {totalPages}</span>

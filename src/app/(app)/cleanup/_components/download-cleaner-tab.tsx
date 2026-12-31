@@ -1,11 +1,12 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { FloatingActionBar } from '@/components/ui/floating-action-bar';
 import { Input } from '@/components/ui/input';
+import { NumberInput } from '@/components/ui/number-input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { TokenInput, type TokenSuggestionGroup } from '@/components/ui/token-input';
@@ -33,6 +34,8 @@ import { jsonOk } from '@/lib/http';
 
 const COMMON_CATEGORIES = ['sonarr', 'radarr', 'tv-sonarr'] as const;
 
+const CONFIG_KEY = ['cleanup', 'download', 'config'] as const;
+
 interface SaveAllResponse {
   config: DownloadCleanerConfigShape;
   seedingRules: SeedingRuleShape[];
@@ -46,9 +49,11 @@ interface FieldError {
 
 interface Props {
   onDirtyChange?: (dirty: boolean) => void;
+  /** False while another tab is open: the Save bar belongs to the tab on screen. */
+  active?: boolean;
 }
 
-export function DownloadCleanerTab({ onDirtyChange }: Props) {
+export function DownloadCleanerTab({ onDirtyChange, active = true }: Props) {
   const [cfg, setCfg] = useState<DownloadCleanerConfigShape | null>(null);
   const [rules, setRules] = useState<SeedingRuleShape[]>([]);
   const [saving, setSaving] = useState(false);
@@ -57,7 +62,14 @@ export function DownloadCleanerTab({ onDirtyChange }: Props) {
   const [deletingRule, setDeletingRule] = useState(false);
   const [editingIds, setEditingIds] = useState<Set<string>>(new Set());
 
+  const queryClient = useQueryClient();
   const serverSnapshot = useRef<SaveAllResponse | null>(null);
+  // What the server holds after a save, also for the query: with the old
+  // settings still in it, the next read looked like a change and replaced
+  // whatever was being edited.
+  const remember = (saved: SaveAllResponse) => {
+    serverSnapshot.current = queryClient.setQueryData<SaveAllResponse>(CONFIG_KEY, saved) ?? saved;
+  };
   const [confirmAutoDelete, setConfirmAutoDelete] = useState(false);
   const cardRefs = useRef<Map<string, HTMLDivElement>>(new Map());
 
@@ -87,7 +99,7 @@ export function DownloadCleanerTab({ onDirtyChange }: Props) {
   }, [isDirty, onDirtyChange]);
 
   const configQuery = useQuery({
-    queryKey: ['cleanup', 'download', 'config'],
+    queryKey: CONFIG_KEY,
     queryFn: async ({ signal }) => {
       const [config, seedingRules] = await Promise.all([
         fetch('/api/cleanup/download/config', { signal }).then(jsonOk<DownloadCleanerConfigShape>),
@@ -106,8 +118,7 @@ export function DownloadCleanerTab({ onDirtyChange }: Props) {
   // Seed the editable form (and the dirty-detection baseline) from server state
   // whenever it arrives — mirrors the old refresh-on-mount.
   useEffect(() => {
-    if (configQuery.data) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- seed the editable config and dirty baseline together when server data arrives
+    if (configQuery.data && configQuery.data !== serverSnapshot.current) {
       setCfg(configQuery.data.config);
       setRules(configQuery.data.seedingRules);
       serverSnapshot.current = configQuery.data;
@@ -149,7 +160,7 @@ export function DownloadCleanerTab({ onDirtyChange }: Props) {
       }
       setCfg(json.config);
       setRules(json.seedingRules);
-      serverSnapshot.current = { config: json.config, seedingRules: json.seedingRules };
+      remember({ config: json.config, seedingRules: json.seedingRules });
       setEditingIds(new Set());
       toast.success('Download Cleaner settings saved');
       if (json.globalAutoRemoveDisabled) {
@@ -211,10 +222,10 @@ export function DownloadCleanerTab({ onDirtyChange }: Props) {
       const { globalAutoRemoveDisabled, ...created } = json;
       setRules((prev) => [...prev, created]);
       if (serverSnapshot.current) {
-        serverSnapshot.current = {
+        remember({
           ...serverSnapshot.current,
           seedingRules: [...serverSnapshot.current.seedingRules, created],
-        };
+        });
       }
       setRuleEditing(created.id, true);
       scrollNewRuleIntoView(created.id);
@@ -226,10 +237,10 @@ export function DownloadCleanerTab({ onDirtyChange }: Props) {
         // Keep the snapshot in sync so the dirty-detection memo doesn't fire
         // on a flip the server already persisted.
         if (serverSnapshot.current) {
-          serverSnapshot.current = {
+          remember({
             ...serverSnapshot.current,
             config: { ...serverSnapshot.current.config, autoRemoveImportedEnabled: false },
-          };
+          });
         }
       }
     } catch (err) {
@@ -250,10 +261,10 @@ export function DownloadCleanerTab({ onDirtyChange }: Props) {
       const deletedId = pendingDelete.id;
       setRules((prev) => prev.filter((r) => r.id !== deletedId));
       if (serverSnapshot.current) {
-        serverSnapshot.current = {
+        remember({
           ...serverSnapshot.current,
           seedingRules: serverSnapshot.current.seedingRules.filter((r) => r.id !== deletedId),
-        };
+        });
       }
       cardRefs.current.delete(deletedId);
       setEditingIds((prev) => {
@@ -340,14 +351,13 @@ export function DownloadCleanerTab({ onDirtyChange }: Props) {
                 <p className="text-xs text-muted-foreground mt-0.5">How often auto-run cycles fire. Manual runs are unaffected.</p>
               </div>
               <div className="flex items-center gap-2 shrink-0">
-                <Input
+                <NumberInput
                   aria-label="Run every, in minutes"
-                  type="number"
                   min={1}
                   max={10080}
                   className="w-20 sm:w-24"
                   value={cfg.intervalMinutes}
-                  onChange={(e) => setCfg({ ...cfg, intervalMinutes: Math.min(10080, Math.max(1, Number(e.target.value) || 1)) })}
+                  onChange={(intervalMinutes) => setCfg({ ...cfg, intervalMinutes })}
                 />
                 <span className="text-sm text-muted-foreground">min</span>
               </div>
@@ -482,7 +492,7 @@ export function DownloadCleanerTab({ onDirtyChange }: Props) {
           </div>
         )}
 
-        {isDirty && (
+        {isDirty && active && (
           <FloatingActionBar>
             <span className="min-w-0 flex-1 text-sm text-muted-foreground">Unsaved changes</span>
             <Button variant="ghost" size="sm" onClick={discardChanges} disabled={saving}>Discard</Button>
@@ -682,10 +692,9 @@ function SeedingRuleCard({
             </Select>
           </FieldRow>
           <FieldRow label="Priority" hint="Lower number = evaluated first. First matching rule wins." active={rule.priority !== 0}>
-            <Input
-              type="number"
+            <NumberInput
               value={rule.priority}
-              onChange={(e) => onChange({ ...rule, priority: Number(e.target.value) || 0 })}
+              onChange={(priority) => onChange({ ...rule, priority })}
             />
           </FieldRow>
           <FieldRow
@@ -693,11 +702,10 @@ function SeedingRuleCard({
             hint="-1 disables the ratio check. At least one of Max ratio / Max seed time must be enabled."
             active={isNumericActive(rule.maxRatio)}
           >
-            <Input
-              type="number"
+            <NumberInput
               step={0.1}
               value={rule.maxRatio}
-              onChange={(e) => onChange({ ...rule, maxRatio: Number(e.target.value) })}
+              onChange={(maxRatio) => onChange({ ...rule, maxRatio })}
             />
           </FieldRow>
           <FieldRow
@@ -705,12 +713,11 @@ function SeedingRuleCard({
             hint="Only gates the Max ratio condition (both must be met for ratio-based removal)."
             active={rule.minSeedTimeHours > 0}
           >
-            <Input
-              type="number"
+            <NumberInput
               min={0}
               step={0.5}
               value={rule.minSeedTimeHours}
-              onChange={(e) => onChange({ ...rule, minSeedTimeHours: Math.max(0, Number(e.target.value) || 0) })}
+              onChange={(minSeedTimeHours) => onChange({ ...rule, minSeedTimeHours })}
             />
           </FieldRow>
           <FieldRow
@@ -718,11 +725,10 @@ function SeedingRuleCard({
             hint="-1 disables. When met, removes regardless of ratio."
             active={isNumericActive(rule.maxSeedTimeHours)}
           >
-            <Input
-              type="number"
+            <NumberInput
               step={0.5}
               value={rule.maxSeedTimeHours}
-              onChange={(e) => onChange({ ...rule, maxSeedTimeHours: Number(e.target.value) })}
+              onChange={(maxSeedTimeHours) => onChange({ ...rule, maxSeedTimeHours })}
             />
           </FieldRow>
           <FieldRow

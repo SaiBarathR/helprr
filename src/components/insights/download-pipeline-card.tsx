@@ -11,7 +11,7 @@ import {
 } from 'recharts';
 import { HPR, mix } from '@/components/widgets/bento-primitives';
 import { ChartTooltip } from '@/components/widgets/prowlarr-stats-shared';
-import { Panel, PanelLoading, PanelEmpty, Stat, fmtWait, useInsightsResource, type InsightsRange } from './insights-shared';
+import { Panel, PanelLoading, PanelEmpty, PanelFailed, Stat, fmtWait, useInsightsResource, type InsightsRange } from './insights-shared';
 import type { InsightsPipelineResponse } from '@/types/insights';
 
 // The 24-bucket "activity by hour" bar chart, split out so the download-pipeline
@@ -45,7 +45,7 @@ export function PipelineHourChart({ data }: { data: InsightsPipelineResponse }) 
 }
 
 export function DownloadPipelineCard({ range }: { range: InsightsRange }) {
-  const { data, loading } = useInsightsResource<InsightsPipelineResponse>(
+  const { data, loading, failure } = useInsightsResource<InsightsPipelineResponse>(
     `/api/insights/pipeline?from=${range.from}&to=${range.to}`
   );
 
@@ -56,6 +56,8 @@ export function DownloadPipelineCard({ range }: { range: InsightsRange }) {
     <Panel title="Pipeline intelligence">
       {loading && !data ? (
         <PanelLoading height={240} />
+      ) : failure ? (
+        <PanelFailed failure={failure} height={240} />
       ) : !hasData ? (
         <PanelEmpty message="No download activity in this range." height={240} />
       ) : (
