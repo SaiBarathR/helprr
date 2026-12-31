@@ -367,6 +367,10 @@ are set here too (`X-Forwarded-For` replaced, not appended, as `TRUST_FORWARDED_
 needs):
 
 ```nginx
+# nginx allows 1 MB by default: too little for some torrents and backup files. Keep this
+# line outside the location, so that it counts for the sign-in check too.
+client_max_body_size 10m;
+
 location / {
   auth_request /internal/authelia/authz;
   auth_request_set $user $upstream_http_remote_user;
