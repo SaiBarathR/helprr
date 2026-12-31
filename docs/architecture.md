@@ -1266,7 +1266,9 @@ the user's own in Redis (`helprr:qbt:bandwidth-saved-alt`, a field per instance,
 no expiry, outside the purgeable cache keys) and writes nothing if that fails. While
 held they are read every cycle, and values other than the rule's (the user changed
 them) become the saved copy and the rule is written again. They are put back when the rule ends, the mode goes back to normal, or the next rule
-sets the global limits. A restarted process reads that hash before writing or
+sets the global limits. The hash also records that a rule wrote the regular limits,
+so a rule that ends while Helprr is down is still lifted at the next start. A
+restarted process reads that hash before writing or
 releasing anything, so it never takes a rule's values for the user's. The cleaners list every instance (`src/lib/cleanup/torrent-sources.ts`):
 each torrent carries its `qbitInstanceId` into the decision, the preview binding,
 the revalidation, the delete and its audit row; one instance that cannot list

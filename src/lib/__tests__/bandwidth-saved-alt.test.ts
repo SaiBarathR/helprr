@@ -25,6 +25,11 @@ describe('the saved alternative limits', () => {
     expect([...(await loadSavedAltLimits()).keys()]).toEqual(['q2']);
   });
 
+  it('keeps that a rule set only the regular limits', async () => {
+    await saveAltLimits('q1', { savedAlt: null, wroteGlobal: true });
+    expect(await loadSavedAltLimits()).toEqual(new Map([['q1', { savedAlt: null, wroteGlobal: true }]]));
+  });
+
   it('drops a field it cannot read rather than restoring nonsense', async () => {
     hash.set('bad', 'not json');
     hash.set('partial', JSON.stringify({ alt_dl_limit: 1 }));

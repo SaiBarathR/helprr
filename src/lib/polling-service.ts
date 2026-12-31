@@ -1020,18 +1020,18 @@ export class PollingService {
   private async forgetAppliedBandwidth(instanceId: string): Promise<void> {
     const previous = this.appliedBandwidth.get(instanceId);
     this.appliedBandwidth.delete(instanceId);
-    if (!previous?.savedAlt) return;
+    if (!previous) return;
     try {
       await forgetAltLimits(instanceId);
     } catch (error) {
       // The limits are back already. A stale copy would only be written back
       // over the same values after a restart, unless the user changed them since.
-      logger.warn('Bandwidth schedule: could not drop the saved alternative limits', { instanceId, error }, { scope: 'polling' });
+      logger.warn('Bandwidth schedule: could not drop the saved limits', { instanceId, error }, { scope: 'polling' });
     }
   }
 
-  // After a restart, the alternative limits a rule still holds are known only
-  // from the copy kept in Redis. Until it has been read, nothing is written or
+  // After a restart, what a rule still holds is known only from the copy kept
+  // in Redis. Until it has been read, nothing is written or
   // released: a rule would otherwise save its own values as the user's.
   private async loadSavedAltBandwidth(): Promise<boolean> {
     if (this.savedAltLoaded) return true;
@@ -1040,14 +1040,14 @@ export class PollingService {
       saved = await loadSavedAltLimits();
     } catch (error) {
       noteJobFailure(error);
-      logger.warn('Bandwidth schedule: deferred, could not read the saved alternative limits', { error }, { scope: 'polling' });
+      logger.warn('Bandwidth schedule: deferred, could not read the saved limits', { error }, { scope: 'polling' });
       return false;
     }
     for (const [instanceId, { savedAlt, wroteGlobal }] of saved) {
       if (this.appliedBandwidth.has(instanceId)) continue;
       // No rule: the next cycle writes the active rule again, or restores.
       this.appliedBandwidth.set(instanceId, {
-        ruleId: null, downloadKbps: 0, uploadKbps: 0, limits: 'alt', wroteGlobal, savedAlt,
+        ruleId: null, downloadKbps: 0, uploadKbps: 0, limits: savedAlt ? 'alt' : 'global', wroteGlobal, savedAlt,
       });
     }
     this.savedAltLoaded = true;
@@ -1159,8 +1159,9 @@ export class PollingService {
             wroteGlobal: true,
             savedAlt: null,
           });
-          if (applied?.savedAlt) await forgetAltLimits(instanceId).catch((error: unknown) => {
-            logger.warn('Bandwidth schedule: could not drop the saved alternative limits', { instanceId, error }, { scope: 'polling' });
+          // So a restart after the rule has ended still lifts them.
+          await saveAltLimits(instanceId, { savedAlt: null, wroteGlobal: true }).catch((error: unknown) => {
+            logger.warn('Bandwidth schedule: could not save what the rule changed', { instanceId, error }, { scope: 'polling' });
           });
         }
         logger.info('Bandwidth schedule applied', {
