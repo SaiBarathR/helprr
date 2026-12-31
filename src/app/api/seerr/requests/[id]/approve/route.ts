@@ -3,6 +3,7 @@ import { getSeerrClient } from '@/lib/service-helpers';
 import { requireUserCapability } from '@/lib/auth';
 import { withApiLogging } from '@/lib/api-logger';
 import { upstreamErrorResponse } from '@/lib/api-error';
+import { seerrRequestFor } from '@/lib/seerr-own-request';
 
 function parseTags(value: unknown): number[] | undefined {
   if (!Array.isArray(value)) return undefined;
@@ -68,7 +69,7 @@ async function postHandler(
     }
 
     const data = await client.approveRequest(id);
-    return NextResponse.json(data);
+    return NextResponse.json(seerrRequestFor(auth.user, data));
   } catch (error) {
     return upstreamErrorResponse(error, 'Failed to approve request');
   }
