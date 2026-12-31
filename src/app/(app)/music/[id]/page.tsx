@@ -134,7 +134,7 @@ export default function ArtistDetailPage() {
     select: ensureArray,
   });
   const artist = artistQuery.data ?? null;
-  usePinInstance(instance, artist?.instanceId, (id) => queryKeys.detail('lidarr', artistId, id));
+  usePinInstance(instance, artist?.instanceId);
   const albums = useMemo(() => albumsQuery.data ?? [], [albumsQuery.data]);
   // Reference data — shared (and deduped) with the list / edit / add pages.
   const { data: qualityProfiles = [] } = useQualityProfiles('lidarr', instance);

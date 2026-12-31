@@ -208,7 +208,7 @@ export default function EpisodeDetailPage() {
     enabled: Number.isFinite(seriesId) && Number.isFinite(episodeId),
   });
   const series = seriesQuery.data ?? null;
-  usePinInstance(instance, series?.instanceId, (id) => queryKeys.detail('sonarr', seriesId, id));
+  usePinInstance(instance, series?.instanceId);
   const { data: qualityProfiles = [] } = useQualityProfiles('sonarr', instance);
   const episodesQuery = useQuery({
     queryKey: episodesWithFileKey(seriesId, instance),

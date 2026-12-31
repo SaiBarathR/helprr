@@ -78,7 +78,7 @@ export default function SeasonDetailPage() {
     enabled: Number.isFinite(seriesId) && Number.isFinite(seasonNumber),
   });
   const series = seriesQuery.data ?? null;
-  usePinInstance(instance, series?.instanceId, (id) => queryKeys.detail('sonarr', seriesId, id));
+  usePinInstance(instance, series?.instanceId);
   const allEpisodesQuery = useQuery({
     queryKey: queryKeys.episodes(seriesId, instance),
     queryFn: jsonFetcher<SonarrEpisode[]>(`/api/sonarr/${seriesId}/episodes`, instance),

@@ -101,7 +101,7 @@ export default function AlbumDetailPage() {
     enabled: Number.isFinite(albumId),
   });
   const album = albumQuery.data?.album ?? null;
-  usePinInstance(instance, album?.instanceId, (id) => ['lidarr', 'album', id ?? 'default', albumId]);
+  usePinInstance(instance, album?.instanceId);
   const tracks = useMemo(() => albumQuery.data?.tracks ?? [], [albumQuery.data]);
   const trackFiles = useMemo(() => albumQuery.data?.trackFiles ?? [], [albumQuery.data]);
   const loading = albumQuery.isLoading;
