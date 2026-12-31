@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
 import { refreshAfterReconnect } from '@/lib/reconnect-queries';
-import { getQueryClient, holdLoginRedirect } from '@/lib/query-client';
+import { dismissSessionEndedMessage, getQueryClient, holdLoginRedirect, watchForEndedSession } from '@/lib/query-client';
 import {
   clearUserScopedBrowserCaches,
   markUserScopedCachesInUse,
@@ -22,6 +22,8 @@ import {
 export function QueryProvider({ children }: { children: React.ReactNode }) {
   // Singleton on the client (see getQueryClient); safe to call during render.
   const queryClient = getQueryClient();
+  // Here and not in an effect: the effects of the pages below run first, and fetch.
+  watchForEndedSession();
   const router = useRouter();
   // Where to go once the caches are clear: reload when another tab's session
   // changed, Login when this tab's own session ended.
@@ -35,6 +37,7 @@ export function QueryProvider({ children }: { children: React.ReactNode }) {
   // user-scoped caches Login clears once that session has ended.
   useEffect(() => {
     markUserScopedCachesInUse();
+    return dismissSessionEndedMessage;
   }, []);
   useEffect(() => {
     let controller: AbortController | null = null;

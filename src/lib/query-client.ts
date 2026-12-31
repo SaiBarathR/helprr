@@ -1,6 +1,9 @@
 import { QueryClient, QueryCache, MutationCache, isServer } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import { OFFLINE_MESSAGE, OfflineError } from '@/lib/network-error';
 import { ApiError } from '@/lib/query-fetch';
+import { SESSION_ENDED_HEADER } from '@/lib/session-policy';
+import { hasUnsavedInput, trackTypedInput } from '@/lib/unsaved-input';
 
 // Canonical App Router pattern: a fresh client per request on the server, a
 // stable singleton in the browser. We don't currently prefetch on the server
@@ -92,9 +95,67 @@ export function handleAuthError(error: unknown) {
   redirectToLogin();
 }
 
+let watchingForEndedSession = false;
+
+/**
+ * Every fetch from the signed-in app, in React Query or not, leads to Login when
+ * the server says the session has ended. The server marks that 401
+ * (sessionEndedResponse), so a wrong password or another app's refusal is left to
+ * the caller, and an outage, which never carries the mark, ends nothing. The
+ * caller still gets the response. Called by QueryProvider, before any page fetches.
+ */
+export function watchForEndedSession(): void {
+  if (watchingForEndedSession || typeof window === 'undefined') return;
+  watchingForEndedSession = true;
+  trackTypedInput();
+  const send = window.fetch;
+  window.fetch = async (...args) => {
+    const response = await send.apply(window, args);
+    if (response.status === 401 && response.headers.has(SESSION_ENDED_HEADER)) {
+      handleAuthError(new ApiError(401, 'Session ended'));
+    }
+    return response;
+  };
+}
+
+const SESSION_ENDED_TOAST = 'session-ended';
+let askedToSignIn = false;
+
 function redirectToLogin() {
-  // Already on /login (or mid-redirect) — don't loop.
-  if (redirectingToLogin || window.location.pathname.startsWith('/login')) return;
+  // Already on a page for signed-out visitors (or mid-redirect) — don't loop.
+  if (redirectingToLogin || /^\/(login|setup|invite)(\/|$)/.test(window.location.pathname)) return;
+  // Leaving would lose what the person entered: say so once, and let them choose when.
+  if (hasUnsavedInput()) {
+    if (askedToSignIn) return;
+    askedToSignIn = true;
+    toast.warning('Your session has ended', {
+      id: SESSION_ENDED_TOAST,
+      description: 'What you entered here cannot be saved. Copy what you need, then sign in again.',
+      duration: Infinity,
+      dismissible: false,
+      closeButton: false,
+      action: {
+        label: 'Sign in',
+        onClick: (event) => {
+          // Stays up: a page with its own "Leave site?" question may be kept.
+          event.preventDefault();
+          openLogin();
+        },
+      },
+    });
+    return;
+  }
+  openLogin();
+}
+
+/** The app has left the screen without a page load (a link that led to Login): take the message above with it. */
+export function dismissSessionEndedMessage(): void {
+  if (!askedToSignIn) return;
+  askedToSignIn = false;
+  toast.dismiss(SESSION_ENDED_TOAST);
+}
+
+function openLogin() {
   redirectingToLogin = true;
   // Preserve the full location (path + query + hash) so the user lands back on
   // the exact view — filters/state live in search/hash, not just the pathname.
@@ -118,6 +179,7 @@ export function holdLoginRedirect(): void {
 /** For tests that run several cases in one module: forget redirects, holds and deferrals. */
 export function resetLoginRedirect(): void {
   redirectingToLogin = false;
+  askedToSignIn = false;
   loginRedirectDeferrals = 0;
   deferredLoginRedirect = false;
 }

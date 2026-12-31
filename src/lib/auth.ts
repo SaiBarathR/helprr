@@ -10,6 +10,7 @@ import { prisma } from '@/lib/db';
 import { verifyPasswordHash } from '@/lib/password';
 import { can } from '@/lib/permissions';
 import type { Capability } from '@/lib/capabilities';
+import { sessionEndedResponse } from '@/lib/server/session-ended-response';
 import { SESSION_DURATION_SECONDS, SESSION_IDLE_TIMEOUT_SECONDS } from '@/lib/session-policy';
 import {
   TRUSTED_SESSION_STAMP_CLAIM,
@@ -196,15 +197,15 @@ export async function getSession(): Promise<boolean> {
 export async function requireAuth(): Promise<NextResponse | null> {
   const token = await readToken();
   if (!token) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return sessionEndedResponse();
   }
   const decoded = await decodeToken(token);
   if (!decoded || !decoded.sid) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return sessionEndedResponse();
   }
   const session = await loadAndTouchSession(decoded.sid, decoded.trustedUsername);
   if (!session) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return sessionEndedResponse();
   }
   return null;
 }
@@ -214,15 +215,15 @@ export async function requireSession(): Promise<
 > {
   const token = await readToken();
   if (!token) {
-    return { ok: false, response: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) };
+    return { ok: false, response: sessionEndedResponse() };
   }
   const decoded = await decodeToken(token);
   if (!decoded || !decoded.sid) {
-    return { ok: false, response: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) };
+    return { ok: false, response: sessionEndedResponse() };
   }
   const session = await loadAndTouchSession(decoded.sid, decoded.trustedUsername);
   if (!session) {
-    return { ok: false, response: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) };
+    return { ok: false, response: sessionEndedResponse() };
   }
   return { ok: true, session };
 }
@@ -244,7 +245,7 @@ export type RequireUserResult =
 export async function requireUser(): Promise<RequireUserResult> {
   const session = await getCurrentSession();
   if (!session || !session.user) {
-    return { ok: false, response: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) };
+    return { ok: false, response: sessionEndedResponse() };
   }
   return { ok: true, user: session.user, session };
 }
@@ -342,7 +343,7 @@ export async function requireUserAllCapabilities(
 export async function requireCapability(cap: Capability): Promise<NextResponse | null> {
   const user = await getCurrentUser();
   if (!user) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return sessionEndedResponse();
   }
   if (!can(user, cap)) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });

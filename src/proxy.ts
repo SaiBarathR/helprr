@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { jwtVerify } from 'jose';
 import { getJwtSecret } from '@/lib/jwt-secret';
+import { sessionEndedResponse } from '@/lib/server/session-ended-response';
 import { trustedSessionStillVouched } from '@/lib/trusted-session';
 
 const COOKIE_NAME = 'helprr-session';
@@ -157,7 +158,7 @@ export async function proxy(request: NextRequest) {
 
   if (!token) {
     if (pathname.startsWith('/api/')) {
-      return addSecurityHeaders(NextResponse.json({ error: 'Unauthorized' }, { status: 401 }), csp);
+      return addSecurityHeaders(sessionEndedResponse(), csp);
     }
     return redirectToLogin(request, csp);
   }
@@ -172,14 +173,14 @@ export async function proxy(request: NextRequest) {
       || (pathname !== '/api/auth/logout' && !trustedSessionStillVouched(payload, request.headers))
     ) {
       if (pathname.startsWith('/api/')) {
-        return addSecurityHeaders(NextResponse.json({ error: 'Unauthorized' }, { status: 401 }), csp);
+        return addSecurityHeaders(sessionEndedResponse(), csp);
       }
       return redirectToLogin(request, csp);
     }
     return pass();
   } catch {
     if (pathname.startsWith('/api/')) {
-      return addSecurityHeaders(NextResponse.json({ error: 'Unauthorized' }, { status: 401 }), csp);
+      return addSecurityHeaders(sessionEndedResponse(), csp);
     }
     return redirectToLogin(request, csp);
   }

@@ -23,7 +23,8 @@ const VALID_STATUSES: AniListMediaListStatus[] = [
 function reauthResponse(): NextResponse {
   return NextResponse.json(
     { error: 'AniList re-authentication required', requiresReauth: true },
-    { status: 401 }
+    // Not 401: that is Helprr's own session ending, and AniList's token is what was refused.
+    { status: 409 }
   );
 }
 

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { currentSessionIsTrusted, requireUser, requireUserCapability } from '@/lib/auth';
+import { sessionEndedResponse } from '@/lib/server/session-ended-response';
 import { withApiLogging } from '@/lib/api-logger';
 import { API_TOKEN_SCOPES, isApiTokenScope } from '@/lib/api-token-scopes';
 import {
@@ -139,7 +140,7 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
       createdAt: row.createdAt.toISOString(),
     });
   } catch (error) {
-    if (error instanceof SessionEndedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    if (error instanceof SessionEndedError) return sessionEndedResponse();
     console.error(`[ApiToken] Failed to make a token: ${error instanceof Error ? error.name : 'unknown error'}`);
     return NextResponse.json({ error: 'Failed to make the API token' }, { status: 500 });
   }
