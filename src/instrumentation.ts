@@ -11,6 +11,9 @@ export async function register() {
     const dns = await import('dns');
     net.setDefaultAutoSelectFamily(false);
     dns.setDefaultResultOrder('ipv4first');
+    // With the internet down, unanswered lookups must not hold up the local apps'.
+    const { shareConcurrentLookups } = await import('@/lib/shared-lookups');
+    shareConcurrentLookups();
 
     // Before the first request: the media proxy's answers need their length.
     const { restoreResponseLength } = await import('@/lib/response-length');

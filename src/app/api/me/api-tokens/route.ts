@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { currentSessionIsTrusted, requireUser, requireUserCapability } from '@/lib/auth';
+import { sessionEndedResponse } from '@/lib/server/session-ended-response';
 import { withApiLogging } from '@/lib/api-logger';
 import { API_TOKEN_SCOPES, isApiTokenScope } from '@/lib/api-token-scopes';
 import {
@@ -103,10 +104,6 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
   const expiresAt = days === null ? null : new Date(Date.now() + (days as number) * DAY_MS);
 
   try {
-    // A soft cap: two requests at the same moment can each pass it once.
-    if (await prisma.apiToken.count({ where: { userId: user.id } }) >= MAX_API_TOKENS) {
-      return NextResponse.json({ error: `You can have up to ${MAX_API_TOKENS} API tokens; turn one off first` }, { status: 409 });
-    }
     const token = generateApiToken();
     // Made only while this session is still live, holding its row: a password
     // change revokes sessions before it deletes tokens, so it either waits for
@@ -117,11 +114,17 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
         data: { lastSeenAt: new Date() },
       });
       if (live.count === 0) throw new SessionEndedError();
+      // Counted and made one at a time, so a burst cannot pass the limit together.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`api-tokens:${user.id}`}))`;
+      if (await tx.apiToken.count({ where: { userId: user.id } }) >= MAX_API_TOKENS) return null;
       return tx.apiToken.create({
         data: { userId: user.id, name, scopes: requested, expiresAt, tokenHash: hashApiToken(token) },
         select: { id: true, createdAt: true },
       });
     });
+    if (!row) {
+      return NextResponse.json({ error: `You can have up to ${MAX_API_TOKENS} API tokens; turn one off first` }, { status: 409 });
+    }
     await recordSecurityEvent(request, {
       actor: user,
       action: 'API_TOKEN_CREATED',
@@ -139,7 +142,7 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
       createdAt: row.createdAt.toISOString(),
     });
   } catch (error) {
-    if (error instanceof SessionEndedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    if (error instanceof SessionEndedError) return sessionEndedResponse();
     console.error(`[ApiToken] Failed to make a token: ${error instanceof Error ? error.name : 'unknown error'}`);
     return NextResponse.json({ error: 'Failed to make the API token' }, { status: 500 });
   }

@@ -446,6 +446,19 @@ export function VideoStage({ mediaContainer }: { mediaContainer: HTMLDivElement 
     };
   }, [closePanel, expanded, mediaRef, panel]);
 
+  // The queue opened from the now-playing bar: Escape closes it there too. The
+  // player's own keys, above, are bound only while it is expanded.
+  const queueOverPage = queueShown && !expanded;
+  useEffect(() => {
+    if (!queueOverPage) return undefined;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented || keyBelongsElsewhere(event.target)) return;
+      playbackRef.current.setQueueOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [queueOverPage]);
+
   // Buffered range for the seek bar. Read from the element rather than the
   // context because the provider does not track it.
   const [bufferedSeconds, setBufferedSeconds] = useState(0);
@@ -1020,20 +1033,22 @@ export function VideoStage({ mediaContainer }: { mediaContainer: HTMLDivElement 
                   {panel === 'more' && (
                     <Panel>
                       <div className="flex flex-wrap items-center gap-1">{secondaryControls}</div>
-                      <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-white/10 px-2 pt-2 text-xs text-white/70">
-                        <label className="flex items-center gap-1.5">
-                          Skip back
-                          <select className={PANEL_SELECT_CLASS} value={skipBack} onChange={(event) => setSkipBack(Number(event.target.value))}>
-                            {SKIP_LENGTH_OPTIONS.map((seconds) => <option key={seconds} value={seconds}>{seconds} s</option>)}
-                          </select>
-                        </label>
-                        <label className="flex items-center gap-1.5">
-                          Skip forward
-                          <select className={PANEL_SELECT_CLASS} value={skipForward} onChange={(event) => setSkipForward(Number(event.target.value))}>
-                            {SKIP_LENGTH_OPTIONS.map((seconds) => <option key={seconds} value={seconds}>{seconds} s</option>)}
-                          </select>
-                        </label>
-                      </div>
+                      {!live && (
+                        <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-white/10 px-2 pt-2 text-xs text-white/70">
+                          <label className="flex items-center gap-1.5">
+                            Skip back
+                            <select className={PANEL_SELECT_CLASS} value={skipBack} onChange={(event) => setSkipBack(Number(event.target.value))}>
+                              {SKIP_LENGTH_OPTIONS.map((seconds) => <option key={seconds} value={seconds}>{seconds} s</option>)}
+                            </select>
+                          </label>
+                          <label className="flex items-center gap-1.5">
+                            Skip forward
+                            <select className={PANEL_SELECT_CLASS} value={skipForward} onChange={(event) => setSkipForward(Number(event.target.value))}>
+                              {SKIP_LENGTH_OPTIONS.map((seconds) => <option key={seconds} value={seconds}>{seconds} s</option>)}
+                            </select>
+                          </label>
+                        </div>
+                      )}
                     </Panel>
                   )}
                   {panel === 'subs' && (

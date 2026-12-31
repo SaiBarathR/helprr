@@ -53,8 +53,11 @@ export function insightsFailure(query: UseQueryResult<unknown>): InsightsFailure
  * of its "nothing here" copy. Backed by TanStack Query: it threads the AbortSignal (a
  * stale range's response can't overwrite a newer one) and a 401 throws so the
  * global handler redirects to /login instead of silently rendering null.
+ *
+ * For one page of a list, `list` is the start of the url without the page: the
+ * page before then stays on screen while the next one loads.
  */
-export function useInsightsResource<T>(url: string | null): {
+export function useInsightsResource<T>(url: string | null, list?: string): {
   data: T | null;
   loading: boolean;
   failure: InsightsFailure | null;
@@ -63,6 +66,8 @@ export function useInsightsResource<T>(url: string | null): {
     queryKey: ['insights', url],
     queryFn: jsonFetcher<T>(url ?? ''),
     enabled: url !== null,
+    placeholderData: (previous, previousQuery) =>
+      list !== undefined && String(previousQuery?.queryKey[1]).startsWith(`${list}&page=`) ? previous : undefined,
   });
   return {
     data: url === null ? null : (query.data ?? null),

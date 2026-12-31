@@ -4,7 +4,7 @@ import type { FailedImportConfig, SlowRuleShape, StallRuleShape } from '@/lib/cl
 
 const mocks = vi.hoisted(() => ({
   configFindUnique: vi.fn(), stallFindMany: vi.fn(), slowFindMany: vi.fn(), strikeFindMany: vi.fn(),
-  serviceFindMany: vi.fn(), historyCreate: vi.fn(), strikeDeleteMany: vi.fn(),
+  serviceFindMany: vi.fn(), historyCreate: vi.fn(), historyFindFirst: vi.fn(), strikeCreate: vi.fn(), strikeDeleteMany: vi.fn(),
   getQBittorrentClient: vi.fn(), getSonarrClients: vi.fn(), getRadarrClients: vi.fn(),
   getSonarrClient: vi.fn(), getRadarrClient: vi.fn(), auditCreate: vi.fn(),
 }));
@@ -12,8 +12,8 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/lib/db', () => ({ prisma: {
   queueCleanerConfig: { findUnique: mocks.configFindUnique },
   stallRule: { findMany: mocks.stallFindMany }, slowRule: { findMany: mocks.slowFindMany },
-  cleanupStrike: { findMany: mocks.strikeFindMany, deleteMany: mocks.strikeDeleteMany },
-  serviceConnection: { findMany: mocks.serviceFindMany }, cleanupHistory: { create: mocks.historyCreate },
+  cleanupStrike: { findMany: mocks.strikeFindMany, deleteMany: mocks.strikeDeleteMany, findFirst: vi.fn().mockResolvedValue(null), create: mocks.strikeCreate },
+  serviceConnection: { findMany: mocks.serviceFindMany }, cleanupHistory: { create: mocks.historyCreate, findFirst: mocks.historyFindFirst },
   fileOperationAudit: { create: mocks.auditCreate },
 } }));
 vi.mock('@/lib/logger', () => ({ logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() } }));
@@ -29,6 +29,7 @@ vi.mock('@/lib/service-helpers', () => ({
 
 import { runQueueCleanerCycle } from '@/lib/cleanup/queue-cleaner';
 import { mayDeleteTorrent } from '@/lib/cleanup/helpers';
+import { notifyEvent } from '@/lib/notification-service';
 import { StaleCleanupPreviewError } from '@/lib/cleanup/binding';
 
 const owner = { id: 'user-1', username: 'owner' };
@@ -80,7 +81,7 @@ describe('queue cleaner cycle', () => {
     mocks.strikeFindMany.mockResolvedValue([]); mocks.serviceFindMany.mockResolvedValue([]);
     mocks.getSonarrClients.mockResolvedValue([]); mocks.getRadarrClients.mockResolvedValue([]);
     mocks.historyCreate.mockResolvedValue({}); mocks.strikeDeleteMany.mockResolvedValue({ count: 0 });
-    mocks.auditCreate.mockResolvedValue({});
+    mocks.auditCreate.mockResolvedValue({}); mocks.historyFindFirst.mockResolvedValue(null);
     setTorrents([]);
   });
 
@@ -541,6 +542,32 @@ describe('queue cleaner cycle', () => {
     expect(deleteQueueItem).not.toHaveBeenCalled();
     expect(mocks.auditCreate).not.toHaveBeenCalled();
     expect(result.outcomes).toEqual([expect.objectContaining({ status: 'stale' })]);
+  });
+
+  it('counts torrents, not strikes, when it tells of first strikes', async () => {
+    mocks.stallFindMany.mockResolvedValue([stall()]); mocks.slowFindMany.mockResolvedValue([slow()]);
+    const auto = () => runQueueCleanerCycle({ dryRun: false, triggeredBy: 'auto', actor: scheduler });
+    setTorrents([torrent()]);
+    await auto();
+    expect(notifyEvent).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ title: 'Cleanup: torrent struck', body: 'Example (stall, slow)' }));
+    vi.mocked(notifyEvent).mockClear();
+    setTorrents([torrent(), torrent({ hash: 'DEF456' })]);
+    await auto();
+    expect(notifyEvent).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ body: '2 torrents received their first strike.', metadata: { cleaner: 'queue', count: 2 } }));
+  });
+
+  it('leaves a private torrent alone quietly: no failure alert, and one history row a day', async () => {
+    setTorrents([torrent({ private: true })]); mocks.stallFindMany.mockResolvedValue([stall()]);
+    mocks.strikeFindMany.mockResolvedValueOnce([strikeRecord('stall', 'stall-a', 3)]).mockResolvedValue([strikeRecord('stall', 'stall-a', 4)]);
+    const auto = () => runQueueCleanerCycle({ dryRun: false, triggeredBy: 'auto', actor: scheduler });
+    expect(await auto()).toMatchObject({ succeeded: 0, failed: 0, outcomes: [{ status: 'skipped' }] });
+    expect(notifyEvent).not.toHaveBeenCalled();
+    expect(mocks.historyCreate.mock.calls.map(([{ data }]) => data.action)).toEqual(['skipped']);
+
+    mocks.historyFindFirst.mockResolvedValue({ id: 'row' });
+    mocks.strikeFindMany.mockReset().mockResolvedValueOnce([strikeRecord('stall', 'stall-a', 4)]).mockResolvedValue([strikeRecord('stall', 'stall-a', 5)]);
+    expect((await auto()).outcomes).toMatchObject([{ status: 'skipped' }]);
+    expect(mocks.historyCreate).toHaveBeenCalledOnce();
   });
 
   it('returns no warnings for a normal run', async () => {

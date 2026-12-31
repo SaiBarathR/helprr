@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { jsonFetcher } from '@/lib/query-fetch';
 import { queryKeys } from '@/lib/query-keys';
@@ -23,23 +23,40 @@ function formatGuideTime(iso?: string): string {
   return formatTime(date);
 }
 
-function programsForChannel(programs: JellyfinItem[], channelId: string): JellyfinItem[] {
-  const now = Date.now();
-  return programs
-    .filter((program) => program.ChannelId === channelId)
-    .sort((left, right) => new Date(left.StartDate || 0).getTime() - new Date(right.StartDate || 0).getTime())
-    .filter((program) => {
-      const end = program.EndDate ? new Date(program.EndDate).getTime() : 0;
-      return !end || end >= now - 30 * 60_000;
-    })
-    .slice(0, 3);
+const REFRESH_MS = 5 * 60_000;
+
+function onNow(program: { StartDate?: string; EndDate?: string } | undefined, now: number): boolean {
+  if (!program) return false;
+  const start = Date.parse(program.StartDate ?? '');
+  const end = Date.parse(program.EndDate ?? '');
+  return !(start > now) && !(end <= now);
+}
+
+/** The current time, moving on every half minute and when the app is reopened. */
+function useNow(): number {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const tick = () => setNow(Date.now());
+    const timer = window.setInterval(tick, 30_000);
+    document.addEventListener('visibilitychange', tick);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', tick);
+    };
+  }, []);
+  return now;
 }
 
 export default function LiveTvPage() {
   const playback = useJellyfinPlaybackState();
+  const clock = useNow();
   const query = useQuery({
     queryKey: queryKeys.jellyfinLive(),
     queryFn: jsonFetcher<LiveTvResponse>('/api/jellyfin/catalog/live'),
+    // The guide moves on while the page is open. Not asked for in the background.
+    staleTime: REFRESH_MS,
+    refetchInterval: REFRESH_MS,
+    refetchOnWindowFocus: true,
   });
 
   const programByChannel = useMemo(() => {
@@ -55,7 +72,7 @@ export default function LiveTvPage() {
   }, [query.data?.programs]);
 
   if (query.isPending && !query.data) return <PageSpinner />;
-  if (query.isError) return <ErrorState message="Couldn't load Live TV." onRetry={() => void query.refetch()} />;
+  if (query.isError && !query.data) return <ErrorState message="Couldn't load Live TV." onRetry={() => void query.refetch()} />;
   if (query.data?.linked === false) return <JellyfinLinkPage title="Live TV" />;
 
   const channels = query.data?.channels ?? [];
@@ -79,11 +96,10 @@ export default function LiveTvPage() {
       )}
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         {channels.map((channel) => {
-          const guide = programsForChannel(programByChannel.get(channel.Id) ?? [], channel.Id);
-          const now = guide[0];
-          const next = guide[1];
-          const nowName = channel.CurrentProgram?.Name || now?.Name;
-          const nowStart = channel.CurrentProgram?.StartDate || now?.StartDate;
+          const guide = programByChannel.get(channel.Id) ?? [];
+          const now = guide.find((program) => onNow(program, clock))
+            ?? (onNow(channel.CurrentProgram, clock) ? channel.CurrentProgram : undefined);
+          const next = guide.find((program) => Date.parse(program.StartDate ?? '') > clock);
           return (
             <button
               key={channel.Id}
@@ -99,7 +115,7 @@ export default function LiveTvPage() {
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium">{channel.Name}</p>
                 <p className="truncate text-xs text-muted-foreground">
-                  {nowName ? `${formatGuideTime(nowStart)} ${nowName}` : 'Live channel'}
+                  {now?.Name ? `${formatGuideTime(now.StartDate)} ${now.Name}` : 'Live channel'}
                 </p>
                 {next?.Name && (
                   <p className="truncate text-[11px] text-muted-foreground">

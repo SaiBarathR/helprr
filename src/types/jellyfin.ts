@@ -54,9 +54,9 @@ export interface JellyfinLibrarySummary {
   type: string;
   paths: string[];
   enabled: boolean;
-  /** Recursive count of leaf media files — the cross-library comparable "size". */
-  itemCount: number;
-  /** Type-specific breakdown for display (e.g. Series + Episodes). */
+  /** Recursive count of leaf media files — the cross-library comparable "size". Null when Jellyfin didn't give it. */
+  itemCount: number | null;
+  /** Type-specific breakdown for display (e.g. Series + Episodes). Empty when a count is missing. */
   metrics: JellyfinLibraryMetric[];
 }
 

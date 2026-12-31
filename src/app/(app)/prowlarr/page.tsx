@@ -4,6 +4,7 @@ import { useRouteViewState } from '@/lib/hooks/use-route-view-state';
 
 import { useEffect, useRef, useState, useMemo } from 'react';
 import { useSearchParams } from 'next/navigation';
+import { failedQueryCount, queryCount } from '@/lib/prowlarr-stats';
 import { useRestorableInfiniteQuery as useInfiniteQuery } from '@/lib/hooks/use-restorable-infinite-query';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -61,7 +62,7 @@ import dynamic from 'next/dynamic';
 import { fmtNum } from '@/components/widgets/prowlarr-stats-shared';
 import { Skeleton } from '@/components/ui/skeleton';
 import { QuickContextMenu } from '@/components/ui/quick-context-menu';
-import { HistoryEventIcon, historyEventLabel } from './history-events';
+import { HistoryEventIcon, historyEventLabel, historyRows } from './history-events';
 import { HISTORY_FILTERS, HistoryFilterBar, historyActiveFilters, type HistoryFilterValue, type HistorySort } from './history-filters';
 import { useCan } from '@/components/permission-provider';
 import { useAppRouter } from '@/components/layout/navigation-provider';
@@ -717,19 +718,19 @@ function StatsTab() {
   const userAgents: ProwlarrUserAgentStat[] = stats?.userAgents ?? [];
   const hosts: ProwlarrHostStat[] = stats?.hosts ?? [];
 
-  const totalQueries = indexers.reduce((a, i) => a + i.numberOfQueries + i.numberOfRssQueries + i.numberOfAuthQueries, 0);
+  const totalQueries = indexers.reduce((a, i) => a + queryCount(i), 0);
   const totalGrabs = indexers.reduce((a, i) => a + i.numberOfGrabs, 0);
-  const totalFailed = indexers.reduce((a, i) => a + i.numberOfFailedQueries + i.numberOfFailedRssQueries, 0);
+  const totalFailed = indexers.reduce((a, i) => a + failedQueryCount(i), 0);
 
   const responseData = [...indexers]
     .sort((a, b) => b.averageResponseTime - a.averageResponseTime)
     .map((i) => ({ name: i.indexerName, Response: Math.round(i.averageResponseTime) }));
 
   const failureData = indexers
-    .filter((i) => i.numberOfFailedQueries > 0 || i.numberOfFailedRssQueries > 0)
+    .filter((i) => failedQueryCount(i) > 0)
     .map((i) => {
-      const total = Math.max(i.numberOfQueries + i.numberOfRssQueries, 1);
-      const failed = i.numberOfFailedQueries + i.numberOfFailedRssQueries;
+      const total = Math.max(queryCount(i), 1);
+      const failed = failedQueryCount(i);
       return { name: i.indexerName, 'Failure %': parseFloat(((failed / total) * 100).toFixed(1)) };
     })
     .sort((a, b) => b['Failure %'] - a['Failure %']);
@@ -1176,7 +1177,7 @@ function HistoryTab({ indexerId, onIndexerChange }: {
   });
 
   const records = useMemo(
-    () => historyQuery.data?.pages.flatMap((pg) => pg.records ?? []) ?? [],
+    () => historyRows(historyQuery.data?.pages ?? []),
     [historyQuery.data],
   );
   const totalRecords = historyQuery.data?.pages.at(-1)?.totalRecords ?? 0;
@@ -1316,7 +1317,7 @@ function HistoryTab({ indexerId, onIndexerChange }: {
             })}
           </div>
 
-          {records.length < totalRecords && (
+          {historyQuery.hasNextPage && (
             <Button
               variant="outline"
               className="w-full"
@@ -1329,7 +1330,7 @@ function HistoryTab({ indexerId, onIndexerChange }: {
                   Loading...
                 </>
               ) : (
-                `Load More (${totalRecords - records.length} remaining)`
+                `Load More (${totalRecords - historyQuery.data!.pages.length * PAGE_SIZE} remaining)`
               )}
             </Button>
           )}

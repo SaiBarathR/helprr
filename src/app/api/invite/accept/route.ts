@@ -3,7 +3,7 @@ import { withApiLogging } from '@/lib/api-logger';
 import { COOKIE_NAME, SESSION_DURATION, createSession } from '@/lib/auth';
 import { clearUsernameBackoff, getClientIp } from '@/lib/login-rate-limit';
 import { hashPassword } from '@/lib/password';
-import { isWellFormedPasswordLinkToken, redeemPasswordLink } from '@/lib/password-links';
+import { describePasswordLink, redeemPasswordLink } from '@/lib/password-links';
 import { localPasswordValidationError } from '@/lib/password-policy';
 import { isHttpsRequest } from '@/lib/request-utils';
 import { clearSignedOutMarker } from '@/lib/signed-out-marker';
@@ -26,7 +26,8 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
   const { token, password } = input.body;
 
   // Checked before the password is hashed, so junk tokens cost no scrypt work.
-  if (!isWellFormedPasswordLinkToken(token)) return invalidLinkResponse(request);
+  // redeemPasswordLink checks again, and only that check counts.
+  if (!await describePasswordLink(token)) return invalidLinkResponse(request);
   if (typeof password !== 'string') {
     return NextResponse.json({ error: 'Password is required' }, { status: 400 });
   }

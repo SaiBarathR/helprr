@@ -12,6 +12,7 @@ import {
   getLidarrClients,
 } from '@/lib/service-helpers';
 import { notifyEvent } from '@/lib/notification-service';
+import { withoutAddress } from '@/lib/connection-hints';
 import { recordOperationAudit } from '@/lib/file-audit';
 import { classifyQueueIssue } from '@/lib/queue-state';
 import {
@@ -80,6 +81,9 @@ import {
 
 const LOG = 'queue-cleaner';
 
+// A torrent the rules must leave alone qualifies again every cycle: one skipped row a day says so.
+const SKIPPED_ROW_EVERY_MS = 24 * 60 * 60 * 1000;
+
 // Max parallel removals per cycle. Each removal makes 1–3 arr/qBit calls;
 // keeping this low avoids surprise backpressure on self-hosted services.
 const CLEANUP_CONCURRENCY = 4;
@@ -87,12 +91,12 @@ const CLEANUP_CONCURRENCY = 4;
 export async function loadQueueCleanerConfig(): Promise<QueueCleanerConfigShape> {
   let row = await prisma.queueCleanerConfig.findUnique({ where: { id: 'singleton' } });
   if (!row) {
-    row = await prisma.queueCleanerConfig.create({
-      data: {
-        id: 'singleton',
-        failedImport: DEFAULT_FAILED_IMPORT as unknown as object,
-      },
+    // The page and the scheduler can both be first.
+    await prisma.queueCleanerConfig.createMany({
+      data: [{ id: 'singleton', failedImport: DEFAULT_FAILED_IMPORT as unknown as object }],
+      skipDuplicates: true,
     });
+    row = await prisma.queueCleanerConfig.findUniqueOrThrow({ where: { id: 'singleton' } });
   }
   const failedImportRaw = (row.failedImport as Record<string, unknown> | null) ?? {};
   const failedImport: FailedImportConfig = {
@@ -676,6 +680,9 @@ export async function runQueueCleanerCycle(opts: RunOptions): Promise<QueueEvalu
           succeededCount++;
           successOutcomes.push({ decision: d, outcome });
           outcomes.push(toQueueItemOutcome(d, outcome));
+        } else if (outcome.status === 'skipped') {
+          // Left alone on purpose (a private torrent, say), as the preview said: not a failure.
+          outcomes.push(toQueueItemOutcome(d, outcome));
         } else {
           failedCount++;
           failureOutcomes.push({ decision: d, errorMessage: outcome.errorMessage });
@@ -708,26 +715,29 @@ export async function runQueueCleanerCycle(opts: RunOptions): Promise<QueueEvalu
     // First-time strikes (count === 1): batch into one notification if many,
     // otherwise notify per-torrent.
     const firstTimeStrikes = journal.list().filter((ch) => ch.kind === 'upsert' && ch.newCount === 1);
-    if (firstTimeStrikes.length === 1) {
+    // A stalled download is often a slow one too: two strikes, but one torrent.
+    const struckTorrents = new Set(firstTimeStrikes.map((ch) => ch.hash)).size;
+    if (struckTorrents === 1) {
       const ch = firstTimeStrikes[0];
+      const strikeTypes = firstTimeStrikes.map((strike) => strike.strikeType).join(', ');
       try {
         await notifyEvent({
           eventType: 'cleanupStrike',
           title: 'Cleanup: torrent struck',
-          body: `${ch.torrentName} (${ch.strikeType})`,
+          body: `${ch.torrentName} (${strikeTypes})`,
           metadata: { hash: ch.hash, cleaner: 'queue', cleanupStrikeType: ch.strikeType },
           url: '/cleanup',
         });
       } catch (err) {
         logger.warn('cleanupStrike notify failed', { err: String(err) }, { scope: LOG });
       }
-    } else if (firstTimeStrikes.length > 1) {
+    } else if (struckTorrents > 1) {
       try {
         await notifyEvent({
           eventType: 'cleanupStrike',
           title: 'Cleanup cycle: strikes recorded',
-          body: `${firstTimeStrikes.length} torrent${firstTimeStrikes.length === 1 ? '' : 's'} received their first strike.`,
-          metadata: { cleaner: 'queue', count: firstTimeStrikes.length },
+          body: `${struckTorrents} torrents received their first strike.`,
+          metadata: { cleaner: 'queue', count: struckTorrents },
           url: '/cleanup',
         });
       } catch (err) {
@@ -775,7 +785,7 @@ export async function runQueueCleanerCycle(opts: RunOptions): Promise<QueueEvalu
     if (failedCount === 0 && succeededCount > 0) resetFailureNotify('queue');
     if (failedCount > 0 && shouldNotifyFailure('queue')) {
       try {
-        const firstError = failureOutcomes[0]?.errorMessage ?? 'unknown error';
+        const firstError = withoutAddress(failureOutcomes[0]?.errorMessage ?? 'unknown error');
         await notifyEvent({
           eventType: 'cleanupFailed',
           title: 'Cleanup: action failed',
@@ -1117,6 +1127,8 @@ async function writeStrikeAddedHistory(
   { triggeredBy, actor }: CleanupRunContext,
 ): Promise<void> {
   for (const ps of pendingStrikes) {
+    // Past its limit the removal tells the story (or its one skipped row, for a torrent that stays).
+    if (ps.count > ps.maxStrikes) continue;
     try {
       await prisma.cleanupHistory.create({
         data: {
@@ -1615,6 +1627,16 @@ async function writeQueueHistory(
   // The outcome is decided by now, and a removal has already happened. A row
   // that cannot be written must not turn it into a reported failure.
   try {
+    if (outcome.status === 'skipped' && triggeredBy === 'auto') {
+      const recent = await prisma.cleanupHistory.findFirst({
+        where: {
+          cleaner: 'queue', action: 'skipped', outcomeStatus: 'skipped', hash: hashLc, strikeType: d.strikeType, ruleId: d.ruleId,
+          createdAt: { gte: new Date(Date.now() - SKIPPED_ROW_EVERY_MS) },
+        },
+        select: { id: true },
+      });
+      if (recent) return;
+    }
     await prisma.cleanupHistory.create({
       data: {
         cleaner: 'queue',

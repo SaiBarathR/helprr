@@ -44,7 +44,7 @@ export function hostsFileAddresses(hostsFile: string, host: string): string[] {
 /**
  * A name is looked up first, and skipped unless every address is local: a missing
  * container name can otherwise be passed on to the host's resolvers and land on the
- * internet. Not with the system lookup: it runs on Node's four-thread pool and cannot be
+ * internet. Not with the system lookup: it runs on Node's small thread pool and cannot be
  * stopped, so a missing name left waiting there past the timeout held up every later
  * lookup, host.docker.internal's included, and every fetch. /etc/hosts is read
  * directly, and DNS asked with its own timeout.

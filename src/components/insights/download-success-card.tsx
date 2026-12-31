@@ -13,6 +13,7 @@ import {
 import { HPR } from '@/components/widgets/bento-primitives';
 import { ChartTooltip, fmtNum } from '@/components/widgets/prowlarr-stats-shared';
 import { Panel, PanelLoading, PanelEmpty, PanelFailed, SuccessRing, useInsightsResource, shortDate, type InsightsRange } from './insights-shared';
+import { insightsRangeQuery } from '@/lib/insights';
 import type { InsightsDownloadsResponse } from '@/types/insights';
 
 function Chip({ label, value, color }: { label: string; value: number; color: string }) {
@@ -65,7 +66,7 @@ export function DownloadSuccessChart({ data }: { data: InsightsDownloadsResponse
 
 export function DownloadSuccessCard({ range }: { range: InsightsRange }) {
   const { data, loading, failure } = useInsightsResource<InsightsDownloadsResponse>(
-    `/api/insights/downloads?from=${range.from}&to=${range.to}`
+    `/api/insights/downloads?${insightsRangeQuery(range.from, range.to)}`
   );
 
   const hasEvents = data && (data.totals.grabbed + data.totals.imported + data.totals.failed) > 0;

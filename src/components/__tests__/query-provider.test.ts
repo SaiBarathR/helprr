@@ -4,6 +4,7 @@ import {
   act,
   createElement,
   StrictMode,
+  useEffect,
   type ReactNode,
 } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -19,6 +20,7 @@ const mocks = vi.hoisted(() => ({
   subscribe: vi.fn(),
   subscribeSessionEnd: vi.fn(),
   holdLoginRedirect: vi.fn(),
+  watchForEndedSession: vi.fn(),
   routerRefresh: vi.fn(),
   refreshAfterReconnect: vi.fn(async () => {}),
 }));
@@ -33,7 +35,9 @@ vi.mock('@tanstack/react-query-devtools', () => ({
   ReactQueryDevtools: () => null,
 }));
 vi.mock('@/lib/query-client', () => ({
+  dismissSessionEndedMessage: vi.fn(),
   holdLoginRedirect: mocks.holdLoginRedirect,
+  watchForEndedSession: mocks.watchForEndedSession,
   getQueryClient: () => ({
     cancelQueries: mocks.cancelQueries,
     clear: mocks.clearQueryClient,
@@ -126,6 +130,21 @@ describe('QueryProvider authentication boundaries', () => {
       root.render(createElement(QueryProvider, null, 'Content'));
     });
     expect(mocks.markCachesInUse).toHaveBeenCalledTimes(1);
+  });
+
+  it('watches for an ended session before anything in the shell can fetch', async () => {
+    mocks.watchForEndedSession.mockClear();
+    let watching = 0;
+    const Page = () => {
+      useEffect(() => {
+        watching = mocks.watchForEndedSession.mock.calls.length;
+      }, []);
+      return null;
+    };
+    await act(async () => {
+      root.render(createElement(QueryProvider, null, createElement(Page)));
+    });
+    expect(watching).toBeGreaterThan(0);
   });
 
   it('commits the neutral screen before clearing persistent caches', async () => {

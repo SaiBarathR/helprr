@@ -434,7 +434,8 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
       const data = error.response.data as { message?: unknown } | undefined;
       const message =
         typeof data?.message === 'string' ? data.message : 'Seerr rejected the request';
-      return NextResponse.json({ error: message }, { status: error.response.status });
+      // A 401 is Seerr turning Helprr's key down; from this API it would mean the session ended.
+      return NextResponse.json({ error: message }, { status: error.response.status === 401 ? 502 : error.response.status });
     }
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }

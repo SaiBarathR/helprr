@@ -142,6 +142,19 @@ bootstrap admin, loads settings, configures timezone/API logging, initializes
 push, starts polling, seeds dashboard layouts, and starts the cleanup scheduler.
 Transient database failures during background startup retry with capped backoff.
 
+Name lookups (`dns.lookup`, which axios, fetch, Redis and web push all use) run on
+at most half of Node's worker threads, and one that the name server never answers
+holds its thread for 5 seconds or more. With the internet down, the outside names
+filled them, and calls to the local apps waited behind them for up to 30 seconds and
+failed. `src/lib/shared-lookups.ts`, set up first in `src/instrumentation.ts`, gives
+requests that look up the same name at the same moment one lookup, and the app image
+sets `UV_THREADPOOL_SIZE=32`, room for 16 different names at once. Neither is enough
+alone. Answers are never kept, so an app's container with a new address is found at
+once and the outbound address checks see every answer. The Twitch/YouTube worker
+needs neither: it calls no local app, and its database client does not use Node's lookups.
+Password hashing (`src/lib/password.ts`) stays at four runs at once, as with four threads:
+each takes 16 MiB, and a sign-in attempt needs no account.
+
 Image-cache startup is fail-soft and precedes background services. It probes a
 randomized zero-secret file in the configured directory, creates the active
 generation directory, and reconciles Redis metadata with immutable files. An
@@ -247,6 +260,18 @@ timeout (`src/lib/session-policy.ts`) is refused and revoked on that request.
 `lastSeenAt` is written at most once every five minutes per session, so normal
 requests do not each write to the database.
 
+A 401 that means "no valid session" is made by `sessionEndedResponse()` only, which
+marks it with the `x-helprr-session-ended` header. The signed-in shell wraps
+`window.fetch` once (`watchForEndedSession`), so any request that gets a marked 401
+opens Login with the current page as `next`; new code needs nothing for that. A 401
+without the mark (a wrong password, an API token) and an outage (5xx, no answer) end
+nothing. Overlay entries leave the browser's history first (`afterOverlayHistory`): a
+dialog closing on the refused request steps back, which would stop the page load. Pages
+opened with a dead session go through `redirectToSignIn`, which reads the path the proxy
+puts on the request. While a page is dirty or a field someone typed into is still on screen, a
+message with a Sign in button is shown instead. `ended-session-source.test.ts` lists
+every other 401 with its meaning.
+
 This database reload means role, status, and capability changes take effect on
 the next request without waiting for the 30-day JWT to expire. The proxy in
 `src/proxy.ts` (Next.js 16's renamed middleware, on the Node.js runtime)
@@ -316,7 +341,8 @@ them get a digest built without the hidden ones instead, one per combination
 (dedupe key such as `…-without-music` or `…-without-series-movies`, targeted at
 those users). Admin-only events in the window work the same way: the full digest
 is then marked `includesAdminEvents` and goes to admins only, and members get one
-without them (`…-without-admin-events`). The full digest's row ends the window,
+without them (`…-without-admin-events`). So do health alerts, for people without
+`notify.health` (`includesHealth`, `…-without-health`). The full digest's row ends the window,
 so it waits until the others are recorded, and an admin's notification list
 (`historyScope`) shows only the full one. A scheduled alert on a Sonarr, Radarr or Lidarr title needs the
 same capability when it is refreshed and when it is due: without it the
@@ -366,7 +392,8 @@ Playback Credentials" below.
 login checks `User.passwordHash`. Without `APP_PASSWORD`, the first admin is
 created in the browser at `/setup` (`src/lib/first-admin.ts`). That screen and its
 routes (`GET /api/setup/state`, `POST /api/setup/admin`) are open only while the
-`User` table is empty and `APP_PASSWORD` is unset; the answer is latched per
+`User` table is empty and `APP_PASSWORD` is unset (while no account has a way to sign in,
+`GET` also gives the reason `APP_PASSWORD` was refused, for `/login`); the answer is latched per
 process once a user exists, and no app path empties the table again. The claim
 creates the row with the fixed `BOOTSTRAP_ADMIN_ID` in a transaction that re-checks
 the table, so the primary key decides a race. It requires same-origin JSON: with

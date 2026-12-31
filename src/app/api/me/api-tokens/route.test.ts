@@ -32,6 +32,7 @@ vi.mock('@/lib/db', () => {
   const prisma = {
     apiToken: { findMany: mocks.findMany, count: mocks.count, create: mocks.create, deleteMany: mocks.deleteMany, findFirst: mocks.findFirst },
     session: { updateMany: mocks.sessionUpdateMany },
+    $executeRaw: vi.fn(),
     $transaction: async (fn: (tx: unknown) => unknown) => fn(prisma),
   };
   return { prisma };

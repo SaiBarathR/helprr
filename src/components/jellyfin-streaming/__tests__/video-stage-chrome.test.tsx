@@ -91,6 +91,16 @@ describe('player chrome in every theme', () => {
     expect(spinner()).toBeNull();
   });
 
+  it('offers skip lengths for a film and none for a broadcast, which has nowhere to skip to', async () => {
+    state.video = document.createElement('video');
+    await render(true);
+    await act(async () => (document.querySelector('button[aria-label="Player settings"]') as HTMLButtonElement).click());
+    expect(document.body.textContent).toContain('Skip forward');
+    await render(true, { item: { Id: 'tv', Name: 'News', Type: 'TvChannel', MediaType: 'Video' } });
+    expect(document.querySelector('[data-player-panel]')).not.toBeNull();
+    expect(document.body.textContent).not.toContain('Skip forward');
+  });
+
   it('offers a speed for a film and none for a broadcast, which only runs dry', async () => {
     state.video = document.createElement('video');
     const speed = () => [...document.querySelectorAll('button')].find((entry) => entry.textContent === '1x');

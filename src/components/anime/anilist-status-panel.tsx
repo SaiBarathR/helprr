@@ -78,7 +78,7 @@ export function AnilistStatusPanel({
   const loadEntry = useCallback(async (viewData: ViewerSummary) => {
     try {
       const res = await fetch(`/api/anilist/list-entry?mediaId=${mediaId}`);
-      if (res.status === 401) {
+      if (res.status === 409) {
         setViewer((prev) => prev ? { ...prev, connected: false, requiresReauth: true } : { configured: true, connected: false, requiresReauth: true });
         return;
       }

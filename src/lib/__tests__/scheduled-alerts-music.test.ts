@@ -20,7 +20,6 @@ const mocks = vi.hoisted(() => ({
   alertFindFirst: vi.fn(),
   occFindMany: vi.fn(),
   occCreate: vi.fn(),
-  occUpdate: vi.fn(),
   occUpdateMany: vi.fn(),
   occUpsert: vi.fn(),
   notifyEvent: vi.fn(),
@@ -49,7 +48,7 @@ vi.mock('@/lib/db', () => ({
     scheduledAlert: { findMany: mocks.alertFindMany, update: mocks.alertUpdate, updateMany: mocks.alertUpdateMany,
       findFirst: mocks.alertFindFirst, findUnique: async () => null },
     scheduledAlertOccurrence: {
-      findMany: mocks.occFindMany, create: mocks.occCreate, update: mocks.occUpdate,
+      findMany: mocks.occFindMany, create: mocks.occCreate,
       updateMany: mocks.occUpdateMany, upsert: mocks.occUpsert,
     },
   },
@@ -374,7 +373,7 @@ describe('an owner who lost music.view', () => {
     await checkScheduledAlerts();
 
     expect(mocks.notifyEvent).not.toHaveBeenCalled();
-    expect(mocks.occUpdate).toHaveBeenCalledWith({ where: { id: 'o2' }, data: expect.objectContaining({ status: 'cancelled' }) });
+    expect(mocks.occUpdateMany).toHaveBeenCalledWith({ where: { id: 'o2' }, data: expect.objectContaining({ status: 'cancelled' }) });
   });
 });
 

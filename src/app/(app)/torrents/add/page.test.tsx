@@ -258,7 +258,8 @@ describe('Add Torrent: options for qBittorrent', () => {
     await userEvent.paste(MAGNET);
     await chooseOptions();
     await userEvent.click(screen.getByRole('button', { name: 'Advanced' }));
-    await userEvent.type(screen.getByLabelText('Name in qBittorrent'), 'My Film');
+    await userEvent.click(screen.getByLabelText('Name in qBittorrent'));
+    await userEvent.paste('My Film');
     await userEvent.type(screen.getByLabelText('Download limit'), '2');
     await userEvent.click(screen.getByRole('checkbox', { name: /Skip hash check/ }));
     await userEvent.click(screen.getByRole('checkbox', { name: /Add to top of queue/ }));

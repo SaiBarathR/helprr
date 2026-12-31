@@ -58,6 +58,11 @@ describe('proxy pass-through', () => {
     expect(next.headers.get('x-middleware-request-x-nonce')).not.toBe(nonce);
   });
 
+  it('tells the page its own path, whatever the browser claimed', async () => {
+    const request = new NextRequest('https://helprr.test/login?next=%2Fwatch', { headers: { 'x-helprr-page-path': '//evil.test' } });
+    expect((await proxy(request)).headers.get('x-middleware-request-x-helprr-page-path')).toBe('/login?next=%2Fwatch');
+  });
+
   it('lets a valid session through to pages and APIs', async () => {
     jwtVerify.mockResolvedValue({ payload: { sid: 'session-1' } });
     for (const path of ['/watch', '/api/jellyfin/items']) {

@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { canGoBackInApp, useAppRouter } from '@/components/layout/navigation-provider';
 import { useBackGuard } from '@/lib/overlay-history';
+import { markPageDirty } from '@/lib/unsaved-input';
 
 /**
  * Warn before the browser discards unsaved edits: registers a `beforeunload`
@@ -21,7 +22,11 @@ export function useUnsavedChangesGuard(dirty: boolean) {
       event.returnValue = '';
     };
     window.addEventListener('beforeunload', onBeforeUnload);
-    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+    const release = markPageDirty();
+    return () => {
+      window.removeEventListener('beforeunload', onBeforeUnload);
+      release();
+    };
   }, [dirty]);
 }
 

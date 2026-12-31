@@ -33,7 +33,7 @@ const START = Date.parse('2026-11-18T06:00:00.000Z');
 /** One probe `atSecs` after START, with the given delay setting. */
 async function probeAt(atSecs: number, ok: boolean, delaySecs = 120) {
   vi.setSystemTime(START + atSecs * 1000);
-  mocks.probe.mockResolvedValueOnce(ok ? { ok: true } : { ok: false, error: 'connect EHOSTUNREACH' });
+  mocks.probe.mockResolvedValueOnce(ok ? { ok: true } : { ok: false, error: 'connect EHOSTUNREACH 192.168.1.10:8989' });
   const context = { getSettings: async () => ({ serviceDownAlertDelaySecs: delaySecs }) };
   await pollServiceReachability(context as never);
 }
@@ -69,6 +69,8 @@ describe('pollServiceReachability down-alert delay', () => {
     expect(sentEvents()).toEqual([]);
     await probeAt(120, false);
     expect(sentEvents()).toEqual(['serviceDown']);
+    // The address stays on the Status page: this text goes to phones, mail and webhooks.
+    expect(mocks.notify.mock.calls[0][0]).toMatchObject({ body: expect.stringMatching(/: connect EHOSTUNREACH$/) });
     expect(mocks.reachable.get('yt')).toBe(false);
 
     await probeAt(135, false);

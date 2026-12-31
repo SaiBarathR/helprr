@@ -73,6 +73,17 @@ const TAB_LABELS: Record<InsightsTabId, string> = {
 
 const subscribeToNothing = () => () => {};
 
+/** An installed app can stay open for days: look at the date again now and then, and on return. */
+function subscribeToDay(onChange: () => void): () => void {
+  const timer = setInterval(onChange, 60_000);
+  document.addEventListener('visibilitychange', onChange);
+  return () => {
+    clearInterval(timer);
+    document.removeEventListener('visibilitychange', onChange);
+  };
+}
+const currentDay = () => toDateKey(new Date());
+
 export default function InsightsPage() {
   // The server's day can differ from the browser's (time zones), so the server
   // renders no range at all, only what loading.tsx shows.
@@ -93,8 +104,7 @@ function Insights() {
   const canWatchStats = useCan('jellyfin.stats');
   const canTorrents = useCan('torrents.view');
 
-  // "Today" is captured once at mount (lazy initializer keeps render pure).
-  const [todayKey] = React.useState(() => toDateKey(new Date()));
+  const todayKey = React.useSyncExternalStore(subscribeToDay, currentDay, currentDay);
 
   // Resolve the active range, defaulting to the last 30 days when unset.
   const { from, to } = React.useMemo(() => {

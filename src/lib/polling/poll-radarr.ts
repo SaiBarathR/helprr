@@ -11,6 +11,7 @@ import { fetchAllQueueRecords } from '@/lib/activity-queue';
 import { getMediaHrefFromIds } from '@/lib/media-href';
 import crypto from 'crypto';
 import { notifyArrHealth, unmarkedHealthHash } from './health-transition';
+import { downloadFailureNotices, failedDownload } from './download-failures';
 import { withHeldQueueItems } from './list-gap';
 import { fileChangeNotices } from './file-changes';
 import { radarrUpgradeOf, upgradeBody } from './upgrade-imports';
@@ -61,6 +62,7 @@ export async function pollRadarr(context: CycleContext) {
         id: r.id,
         state: r.trackedDownloadState ?? '',
         status: r.trackedDownloadStatus ?? '',
+        ...failedDownload(r),
       }));
       let newQueueCount = 0;
       let importIssueCount = 0;
@@ -202,6 +204,10 @@ export async function pollRadarr(context: CycleContext) {
             url: redirect,
           }, { service: 'radarr', instanceId, reason: replaced ? 'history-upgraded' : 'history-imported', historyId: item.id });
         }
+      }
+      // A failed download has mostly left the queue by now; its history row stays.
+      for (const notice of downloadFailureNotices(newHistory, { records: sentRecords, current: currentSnapshots, previous: prevMap }, { service: 'radarr', instanceId, instanceLabel, instanceCount: n, tagMap })) {
+        collector.add(notice.event, notice.context);
       }
       // Files deleted (not for an upgrade) or renamed, whoever did it: in the
       // arr itself, by Helprr or by the arr's own housekeeping.

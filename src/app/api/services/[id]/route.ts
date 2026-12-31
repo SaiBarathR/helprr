@@ -20,7 +20,8 @@ async function deleteHandler(request: NextRequest, ctx: { params: Promise<{ id: 
     return NextResponse.json({ error: 'Only an admin can delete the Jellyfin connection.' }, { status: 403 });
   }
 
-  await prisma.serviceConnection.delete({ where: { id } }); // PollingState cascades
+  const { count } = await prisma.serviceConnection.deleteMany({ where: { id } }); // PollingState cascades
+  if (count === 0) return NextResponse.json({ error: 'Not found' }, { status: 404 });
   await recordSecurityEvent(request, {
     actor: auth.user,
     action: 'SERVICE_DELETED',

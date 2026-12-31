@@ -314,7 +314,7 @@ function sourceCapabilities(metadata: Record<string, unknown>): Capability[] {
 // Whether this user may receive the event at all, before their own per-device
 // or per-channel choice: the capability mapped to the event (a Member never
 // receives cleanup or health alerts) and those its sources need, admins only
-// for admin-only events and a digest that counts some, and unmapped event types (a test) for admins only
+// for admin-only events and a digest that counts some, the health capability for a digest with health alerts, and unmapped event types (a test) for admins only
 // unless the caller targeted users explicitly. Shared by push and the outbound channels.
 function recipientAllowed(
   user: RecipientUser | null | undefined,
@@ -328,6 +328,7 @@ function recipientAllowed(
   if (!user || user.status !== 'active') return false;
   if (sourceCapabilities(metadata).some((cap) => !can(user, cap))) return false;
   if (metadata.includesAdminEvents === true && user.role !== 'admin') return false;
+  if (metadata.includesHealth === true && !can(user, 'notify.health')) return false;
   if (requiredCap) {
     if (ADMIN_ONLY_EVENT_TYPES.has(eventType as never) && user.role !== 'admin') return false;
     return can(user, requiredCap);

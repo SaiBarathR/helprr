@@ -71,8 +71,11 @@ export function mediaFilterMeta(
   };
 }
 
-/** `missingSince` (epoch ms): not in the queue since then, but still remembered (list-gap.ts). */
-export type QueueSnapshot = { id: number; state: string; status: string; missingSince?: number };
+/**
+ * `missingSince` (epoch ms): not in the queue since then, but still remembered (list-gap.ts).
+ * `failedDownload`: the download id of an item listed as failed (download-failures.ts).
+ */
+export type QueueSnapshot = { id: number; state: string; status: string; missingSince?: number; failedDownload?: string };
 
 export function readQueueSnapshots(raw: unknown): Map<number, QueueSnapshot | 'legacy'> {
   const map = new Map<number, QueueSnapshot | 'legacy'>();
@@ -94,6 +97,7 @@ export function readQueueSnapshots(raw: unknown): Map<number, QueueSnapshot | 'l
           state: typeof e.state === 'string' ? e.state : '',
           status: typeof e.status === 'string' ? e.status : '',
           ...(typeof e.missingSince === 'number' ? { missingSince: e.missingSince } : {}),
+          ...(typeof e.failedDownload === 'string' ? { failedDownload: e.failedDownload } : {}),
         });
       }
     }
