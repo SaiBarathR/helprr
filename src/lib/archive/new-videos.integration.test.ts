@@ -4,9 +4,12 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const url = process.env.TWITCH_QUEUE_TEST_DATABASE_URL;
 const prisma = url ? new PrismaClient({ datasources: { db: { url } } }) : null;
+const auth = vi.hoisted(() => ({ userId: 'new-videos-me' }));
 const jellyfin = vi.hoisted(() => ({ queryItems: vi.fn(), warn: vi.fn() }));
 vi.mock('@/lib/db', () => ({ get prisma() { return prisma; } }));
 vi.mock('@/lib/logger', () => ({ logger: { warn: jellyfin.warn, debug: vi.fn(), info: vi.fn(), error: vi.fn() } }));
+vi.mock('@/lib/auth', () => ({ requireUserCapability: async () => ({ ok: true, user: { id: auth.userId } }) }));
+vi.mock('@/lib/api-logger', () => ({ withApiLogging: <T,>(handler: T) => handler }));
 vi.mock('@/lib/service-helpers', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/service-helpers')>()),
   getJellyfinClientForUser: async (user: { jellyfinUserId: string }) => ({
@@ -14,6 +17,8 @@ vi.mock('@/lib/service-helpers', async (importOriginal) => ({
   }),
 }));
 
+import { GET as readFeed } from '@/app/api/youtube/feed/route';
+import { POST as setVideoState } from '@/app/api/youtube/videos/[id]/state/route';
 import { buildFeedWhere, countNewVideos, NEW_MAX_AGE_DAYS } from './feed';
 import { feedGroups } from './feed-groups';
 import { markVideosWatchedInJellyfin, resetWatchedCheckForTests } from './jellyfin-watched';
@@ -195,6 +200,43 @@ describe.skipIf(!url || !url.endsWith('/helprr_migration_test'))('which videos c
     await expectNew([]);
     // Nothing but a moment that has passed is taken.
     for (const value of ['nonsense', new Date(Date.now() + DAY).toISOString()]) expect(await newIds(ME, 'YOUTUBE', { asOf: value })).toEqual([]);
+  });
+
+  it('tells each row whether it is seen, new, and worth recording when scrolled past', async () => {
+    const channel = await creator();
+    const [fresh, saved, opened, unseen] = [await video(channel), await video(channel), await video(channel), await video(channel)];
+    const [quiet, old] = [await video(await creator({ bell: false })), await video(channel, { daysAgo: 120 })];
+    await save(saved);
+    await save(unseen);
+    await setState(opened, new Date());
+    await setState(unseen, null);
+    const { videos } = await (await readFeed(new NextRequest('http://localhost/feed?segment=all'))).json() as { videos: Array<Record<string, unknown>> };
+    const flags = Object.fromEntries(videos.map(({ id, seen, isNew, unread }) => [id as string, { seen, isNew, unread }]));
+    expect(flags).toEqual({
+      [fresh]: { seen: false, isNew: true, unread: true },
+      [saved]: { seen: true, isNew: false, unread: true },
+      [opened]: { seen: true, isNew: false, unread: false },
+      [unseen]: { seen: false, isNew: true, unread: false },
+      [quiet]: { seen: false, isNew: false, unread: true },
+      [old]: { seen: false, isNew: false, unread: false },
+    });
+  });
+
+  it('does not take hiding and showing a video again for a mark as unseen', async () => {
+    const channel = await creator();
+    const [saved, opened] = [await video(channel), await video(channel)];
+    await save(saved);
+    await setState(opened, new Date());
+    const set = (id: string, body: object) => (
+      setVideoState(new NextRequest('http://localhost/state', { method: 'POST', body: JSON.stringify(body) }), { params: Promise.resolve({ id }) })
+    );
+    for (const id of [saved, opened]) {
+      await set(id, { hidden: true });
+      expect((await set(id, { hidden: false })).status).toBe(200);
+    }
+    await expectNew([]);
+    await set(saved, { seen: false });
+    await expectNew([saved]);
   });
 
   describe('mark all as seen', () => {

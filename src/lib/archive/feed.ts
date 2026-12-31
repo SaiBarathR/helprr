@@ -85,27 +85,26 @@ function arrived({ creators, lists }: Pick<FeedScope, 'creators' | 'lists'>, now
 }
 
 /**
- * New: arrived through a source with its bell on, and not seen. Seen is a date in the user's
- * state row, or, without such a row, a file that was saved (if they want that) or deleted.
- * A row without a date is "Mark unseen", which wins over both.
+ * Not seen. Seen is a date in the user's state row, or, without such a row, a file that was
+ * saved (if they want that) or deleted. A row without a date is "Mark unseen", which wins over both.
  *
- * `asOf` keeps a list still while it is read: what was seen or saved after it stays listed.
+ * `asOf` keeps a list still while it is read: what was seen, saved or deleted after it stays listed.
  */
+function notSeen({ userId, downloadedCountsAsSeen }: FeedScope, asOf: Date | null = null): Prisma.CreatorVideoWhereInput {
+  const before = asOf ? { createdAt: { lte: asOf } } : {};
+  return {
+    userStates: { none: { userId, seenAt: asOf ? { lte: asOf } : { not: null } } },
+    OR: [
+      { userStates: { some: { userId, seenAt: null } } },
+      { deletedFiles: { none: { kind: 'FILE', ...before } }, ...(downloadedCountsAsSeen && { mediaFiles: { none: before } }) },
+    ],
+  };
+}
+
+/** New: arrived through a source with its bell on, and not seen. */
 function newConditions(scope: FeedScope, now: Date, asOf: Date | null): Prisma.CreatorVideoWhereInput[] {
-  const { userId } = scope;
-  return [
-    arrived({ creators: scope.creators.filter(({ bell }) => bell), lists: scope.lists.filter(({ bell }) => bell) }, now),
-    { userStates: { none: { userId, seenAt: asOf ? { lte: asOf } : { not: null } } } },
-    {
-      OR: [
-        { userStates: { some: { userId, seenAt: null } } },
-        {
-          deletedFiles: { none: { kind: 'FILE' } },
-          ...(scope.downloadedCountsAsSeen && { mediaFiles: { none: asOf ? { createdAt: { lte: asOf } } : {} } }),
-        },
-      ],
-    },
-  ];
+  const loud = { creators: scope.creators.filter(({ bell }) => bell), lists: scope.lists.filter(({ bell }) => bell) };
+  return [arrived(loud, now), notSeen(scope, asOf)];
 }
 
 /**
@@ -188,6 +187,37 @@ export async function countNewVideos(platform: ArchivePlatform, userId: string):
   const scope = await loadFeedScope(platform, userId);
   if (!scope.showNewCounts) return 0;
   return prisma.creatorVideo.count({ where: feedWhere(scope, new URLSearchParams({ segment: 'new' })) });
+}
+
+const idsOf = async (where: Prisma.CreatorVideoWhereInput) => (
+  new Set((await prisma.creatorVideo.findMany({ where, select: { id: true } })).map(({ id }) => id))
+);
+
+/** Which of these videos this user has seen, by the rules the New count goes by. */
+export async function seenVideos(scope: FeedScope, ids: string[]): Promise<Set<string>> {
+  if (ids.length === 0) return new Set();
+  const unseen = await idsOf({ AND: [{ id: { in: ids } }, notSeen(scope)] });
+  return new Set(ids.filter((id) => !unseen.has(id)));
+}
+
+/** What a feed row says about its viewer. */
+export interface ViewerFlags {
+  seen: boolean;
+  /** It is in the count on the Twitch or YouTube item right now. */
+  isNew: boolean;
+  /** Scrolling past it has something to record. Not so for one marked unseen by hand. */
+  unread: boolean;
+}
+
+export async function viewerFlags(scope: FeedScope, ids: string[], now = new Date()): Promise<(id: string) => ViewerFlags> {
+  if (ids.length === 0) return () => ({ seen: false, isNew: false, unread: false });
+  const among = { id: { in: ids } };
+  const [seen, fresh, unread] = await Promise.all([
+    seenVideos(scope, ids),
+    idsOf({ AND: [among, ...newConditions(scope, now, null)] }),
+    idsOf({ AND: [among, unseenWhere(scope, now), { userStates: { none: { userId: scope.userId } } }] }),
+  ]);
+  return (id) => ({ seen: seen.has(id), isNew: fresh.has(id), unread: unread.has(id) });
 }
 
 /** What the category filter offers. Helix has no category for a video, so older ones have none. */
