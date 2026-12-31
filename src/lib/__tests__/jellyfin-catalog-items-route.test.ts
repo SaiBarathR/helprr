@@ -25,4 +25,9 @@ describe('GET /api/jellyfin/catalog/items', () => {
     await list('parentId=abc&limit=9000');
     expect(mocks.getCatalogItems.mock.calls[1][0]).toMatchObject({ Limit: 500 });
   });
+
+  it('passes on the own order of a playlist', async () => {
+    await list('parentId=abc&recursive=false&sortBy=Default');
+    expect(mocks.getCatalogItems.mock.calls[0][0]).toMatchObject({ SortBy: 'Default', Recursive: false });
+  });
 });

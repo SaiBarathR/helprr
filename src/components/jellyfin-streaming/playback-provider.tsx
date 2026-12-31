@@ -490,12 +490,19 @@ export function flattenPlayables(
 }
 
 async function resolvePlayable(item: JellyfinItem, signal?: AbortSignal): Promise<Playable> {
-  if (item.Type === 'MusicAlbum' || item.Type === 'Playlist' || item.Type === 'Folder') {
+  if (item.Type === 'Playlist') {
+    // In the playlist's own order, which Jellyfin keeps only when it is not
+    // asked recursively, and with every kind of title it holds.
+    const items = await fetchCatalogItems({ parentId: item.Id, recursive: 'false', sortBy: 'Default', limit: '200' }, signal);
+    return { items: items.length ? items : [item], startIndex: 0 };
+  }
+  if (item.Type === 'MusicAlbum' || item.Type === 'Folder') {
     const items = await fetchCatalogItems({
       parentId: item.Id,
-      includeItemTypes: item.Type === 'MusicAlbum' || item.Type === 'Playlist' ? 'Audio' : 'Audio,Video,Movie,Episode',
+      includeItemTypes: item.Type === 'MusicAlbum' ? 'Audio' : 'Audio,Video,Movie,Episode',
       recursive: 'true',
-      sortBy: item.Type === 'MusicAlbum' ? 'IndexNumber' : 'SortName',
+      // Disc, then track.
+      sortBy: item.Type === 'MusicAlbum' ? 'ParentIndexNumber,IndexNumber' : 'SortName',
       limit: '200',
     }, signal);
     return { items: items.length ? items : [item], startIndex: 0 };
@@ -505,7 +512,7 @@ async function resolvePlayable(item: JellyfinItem, signal?: AbortSignal): Promis
       artistIds: item.Id,
       includeItemTypes: 'Audio',
       recursive: 'true',
-      sortBy: 'Album,IndexNumber',
+      sortBy: 'Album,ParentIndexNumber,IndexNumber',
       limit: '200',
     }, signal);
     return { items: items.length ? items : [item], startIndex: 0 };

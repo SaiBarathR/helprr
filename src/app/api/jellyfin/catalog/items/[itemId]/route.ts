@@ -102,8 +102,11 @@ async function getHandler(
       jobs.push(client.getCatalogItems({
         ParentId: itemId,
         Limit: 200,
-        Recursive: item.Type === 'Playlist' || item.Type === 'MusicAlbum',
-        SortBy: item.Type === 'MusicAlbum' ? 'IndexNumber' : 'SortName',
+        // As Play does (`resolvePlayable`): a playlist in its own order, which
+        // Jellyfin loses when asked recursively, and an album by disc and track.
+        ...(item.Type === 'MusicAlbum'
+          ? { Recursive: true, IncludeItemTypes: 'Audio', SortBy: 'ParentIndexNumber,IndexNumber' }
+          : { Recursive: false, SortBy: item.Type === 'Playlist' ? 'Default' : 'SortName' }),
       }).then(async (data) => { payload.children = await withoutLiveTvItems(auth.user, data.Items ?? []); }).catch(() => {
         (payload.failedExpansions ??= []).push('children');
         payload.children = [];

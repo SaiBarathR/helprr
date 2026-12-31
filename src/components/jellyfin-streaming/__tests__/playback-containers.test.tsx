@@ -55,3 +55,24 @@ describe('Play on a show longer than the queue holds', () => {
     expect(h.playback().queue.map((item) => item.Id)).toEqual(['s9e1', 's9e2', 's9e3']);
   });
 });
+
+describe('Play on a list', () => {
+  it('asks for a playlist as it stands: every kind of title, in its own order', async () => {
+    const asked = await mountWith(() => [{ ...ITEM, Id: 'film', Type: 'Movie' }, episode(1, 1)]);
+    await h.act(() => h.playback().playItem(container('list', 'Playlist')));
+    expect(h.playback().queue.map((item) => item.Id)).toEqual(['film', 's1e1']);
+    const query = asked[0].searchParams;
+    expect(query.get('includeItemTypes')).toBeNull();
+    expect(query.get('sortBy')).toBe('Default');
+    // Jellyfin sorts a playlist's titles by name when it is asked recursively.
+    expect(query.get('recursive')).toBe('false');
+  });
+
+  it('plays an album of two discs one disc after the other', async () => {
+    const asked = await mountWith(() => [{ ...ITEM, Id: 'track', Type: 'Audio' }]);
+    await h.act(() => h.playback().playItem(container('album', 'MusicAlbum')));
+    expect(asked[0].searchParams.get('sortBy')).toBe('ParentIndexNumber,IndexNumber');
+    await h.act(() => h.playback().playItem(container('artist', 'MusicArtist')));
+    expect(asked.find((url) => url.searchParams.has('artistIds'))?.searchParams.get('sortBy')).toBe('Album,ParentIndexNumber,IndexNumber');
+  });
+});

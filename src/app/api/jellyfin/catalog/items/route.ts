@@ -7,6 +7,8 @@ import { withoutLiveTvItems } from '@/lib/jellyfin-playback/item-access';
 import type { CatalogItemsResponse } from '@/types/jellyfin-streaming';
 
 const SORT_FIELDS = new Set([
+  // The list's own order, which only a playlist has.
+  'Default',
   'SortName',
   'DateCreated',
   'PremiereDate',

@@ -10,6 +10,7 @@ const mocked = vi.hoisted(() => ({
     getLocalTrailers: vi.fn(),
     getMediaSegments: vi.fn(),
     getThemeMedia: vi.fn(),
+    getCatalogItems: vi.fn(),
     withReadSignal: vi.fn(),
   },
 }));
@@ -78,5 +79,16 @@ describe('GET /api/jellyfin/catalog/items/[itemId]', () => {
     expect(body.themeMedia.themeSongs.map((item: { Id: string }) => item.Id)).toEqual(['song']);
     expect(body.themeMedia.themeVideos.map((item: { Id: string }) => item.Id)).toEqual(['video']);
     expect(body.themeMedia.soundtrackSongs.map((item: { Id: string }) => item.Id)).toEqual(['soundtrack']);
+  });
+
+  it.each([
+    ['Playlist', { Recursive: false, SortBy: 'Default' }],
+    ['MusicAlbum', { Recursive: true, IncludeItemTypes: 'Audio', SortBy: 'ParentIndexNumber,IndexNumber' }],
+    ['BoxSet', { Recursive: false, SortBy: 'SortName' }],
+  ])('lists what a %s holds in the order it plays', async (Type, order) => {
+    mocked.client.getItem.mockResolvedValue({ ...located('list'), Type });
+    mocked.client.getCatalogItems.mockResolvedValue({ Items: [] });
+    await GET(new NextRequest('http://localhost/api/jellyfin/catalog/items/list?expand=children'), { params: Promise.resolve({ itemId: 'abc' }) });
+    expect(mocked.client.getCatalogItems).toHaveBeenCalledWith({ ParentId: 'abc', Limit: 200, ...order });
   });
 });
