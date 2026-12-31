@@ -4,6 +4,7 @@ import { useRouteViewState } from '@/lib/hooks/use-route-view-state';
 
 import { useEffect, useRef, useState, useMemo } from 'react';
 import { useSearchParams } from 'next/navigation';
+import { failedQueryCount, queryCount } from '@/lib/prowlarr-stats';
 import { useRestorableInfiniteQuery as useInfiniteQuery } from '@/lib/hooks/use-restorable-infinite-query';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -717,19 +718,19 @@ function StatsTab() {
   const userAgents: ProwlarrUserAgentStat[] = stats?.userAgents ?? [];
   const hosts: ProwlarrHostStat[] = stats?.hosts ?? [];
 
-  const totalQueries = indexers.reduce((a, i) => a + i.numberOfQueries + i.numberOfRssQueries + i.numberOfAuthQueries, 0);
+  const totalQueries = indexers.reduce((a, i) => a + queryCount(i), 0);
   const totalGrabs = indexers.reduce((a, i) => a + i.numberOfGrabs, 0);
-  const totalFailed = indexers.reduce((a, i) => a + i.numberOfFailedQueries + i.numberOfFailedRssQueries, 0);
+  const totalFailed = indexers.reduce((a, i) => a + failedQueryCount(i), 0);
 
   const responseData = [...indexers]
     .sort((a, b) => b.averageResponseTime - a.averageResponseTime)
     .map((i) => ({ name: i.indexerName, Response: Math.round(i.averageResponseTime) }));
 
   const failureData = indexers
-    .filter((i) => i.numberOfFailedQueries > 0 || i.numberOfFailedRssQueries > 0)
+    .filter((i) => failedQueryCount(i) > 0)
     .map((i) => {
-      const total = Math.max(i.numberOfQueries + i.numberOfRssQueries, 1);
-      const failed = i.numberOfFailedQueries + i.numberOfFailedRssQueries;
+      const total = Math.max(queryCount(i), 1);
+      const failed = failedQueryCount(i);
       return { name: i.indexerName, 'Failure %': parseFloat(((failed / total) * 100).toFixed(1)) };
     })
     .sort((a, b) => b['Failure %'] - a['Failure %']);

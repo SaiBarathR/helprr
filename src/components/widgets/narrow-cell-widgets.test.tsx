@@ -28,7 +28,7 @@ beforeEach(() => {
 
 describe('Prowlarr Stats', () => {
   beforeEach(() => {
-    mocks.data = { indexers: [{ numberOfQueries: 118_000, numberOfRssQueries: 500, numberOfAuthQueries: 0, numberOfGrabs: 83, numberOfFailedQueries: 56, numberOfFailedRssQueries: 0 }] };
+    mocks.data = { indexers: [{ numberOfQueries: 118_000, numberOfRssQueries: 500, numberOfAuthQueries: 0, numberOfGrabs: 83, numberOfFailedQueries: 56, numberOfFailedRssQueries: 0, numberOfFailedAuthQueries: 0 }] };
   });
 
   it('names the range in full where there is room', () => {

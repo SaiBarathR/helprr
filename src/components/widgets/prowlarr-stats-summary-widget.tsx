@@ -2,6 +2,7 @@
 
 import { useCallback } from 'react';
 import { Database, Search, Download, XCircle } from 'lucide-react';
+import { failedQueryCount, queryCount } from '@/lib/prowlarr-stats';
 import type { WidgetProps } from '@/lib/widgets/types';
 import { useWidgetData } from '@/lib/widgets/use-widget-data';
 import { useElementSize } from '@/lib/widgets/use-element-size';
@@ -29,9 +30,9 @@ export function ProwlarrStatsSummaryWidget({ refreshInterval, editMode = false, 
   });
 
   const indexers = data?.indexers ?? [];
-  const totalQueries = indexers.reduce((a, i) => a + i.numberOfQueries + i.numberOfRssQueries + i.numberOfAuthQueries, 0);
+  const totalQueries = indexers.reduce((a, i) => a + queryCount(i), 0);
   const totalGrabs = indexers.reduce((a, i) => a + i.numberOfGrabs, 0);
-  const totalFailed = indexers.reduce((a, i) => a + i.numberOfFailedQueries + i.numberOfFailedRssQueries, 0);
+  const totalFailed = indexers.reduce((a, i) => a + failedQueryCount(i), 0);
 
   const badge = (
     <DaysPill

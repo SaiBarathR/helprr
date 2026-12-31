@@ -17,6 +17,7 @@ import {
   type ProwlarrIndexerSummary,
 } from '@/lib/prowlarr-client';
 import { prowlarrStatsQuery } from './prowlarr-stats-query';
+import { failedQueryCount, queryCount } from '@/lib/prowlarr-stats';
 import type { IndexerActions } from './use-indexer-actions';
 import { historyEventLabel } from './history-events';
 import { prowlarrTagsQuery } from './prowlarr-tags-query';
@@ -310,9 +311,9 @@ export function IndexerSheet({
             <p className="mb-1.5 text-[10px] font-semibold text-muted-foreground uppercase tracking-widest">Last 7 days</p>
             {stats ? (
               <div className="grid grid-cols-2 gap-2">
-                <IndexerStat label="Queries" value={fmtNum(stats.numberOfQueries + stats.numberOfRssQueries + stats.numberOfAuthQueries)} />
+                <IndexerStat label="Queries" value={fmtNum(queryCount(stats))} />
                 <IndexerStat label="Grabs" value={fmtNum(stats.numberOfGrabs)} />
-                <IndexerStat label="Failed" value={fmtNum(stats.numberOfFailedQueries + stats.numberOfFailedRssQueries)} />
+                <IndexerStat label="Failed" value={fmtNum(failedQueryCount(stats))} />
                 <IndexerStat label="Avg response" value={`${fmtNum(Math.round(stats.averageResponseTime))} ms`} />
               </div>
             ) : (
