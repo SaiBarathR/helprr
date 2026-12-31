@@ -17,6 +17,14 @@ history for 90 days:
   default; supports dry-run previews, and automatic mode is opt-in per cleaner.
   Files that another torrent in the same qBittorrent also uses (a cross-seed)
   stay on disk: only the torrent goes, and the preview and history say so.
+  The Queue Cleaner treats a torrent qBittorrent doesn't call public as private
+  and leaves it in qBittorrent unless the rule allows deleting private torrents.
+  A magnet still waiting for its metadata is one of these, because qBittorrent
+  can't tell yet.
+  **Cleanup → Queue → Also remove when it may be private** (off by default) lets
+  the "Stuck on metadata" rule remove such a magnet, so a private one could be
+  removed too. It changes no other rule, and a torrent known to be private stays.
+  With auto-run on, magnets that already have enough strikes go on the next run.
 - **Library cleanup** (Cleanup → Library, admins only) — deletes whole movies
   and series *with their files*, never on its own. An admin previews what a
   rule matches (not watched by anyone on Jellyfin in N days, added more than M

@@ -28,6 +28,7 @@ vi.mock('@/lib/service-helpers', () => ({
 }));
 
 import { runQueueCleanerCycle } from '@/lib/cleanup/queue-cleaner';
+import { mayDeleteTorrent } from '@/lib/cleanup/helpers';
 import { StaleCleanupPreviewError } from '@/lib/cleanup/binding';
 
 const owner = { id: 'user-1', username: 'owner' };
@@ -221,6 +222,155 @@ describe('queue cleaner cycle', () => {
     expect((await run()).decisions[0]).toMatchObject({ strikeType: 'downloadingMetadata', options: { changeCategory: false, deletePrivate: false, reSearch: true } });
     mocks.configFindUnique.mockResolvedValue({ ...baseConfig, ignoredDownloads: ['my-tag'] }); mocks.stallFindMany.mockResolvedValue([stall()]);
     setTorrents([torrent({ tags: 'my-tag, other' })]); await expect(run()).resolves.toMatchObject({ decisions: [], pendingStrikes: [] });
+  });
+
+  describe('removing magnets of unknown privacy', () => {
+    const magnet = (overrides: Partial<QBittorrentTorrent> = {}) => torrent({ state: 'metaDL', private: null, ...overrides } as Partial<QBittorrentTorrent>);
+    const metadataStrike = () => mocks.strikeFindMany.mockResolvedValue([strikeRecord('downloadingMetadata', null)]);
+    const setConfig = (removeUnknownPrivacyMetadata?: boolean) => mocks.configFindUnique.mockResolvedValue({ ...baseConfig, downloadingMetadataMaxStrikes: 3, ...(removeUnknownPrivacyMetadata === undefined ? {} : { removeUnknownPrivacyMetadata }) });
+
+    it('allows it only with the setting on, and says so in the reason', async () => {
+      metadataStrike(); setTorrents([magnet()]);
+      for (const off of [undefined, false]) {
+        setConfig(off);
+        const [decision] = (await run()).decisions;
+        expect(mayDeleteTorrent(decision)).toBe(false);
+        expect(decision.reason).toBe('Downloading-metadata strike — 3/3');
+      }
+      setConfig(true);
+      const [decision] = (await run()).decisions;
+      expect(mayDeleteTorrent(decision)).toBe(true);
+      expect(decision.reason).toBe("Downloading-metadata strike — 3/3. qBittorrent can't tell yet whether it is private; settings allow removing it.");
+    });
+
+    it('never touches the protection of a torrent known to be private, and leaves a public one as it was', async () => {
+      metadataStrike(); setConfig(true);
+      setTorrents([magnet({ private: true })]);
+      let [decision] = (await run()).decisions;
+      expect(mayDeleteTorrent(decision)).toBe(false);
+      expect(decision.reason).toBe('Downloading-metadata strike — 3/3');
+      setTorrents([magnet({ private: false })]);
+      [decision] = (await run()).decisions;
+      expect(mayDeleteTorrent(decision)).toBe(true);
+      expect(decision.reason).toBe('Downloading-metadata strike — 3/3');
+    });
+
+    it('unlocks no other rule', async () => {
+      setConfig(true);
+      setTorrents([torrent({ private: null } as unknown as Partial<QBittorrentTorrent>)]);
+      mocks.stallFindMany.mockResolvedValue([stall()]);
+      mocks.strikeFindMany.mockResolvedValue([strikeRecord('stall', 'stall-a')]);
+      const [stalled] = (await run()).decisions;
+      expect(stalled.strikeType).toBe('stall');
+      expect(mayDeleteTorrent(stalled)).toBe(false);
+
+      mocks.stallFindMany.mockResolvedValue([]); mocks.slowFindMany.mockResolvedValue([slow()]);
+      mocks.strikeFindMany.mockResolvedValue([strikeRecord('slow', 'slow-a')]);
+      setTorrents([torrent({ state: 'downloading', dlspeed: 1, private: null } as unknown as Partial<QBittorrentTorrent>)]);
+      const [slowed] = (await run()).decisions;
+      expect(slowed.strikeType).toBe('slow');
+      expect(mayDeleteTorrent(slowed)).toBe(false);
+
+      mocks.slowFindMany.mockResolvedValue([]);
+      mocks.configFindUnique.mockResolvedValue({ ...baseConfig, downloadingMetadataMaxStrikes: 3, removeUnknownPrivacyMetadata: true, processNoContentId: true, failedImport: { ...failedImportDefaults, maxStrikes: 3 } });
+      mocks.strikeFindMany.mockResolvedValue([strikeRecord('failedImport', null)]);
+      setSonarrQueue([queue()]);
+      const [failed] = (await run()).decisions;
+      expect(failed.strikeType).toBe('failedImport');
+      expect(mayDeleteTorrent(failed)).toBe(false);
+    });
+
+    /** A real run over one magnet; `reads` answers each look at the torrent in turn, the last one from then on. */
+    async function realRun(reads: Array<Partial<QBittorrentTorrent>>) {
+      setConfig(true);
+      let deleted = false;
+      const deleteTorrent = vi.fn(async () => { deleted = true; });
+      const left = [...reads];
+      const getTorrents = vi.fn(async () => (deleted ? [] : [magnet(left.length > 1 ? left.shift() : left[0])]));
+      // This cycle's strike is on record by the check before removal.
+      mocks.strikeFindMany.mockImplementation(async () => [strikeRecord('downloadingMetadata', null, getTorrents.mock.calls.length > 1 ? 3 : 2)]);
+      mocks.getQBittorrentClient.mockResolvedValue({ getTorrents, getTorrentTrackers: vi.fn().mockResolvedValue([]), deleteTorrent });
+      const result = await runQueueCleanerCycle({ dryRun: false, triggeredBy: 'auto', actor: scheduler });
+      return { deleteTorrent, outcome: result.outcomes[0] };
+    }
+
+    it('removes the magnet in a real run', async () => {
+      const { deleteTorrent, outcome } = await realRun([{}]);
+      expect(deleteTorrent).toHaveBeenCalledTimes(1);
+      expect(outcome.status).toBe('succeeded');
+    });
+
+    it('leaves it when it turns out private, or gets its metadata, right before the removal', async () => {
+      for (const last of [{ private: true }, { state: 'downloading', private: false }]) {
+        // The cycle's look, the check before removal, then the last look.
+        const { deleteTorrent, outcome } = await realRun([{}, {}, last]);
+        expect(deleteTorrent).not.toHaveBeenCalled();
+        expect(outcome).toMatchObject({ status: 'stale', message: 'Skipped: the torrent changed right before its removal' });
+      }
+    });
+
+    it('deletes nothing when the setting was turned off after the preview', async () => {
+      metadataStrike(); setConfig(true); setTorrents([magnet()]);
+      const preview = await run();
+      setConfig(false);
+      await expect(runQueueCleanerCycle({ dryRun: false, triggeredBy: 'manual', actor: owner, expectedBinding: preview.binding, previewId: 'p' })).rejects.toBeInstanceOf(StaleCleanupPreviewError);
+      expect(mocks.historyCreate).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('files another torrent uses too', () => {
+    const at = (hash: string, overrides: Partial<QBittorrentTorrent> = {}) => torrent({ hash, name: hash, save_path: '/dl', content_path: '/dl/show', ...overrides } as Partial<QBittorrentTorrent>);
+    /** `lists` answers each full list in turn, the last one from then on. */
+    function setQbit(lists: QBittorrentTorrent[][], getTorrentFiles = vi.fn(async () => [{ name: 'show/a.mkv' }])) {
+      let deleted = '';
+      const deleteTorrent = vi.fn(async (hash: string, files: boolean) => { void files; deleted = hash; });
+      const getTorrents = vi.fn(async (...args: unknown[]) => {
+        if (args[4]) return lists[0].filter((one) => one.hash === args[4] && one.hash !== deleted);
+        return lists.length > 1 ? lists.shift()! : lists[0];
+      });
+      mocks.getQBittorrentClient.mockResolvedValue({ getTorrents, getTorrentTrackers: vi.fn().mockResolvedValue([]), getTorrentFiles, deleteTorrent });
+      return { deleteTorrent };
+    }
+    const unreadable = vi.fn(async () => { throw new Error('offline'); });
+
+    it('stay, and the decision says so', async () => {
+      mocks.stallFindMany.mockResolvedValue([stall()]); mocks.strikeFindMany.mockResolvedValue([strikeRecord('stall', 'stall-a')]);
+      setQbit([[at('ABC123'), at('OTHER', { state: 'uploading' })]]);
+      expect((await run()).decisions).toMatchObject([{ sharedWith: 'OTHER', reason: expect.stringContaining('files stay') }]);
+    });
+
+    it('stay when the other torrent turned up after the decision', async () => {
+      mocks.stallFindMany.mockResolvedValue([stall()]);
+      let looks = 0;
+      mocks.strikeFindMany.mockImplementation(async () => [strikeRecord('stall', 'stall-a', looks++ === 0 ? 2 : 3)]);
+      const { deleteTorrent } = setQbit([[at('ABC123')], [at('ABC123'), at('OTHER', { state: 'uploading' })]]);
+      const result = await runQueueCleanerCycle({ dryRun: false, triggeredBy: 'auto', actor: scheduler });
+      expect(result.outcomes[0]).toMatchObject({ status: 'succeeded', filesDeleted: false });
+      expect(deleteTorrent.mock.calls).toEqual([['ABC123', false]]);
+    });
+
+    it('are asked about for a magnet of unknown privacy only when the setting lets it go', async () => {
+      mocks.strikeFindMany.mockResolvedValue([strikeRecord('downloadingMetadata', null)]);
+      const magnet = at('ABC123', { state: 'metaDL', private: null, content_path: '' } as unknown as Partial<QBittorrentTorrent>);
+      for (const removeUnknownPrivacyMetadata of [false, true]) {
+        mocks.configFindUnique.mockResolvedValue({ ...baseConfig, downloadingMetadataMaxStrikes: 3, removeUnknownPrivacyMetadata });
+        setQbit([[magnet, at('OTHER', { state: 'uploading' })]], unreadable);
+        const result = await run();
+        expect(result.decisions).toHaveLength(removeUnknownPrivacyMetadata ? 0 : 1);
+        expect(result.warnings.some((warning) => warning.includes('could not say'))).toBe(removeUnknownPrivacyMetadata);
+      }
+    });
+
+    it('never belong to a magnet: qBittorrent lists no files for it', async () => {
+      mocks.strikeFindMany.mockResolvedValue([strikeRecord('downloadingMetadata', null)]);
+      mocks.configFindUnique.mockResolvedValue({ ...baseConfig, downloadingMetadataMaxStrikes: 3, removeUnknownPrivacyMetadata: true });
+      const magnet = at('ABC123', { state: 'metaDL', private: null, content_path: '' } as unknown as Partial<QBittorrentTorrent>);
+      setQbit([[magnet, at('OTHER', { state: 'uploading' })]], vi.fn(async () => []));
+      const { decisions, warnings } = await run();
+      expect(decisions).toHaveLength(1);
+      expect(decisions[0].sharedWith).toBeUndefined();
+      expect(warnings).toEqual([]);
+    });
   });
 
   it('treats forced metadata downloads like regular metadata downloads', async () => {

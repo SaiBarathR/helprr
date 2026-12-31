@@ -8,13 +8,12 @@ import {
   AutoRunMode,
   DEFAULT_FAILED_IMPORT,
   FailedImportConfig,
-  QueueCleanerApps,
   QueueCleanerConfigShape,
   toIncludeApp,
 } from '@/lib/cleanup/types';
 
-// `stored` keeps an app switch the body leaves out (a form from an older cached app).
-function validateConfig(body: unknown, stored: QueueCleanerApps): { ok: true; value: QueueCleanerConfigShape } | { ok: false; error: string } {
+// `stored` keeps a switch the body leaves out (a form from an older cached app).
+function validateConfig(body: unknown, stored: QueueCleanerConfigShape): { ok: true; value: QueueCleanerConfigShape } | { ok: false; error: string } {
   if (!body || typeof body !== 'object') return { ok: false, error: 'Invalid body' };
   const b = body as Record<string, unknown>;
   const enabled = Boolean(b.enabled);
@@ -68,6 +67,7 @@ function validateConfig(body: unknown, stored: QueueCleanerApps): { ok: true; va
       ignoredDownloads,
       processNoContentId,
       downloadingMetadataMaxStrikes: Math.floor(dmms),
+      removeUnknownPrivacyMetadata: typeof b.removeUnknownPrivacyMetadata === 'boolean' ? b.removeUnknownPrivacyMetadata : stored.removeUnknownPrivacyMetadata,
       failedImport: fi,
       reSearchAfterRemoval,
       autoRunMode,

@@ -1068,7 +1068,11 @@ interface that went away. During an outage behind the router it still says `fire
 Cleanup evaluation fails closed on missing upstream data: a torrent whose
 tracker lookup failed is skipped whenever the ignore list or a tracker-scoped
 rule is configured; a torrent whose `private` flag is absent (qBittorrent < 5)
-is treated as private for deletion gating and matches only `both`-scoped rules;
+is treated as private for deletion gating and matches only `both`-scoped rules.
+The one exception is opt-in: with `removeUnknownPrivacyMetadata` on, the metadata
+rule may delete a torrent whose privacy is unknown because it has no metadata yet
+(never one known to be private, and no other rule); `plannedAction` decides it
+for the preview and the run alike, and the audit row keeps the reason. Further:
 seed time uses qBittorrent's `seeding_time`, falling back to wall-clock time
 since completion only when that field is absent;
 import confirmation requires a complete import, not any import — an arr must

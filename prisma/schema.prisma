@@ -666,6 +666,8 @@ model QueueCleanerConfig {
   ignoredDownloads              Json     @default("[]")
   processNoContentId            Boolean  @default(false)
   downloadingMetadataMaxStrikes Int      @default(0)
+  // Opt-in: the metadata rule may also remove a torrent whose privacy qBittorrent can't tell yet
+  removeUnknownPrivacyMetadata  Boolean  @default(false)
   failedImport                  Json     @default("{}")
   reSearchAfterRemoval          Boolean  @default(true)
   // "disabled" (default — no auto cycles), "dryRun" (auto cycles, log only), "enabled" (auto delete)

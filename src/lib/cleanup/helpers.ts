@@ -6,6 +6,7 @@ import type {
   LinkedArr,
   PatternMode,
   PrivacyType,
+  QueueDecision,
   SeedingRuleShape,
   SlowRuleShape,
   StallRuleShape,
@@ -47,6 +48,27 @@ export function torrentTags(t: QBittorrentTorrent): string[] {
  */
 export function isTorrentPrivate(t: QBittorrentTorrent): boolean | null {
   return typeof t.private === 'boolean' ? t.private : null;
+}
+
+/**
+ * Whether the torrent's privacy lets a removal delete it. Unknown privacy counts as private unless this decision's own rule
+ * was allowed to remove such a torrent.
+ */
+export function mayDeleteTorrent({ torrent, options }: Pick<QueueDecision, 'torrent' | 'options'>): boolean {
+  const isPrivate = isTorrentPrivate(torrent);
+  return isPrivate === false || options.deletePrivate || (isPrivate === null && options.deleteUnknownPrivacy === true);
+}
+
+/**
+ * What a run does with a decision. The one rule: the preview shows it, the
+ * shared-files check asks it, and executeQueueCleanerRemoval acts on it.
+ */
+export function plannedAction(d: Pick<QueueDecision, 'torrent' | 'options' | 'linked' | 'linkedAll'>): 'delete' | 'removeFromQueue' | 'changeCategory' | 'skip' {
+  const mayDelete = mayDeleteTorrent(d);
+  const queued = (d.linkedAll ?? (d.linked ? [d.linked] : [])).length > 0;
+  if (!queued && (!mayDelete || d.options.changeCategory)) return 'skip';
+  if (d.options.changeCategory) return 'changeCategory';
+  return mayDelete ? 'delete' : 'removeFromQueue';
 }
 
 export function matchesPrivacy(t: QBittorrentTorrent, type: PrivacyType): boolean {
@@ -348,8 +370,9 @@ export function buildSeedingReason(
   return `Seeding rule '${rule.name}'${detail}`;
 }
 
-export function buildMetadataReason(count: number, max: number): string {
-  return `Downloading-metadata strike — ${count}/${max}`;
+export function buildMetadataReason(count: number, max: number, unknownPrivacyAllowed = false): string {
+  const reason = `Downloading-metadata strike — ${count}/${max}`;
+  return unknownPrivacyAllowed ? `${reason}. qBittorrent can't tell yet whether it is private; settings allow removing it.` : reason;
 }
 
 export function buildFailedImportReason(count: number, max: number): string {
