@@ -1036,6 +1036,7 @@ export default function MusicPage() {
       {selectionMode && (
         <BulkActionBar
           count={selectedCount}
+          hiddenCount={selectedCount - filtered.filter((item) => selectedKeys.has(keyOf(item))).length}
           allSelected={allFilteredSelected}
           onToggleSelectAll={toggleSelectAll}
           onCancel={exit}
