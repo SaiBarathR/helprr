@@ -2765,8 +2765,15 @@ export function JellyfinPlaybackProvider({ children }: { children: ReactNode }) 
       mediaRef.current?.pause();
     });
     navigator.mediaSession.setActionHandler('previoustrack', () => { void transportRef.current.previous(); });
-    navigator.mediaSession.setActionHandler('nexttrack', () => { void transportRef.current.next(); });
   }, []);
+
+  // Only while there is something to go to: the lock screen, the media
+  // notification and a headphone's double tap all press this one.
+  const canGoNext = hasNextItem({ queue, index, repeat });
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !navigator.mediaSession) return;
+    navigator.mediaSession.setActionHandler('nexttrack', canGoNext ? () => { void transportRef.current.next(); } : null);
+  }, [canGoNext]);
 
   // The seek controls are registered apart from the rest because a broadcast
   // must not offer them: a handler left in place puts dead skip buttons on the
@@ -2957,6 +2964,15 @@ export function subtitleStreams(stream: HelprrStreamInfo | null): JellyfinMediaS
  */
 export function transportShowsPlay(status: PlaybackContextValue['status']): boolean {
   return status !== 'playing' && status !== 'loading';
+}
+
+/**
+ * Whether Next has somewhere to go. With nothing after the title and no
+ * repeat, `next` ends playback: right when a title runs out, but a Next
+ * pressed on a lone film would close it, so no control offers it then.
+ */
+export function hasNextItem({ queue, index, repeat }: Pick<PlaybackContextValue, 'queue' | 'index' | 'repeat'>): boolean {
+  return repeat === 'RepeatOne' || repeat === 'RepeatAll' || index + 1 < queue.length;
 }
 
 export function playMethodLabel(method: JellyfinPlayMethod | undefined): string {

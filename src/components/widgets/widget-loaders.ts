@@ -191,6 +191,8 @@ for (const carouselId of DEFAULT_ANIME_CAROUSEL_ORDER) {
 export const STATIC_WIDGET_LOADER_IDS = Object.freeze(Object.keys(widgetLoaders));
 
 const componentCache = new Map<string, LazyExoticComponent<WidgetComponent>>();
+/** Widgets whose code is here already: they render at once, with nothing to suspend on. */
+const loadedComponents = new Map<string, WidgetComponent>();
 
 function loaderFor(widgetId: string): WidgetLoader | undefined {
   // Own names only: `constructor` and the rest of Object's are not widgets.
@@ -203,8 +205,11 @@ function loaderFor(widgetId: string): WidgetLoader | undefined {
       asWidgetModule((props) => createElement(DiscoverSectionWidget, { sectionId, ...props })));
 }
 
-export function getWidgetComponent(widgetId: string): LazyExoticComponent<WidgetComponent> | undefined {
-  const cached = componentCache.get(widgetId);
+export function getWidgetComponent(
+  widgetId: string,
+): LazyExoticComponent<WidgetComponent> | WidgetComponent | undefined {
+  // The lazy one first: a widget on screen must not change type and remount.
+  const cached = componentCache.get(widgetId) ?? loadedComponents.get(widgetId);
   if (cached) return cached;
 
   const loader = loaderFor(widgetId);
@@ -221,8 +226,30 @@ export function getWidgetComponent(widgetId: string): LazyExoticComponent<Widget
  * fetched, so a widget never shown online had no code offline. A failure is
  * ignored: the widget loads (or says why not) when it is shown.
  */
-export function preloadWidgetCode(widgetId: string): void {
-  void loaderFor(widgetId)?.().catch(() => {});
+export async function preloadWidgetCode(widgetId: string): Promise<void> {
+  await loadCode(widgetId).catch(() => {});
+}
+
+async function loadCode(widgetId: string): Promise<void> {
+  const loaded = await loaderFor(widgetId)?.();
+  if (loaded && !loadedComponents.has(widgetId)) loadedComponents.set(widgetId, loaded.default);
+}
+
+/**
+ * The same for a widget on screen. Its failure is kept, so rendering the widget says why at
+ * once and does not wait for a second try; resetWidgetComponent (Retry) clears it.
+ */
+export async function loadWidgetCode(widgetId: string): Promise<void> {
+  try {
+    await loadCode(widgetId);
+  } catch (error) {
+    if (!componentCache.has(widgetId)) componentCache.set(widgetId, lazy(() => Promise.reject(error)));
+  }
+}
+
+/** Whether getWidgetComponent has something to render already, a failure included. */
+export function hasWidgetCode(widgetId: string): boolean {
+  return componentCache.has(widgetId) || loadedComponents.has(widgetId);
 }
 
 export function resetWidgetComponent(widgetId: string): void {
