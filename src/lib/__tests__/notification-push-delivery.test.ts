@@ -105,22 +105,38 @@ describe('push urgency', () => {
 });
 
 describe('a device that keeps failing', () => {
-  const failTen = async (error: Error) => {
-    mocks.sendNotification.mockRejectedValue(error);
-    mocks.updateMany.mockResolvedValue({ count: 1 });
-    mocks.findUnique.mockResolvedValue({ consecutiveFailures: 10 });
-    mocks.delete.mockResolvedValue({});
-    expect(await sendPushNotification(subscription, { title: 'Title', body: 'Body' })).toBe(false);
+  const offline = () => Object.assign(new Error('getaddrinfo ENOTFOUND fcm.googleapis.com'), { code: 'ENOTFOUND' });
+  const refused = () => Object.assign(new Error('refused'), { statusCode: 503 });
+  let failures = 0;
+  const fail = async (error: Error, times: number) => {
+    for (let i = 0; i < times; i++) {
+      mocks.sendNotification.mockRejectedValueOnce(error);
+      expect(await sendPushNotification(subscription, { title: 'Title', body: 'Body' })).toBe(false);
+    }
   };
 
-  it('is kept while the push service cannot be reached at all (this server is offline)', async () => {
-    await failTen(Object.assign(new Error('getaddrinfo ENOTFOUND fcm.googleapis.com'), { code: 'ENOTFOUND' }));
-    expect(mocks.updateMany).toHaveBeenCalled();
+  beforeEach(() => {
+    failures = 0;
+    mocks.updateMany.mockImplementation(async ({ where }: { where: { consecutiveFailures?: { lt: number } } }) => {
+      if (where.consecutiveFailures && failures >= where.consecutiveFailures.lt) return { count: 0 };
+      failures += 1;
+      return { count: 1 };
+    });
+    mocks.findUnique.mockImplementation(async () => ({ consecutiveFailures: failures }));
+    mocks.delete.mockResolvedValue({});
+  });
+
+  it('is kept however long this server is offline, and through one refusal after', async () => {
+    await fail(offline(), 30);
+    await fail(refused(), 1);
+    expect(failures).toBeGreaterThan(1);
     expect(mocks.delete).not.toHaveBeenCalled();
   });
 
-  it('is removed when the push service keeps refusing it', async () => {
-    await failTen(Object.assign(new Error('refused'), { statusCode: 400 }));
+  it('is removed when the push service refuses it ten times', async () => {
+    await fail(refused(), 9);
+    expect(mocks.delete).not.toHaveBeenCalled();
+    await fail(refused(), 1);
     expect(mocks.delete).toHaveBeenCalled();
   });
 });

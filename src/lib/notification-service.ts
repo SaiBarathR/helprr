@@ -23,6 +23,7 @@ let vapidMissingLogged = false;
 
 const PUSH_TIMEOUT_MS = 10_000;
 const CONSECUTIVE_FAILURE_LIMIT = 10;
+const UNANSWERED_FAILURE_CAP = 5;
 const RETRIABLE_BACKOFF_BASE_MS = 5 * 60 * 1000;
 const RETRIABLE_BACKOFF_MAX_MS = 6 * 60 * 60 * 1000;
 // Concurrent notifyEvent() calls can both fail against the same dead endpoint
@@ -541,6 +542,9 @@ export async function sendPushNotification(
         where: {
           endpoint: subscription.endpoint,
           OR: [{ lastFailedAt: null }, { lastFailedAt: { lt: cutoff } }],
+          // No status means no answer: this server may be offline, which says nothing about
+          // the device. That spaces the tries out but never adds up to deleting it.
+          ...(statusCode === undefined ? { consecutiveFailures: { lt: UNANSWERED_FAILURE_CAP } } : {}),
         },
         data: { consecutiveFailures: { increment: 1 }, lastFailedAt: new Date() },
       }).catch(() => null);
@@ -550,9 +554,7 @@ export async function sendPushNotification(
           where: { endpoint: subscription.endpoint },
           select: { consecutiveFailures: true },
         }).catch(() => null);
-        // No status means no answer: this server may be offline, which says nothing about
-        // the device. Deleting then took every device, with its choices, after about a day.
-        if (statusCode !== undefined && updated && updated.consecutiveFailures >= CONSECUTIVE_FAILURE_LIMIT) {
+        if (updated && updated.consecutiveFailures >= CONSECUTIVE_FAILURE_LIMIT) {
           await prisma.pushSubscription.delete({
             where: { endpoint: subscription.endpoint },
           }).catch(() => {});
@@ -563,7 +565,7 @@ export async function sendPushNotification(
           }, { scope: 'notifications' });
         }
       } else {
-        // Debounced — bump lastFailedAt only, so the window slides forward.
+        // Debounced or at the cap — bump lastFailedAt only, so the window slides forward.
         await prisma.pushSubscription.update({
           where: { endpoint: subscription.endpoint },
           data: { lastFailedAt: new Date() },
