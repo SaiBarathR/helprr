@@ -84,7 +84,7 @@ it('says the device is offline, not to add a connection, while the first load is
     const client = renderEmptyPage();
     expect(await screen.findByText("You're offline")).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
-    expect(screen.queryByText('No movies found. Add your Radarr connection in Settings.')).toBeNull();
+    expect(screen.queryByText('No movies yet. They come from Radarr, connected in Settings.')).toBeNull();
     expect(fetch).not.toHaveBeenCalled();
     client.clear();
   } finally {
@@ -94,7 +94,7 @@ it('says the device is offline, not to add a connection, while the first load is
 
 it('still points to Settings when an online load returns no movies', async () => {
   const client = renderEmptyPage();
-  expect(await screen.findByText('No movies found. Add your Radarr connection in Settings.')).toBeTruthy();
+  expect(await screen.findByText('No movies yet. They come from Radarr, connected in Settings.')).toBeTruthy();
   expect(screen.queryByText("You're offline")).toBeNull();
   client.clear();
 });
