@@ -89,6 +89,7 @@ const errorLabels = (name: string): Record<string, string> => ({
   extractor: `${name} changed something the download tool relies on`,
   transient: `Network or ${name} error`,
   disk: 'Not enough disk space',
+  workerStopped: 'The worker stopped before it could finish this',
   ageRestricted: 'Age-restricted. Add your spare account in Settings → YouTube.',
   blocked: 'YouTube is blocking this server for now. Downloads will try again later.',
   rateLimited: 'Too many requests. Downloads will try again later.',

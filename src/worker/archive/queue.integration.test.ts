@@ -129,6 +129,45 @@ describe.skipIf(!url || !url.endsWith('/helprr_migration_test'))('Twitch queue a
     expect(taken?.attempts).toBe(2);
   });
 
+  describe('a job whose worker keeps dying', () => {
+    const dies = (jobId: string) => db.archiveJob.update({ where: { id: jobId }, data: { leaseUntil: new Date(Date.now() - 1000) } });
+
+    it('is failed with the reason once its attempts are used up, and can be retried', async () => {
+      const { jobId } = await enqueueDownload(request());
+      for (let attempt = 1; attempt <= 6; attempt += 1) {
+        expect((await claimJob(db, `worker-${attempt}`, ['DOWNLOAD'], ['TWITCH']))?.attempts).toBe(attempt);
+        await dies(jobId);
+      }
+
+      expect(await claimJob(db, 'worker-7', ['DOWNLOAD'], ['TWITCH'])).toBeNull();
+
+      const job = await db.archiveJob.findUniqueOrThrow({ where: { id: jobId }, include: { events: true } });
+      expect(job).toMatchObject({ state: 'FAILED', attempts: 6, errorClass: 'workerStopped', leaseOwner: null, leaseUntil: null });
+      expect(job.finishedAt).not.toBeNull();
+      expect(job.lastError).toMatch(/worker stopped/i);
+      expect(job.events).toMatchObject([{ level: 'error', message: job.lastError }]);
+      expect(await retryJob(jobId, { id: 'u', username: 'u' }, 'TWITCH')).toBe('retried');
+      expect((await claimJob(db, 'worker-8', ['DOWNLOAD'], ['TWITCH']))?.attempts).toBe(1);
+    });
+
+    it('is left alone on its last attempt while its worker is alive', async () => {
+      const { jobId } = await enqueueDownload(request());
+      await claimJob(db, 'first', ['DOWNLOAD'], ['TWITCH']);
+      await db.archiveJob.update({ where: { id: jobId }, data: { attempts: 6 } });
+
+      expect(await claimJob(db, 'second', ['DOWNLOAD'], ['TWITCH'])).toBeNull();
+      expect(await db.archiveJob.findUniqueOrThrow({ where: { id: jobId } })).toMatchObject({ state: 'RUNNING', leaseOwner: 'first' });
+    });
+
+    it('is removed when it was a format lookup, like any other failed one', async () => {
+      const job = await db.archiveJob.create({
+        data: { platform: 'YOUTUBE', kind: 'FORMATS', videoId, state: 'RUNNING', attempts: 6, leaseUntil: new Date(0) },
+      });
+      expect(await claimJob(db, 'next', ['FORMATS'], ['YOUTUBE'])).toBeNull();
+      expect(await db.archiveJob.count({ where: { id: job.id } })).toBe(0);
+    });
+  });
+
   it('runs higher priority first and honours runAfter', async () => {
     const low = await enqueueDownload(request());
     const video = await db.creatorVideo.create({

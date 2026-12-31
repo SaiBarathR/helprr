@@ -2196,7 +2196,8 @@ Invariants:
   checked under an advisory lock, and `clientRequestId` makes a repeat harmless.
 - The worker claims with `FOR UPDATE SKIP LOCKED` and a 60 s lease renewed every 20 s.
   A write back is conditional on still owning the lease, so a takeover wins. A
-  shutdown requeues what was running.
+  shutdown requeues what was running and gives its attempt back. A worker that dies
+  does not, and a job whose sixth attempt ends that way is failed (`workerStopped`).
 - Child processes lead their own process group and are killed as a group, or
   ffmpeg outlives yt-dlp. Arguments are arrays with no shell; tokens are mode-600
   files, never argv; yt-dlp's JSON holds signed URLs and stays out of errors.
