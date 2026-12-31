@@ -340,7 +340,7 @@ describe('Queue tab: a blocklist that keeps the data', () => {
   beforeEach(() => {
     // What Radix's Select calls and jsdom lacks.
     Object.assign(Element.prototype, { hasPointerCapture: () => false, scrollIntoView: () => {} });
-    settings = { 'rad-1': both, 'rad-2': both, 'son-1': { ...both, removeFailedDownloads: false } };
+    settings = { 'rad-1': both, 'rad-2': both, 'son-1': { ...both, removeFailedDownloads: false }, 'lid-1': both };
     fetchMock.mockImplementation(async (url: string) => {
       if (url.startsWith('/api/activity/queue?')) return Response.json({ records: TORRENTS, totalRecords: TORRENTS.length });
       if (url.startsWith('/api/qbittorrent/shared-files')) return Response.json({ names: [], complete: true });
@@ -391,10 +391,17 @@ describe('Queue tab: a blocklist that keeps the data', () => {
     expect(within(dialog).getByRole('alert').textContent).toMatch(/are both on for qbit \(HD\)\.$/);
   });
 
+  it('warns for Lidarr too', async () => {
+    const dialog = await openFor('Album.One');
+    expect(settingsReads()).toEqual(['/api/lidarr/downloadclient?instanceId=lid-1']);
+    expect(within(dialog).getByRole('alert').textContent).toMatch(/^If the torrent has finished seeding, Lidarr deletes it and its data .* both on for qbit\.$/);
+  });
+
   it('covers every torrent of a bulk removal, and says which settings it could not read', async () => {
     settings['son-1'] = null;
+    settings['lid-1'] = { ...both, removeFailedDownloads: false };
     const dialog = await openFor('Movie.One', 'Movie.Two', 'Show.One', 'Album.One');
-    expect(settingsReads()).toEqual(['/api/radarr/downloadclient?instanceId=rad-1', '/api/radarr/downloadclient?instanceId=rad-2', '/api/sonarr/downloadclient?instanceId=son-1']);
+    expect(settingsReads()).toEqual(['/api/lidarr/downloadclient?instanceId=lid-1', '/api/radarr/downloadclient?instanceId=rad-1', '/api/radarr/downloadclient?instanceId=rad-2', '/api/sonarr/downloadclient?instanceId=son-1']);
     expect(within(dialog).getByRole('alert').textContent).toMatch(/^If a torrent has finished seeding, Radarr deletes .* both on for (qbit \(HD\) and qbit \(4K\)|qbit \(4K\) and qbit \(HD\))\.$/);
     expect(within(dialog).getByText(/couldn't check whether Sonarr deletes the data itself/)).toBeTruthy();
   });
