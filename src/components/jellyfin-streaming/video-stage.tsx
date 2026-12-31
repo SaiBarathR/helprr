@@ -320,15 +320,20 @@ export function VideoStage({ mediaContainer }: { mediaContainer: HTMLDivElement 
   // first in its history. Not on the watch link's route, which replaces itself
   // as it starts the player: that navigation would take the entry off and
   // minimize the player with it.
+  // The queue can be open before the player expands (from the mini player, then
+  // a pick): it takes its entry off and puts one up again above the player's.
   const onWatchLink = usePathname()?.startsWith('/jellyfin/library/watch/') ?? false;
   const closePanel = useCallback(() => {
     setPanel('none');
     // Back to the button that opened it, rather than lost to <body>.
     panelOpenerRef.current?.focus();
   }, []);
+  const queueShown = playback.queueOpen && playback.queue.length > 0;
+  const closeQueue = () => playback.setQueueOpen(false);
+  useCloseOnBack(queueShown && !expanded, closeQueue);
   useCloseOnBack(expanded && !onWatchLink, () => playback.setVideoExpanded(false));
   useCloseOnBack(expanded && panel !== 'none', closePanel);
-  useCloseOnBack(playback.queueOpen && playback.queue.length > 0, () => playback.setQueueOpen(false));
+  useCloseOnBack(queueShown && expanded, closeQueue);
 
   // Minimizing unmounts the control that had focus (Escape's, or Minimize
   // itself), which left focus on <body>; the mini player's way back in takes

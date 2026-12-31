@@ -187,4 +187,27 @@ describe('the expanded player and Back', () => {
     expect(spy('setQueueOpen')).toHaveBeenCalledWith(false);
     expect(spy('setVideoExpanded')).not.toHaveBeenCalled();
   });
+
+  // Opened from the mini player, a pick in it expands the player under it.
+  it('closes a queue that was open before the player expanded first', async () => {
+    const show = async (expanded: boolean, queueOpen: boolean) => {
+      playback(expanded);
+      state.playback = { ...state.playback, queueOpen, queue: [{ Id: 'item1' }, { Id: 'item2' }] };
+      await act(async () => root.render(
+        <QueryClientProvider client={client}><VideoStage mediaContainer={mediaContainer} /></QueryClientProvider>,
+      ));
+      await tick(80);
+    };
+    await show(false, true);
+    await show(true, true);
+    await act(async () => { window.history.back(); });
+    await tick(80);
+    expect(spy('setQueueOpen')).toHaveBeenCalledWith(false);
+    expect(spy('setVideoExpanded')).not.toHaveBeenCalled();
+    await show(true, false);
+    await act(async () => { window.history.back(); });
+    await tick(80);
+    expect(spy('setVideoExpanded')).toHaveBeenCalledWith(false);
+    expect(window.location.pathname).toBe('/watch');
+  });
 });
