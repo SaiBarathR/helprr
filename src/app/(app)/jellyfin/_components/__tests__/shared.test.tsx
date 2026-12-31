@@ -4,9 +4,13 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CustomHistoryItem } from '@/types/jellyfin';
+const mocks = vi.hoisted(() => ({ me: null as { role: string; jellyfinConfigured: boolean } | null }));
+vi.mock('@/components/permission-provider', () => ({ useMe: () => mocks.me }));
+
 import { Carousel, CustomHistoryRow, ServerErrorState, toDateStr, todayStr } from '../shared';
 
 afterEach(() => {
+  mocks.me = null;
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
@@ -55,6 +59,18 @@ describe('Jellyfin page helpers', () => {
     expect(screen.getByRole('alert').textContent).toContain("Couldn't reach the Jellyfin server");
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it('says Jellyfin is not connected, not unreachable, while there is no connection', () => {
+    mocks.me = { role: 'admin', jellyfinConfigured: false };
+    const { rerender } = render(<ServerErrorState onRetry={vi.fn()} />);
+    expect(screen.getByRole('alert').textContent).toBe('Jellyfin is not connectedAdd it in Settings.');
+    mocks.me = { role: 'member', jellyfinConfigured: false };
+    rerender(<ServerErrorState onRetry={vi.fn()} />);
+    expect(screen.getByRole('alert').textContent).toBe('Jellyfin is not connectedAsk an admin to add it.');
+    mocks.me = { role: 'admin', jellyfinConfigured: true };
+    rerender(<ServerErrorState onRetry={vi.fn()} />);
+    expect(screen.getByRole('alert').textContent).toContain("Couldn't reach the Jellyfin server");
   });
 
   it('keys a carousel\'s scroll position under the Jellyfin page', () => {
