@@ -5,7 +5,7 @@ const getRedisClient = vi.fn();
 const expire = vi.fn(async () => 1);
 vi.mock('@/lib/redis', () => ({ getRedisClient: () => getRedisClient() }));
 
-const { bindLiveStream, bindPlaySession, liveStreamBelongsTo, playSessionBelongsTo } = await import('@/lib/jellyfin-playback/live-stream-binding');
+const { bindLiveStream, bindPlaySession, liveStreamBelongsTo, noteLiveStreamOpened, playSessionBelongsTo, takeLiveStreamOpening } = await import('@/lib/jellyfin-playback/live-stream-binding');
 
 beforeEach(() => {
   store.clear();
@@ -13,6 +13,7 @@ beforeEach(() => {
     get: async (k: string) => store.get(k) ?? null,
     set: async (k: string, v: string) => { store.set(k, v); return 'OK'; },
     expire: expire,
+    del: async (k: string) => (store.delete(k) ? 1 : 0),
   });
 });
 
@@ -46,6 +47,17 @@ describe('live stream binding', () => {
     expect(await playSessionBelongsTo('u1', 'abcdef0123', 'channel-1')).toBe(false);
     expect(await playSessionBelongsTo('u2', 'abcdef0123', 'movie-1')).toBe(false);
     expect(await liveStreamBelongsTo('u1', 'abcdef0123', 'movie-1')).toBe(false);
+  });
+
+  it('lets each opening of a shared stream be closed once, by the member it was made for', async () => {
+    await noteLiveStreamOpened('u1', 'play-1', 'tuner');
+    await noteLiveStreamOpened('u2', 'play-2', 'tuner');
+    expect(await takeLiveStreamOpening('u1', 'play-2', 'tuner')).toBe(false);
+    expect(await takeLiveStreamOpening('u1', 'play-1', 'other')).toBe(false);
+    const both = await Promise.all([takeLiveStreamOpening('u1', 'play-1', 'tuner'), takeLiveStreamOpening('u1', 'play-1', 'tuner')]);
+    expect(both.filter(Boolean)).toHaveLength(1);
+    expect(await takeLiveStreamOpening('u1', 'play-1', 'tuner')).toBe(false);
+    expect(await takeLiveStreamOpening('u2', 'play-2', 'tuner')).toBe(true);
   });
 
   it('fails closed without Redis', async () => {

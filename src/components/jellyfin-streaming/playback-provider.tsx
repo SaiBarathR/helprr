@@ -323,7 +323,6 @@ async function report(event: 'playing' | 'progress' | 'stopped', stream: HelprrS
 function stopEncodingsBody(stream: HelprrStreamInfo) {
   return JSON.stringify({
     playSessionId: stream.playSessionId,
-    itemId: stream.item.Id,
     liveStreamId: liveStreamToClose(stream),
     deviceId: getJellyfinPlaybackDeviceId(),
     deviceName: getJellyfinPlaybackDeviceName(),
@@ -1732,7 +1731,10 @@ export function JellyfinPlaybackProvider({ children }: { children: ReactNode }) 
     try {
       // Retry on a channel whose source died opens a new stream under the old
       // one's id, which the failed one's close, still on its way, would end.
-      if (nextItem.Type === 'TvChannel') await failureReleaseRef.current;
+      if (nextItem.Type === 'TvChannel') {
+        await failureReleaseRef.current;
+        if (superseded()) return;
+      }
       const nextStream = await fetchStream(nextItem.Id, request);
       if (superseded()) {
         // This attempt lost the race, so nothing will ever read the session it
@@ -1919,7 +1921,7 @@ export function JellyfinPlaybackProvider({ children }: { children: ReactNode }) 
       mediaRef.current?.load();
       const failedStream = streamRef.current;
       // Report before cleanup, as Stop does.
-      void (async () => {
+      failureReleaseRef.current = (async () => {
         if (announced && stoppedReport) {
           await report('stopped', announced, stoppedReport, AbortSignal.timeout(10_000));
           void getQueryClient().invalidateQueries({ queryKey: ['jellyfin', 'catalog'] });
@@ -2630,7 +2632,7 @@ export function JellyfinPlaybackProvider({ children }: { children: ReactNode }) 
       }
       if (current.playMethod === 'DirectPlay' || current.playMethod === 'DirectStream') {
         retryingRef.current = current;
-        void releaseEncodings(current);
+        failureReleaseRef.current = releaseEncodings(current);
         void startItem(nextItem, {
           startTimeTicks: positionToReport(el, current, reachedStartRef.current),
           audioStreamIndex: audioIndexRef.current,

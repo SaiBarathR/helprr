@@ -8,7 +8,7 @@ import { openStream } from '@/lib/jellyfin-playback/open-stream';
 import { itemAccess } from '@/lib/jellyfin-playback/item-access';
 import { remoteBitrateCap } from '@/lib/jellyfin-playback/remote-limit';
 import { getClientIp } from '@/lib/login-rate-limit';
-import { bindLiveStream, bindPlaySession, liveStreamBelongsTo } from '@/lib/jellyfin-playback/live-stream-binding';
+import { bindLiveStream, bindPlaySession, liveStreamBelongsTo, noteLiveStreamOpened } from '@/lib/jellyfin-playback/live-stream-binding';
 import type { JellyfinDeviceProfile, PlaybackInfoRequest } from '@/types/jellyfin-streaming';
 
 const ITEM_ID_RE = /^[a-f0-9-]+$/i;
@@ -117,7 +117,10 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
       await discard();
       return NextResponse.json({ error: PLAYBACK_ERRORS[stream.error] ?? 'Jellyfin cannot play this title right now.' }, { status: 409 });
     }
-    if (stream.liveStreamId) await bindLiveStream(auth.user.id, stream.liveStreamId, itemId);
+    if (stream.liveStreamId) {
+      await bindLiveStream(auth.user.id, stream.liveStreamId, itemId);
+      await noteLiveStreamOpened(auth.user.id, stream.playSessionId, stream.liveStreamId);
+    }
     if (stream.playSessionId) await bindPlaySession(auth.user.id, stream.playSessionId, itemId);
     // The player shows the ceiling it plays under.
     return NextResponse.json(remoteCap ? { ...stream, bitrateCap: remoteCap } : stream);

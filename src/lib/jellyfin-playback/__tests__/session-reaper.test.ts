@@ -2,10 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/lib/db', () => ({ prisma: { user: { findUnique: vi.fn().mockResolvedValue(null) } } }));
 vi.mock('@/lib/service-helpers', () => ({ getJellyfinPlaybackContext: vi.fn() }));
+const takeOpening = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/jellyfin-playback/live-stream-binding', () => ({ takeLiveStreamOpening: takeOpening }));
 
 import {
   SILENCE_MS,
-  noteLiveStreamClosed,
   notePlaybackReport,
   reapDeviceSessions,
   selectSilentSessions,
@@ -145,28 +146,47 @@ describe('reapDeviceSessions', () => {
 
 describe('an abandoned channel', () => {
   const reportPlayback = vi.fn();
-  const abandon = async (closedByPlayer: boolean) => {
+  const closeLiveStream = vi.fn();
+  beforeEach(async () => {
     vi.useFakeTimers();
-    try {
-      const { prisma } = await import('@/lib/db');
-      const { getJellyfinPlaybackContext } = await import('@/lib/service-helpers');
-      vi.mocked(prisma.user.findUnique).mockResolvedValueOnce({ id: 'user-1' } as never);
-      vi.mocked(getJellyfinPlaybackContext).mockResolvedValueOnce({ client: { reportPlayback, stopActiveEncodings: vi.fn() } } as never);
-      notePlaybackReport({ ...REPORT, liveStreamId: 'tuner' });
-      if (closedByPlayer) noteLiveStreamClosed(REPORT.playSessionId);
-      vi.advanceTimersByTime(SILENCE_MS);
-      await reapDeviceSessions(REPORT.deviceId, REPORT.userId);
-      return reportPlayback.mock.lastCall?.[0];
-    } finally {
-      vi.useRealTimers();
-    }
+    vi.clearAllMocks();
+    const { prisma } = await import('@/lib/db');
+    const { getJellyfinPlaybackContext } = await import('@/lib/service-helpers');
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({ id: 'user-1' } as never);
+    vi.mocked(getJellyfinPlaybackContext).mockResolvedValue({ client: { reportPlayback, closeLiveStream, stopActiveEncodings: vi.fn() } } as never);
+    notePlaybackReport({ ...REPORT, liveStreamId: 'tuner' });
+  });
+  afterEach(() => { vi.useRealTimers(); });
+
+  const reap = async () => {
+    vi.advanceTimersByTime(SILENCE_MS);
+    await reapDeviceSessions(REPORT.deviceId, REPORT.userId);
+    return reportPlayback.mock.lastCall?.[0];
   };
 
   it('is ended by its stream id, without which Jellyfin keeps the tuner', async () => {
-    expect(await abandon(false)).toMatchObject({ event: 'stopped', liveStreamId: 'tuner' });
+    takeOpening.mockResolvedValue(true);
+    expect(await reap()).toMatchObject({ event: 'stopped', liveStreamId: 'tuner' });
+    expect(takeOpening).toHaveBeenCalledWith('user-1', 'play-1', 'tuner');
   });
 
   it('is not closed a second time when the player already did', async () => {
-    expect((await abandon(true)).liveStreamId).toBeUndefined();
+    takeOpening.mockResolvedValue(false);
+    expect((await reap()).liveStreamId).toBeUndefined();
+  });
+
+  it('is closed when the reopened app plays something else before the sweep', async () => {
+    takeOpening.mockResolvedValue(true);
+    vi.advanceTimersByTime(30_000);
+    notePlaybackReport({ ...REPORT, event: 'playing', itemId: 'film', playSessionId: 'play-2' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(closeLiveStream).toHaveBeenCalledExactlyOnceWith('tuner', REPORT.deviceId, REPORT.deviceName);
+  });
+
+  it('is left alone while it still reports, from another tab of the same browser', async () => {
+    vi.advanceTimersByTime(10_000);
+    notePlaybackReport({ ...REPORT, event: 'playing', itemId: 'film', playSessionId: 'play-2' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(closeLiveStream).not.toHaveBeenCalled();
   });
 });

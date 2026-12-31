@@ -123,6 +123,18 @@ describe('a channel that sends nothing', () => {
     expect(h.playback().status).toBe('playing');
   });
 
+  it('is not opened after all when Stop comes while Retry waits', async () => {
+    h = await mountPlayback({ live: true });
+    await h.act(() => h.playback().playItem(CHANNEL));
+    h.holdStopRequests();
+    await h.act(() => { h.element().dispatchEvent(new Event('ended')); });
+    await h.act(() => { h.playback().retry(); });
+    await h.act(() => { void h.playback().stop(); });
+    await h.act(() => { h.releaseStopReport(); });
+    await h.act(() => { h.releaseEncodingStop(); });
+    expect(h.requests).toHaveLength(1);
+  });
+
   it('leaves a film that buffers for a minute alone', async () => {
     h = await mountPlayback();
     await h.act(() => h.playback().playItem(ITEM));

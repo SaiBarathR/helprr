@@ -1,6 +1,7 @@
 import { logger } from '@/lib/logger';
 import { prisma } from '@/lib/db';
 import { getJellyfinPlaybackContext } from '@/lib/service-helpers';
+import { takeLiveStreamOpening } from './live-stream-binding';
 
 const LOG = 'playback-session-reaper';
 
@@ -138,6 +139,9 @@ export function notePlaybackReport(report: {
   for (const [key, tracked] of state.sessions) {
     if (tracked.deviceId === report.deviceId && key !== report.playSessionId) {
       state.sessions.delete(key);
+      // A channel left by an app that was killed: only its tuner needs freeing.
+      // A quiet one only, since a second tab shares the device id.
+      if (tracked.liveStreamId && Date.now() - tracked.lastReportAt >= RESTART_QUIET_MS) void closeAbandonedChannel(tracked);
     }
   }
   state.sessions.set(report.playSessionId, {
@@ -153,10 +157,26 @@ export function notePlaybackReport(report: {
   });
 }
 
-/** The player had this session's channel closed, so ending it must not close it again. */
-export function noteLiveStreamClosed(playSessionId: string): void {
-  const tracked = state.sessions.get(playSessionId);
-  if (tracked) tracked.liveStreamId = undefined;
+async function playbackClientFor(session: TrackedPlayback) {
+  const user = await prisma.user.findUnique({
+    where: { id: session.userId },
+    select: { id: true, role: true, jellyfinUserId: true, jellyfinToken: true },
+  });
+  return user && (await getJellyfinPlaybackContext(user)).client;
+}
+
+async function closeAbandonedChannel(session: TrackedPlayback): Promise<void> {
+  try {
+    const client = await playbackClientFor(session);
+    if (client && session.liveStreamId && await takeLiveStreamOpening(session.userId, session.playSessionId, session.liveStreamId)) {
+      await client.closeLiveStream(session.liveStreamId, session.deviceId, session.deviceName);
+    }
+  } catch (error) {
+    logger.warn('Could not close an abandoned channel', {
+      itemId: session.itemId,
+      error: error instanceof Error ? error.message : String(error),
+    }, { scope: LOG });
+  }
 }
 
 /**
@@ -168,20 +188,18 @@ export function noteLiveStreamClosed(playSessionId: string): void {
  * wandered to.
  */
 async function endSession(session: TrackedPlayback, reason: string): Promise<void> {
-  const user = await prisma.user.findUnique({
-    where: { id: session.userId },
-    select: { id: true, role: true, jellyfinUserId: true, jellyfinToken: true },
-  });
-  if (!user) return;
+  const client = await playbackClientFor(session);
+  if (!client) return;
 
-  const { client } = await getJellyfinPlaybackContext(user);
+  const closesChannel = session.liveStreamId
+    && await takeLiveStreamOpening(session.userId, session.playSessionId, session.liveStreamId);
   await client.reportPlayback({
     event: 'stopped',
     deviceId: session.deviceId,
     deviceName: session.deviceName,
     itemId: session.itemId,
     mediaSourceId: session.mediaSourceId,
-    liveStreamId: session.liveStreamId,
+    liveStreamId: closesChannel ? session.liveStreamId : undefined,
     playSessionId: session.playSessionId,
     positionTicks: session.positionTicks,
     isPaused: true,
