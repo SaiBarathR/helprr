@@ -121,7 +121,7 @@ export default function UsersAdminPage() {
       const res = await fetch(`/api/users/${user.id}`, { method: 'DELETE' });
       if (!res.ok) {
         const data = (await res.json().catch(() => ({}))) as { error?: string };
-        throw new Error(data.error ?? 'Failed to delete user');
+        throw new ApiError(res.status, data.error ?? 'Failed to delete user');
       }
     },
     onSuccess: (_data, user) => {
@@ -465,7 +465,7 @@ function CreateUserDialog({
       if (!res.ok) {
         const data = (await res.json().catch(() => ({}))) as { error?: string; needsStepUp?: boolean; needsCode?: boolean };
         if (stepUp.onRefused(data, res.status)) throw new StepUpRefusal(data.error);
-        throw new Error(data.error ?? 'Failed to create user');
+        throw new ApiError(res.status, data.error ?? 'Failed to create user');
       }
       return (await res.json()) as SafeUser & { linkToken?: string; linkOrigin?: string | null };
     },
@@ -679,7 +679,7 @@ function EditUserDialog({
       if (!res.ok) {
         const data = (await res.json().catch(() => ({}))) as { error?: string; needsStepUp?: boolean; needsCode?: boolean };
         if (stepUp.onRefused(data, res.status)) throw new StepUpRefusal(data.error);
-        throw new Error(data.error ?? 'Failed to save user');
+        throw new ApiError(res.status, data.error ?? 'Failed to save user');
       }
     },
     onSuccess: () => {
@@ -715,7 +715,7 @@ function EditUserDialog({
       if (!res.ok) {
         const data = (await res.json().catch(() => ({}))) as { error?: string; needsStepUp?: boolean; needsCode?: boolean };
         if (templateStepUp.onRefused(data, res.status)) throw new StepUpRefusal(data.error);
-        throw new Error(data.error ?? 'Failed to apply template');
+        throw new ApiError(res.status, data.error ?? 'Failed to apply template');
       }
       return (await res.json()) as {
         template: string;
@@ -752,7 +752,7 @@ function EditUserDialog({
       if (!res.ok) {
         const data = (await res.json().catch(() => ({}))) as { error?: string; needsStepUp?: boolean; needsCode?: boolean };
         if (templateStepUp.onRefused(data, res.status)) throw new StepUpRefusal(data.error);
-        throw new Error(data.error ?? 'Failed to update permission');
+        throw new ApiError(res.status, data.error ?? 'Failed to update permission');
       }
       return (await res.json()) as { effective: Partial<Record<Capability, boolean>> };
     },
@@ -1079,7 +1079,7 @@ function PasswordLinkSection({ user, isSelf, myTwoStep }: { user: SafeUser; isSe
         };
         if (data.needsSecondFactor === true) setServerAsked(true);
         if (otherAdminStepUp.onRefused(data, res.status)) throw new StepUpRefusal(data.error);
-        throw new Error(data.error ?? 'Failed to make the link');
+        throw new ApiError(res.status, data.error ?? 'Failed to make the link');
       }
       return (await res.json()) as IssuedLink;
     },
@@ -1097,7 +1097,7 @@ function PasswordLinkSection({ user, isSelf, myTwoStep }: { user: SafeUser; isSe
   const revokeMutation = useMutation({
     mutationFn: async () => {
       const res = await fetch(`/api/users/${user.id}/password-link`, { method: 'DELETE' });
-      if (!res.ok) throw new Error('Failed to revoke the link');
+      if (!res.ok) throw new ApiError(res.status, 'Failed to revoke the link');
     },
     onSuccess: () => {
       setIssued(null);
@@ -1213,7 +1213,7 @@ function TwoStepSection({ user, isSelf, myTwoStep }: { user: SafeUser; isSelf: b
       if (!res.ok) {
         const data = (await res.json().catch(() => ({}))) as { error?: string; needsStepUp?: boolean; needsCode?: boolean };
         if (stepUp.onRefused(data, res.status)) throw new StepUpRefusal(data.error);
-        throw new Error(data.error ?? 'Failed to turn off two-step sign-in');
+        throw new ApiError(res.status, data.error ?? 'Failed to turn off two-step sign-in');
       }
     },
     onSuccess: () => {
@@ -1319,7 +1319,7 @@ function UserApiTokensSection({ user }: { user: SafeUser }) {
     mutationFn: async (token: UserApiToken) => {
       const res = await fetch(`/api/users/${user.id}/api-tokens/${encodeURIComponent(token.id)}`, { method: 'DELETE' });
       // Already gone (turned off meanwhile) is what was asked for.
-      if (!res.ok && res.status !== 404) throw new Error('Failed to turn off the API token');
+      if (!res.ok && res.status !== 404) throw new ApiError(res.status, 'Failed to turn off the API token');
       return token;
     },
     onSuccess: (token) => {

@@ -15,6 +15,7 @@ vi.mock('@/components/ui/app-link', () => ({
 }));
 
 import UsersAdminPage from './page';
+import { getQueryClient, resetLoginRedirect } from '@/lib/query-client';
 
 // Radix Select needs these, which jsdom lacks.
 Element.prototype.scrollIntoView ??= () => {};
@@ -119,6 +120,24 @@ describe('invite and reset links', () => {
     const sent = calls.find((c) => c.url === '/api/users' && c.body)?.body;
     expect(sent).toMatchObject({ invite: true });
     expect(sent).not.toHaveProperty('password');
+  });
+
+  it('goes to sign in when the session ended while the form was open', async () => {
+    resetLoginRedirect();
+    const assign = vi.fn();
+    vi.stubGlobal('location', { pathname: '/settings/users', search: '', hash: '', origin: 'http://localhost', assign });
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === 'POST') return Response.json({ error: 'Unauthorized' }, { status: 401 });
+      return Response.json(url === '/api/users' ? [member] : []);
+    }));
+    render(<QueryClientProvider client={getQueryClient()}><UsersAdminPage /></QueryClientProvider>);
+    await userEvent.click(await screen.findByRole('button', { name: 'Add' }));
+    await userEvent.type(screen.getByLabelText('Username'), 'newbie');
+    await userEvent.type(screen.getByLabelText('Display name'), 'New');
+    await userEvent.click(screen.getByRole('button', { name: 'Create and get link' }));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith('/login?next=%2Fsettings%2Fusers'));
+    getQueryClient().clear();
+    resetLoginRedirect();
   });
 
   it('builds the invite link on APP_ORIGIN when the server sends one', async () => {
