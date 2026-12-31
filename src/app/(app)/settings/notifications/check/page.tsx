@@ -188,6 +188,7 @@ export default function PushCheckPage() {
           Still nothing? Check this device&apos;s event types and quiet hours in{' '}
           <Link href="/settings/notifications" className="text-primary">Notifications</Link>, Focus or Do Not Disturb, the
           system&apos;s notification settings for this browser, and battery saver.
+          {/android/i.test(userAgent) && ' If Chrome shows an alert as "Possible spam", tap Show notification on it, then Always allow.'}
         </p>
       </div>
 

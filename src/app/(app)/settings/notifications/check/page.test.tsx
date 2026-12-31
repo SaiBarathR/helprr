@@ -98,6 +98,16 @@ describe('Check push setup', () => {
     expect(screen.queryByText('Notifications are blocked')).toBeNull();
   });
 
+  // Chrome on Android hides alerts it takes for spam, and stops them all after a few.
+  it('says on Android how to get past Chrome\'s spam filter', () => {
+    const { unmount } = render(<PushCheckPage />);
+    expect(screen.queryByText(/Possible spam/)).toBeNull();
+    unmount();
+    browser({ ua: 'Mozilla/5.0 (Linux; Android 16; K) AppleWebKit/537.36 Chrome/145.0.0.0 Mobile Safari/537.36' });
+    render(<PushCheckPage />);
+    expect(screen.getByText(/Possible spam.*Always allow/)).toBeTruthy();
+  });
+
   it('does not call a secure browser without push ready', async () => {
     mocks.push = { isSupported: false, isStandalone: false, isSubscribed: false, loading: false };
     render(<PushCheckPage />);

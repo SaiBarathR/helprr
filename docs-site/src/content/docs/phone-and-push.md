@@ -41,6 +41,10 @@ service worker, permission to notify, and whether this device gets push.
 
 ![Check push setup on a phone: each check, with what to do about the two that fail](../../assets/screens/phone-push-check.png)
 
+On Android, Chrome may show some of Helprr's alerts as **Possible spam**, and after a
+few of them it can turn Helprr's notifications off altogether. Tap **Show notification**
+on one, then **Always allow**, and it leaves them alone.
+
 **Send a test notification** comes through even during quiet hours, and **Check push
 setup** has a **Quiet hours** row that says when they are on now. Other notifications are
 not sent during quiet hours (they still show in Notifications), except health warnings
