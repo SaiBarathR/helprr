@@ -34,13 +34,13 @@ export function useVideoSelection(rows: CreatorVideoItem[], actions: VideoAction
         });
         if (!res.ok) throw new Error('refused');
       }));
-      return results.filter((result) => result.status === 'rejected').length;
+      const failed = results.filter((result) => result.status === 'rejected').length;
+      return { queued: results.length - failed, failed };
     },
-    onSuccess: (failed) => {
-      const queued = toDownload.length - failed;
+    onSuccess: ({ queued, failed }) => {
       if (failed > 0) toast.error(`${queued} queued, ${failed} could not be queued`);
       else toast.success(`${queued} queued`);
-      selection.exit();
+      if (queued > 0) selection.exit();
       void queryClient.invalidateQueries({ queryKey: [platform.id] });
     },
   });
@@ -73,10 +73,7 @@ export function useVideoSelection(rows: CreatorVideoItem[], actions: VideoAction
             variant="ghost"
             size="sm"
             className="text-destructive"
-            onClick={() => {
-              actions.deleteFiles(toDelete);
-              selection.exit();
-            }}
+            onClick={() => actions.deleteFiles(toDelete, selection.exit)}
           >
             Delete {toDelete.length}
           </Button>

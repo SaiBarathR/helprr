@@ -2,10 +2,13 @@
 
 import type { ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, render, renderHook, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { toast } from 'sonner';
 import type { CreatorVideoItem } from './types';
 import type { VideoActions } from './use-video-actions';
+
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import { useVideoSelection } from './use-video-selection';
 import { CreatorPlatformProvider } from './platform';
@@ -14,11 +17,13 @@ const video = { id: 'new', downloaded: false, fileId: null, activeJob: null, ava
 const saved = { id: 'saved', downloaded: true, fileId: 'file-1', activeJob: null } as CreatorVideoItem;
 const running = { id: 'running', downloaded: false, fileId: null, activeJob: { id: 'job-1' }, availability: 'PUBLISHED' } as CreatorVideoItem;
 
+const deleteFiles = vi.fn();
 const actions = (can: { download?: boolean; remove?: boolean } = {}) => ({
   isDownloadable: (item: CreatorVideoItem) => can.download === true && !item.downloaded && !item.activeJob,
   isDeletable: (item: CreatorVideoItem) => can.remove === true && item.downloaded && !item.activeJob,
   marks: { bulkActionsFor: () => [{ id: 'mark', label: 'Mark', icon: null }] },
   markTarget: (item: CreatorVideoItem) => item,
+  deleteFiles,
 }) as unknown as VideoActions;
 
 function setup(can?: { download?: boolean; remove?: boolean }) {
@@ -54,6 +59,30 @@ describe('useVideoSelection', () => {
     const { result } = setup();
     act(() => { for (const item of [video, saved]) result.current.startWith(item)(); });
     expect(bar(result)).toEqual(['Mark 2 selected']);
+  });
+
+  it('keeps the selection while Delete is still asking', () => {
+    const { result } = setup({ remove: true });
+    act(() => result.current.startWith(saved)());
+    render(<>{result.current.bar}</>);
+    act(() => fireEvent.click(screen.getByRole('button', { name: 'Delete 1' })));
+    expect(result.current.selectionFor(saved)?.selected).toBe(true);
+
+    const [videos, onDone] = deleteFiles.mock.calls[0] as [CreatorVideoItem[], () => void];
+    expect(videos).toEqual([saved]);
+    act(() => onDone());
+    expect(result.current.active).toBe(false);
+  });
+
+  it.each([[500, true], [200, false]])('after a download answered %i, still selecting is %s', async (status, active) => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status })));
+    const { result } = setup({ download: true });
+    act(() => result.current.startWith(video)());
+    render(<>{result.current.bar}</>);
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Download 1' })); });
+    await vi.waitFor(() => expect(status === 200 ? toast.success : toast.error).toHaveBeenCalled());
+    expect(result.current.active).toBe(active);
+    vi.unstubAllGlobals();
   });
 
   it('stops offering a download once it has started', () => {

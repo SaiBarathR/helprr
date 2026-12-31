@@ -2,7 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { countEnabledContextActions } from '@/components/ui/quick-context-menu';
 import type { ArchiveFile } from './file-types';
@@ -63,6 +63,23 @@ describe('useFileActions', () => {
   afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
+  });
+
+  it.each([
+    ['nothing could be deleted', { queued: [], busy: [], failed: ['f'] }, 0],
+    ['some were', { queued: ['f'], busy: [], failed: ['g'] }, 1],
+  ])('gives up the selection only once something is deleted: %s', async (_name, answer, done) => {
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json(answer)));
+    const { result } = setup();
+    const onDone = vi.fn();
+    act(() => result.current.deleteMany([file, { ...file, id: 'g' }], onDone));
+    const dialog = render(<>{result.current.dialogs}</>);
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Delete' })); });
+    await waitFor(() => {
+      dialog.rerender(<>{result.current.dialogs}</>);
+      expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+    });
+    expect(onDone).toHaveBeenCalledTimes(done);
   });
 
   it('gives every file a long-press menu, even for someone who can only look', () => {
