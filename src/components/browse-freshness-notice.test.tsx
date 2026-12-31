@@ -96,9 +96,12 @@ it("speaks for the open page only: gone on leaving, back at once on returning", 
   }
 });
 
-it('asks again by itself once a restarted server answers, and only once', async () => {
+it('asks again by itself once a restarted server answers, and not over and over', async () => {
   vi.useFakeTimers();
   const answers = [false, false, true, true];
+  const saved = () => act(() => recordBrowseFreshness('/api/test', new Response('{}', { headers: {
+    'x-helprr-stale': '1', 'x-helprr-snapshot-at': '1700000000000',
+  } })));
   const fetchMock = vi.fn(async () => {
     if (!answers.shift()) throw new TypeError('Failed to fetch');
     return new Response('{}');
@@ -111,20 +114,35 @@ it('asks again by itself once a restarted server answers, and only once', async 
     act(() => root.render(<BrowseFreshnessNotice onRetry={() => {}} onRecovered={onRecovered} />));
     await act(() => vi.advanceTimersByTimeAsync(60_000));
     expect(fetchMock).not.toHaveBeenCalled();
-    act(() => recordBrowseFreshness('/api/test', new Response('{}', { headers: {
-      'x-helprr-stale': '1', 'x-helprr-snapshot-at': '1700000000000',
-    } })));
+    saved();
     await act(() => vi.advanceTimersByTimeAsync(20_000));
     expect(onRecovered).not.toHaveBeenCalled();
     await act(() => vi.advanceTimersByTimeAsync(10_000));
     expect(onRecovered).toHaveBeenCalledOnce();
-    // Still a saved copy (a slow app): the notice stays, and nothing asks again.
-    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    // A slow app: the notice comes and goes, and nothing asks again for five minutes.
+    for (let i = 0; i < 4; i++) {
+      act(() => recordBrowseFreshness('/api/test', new Response('{}')));
+      await act(() => vi.advanceTimersByTimeAsync(30_000));
+      saved();
+      await act(() => vi.advanceTimersByTimeAsync(30_000));
+    }
     expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(onRecovered).toHaveBeenCalledOnce();
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(onRecovered).toHaveBeenCalledTimes(2);
+    // New data would replace what is being typed on an edit page.
+    nav.pathname = '/movies/1/edit';
+    window.history.pushState(null, '', nav.pathname);
+    act(() => root.render(<BrowseFreshnessNotice onRetry={() => {}} onRecovered={onRecovered} />));
+    saved();
+    await act(() => vi.advanceTimersByTimeAsync(10 * 60_000));
+    expect(container.querySelector('[role="status"]')).not.toBeNull();
+    expect(onRecovered).toHaveBeenCalledTimes(2);
   } finally {
     act(() => root.unmount());
     recordBrowseFreshness('/api/test', new Response('{}'));
+    nav.pathname = null;
+    window.history.pushState(null, '', '/');
     vi.unstubAllGlobals();
     vi.useRealTimers();
   }
