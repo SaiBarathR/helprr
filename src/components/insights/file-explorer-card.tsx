@@ -252,12 +252,12 @@ export function FileExplorerCard({ kind }: { kind: MediaAnalysisKindFilter }) {
   if (audioCodec !== ALL) params.set('audioCodec', audioCodec);
   params.set('sort', sort);
   params.set('dir', dir);
-  params.set('page', String(page));
   params.set('pageSize', String(PAGE_SIZE));
 
-  const { data, loading, failure } = useInsightsResource<MediaAnalysisFilesResponse>(
-    `/api/insights/media-analysis/files?${params.toString()}`
-  );
+  // Without the last page kept, the page box went away while a page loaded, and
+  // the second digit typed into it was lost.
+  const list = `/api/insights/media-analysis/files?${params.toString()}`;
+  const { data, loading, failure } = useInsightsResource<MediaAnalysisFilesResponse>(`${list}&page=${page}`, list);
 
   const toggleSelect = React.useCallback((file: MediaAnalysisFile, checked: boolean) => {
     setSelected((prev) => {
@@ -350,7 +350,7 @@ export function FileExplorerCard({ kind }: { kind: MediaAnalysisKindFilter }) {
               ))}
             </div>
             {data.total > PAGE_SIZE && (
-              <PageControls page={data.page} total={data.total} pageSize={PAGE_SIZE} onPage={setPage} loading={loading} />
+              <PageControls page={Math.min(page, Math.ceil(data.total / PAGE_SIZE))} total={data.total} pageSize={PAGE_SIZE} onPage={setPage} loading={loading} />
             )}
           </>
         )}
