@@ -15,22 +15,27 @@ interface HeroCarouselProps {
 // near the bottom edge should reserve ~pb-8 for the dot row.
 export function HeroCarousel({ slides, className = '', intervalMs = 7000 }: HeroCarouselProps) {
   const [index, setIndex] = useState(0);
+  const [focused, setFocused] = useState(false);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const swiped = useRef(false);
   const count = slides.length;
 
   // Re-armed whenever the index changes, so manual navigation resets the clock.
+  // Not under the reader's focus, nor for someone who asked for less motion.
   useEffect(() => {
-    if (count <= 1) return;
+    if (count <= 1 || focused) return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
     const timer = setTimeout(() => setIndex((i) => (i + 1) % count), intervalMs);
     return () => clearTimeout(timer);
-  }, [index, count, intervalMs]);
+  }, [index, count, intervalMs, focused]);
 
   if (count === 0) return null;
 
   return (
     <div
       className={`relative overflow-hidden ${className}`}
+      onFocusCapture={() => setFocused(true)}
+      onBlurCapture={() => setFocused(false)}
       onTouchStart={(e) => {
         const t = e.touches[0];
         touchStart.current = t ? { x: t.clientX, y: t.clientY } : null;
@@ -62,8 +67,9 @@ export function HeroCarousel({ slides, className = '', intervalMs = 7000 }: Hero
       {slides.map((slide, i) => (
         <div
           key={i}
-          aria-hidden={i !== index}
-          className={`absolute inset-0 transition-opacity duration-700 ${
+          // Hidden slides hold links: keep the keyboard out of them too.
+          inert={i !== index}
+          className={`absolute inset-0 transition-opacity duration-700 motion-reduce:transition-none ${
             i === index ? 'opacity-100 z-10' : 'opacity-0 z-0 pointer-events-none'
           }`}
         >
