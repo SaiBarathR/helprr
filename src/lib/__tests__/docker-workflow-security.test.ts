@@ -118,6 +118,13 @@ describe('PR CI gates', () => {
     expect(files.filter((file) => !ci.includes(file))).toEqual([]);
   });
 
+  // Listed is not enough: with a misspelled variable the test would still skip itself.
+  it('fails an integration step in which a test was skipped', () => {
+    const steps = ci.split(/^ {6}- /m).filter((step) => step.includes('.integration.test.ts'));
+    expect(steps.length).toBeGreaterThan(0);
+    expect(steps.filter((step) => !step.includes("FAIL_ON_SKIPPED_TESTS: '1'"))).toEqual([]);
+  });
+
   it('audits production dependencies', () => {
     expect(ci).toContain('run: npm audit --omit=dev --audit-level=high');
   });
