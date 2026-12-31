@@ -3,21 +3,22 @@ import { requireUserCapability } from '@/lib/auth';
 import { withApiLogging } from '@/lib/api-logger';
 import { recordSettingsUpdated } from '@/lib/security-audit';
 import { prisma } from '@/lib/db';
+import { isTwitchPin, saveTwitchPins, twitchPins } from '@/lib/archive/tool-pins';
 import { getTwitchSettings } from '@/lib/twitch/settings';
 import { TWITCH } from '@/lib/twitch/platform';
 
 const HH_MM = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
-const TOOL_VERSION = /^[A-Za-z0-9.-]{1,32}$/;
 
 // Whatever this returns is safe for the browser: the browser token is never in it.
 async function publicSettings() {
-  const { browserAuthToken, ...rest } = await getTwitchSettings();
+  const { browserAuthToken, pinnedTools, ...rest } = await getTwitchSettings();
   const waiting = await prisma.archiveJob.findMany({
     where: { platform: TWITCH, kind: 'REENCODE', state: { in: ['QUEUED', 'RETRY_WAIT'] } },
     select: { mediaFile: { select: { sizeBytes: true } } },
   });
   return {
     ...rest,
+    pinnedTools: twitchPins(pinnedTools),
     hasBrowserAuthToken: Boolean(browserAuthToken),
     reencodeWaiting: waiting.length,
     reencodeWaitingBytes: waiting.reduce((total, job) => total + Number(job.mediaFile?.sizeBytes ?? 0), 0),
@@ -66,18 +67,15 @@ async function putHandler(request: NextRequest): Promise<NextResponse> {
     data[field] = body[field];
   }
 
-  if (body.pinnedTools !== undefined) {
-    const pins = body.pinnedTools as Record<string, unknown> | null;
-    if (!pins || typeof pins !== 'object' || Object.entries(pins).some(([tool, version]) =>
-      !['ytdlp', 'td'].includes(tool) || typeof version !== 'string' || !TOOL_VERSION.test(version))) {
-      return bad('pinnedTools');
-    }
-    data.pinnedTools = pins;
-  }
+  const pins = body.pinnedTools as Record<string, unknown> | null | undefined;
+  if (pins !== undefined && (!pins || typeof pins !== 'object' || !Object.entries(pins).every(isTwitchPin))) return bad('pinnedTools');
 
   await getTwitchSettings();
-  await prisma.archiveSettings.update({ where: { id: 'singleton' }, data });
-  await recordSettingsUpdated(request, auth.user, 'Twitch settings', Object.keys(data));
+  await prisma.$transaction(async (tx) => {
+    await tx.archiveSettings.update({ where: { id: 'singleton' }, data });
+    if (pins) await saveTwitchPins(tx, pins);
+  });
+  await recordSettingsUpdated(request, auth.user, 'Twitch settings', [...Object.keys(data), ...(pins ? ['pinnedTools'] : [])]);
   return NextResponse.json(await publicSettings());
 }
 

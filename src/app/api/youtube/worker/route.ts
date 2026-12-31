@@ -19,6 +19,7 @@ async function getHandler(): Promise<NextResponse> {
     prisma.youtubeSettings.findUnique({ where: { id: 'singleton' }, select: { toolsPausedAt: true } }),
   ]);
   if (!heartbeat) return NextResponse.json({ online: false, seen: false });
+  const tools = heartbeat.tools as { ytdlpYoutube?: string | null; ytdlpYoutubeFailed?: string | null } | null;
   const disk = (heartbeat.roots as { YOUTUBE?: { freeBytes?: number | null; totalBytes?: number | null } } | null)?.YOUTUBE;
   return NextResponse.json({
     online: Date.now() - heartbeat.lastSeenAt.getTime() < ONLINE_WITHIN_MS,
@@ -26,7 +27,9 @@ async function getHandler(): Promise<NextResponse> {
     lastSeenAt: heartbeat.lastSeenAt,
     version: heartbeat.version,
     // The page shows one yt-dlp, and on this platform that is YouTube's own.
-    tools: { ytdlp: (heartbeat.tools as { ytdlpYoutube?: string | null } | null)?.ytdlpYoutube ?? null },
+    tools: { ytdlp: tools?.ytdlpYoutube ?? null },
+    /** The version the worker last tried and could not install. */
+    toolFailed: tools?.ytdlpYoutubeFailed ?? null,
     toolLatest: { ytdlp: (settings?.toolLatest as { ytdlp?: string } | null)?.ytdlp },
     toolsPaused: Boolean(youtube?.toolsPausedAt),
     toolUpdatePending: Boolean(settings?.toolUpdateRequestedAt),

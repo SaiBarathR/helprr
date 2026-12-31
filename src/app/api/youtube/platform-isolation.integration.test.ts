@@ -24,6 +24,8 @@ import { GET as getVideoStates, POST as markVideos } from './videos/state/route'
 import { POST as deleteFiles } from './files/delete/route';
 import { GET as getChannel } from './channels/[id]/route';
 import { POST as syncChannel } from './channels/[id]/sync/route';
+import { GET as getSettings, PUT as putSettings } from './settings/route';
+import { GET as getTwitchSettings, PUT as putTwitchSettings } from '../twitch/settings/route';
 import { GET as getChannelVideos } from './channels/[id]/videos/route';
 import { DEFAULT_DOWNLOAD_OPTIONS, enqueueDownload } from '@/lib/archive/jobs';
 
@@ -105,6 +107,29 @@ describe.skipIf(!url || !url.endsWith('/helprr_migration_test'))('a Twitch row s
     expect((await (await markVideos(req('/x', { value: true, seen: [ids.video] }))).json()).results).toEqual([{ id: ids.video, seen: false }]);
     expect((await (await getVideoStates(req(`/x?ids=${ids.video}`))).json()).states).toEqual({});
     expect(await (await deleteFiles(req('/x', { fileIds: [ids.file] }))).json()).toEqual({ queued: [], busy: [], failed: [ids.file] });
+  });
+
+  it('keeps the pinned tools of the two platforms apart', async () => {
+    const put = (body: unknown) => new NextRequest('http://test/x', { method: 'PUT', body: JSON.stringify(body) });
+    const stored = async () => (await db.archiveSettings.findUniqueOrThrow({ where: { id: 'singleton' } })).pinnedTools;
+    const youtube = '2026.10.26';
+
+    expect((await putTwitchSettings(put({ pinnedTools: { ytdlp: '2026.10.21', td: '1.56.4' } }))).status).toBe(200);
+    expect((await (await putSettings(put({ pinnedYtdlp: youtube }))).json()).pinnedYtdlp).toBe(youtube);
+    expect(await stored()).toEqual({ ytdlp: '2026.10.21', td: '1.56.4', ytdlpYoutube: youtube });
+
+    // Neither screen shows the other's, and saving one leaves the other alone.
+    expect((await (await getTwitchSettings()).json()).pinnedTools).toEqual({ ytdlp: '2026.10.21', td: '1.56.4' });
+    await putTwitchSettings(put({ pinnedTools: { td: '1.56.4' } }));
+    expect(await stored()).toEqual({ td: '1.56.4', ytdlpYoutube: youtube });
+    expect((await putTwitchSettings(put({ pinnedTools: { ytdlpYoutube: '1' } }))).status).toBe(400);
+
+    await putSettings(put({ autoDownloadEnabled: false }));
+    expect((await (await getSettings()).json()).pinnedYtdlp).toBe(youtube);
+    await putSettings(put({ pinnedYtdlp: null }));
+    expect(await stored()).toEqual({ td: '1.56.4' });
+    await putTwitchSettings(put({ pinnedTools: {} }));
+    expect(await stored()).toEqual({});
   });
 
   it('left the Twitch rows as they were', async () => {

@@ -5,7 +5,7 @@ import { Check, ChevronLeft, ChevronRight, Circle } from 'lucide-react';
 import { toast } from 'sonner';
 import Link from '@/components/ui/app-link';
 import { JellyfinLibrarySection } from '@/components/creators/jellyfin-library-section';
-import { SwitchRow } from '@/components/creators/setting-rows';
+import { SwitchRow, VersionRow } from '@/components/creators/setting-rows';
 import { GroupedSection } from '@/components/settings/grouped-section';
 import { YoutubeConnectionCard } from '@/components/settings/youtube-connection-card';
 import { CleanupSection } from '@/components/youtube/cleanup-section';
@@ -38,6 +38,27 @@ function SetupRow({ label, done, detail, optional }: { label: string; done: bool
   );
 }
 
+interface Settings {
+  autoDownloadEnabled: boolean;
+  pinnedYtdlp: string | null;
+}
+
+interface Worker {
+  online: boolean;
+  tools?: { ytdlp: string | null };
+  toolFailed?: string | null;
+}
+
+/** What became of a pin: nothing to say once the worker runs that version. */
+function pinStatus(pin: string | null, worker: Worker | undefined): { text: string; failed: boolean } | null {
+  const active = worker?.tools?.ytdlp ?? null;
+  if (!pin || !worker || active === pin) return null;
+  const now = active ? `Helprr keeps using ${active}.` : 'YouTube downloads wait until one is installed.';
+  if (worker.toolFailed === pin) return { text: `Could not install ${pin}. ${now} Check the version, or clear the field.`, failed: true };
+  if (!worker.online) return { text: `The worker is off. It installs ${pin} when it is back.`, failed: false };
+  return { text: `Installs ${pin} once no download is running. ${now}`, failed: false };
+}
+
 export default function YoutubeSettingsPage() {
   const queryClient = useQueryClient();
   const setup = useQuery({
@@ -56,21 +77,36 @@ export default function YoutubeSettingsPage() {
     queryFn: async ({ signal }) => {
       const res = await fetch('/api/youtube/settings', { signal });
       if (!res.ok) throw new Error('Could not load the settings');
-      return (await res.json()) as { autoDownloadEnabled: boolean };
+      return (await res.json()) as Settings;
     },
   });
-  const toggle = useMutation({
-    mutationFn: async (autoDownloadEnabled: boolean) => {
+  const worker = useQuery({
+    queryKey: ['youtube', 'worker'],
+    queryFn: async ({ signal }) => {
+      const res = await fetch('/api/youtube/worker', { signal });
+      if (!res.ok) throw new Error('Could not load the worker');
+      return (await res.json()) as Worker;
+    },
+    refetchInterval: 15_000,
+  });
+  const save = useMutation({
+    mutationFn: async (patch: Partial<Settings>) => {
       const res = await fetch('/api/youtube/settings', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ autoDownloadEnabled }),
+        body: JSON.stringify(patch),
       });
-      if (!res.ok) throw new Error('Could not save');
+      if (!res.ok) throw new Error((await res.json().catch(() => null))?.error || 'Could not save');
     },
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['youtube', 'settings'] }),
     onError: (error) => toast.error(error.message),
   });
+
+  const savePin = (value: string) => {
+    const pinnedYtdlp = value.trim() || null;
+    if (pinnedYtdlp !== (settings.data?.pinnedYtdlp ?? null)) save.mutate({ pinnedYtdlp });
+  };
+  const pin = settings.data ? pinStatus(settings.data.pinnedYtdlp, worker.data) : null;
 
   return (
     <div className="animate-content-in">
@@ -113,13 +149,22 @@ export default function YoutubeSettingsPage() {
           <SwitchRow
             label="Auto-download"
             checked={settings.data.autoDownloadEnabled}
-            disabled={toggle.isPending}
-            onCheckedChange={(autoDownloadEnabled) => toggle.mutate(autoDownloadEnabled)}
+            disabled={save.isPending}
+            onCheckedChange={(autoDownloadEnabled) => save.mutate({ autoDownloadEnabled })}
           />
           <Link href="/settings/youtube/rules" className="grouped-row gap-3 active:bg-foreground/5">
             <span className="text-sm">Global rules</span>
             <ChevronRight className="h-4 w-4 text-muted-foreground" />
           </Link>
+        </GroupedSection>
+      )}
+      {settings.data && (
+        <GroupedSection
+          title="Tool version"
+          footer="Empty follows the tested version and updates. A pin stays until you clear it. Until then the Update button and automatic updates do not change YouTube's yt-dlp"
+        >
+          <VersionRow label="yt-dlp" defaultValue={settings.data.pinnedYtdlp ?? undefined} onCommit={savePin} />
+          {pin && <p role="status" className={cn('px-4 py-3 text-sm', pin.failed ? 'text-amber-400' : 'text-muted-foreground')}>{pin.text}</p>}
         </GroupedSection>
       )}
     </div>
