@@ -17,10 +17,17 @@ beforeEach(() => {
 });
 
 describe('jellyfinConnectGateResponse', () => {
-  it.each([401, 403])('drops only the token this request read when Jellyfin answers %i', async (status) => {
-    const res = await jellyfinConnectGateResponse(user, rejected(status));
+  it('drops only the token this request read when Jellyfin rejects it', async () => {
+    const res = await jellyfinConnectGateResponse(user, rejected(401));
     expect(res?.status).toBe(409);
     expect(mocks.invalidate).toHaveBeenCalledWith('member', 'enc:v1:what-this-request-read');
+  });
+
+  it('keeps the token of an account Jellyfin will not serve now, such as outside its hours', async () => {
+    const res = await jellyfinConnectGateResponse(user, rejected(403));
+    expect(res?.status).toBe(403);
+    expect(await res?.json()).toEqual({ error: 'Jellyfin does not let your account watch right now.' });
+    expect(mocks.invalidate).not.toHaveBeenCalled();
   });
 
   it('leaves the token alone for any other failure', async () => {

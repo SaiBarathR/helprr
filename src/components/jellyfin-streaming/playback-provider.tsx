@@ -440,7 +440,7 @@ const SERIES_QUEUE_LIMIT = 500;
  */
 const ASS_RENDER_PROBE_MS = 4000;
 
-/** Every episode of a series, in season-then-episode order. */
+/** Every episode of a series (or of one season, by its id), in season-then-episode order. */
 async function seriesEpisodes(seriesId: string, signal?: AbortSignal): Promise<JellyfinItem[]> {
   return fetchCatalogItems({
     parentId: seriesId,
@@ -489,13 +489,23 @@ export function flattenPlayables(
   return { items, index: Math.min(index, Math.max(0, items.length - 1)) };
 }
 
-async function resolvePlayable(item: JellyfinItem, signal?: AbortSignal): Promise<Playable> {
-  if (item.Type === 'MusicAlbum' || item.Type === 'Playlist' || item.Type === 'Folder') {
+/** `fromNextUp`: the queue must hold the episode the show goes on from, as Play starts there. */
+async function resolvePlayable(item: JellyfinItem, signal?: AbortSignal, fromNextUp = true): Promise<Playable> {
+  if (item.Type === 'Playlist') {
+    // In the playlist's own order, which Jellyfin keeps only when it is not
+    // asked recursively, and with every kind of title it holds. Collapsing,
+    // Jellyfin's "group movies into collections", would put a collection in a
+    // film's place.
+    const items = await fetchCatalogItems({ parentId: item.Id, recursive: 'false', collapseBoxSetItems: 'false', sortBy: 'Default', limit: '200' }, signal);
+    return { items: items.length ? items : [item], startIndex: 0 };
+  }
+  if (item.Type === 'MusicAlbum' || item.Type === 'Folder') {
     const items = await fetchCatalogItems({
       parentId: item.Id,
-      includeItemTypes: item.Type === 'MusicAlbum' || item.Type === 'Playlist' ? 'Audio' : 'Audio,Video,Movie,Episode',
+      includeItemTypes: item.Type === 'MusicAlbum' ? 'Audio' : 'Audio,Video,Movie,Episode',
       recursive: 'true',
-      sortBy: item.Type === 'MusicAlbum' ? 'IndexNumber' : 'SortName',
+      // Disc, then track.
+      sortBy: item.Type === 'MusicAlbum' ? 'ParentIndexNumber,IndexNumber' : 'SortName',
       limit: '200',
     }, signal);
     return { items: items.length ? items : [item], startIndex: 0 };
@@ -505,7 +515,7 @@ async function resolvePlayable(item: JellyfinItem, signal?: AbortSignal): Promis
       artistIds: item.Id,
       includeItemTypes: 'Audio',
       recursive: 'true',
-      sortBy: 'Album,IndexNumber',
+      sortBy: 'Album,ParentIndexNumber,IndexNumber',
       limit: '200',
     }, signal);
     return { items: items.length ? items : [item], startIndex: 0 };
@@ -538,16 +548,23 @@ async function resolvePlayable(item: JellyfinItem, signal?: AbortSignal): Promis
    */
   if (item.Type === 'Series' || item.Type === 'Season') {
     const seriesId = (item.Type === 'Season' ? item.SeriesId : item.Id) || item.Id;
-    const episodes = await seriesEpisodes(seriesId, signal);
+    let episodes = await seriesEpisodes(seriesId, signal);
     if (episodes.length === 0) return { items: [item], startIndex: 0 };
     // Asking for a season means starting inside that season, even though the
     // queue runs the length of the series.
-    const scope = item.Type === 'Season'
-      ? episodes.filter((candidate) => candidate.SeasonId === item.Id
-        || (item.IndexNumber != null && candidate.ParentIndexNumber === item.IndexNumber))
-      : episodes;
+    const wanted = (candidate: JellyfinItem) => item.Type !== 'Season' || candidate.SeasonId === item.Id
+      || (item.IndexNumber != null && candidate.ParentIndexNumber === item.IndexNumber);
+    const nextUp = await nextUpEpisode(seriesId, signal);
+    const upNext = nextUp && wanted(nextUp) ? nextUp : null;
+    // What should start is past SERIES_QUEUE_LIMIT: queue its season instead,
+    // or a long show started again from its first episode.
+    if (!episodes.some(wanted) || ((fromNextUp || item.Type === 'Season') && upNext && !episodes.some((candidate) => candidate.Id === upNext.Id))) {
+      const seasonId = item.Type === 'Season' ? item.Id : upNext?.SeasonId;
+      const season = seasonId ? await seriesEpisodes(seasonId, signal) : [];
+      if (season.length > 0) episodes = season;
+    }
+    const scope = episodes.filter(wanted);
     const pool = scope.length > 0 ? scope : episodes;
-    const upNext = await nextUpEpisode(seriesId, signal);
     const pick = (upNext && pool.find((candidate) => candidate.Id === upNext.Id))
       ?? pool.find((candidate) => !candidate.UserData?.Played)
       ?? pool[0];
@@ -558,10 +575,13 @@ async function resolvePlayable(item: JellyfinItem, signal?: AbortSignal): Promis
   if (item.Type === 'Episode' && item.SeriesId) {
     const episodes = await seriesEpisodes(item.SeriesId, signal);
     const at = episodes.findIndex((candidate) => candidate.Id === item.Id);
-    // A missing episode means the list was truncated by the limit above, or
-    // Jellyfin does not file it under this series; play it on its own rather
-    // than dropping the viewer somewhere else in the show.
     if (at >= 0) return { items: episodes, startIndex: at };
+    // A missing episode is past the limit above, so its season is the queue, or
+    // Jellyfin does not file it under this series; then play it on its own
+    // rather than dropping the viewer somewhere else in the show.
+    const season = item.SeasonId ? await seriesEpisodes(item.SeasonId, signal) : [];
+    const inSeason = season.findIndex((candidate) => candidate.Id === item.Id);
+    if (inSeason >= 0) return { items: season, startIndex: inSeason };
   }
 
   return { items: [item], startIndex: 0 };
@@ -601,7 +621,7 @@ function isContainer(item: JellyfinItem): boolean {
  */
 async function queueableItems(item: JellyfinItem, signal: AbortSignal): Promise<JellyfinItem[]> {
   if (!isContainer(item)) return [item];
-  const { items } = await resolvePlayable(item, signal);
+  const { items } = await resolvePlayable(item, signal, false);
   const held = item.Type === 'Season'
     ? items.filter((candidate) => candidate.SeasonId === item.Id
       || (item.IndexNumber != null && candidate.ParentIndexNumber === item.IndexNumber))
@@ -712,6 +732,21 @@ export function applyCueLine(track: TextTrack, line: number, obstruction = 0, vi
     cue.line = cueLineFor(lift > 0 ? -1 : line, cue.text);
   }
   return lift;
+}
+
+/** The delay each text track's cues carry now, so a new one moves them by the difference. */
+const cueDelays = new WeakMap<TextTrack, number>();
+
+/** Show a text track's cues this many seconds later (earlier when negative). */
+export function delayCues(track: TextTrack, seconds: number) {
+  const cues = Array.from(track.cues ?? []);
+  const move = seconds - (cueDelays.get(track) ?? 0);
+  if (cues.length === 0 || move === 0) return;
+  for (const cue of cues) {
+    cue.startTime += move;
+    cue.endTime += move;
+  }
+  cueDelays.set(track, seconds);
 }
 
 /**
@@ -927,7 +962,8 @@ export function JellyfinPlaybackProvider({ children }: { children: ReactNode }) 
   const queueAddedRef = useRef<JellyfinItem[]>([]);
   const progressTimer = useRef<ReturnType<typeof setInterval> | null>(null);
   const playDeadlineRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const retryingRef = useRef(false);
+  /** The stream a second try as a transcode is replacing. */
+  const retryingRef = useRef<HelprrStreamInfo | null>(null);
   /**
    * Which start attempt is current.
    *
@@ -1212,7 +1248,8 @@ export function JellyfinPlaybackProvider({ children }: { children: ReactNode }) 
         legacyWorkerUrl: '/libass/subtitles-octopus-worker-legacy.js',
         fallbackFont: '/libass/default.woff2',
         fonts: fontUrls(next),
-        timeOffset: ticksToSeconds(next.transcodingOffsetTicks) + subtitleOffsetRef.current,
+        // Added to the video's time, so a delay is taken off it.
+        timeOffset: ticksToSeconds(next.transcodingOffsetTicks) - subtitleOffsetRef.current,
         // libass disposes itself on its own error path, so this only has to
         // note that it cannot run here and re-request the stream: with ass/ssa
         // gone from the profile, Jellyfin burns the track into the picture and
@@ -1287,6 +1324,7 @@ export function JellyfinPlaybackProvider({ children }: { children: ReactNode }) 
       const textTrack = el.textTracks[0];
       if (!textTrack) return;
       textTrack.mode = 'showing';
+      delayCues(textTrack, subtitleOffsetRef.current);
       // ::cue cannot move a cue box, so the vertical-position setting has to be
       // written onto the cues themselves — the same lever jellyfin-web uses.
       liftCueContainer(el, applyCueLine(textTrack, cueLineRef.current, obstructionRef.current, el.getBoundingClientRect().height));
@@ -1340,6 +1378,32 @@ export function JellyfinPlaybackProvider({ children }: { children: ReactNode }) 
   }), [maxBitrate, muted, playbackRate, volume]);
 
   /**
+   * Note in the queue where a title was left. Its entries hold the resume
+   * points from when it was made, so picking a title again started from there
+   * and lost what had been watched since. Past 90% it starts over, Jellyfin's
+   * own default for a finished title. Music has no place to go back to.
+   */
+  const noteQueuePlace = useCallback((left: HelprrStreamInfo, positionTicks: number) => {
+    if (left.item.MediaType === 'Audio' || isLiveStream(left.item, left)) return;
+    const runtime = left.mediaSource.RunTimeTicks || left.item.RunTimeTicks || 0;
+    const finished = runtime > 0 && positionTicks >= runtime * 0.9;
+    const note = (items: JellyfinItem[]) => items.map((entry) => (entry.Id === left.item.Id
+      ? {
+        ...entry,
+        UserData: {
+          ...entry.UserData,
+          PlaybackPositionTicks: finished ? 0 : positionTicks,
+          PlayedPercentage: finished || !runtime ? 0 : (positionTicks / runtime) * 100,
+          Played: finished || Boolean(entry.UserData?.Played),
+        } as JellyfinItem['UserData'],
+      }
+      : entry));
+    queueRef.current = note(queueRef.current);
+    orderRef.current = note(orderRef.current);
+    setQueue(queueRef.current);
+  }, []);
+
+  /**
    * Retire the stream a terminal failure leaves on the player, returning the
    * Stopped report to send, if any.
    *
@@ -1356,8 +1420,10 @@ export function JellyfinPlaybackProvider({ children }: { children: ReactNode }) 
     failedStopRef.current = failed;
     if (announcedRef.current?.item.Id !== failed.item.Id) return null;
     announcedRef.current = null;
-    return stoppedReportFor(failed);
-  }, [stoppedReportFor]);
+    const stoppedReport = stoppedReportFor(failed);
+    noteQueuePlace(failed, stoppedReport.positionTicks);
+    return stoppedReport;
+  }, [noteQueuePlace, stoppedReportFor]);
 
   const failPlayback = useCallback(async (fallbackMessage: string) => {
     // A run of skips still gathering would restart the stream it lands on and
@@ -1423,7 +1489,12 @@ export function JellyfinPlaybackProvider({ children }: { children: ReactNode }) 
     el.setAttribute('webkit-playsinline', 'true');
     el.setAttribute('x-webkit-airplay', 'allow');
     el.crossOrigin = 'use-credentials';
-    el.playbackRate = playbackRate;
+    // Loading a source puts the speed back to the default, so the default has
+    // to be the picked speed too. Not for music or a broadcast: neither has a
+    // speed control to undo it with.
+    const rate = next.item.MediaType === 'Audio' || isLiveStream(next.item, next) ? 1 : playbackRate;
+    el.defaultPlaybackRate = rate;
+    el.playbackRate = rate;
     el.volume = volume;
     el.muted = muted;
 
@@ -1615,8 +1686,11 @@ export function JellyfinPlaybackProvider({ children }: { children: ReactNode }) 
       subtitleStreamIndex: options.subtitleStreamIndex,
       // Only meaningful alongside a track index, and only correct while the
       // item is unchanged — a source id from the outgoing item would ask
-      // Jellyfin for a source this one does not have.
-      mediaSourceId: options.mediaSourceId,
+      // Jellyfin for a source this one does not have. A track picked on the
+      // title's page is one of its first file's: without the id Jellyfin
+      // ignored the pick, and the player showed it as playing all the same.
+      mediaSourceId: options.mediaSourceId
+        ?? (options.audioStreamIndex != null || options.subtitleStreamIndex != null ? nextItem.MediaSources?.[0]?.Id : undefined),
       maxStreamingBitrate: ceiling,
       enableDirectPlay: options.enableDirectPlay,
       enableDirectStream: options.enableDirectStream,
@@ -1643,6 +1717,7 @@ export function JellyfinPlaybackProvider({ children }: { children: ReactNode }) 
       const outgoing = streamRef.current && streamRef.current.item.Id !== nextItem.Id ? streamRef.current : null;
       // Unless a failure has already reported it.
       const outgoingReport = outgoing && failedStopRef.current !== outgoing ? stoppedReportFor(outgoing) : null;
+      if (outgoing && outgoingReport) noteQueuePlace(outgoing, outgoingReport.positionTicks);
       if (outgoing) announcedRef.current = null;
       const releaseOutgoing = Boolean(outgoingSession && outgoingSession !== releasedSession && outgoingSession !== nextStream.playSessionId);
       // Fire and forget: the viewer is waiting on the new stream, not on the
@@ -1761,18 +1836,19 @@ export function JellyfinPlaybackProvider({ children }: { children: ReactNode }) 
       // would fail the same way, after another full wait, so say so now.
       const unreachable = cause instanceof StreamUnreachableError
         || (unreachableRef.current && (mediaRef.current?.readyState ?? 0) === HTMLMediaElement.HAVE_NOTHING);
-      const canRetryDirect = !connectRequired && !unreachable && options.enableDirectPlay !== false && !retryingRef.current;
+      const canRetryDirect = !connectRequired && !unreachable && options.enableDirectPlay !== false;
       if (canRetryDirect) {
         attempt.attached = false;
         clearTimers();
         setStatus('loading');
-        retryingRef.current = true;
+        const failing = streamRef.current;
+        retryingRef.current = failing;
         // Release whatever the failed attempt opened, or Jellyfin is left with
         // an orphaned transcode for the lifetime of its idle timeout.
-        const failedSession = streamRef.current?.playSessionId;
-        await releaseEncodings(failedSession, AbortSignal.timeout(10_000));
-        if (superseded()) return;
+        const failedSession = failing?.playSessionId;
         try {
+          await releaseEncodings(failedSession, AbortSignal.timeout(10_000));
+          if (superseded()) return;
           await startItem(nextItem, {
             ...request,
             enableDirectPlay: false,
@@ -1781,7 +1857,7 @@ export function JellyfinPlaybackProvider({ children }: { children: ReactNode }) 
           }, stillCurrent, failedSession);
           return;
         } finally {
-          retryingRef.current = false;
+          if (retryingRef.current === failing) retryingRef.current = null;
         }
       }
       // The stream on the player: the item this one was replacing, which the
@@ -1829,7 +1905,7 @@ export function JellyfinPlaybackProvider({ children }: { children: ReactNode }) 
       setStatus('error');
       setError(unreachable ? "The stream couldn't be reached. Check the connection and try again." : message);
     }
-  }, [attachMedia, cancelPendingSkip, destroyPlayers, maxBitrate, measureLink, muted, noteRetryPosition, playbackRate, releaseEncodings, releaseFrameHold, retireFailedStream, setPositionSeconds, stoppedReportFor, volume]);
+  }, [attachMedia, cancelPendingSkip, destroyPlayers, maxBitrate, measureLink, muted, noteQueuePlace, noteRetryPosition, playbackRate, releaseEncodings, releaseFrameHold, retireFailedStream, setPositionSeconds, stoppedReportFor, volume]);
 
   const playItems = useCallback(async (items: JellyfinItem[], startIndex = 0, options?: PlayOptions) => {
     // Starting a title, even the same one again, ends a gathering run of skips.
@@ -1862,14 +1938,19 @@ export function JellyfinPlaybackProvider({ children }: { children: ReactNode }) 
     setNeedsJellyfinConnect(false);
     setVideoExpanded(items[wanted].MediaType !== 'Audio');
     window.dispatchEvent(new CustomEvent('helprr-performance', { detail: 'play-preparing' }));
-    const shouldShuffle = options?.shuffle ?? shuffled;
+    // Shuffle belongs to the queue it was turned on for: left on for this one,
+    // Play started a random title instead of the picked one. jellyfin-web puts
+    // a new queue back in order the same way.
+    const shouldShuffle = options?.shuffle === true;
+    shuffledRef.current = shouldShuffle;
+    setShuffled(shouldShuffle);
     let started: Promise<void> | undefined;
     try {
       const resolved: Playable[] = new Array(items.length);
       // A concrete episode can start before its whole-show queue is fetched.
       const picked = items[wanted];
       const concrete = !picked.IsFolder && ['Episode', 'Movie', 'Audio', 'Video', 'Book'].includes(picked.Type ?? '');
-      const selected = concrete && !shouldShuffle ? { items: [picked], startIndex: 0 } : await resolvePlayable(picked, controller.signal);
+      const selected = concrete && !shouldShuffle ? { items: [picked], startIndex: 0 } : await resolvePlayable(picked, controller.signal, !shouldShuffle);
       if (!stillCurrent()) return;
       resolved[wanted] = selected;
       if (!shouldShuffle && selected.items.length) {
@@ -1890,7 +1971,6 @@ export function JellyfinPlaybackProvider({ children }: { children: ReactNode }) 
       if (!stillCurrent()) return;
       const { items: flat, index: queueIndex } = flattenPlayables(resolved, wanted);
       orderRef.current = withAdded(flat);
-      if (options?.shuffle) { shuffledRef.current = true; setShuffled(true); }
       const nextQueue = withAdded(shouldShuffle ? shuffleInPlace(flat) : flat);
       indexRef.current = shouldShuffle ? 0 : queueIndex;
       queueRef.current = nextQueue;
@@ -1942,7 +2022,7 @@ export function JellyfinPlaybackProvider({ children }: { children: ReactNode }) 
       setStatus('error');
       setError(startFailureMessage(cause, 'Unable to prepare playback'));
     }
-  }, [cancelPendingSkip, destroyPlayers, maxBitrate, muted, playbackRate, releaseEncodings, setPositionSeconds, shuffled, startItem, volume]);
+  }, [cancelPendingSkip, destroyPlayers, maxBitrate, muted, playbackRate, releaseEncodings, setPositionSeconds, startItem, volume]);
 
   const playItem = useCallback(async (next: JellyfinItem, options?: PlayOptions) => {
     // Starting a title, even the same one again, ends a gathering run of skips.
@@ -1981,20 +2061,6 @@ export function JellyfinPlaybackProvider({ children }: { children: ReactNode }) 
     queueAdditionsRef.current = appended;
     return appended;
   }, []);
-
-  const playQueueIndex = useCallback(async (nextIndex: number) => {
-    // Starting a title, even the same one again, ends a gathering run of skips.
-    cancelPendingSkip();
-    const nextItem = queueRef.current[nextIndex];
-    if (!nextItem) return;
-    indexRef.current = nextIndex;
-    setIndex(nextIndex);
-    // No explicit startTimeTicks, so startItem falls back to the episode's own
-    // resume position. Forcing 0 meant picking a half-watched episode out of
-    // the panel restarted it, which is not what any episode row in the rest of
-    // the app does.
-    await startItem(nextItem);
-  }, [cancelPendingSkip, startItem]);
 
   const stop = useCallback(async () => {
     cancelPendingSkip();
@@ -2123,6 +2189,30 @@ export function JellyfinPlaybackProvider({ children }: { children: ReactNode }) 
     }
   }, []);
 
+  const playQueueIndex = useCallback(async (nextIndex: number) => {
+    // The row already playing: starting it again would go back to its old place.
+    const playing = streamRef.current;
+    if (playing && nextIndex === indexRef.current && playing.item.Id === queueRef.current[nextIndex]?.Id
+      && failedStopRef.current !== playing) {
+      if (mediaRef.current?.paused) togglePause();
+      return;
+    }
+    // Still on the player while another title's start is in flight: this row may
+    // be the way back to it.
+    if (playing && failedStopRef.current !== playing) noteQueuePlace(playing, stoppedReportFor(playing).positionTicks);
+    // Starting a title, even the same one again, ends a gathering run of skips.
+    cancelPendingSkip();
+    const nextItem = queueRef.current[nextIndex];
+    if (!nextItem) return;
+    indexRef.current = nextIndex;
+    setIndex(nextIndex);
+    // No explicit startTimeTicks, so startItem falls back to the episode's own
+    // resume position. Forcing 0 meant picking a half-watched episode out of
+    // the panel restarted it, which is not what any episode row in the rest of
+    // the app does.
+    await startItem(nextItem);
+  }, [cancelPendingSkip, noteQueuePlace, startItem, stoppedReportFor, togglePause]);
+
   const seek = useCallback((seconds: number) => {
     cancelPendingSkip();
     const el = mediaRef.current;
@@ -2203,25 +2293,36 @@ export function JellyfinPlaybackProvider({ children }: { children: ReactNode }) 
     cancelPendingSkip();
     const list = queueRef.current;
     const currentIndex = indexRef.current;
+    // A title followed by itself: `startItem` reports Stopped only when another
+    // one takes over, and without it Jellyfin never counts this play.
+    const following = repeat === 'RepeatOne' ? list[currentIndex] : list[currentIndex + 1] ?? (repeat === 'RepeatAll' ? list[0] : undefined);
+    const ended = streamRef.current;
+    const endedReport = ended && following?.Id === ended.item.Id ? retireFailedStream(ended) : null;
+    if (ended && endedReport) {
+      // Retired, so whatever ends this restart does not report the play again
+      // or release its session, which is done here, after the report as in Stop.
+      void report('stopped', ended, endedReport, AbortSignal.timeout(10_000)).then(() => releaseEncodings(ended.playSessionId));
+    }
+    const released = endedReport ? ended?.playSessionId : undefined;
     if (repeat === 'RepeatOne') {
       const current = list[currentIndex];
-      if (current) await startItem(current, { startTimeTicks: 0 });
+      if (current) await startItem(current, { startTimeTicks: 0 }, undefined, released);
       return;
     }
     if (currentIndex + 1 < list.length) {
       indexRef.current = currentIndex + 1;
       setIndex(currentIndex + 1);
-      await startItem(list[currentIndex + 1], { startTimeTicks: 0 });
+      await startItem(list[currentIndex + 1], { startTimeTicks: 0 }, undefined, released);
       return;
     }
     if (repeat === 'RepeatAll' && list[0]) {
       indexRef.current = 0;
       setIndex(0);
-      await startItem(list[0], { startTimeTicks: 0 });
+      await startItem(list[0], { startTimeTicks: 0 }, undefined, released);
       return;
     }
     await stop();
-  }, [cancelPendingSkip, repeat, startItem, stop]);
+  }, [cancelPendingSkip, releaseEncodings, repeat, retireFailedStream, startItem, stop]);
 
   const previous = useCallback(async () => {
     // Starting a title, even the same one again, ends a gathering run of skips.
@@ -2380,7 +2481,9 @@ export function JellyfinPlaybackProvider({ children }: { children: ReactNode }) 
     subtitleOffsetRef.current = next;
     setSubtitleOffsetSeconds(next);
     const octopus = assRef.current as { timeOffset?: number } | null;
-    if (octopus) octopus.timeOffset = ticksToSeconds(streamRef.current?.transcodingOffsetTicks) + next;
+    if (octopus) octopus.timeOffset = ticksToSeconds(streamRef.current?.transcodingOffsetTicks) - next;
+    const textTrack = mediaRef.current?.textTracks?.[0];
+    if (textTrack) delayCues(textTrack, next);
   }, []);
 
   const setRepeatMode = useCallback((mode: RepeatMode) => {
@@ -2465,14 +2568,14 @@ export function JellyfinPlaybackProvider({ children }: { children: ReactNode }) 
       // `restartWith`). This error is the outgoing element's; recovering it
       // would start the incoming item at the outgoing one's position.
       if (current && nextItem && current.item.Id !== nextItem.Id) return;
-      if (!current || !nextItem || retryingRef.current) {
+      if (!current || !nextItem || retryingRef.current === current) {
         // failPlayback, not a bare error: a token revoked mid-stream reaches the
         // element as an indistinguishable media error.
         if (current) void failPlayback('This title could not be played.');
         return;
       }
       if (current.playMethod === 'DirectPlay' || current.playMethod === 'DirectStream') {
-        retryingRef.current = true;
+        retryingRef.current = current;
         void releaseEncodings(current.playSessionId);
         void startItem(nextItem, {
           startTimeTicks: positionToReport(el, current, reachedStartRef.current),
@@ -2486,7 +2589,7 @@ export function JellyfinPlaybackProvider({ children }: { children: ReactNode }) 
           // request to start playing: a title paused when its direct stream
           // failed must come back paused.
           startPaused: pausedIntentRef.current,
-        }, undefined, current.playSessionId).finally(() => { retryingRef.current = false; });
+        }, undefined, current.playSessionId).finally(() => { if (retryingRef.current === current) retryingRef.current = null; });
       } else {
         // Already transcoding, so there is no lower fallback to drop to. This is
         // the path a revocation during an active transcode lands on.
@@ -2698,7 +2801,10 @@ export function JellyfinPlaybackProvider({ children }: { children: ReactNode }) 
 
   const setPlaybackRate = useCallback((rate: number) => {
     const el = mediaRef.current;
-    if (el) el.playbackRate = rate;
+    if (el) {
+      el.defaultPlaybackRate = rate;
+      el.playbackRate = rate;
+    }
     setPlaybackRateState(rate);
   }, []);
 
@@ -2722,7 +2828,7 @@ export function JellyfinPlaybackProvider({ children }: { children: ReactNode }) 
     void startItem(pending, {
       audioStreamIndex: own ? audioIndexRef.current : last?.request.audioStreamIndex,
       subtitleStreamIndex: own ? subtitleIndexRef.current : last?.request.subtitleStreamIndex,
-      mediaSourceId: own ? streamRef.current!.mediaSource.Id : undefined,
+      mediaSourceId: own ? streamRef.current!.mediaSource.Id : last?.request.mediaSourceId,
       maxStreamingBitrate: maxBitrate,
     });
   }, [maxBitrate, startItem]);

@@ -147,7 +147,11 @@ async function forward(request: NextRequest, pathSegments: string[], user: User)
     redirect: 'manual',
   });
 
-  if (upstream.status === 401 || upstream.status === 403) {
+  // The token is good but Jellyfin will not serve the account now, for example
+  // outside its access schedule (`jellyfinConnectGateResponse`).
+  if (upstream.status === 403) return new NextResponse(null, { status: 403 });
+
+  if (upstream.status === 401) {
     // Revoked upstream mid-stream. Drop the stored copy so the next request
     // gates cleanly instead of retrying a dead token segment after segment;
     // only if it is still the one sent, not one a newer sign-in stored.

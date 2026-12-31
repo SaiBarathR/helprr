@@ -4,6 +4,7 @@ import { requireUserCapability } from '@/lib/auth';
 import { withApiLogging } from '@/lib/api-logger';
 import { getJellyfinUserContext, isJellyfinUnavailable } from '@/lib/service-helpers';
 import { fetchUserWatchStatusMap } from '@/lib/jellyfin-watch-status-map';
+import { setWatched } from '@/lib/jellyfin-set-watched';
 import {
   invalidateWatchStatus,
   seriesEpisodesSeed,
@@ -49,8 +50,9 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
 
   try {
     const { client, connectionFingerprint, jellyfinUserId } = await getJellyfinUserContext(auth.user);
-    if (played) await client.markPlayed(jellyfinItemId);
-    else await client.markUnplayed(jellyfinItemId);
+    if (!(await setWatched(client, jellyfinItemId, played))) {
+      return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    }
 
     // Always invalidate the library map (a series/episode toggle flips the
     // aggregate). For a series/episode write, also drop that series' episode map
