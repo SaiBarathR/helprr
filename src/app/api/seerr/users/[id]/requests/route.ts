@@ -4,6 +4,7 @@ import { requireUserCapability } from '@/lib/auth';
 import { withApiLogging } from '@/lib/api-logger';
 import { logger } from '@/lib/logger';
 import { parseSkipTake } from '@/lib/pagination';
+import { ownSeerrRequest } from '@/lib/seerr-own-request';
 
 async function getHandler(
   request: NextRequest,
@@ -35,6 +36,9 @@ async function getHandler(
     const data = await client.getUserRequests(id, {
       ...parseSkipTake(sp, { defaultTake: 20, maxTake: 100 }),
     });
+    if (auth.user.role !== 'admin') {
+      return NextResponse.json({ ...data, results: data.results.map(ownSeerrRequest) });
+    }
     return NextResponse.json(data);
   } catch (error) {
     logger.error(
