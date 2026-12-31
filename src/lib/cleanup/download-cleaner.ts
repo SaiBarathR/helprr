@@ -10,6 +10,7 @@ import {
   getRadarrClients,
 } from '@/lib/service-helpers';
 import { notifyEvent } from '@/lib/notification-service';
+import { withoutAddress } from '@/lib/connection-hints';
 import { recordOperationAudit } from '@/lib/file-audit';
 import {
   batchFetchTrackerDomains,
@@ -506,7 +507,7 @@ export async function runDownloadCleanerCycle(opts: RunOptions): Promise<Downloa
     if (failedCount === 0 && succeededCount > 0 && warnings.length === 0) resetFailureNotify('download');
     if (failedCount > 0 && shouldNotifyFailure('download')) {
       try {
-        const firstError = failureDecisions[0]?.errorMessage ?? 'unknown error';
+        const firstError = withoutAddress(failureDecisions[0]?.errorMessage ?? 'unknown error');
         await notifyEvent({
           eventType: 'cleanupFailed',
           title: 'Cleanup: action failed',

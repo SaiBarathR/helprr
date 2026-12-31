@@ -2,6 +2,7 @@
 import { prisma } from '@/lib/db';
 import { logger } from '@/lib/logger';
 import { noteJobFailure } from '@/lib/polling-job-report';
+import { withoutAddress } from '@/lib/connection-hints';
 import { DEFAULT_SERVICE_DOWN_ALERT_DELAY_SECS } from '@/lib/service-down-alert-delay';
 import { probeServiceHealth, SERVICE_LABELS } from '@/lib/service-health';
 import { errorMessage, notifyAndLog, type CycleContext } from './shared';
@@ -71,7 +72,7 @@ export async function pollServiceReachability(context: CycleContext): Promise<vo
               await notifyAndLog({
                 eventType: 'serviceDown',
                 title: `${serviceName} is unreachable`,
-                body: (error ? `${connection.label}: ${error}` : `${connection.label} is not responding`).slice(0, 200),
+                body: (error ? `${connection.label}: ${withoutAddress(error)}` : `${connection.label} is not responding`).slice(0, 200),
                 url: '/settings/status',
                 metadata: { source: 'service-health', id: connection.id, redirect: '/settings/status' },
               }, { service: 'reachability', instanceId: connection.id, reason: 'service-down' });

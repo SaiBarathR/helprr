@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { connectionFailure, type HintContext } from '@/lib/connection-hints';
+import { connectionFailure, withoutAddress, type HintContext } from '@/lib/connection-hints';
 import { withDefaultScheme } from '@/lib/service-url';
 
 // The message alone; docs-links.test.ts checks the sections.
@@ -95,5 +95,21 @@ describe('withDefaultScheme', () => {
     ['', ''],
   ])('reads %j as %j', (input, expected) => {
     expect(withDefaultScheme(input)).toBe(expected);
+  });
+});
+
+describe('withoutAddress', () => {
+  it.each([
+    ['connect ECONNREFUSED 192.168.1.10:8989', 'connect ECONNREFUSED'],
+    ['connect ETIMEDOUT fd00::12:8989; connect ECONNREFUSED ::1:8989', 'connect ETIMEDOUT; connect ECONNREFUSED'],
+    ['getaddrinfo EAI_AGAIN sonarr.home.lan', 'getaddrinfo EAI_AGAIN'],
+    ['connect ENETUNREACH 192.168.1.10:8989 - Local (172.20.0.3:0)', 'connect ENETUNREACH'],
+    ['HTTP ERROR 500', 'HTTP ERROR 500'],
+    ["Hostname/IP does not match certificate's altnames: Host: sonarr.home.lan. is not in the cert's altnames: DNS:nas.lan", "Hostname/IP does not match certificate's altnames"],
+    ['Request failed with status code 502', 'Request failed with status code 502'],
+    ['read ECONNRESET', 'read ECONNRESET'],
+    ['timeout of 30000ms exceeded', 'timeout of 30000ms exceeded'],
+  ])('turns %j into %j', (message, expected) => {
+    expect(withoutAddress(message)).toBe(expected);
   });
 });

@@ -12,6 +12,7 @@ import {
   getLidarrClients,
 } from '@/lib/service-helpers';
 import { notifyEvent } from '@/lib/notification-service';
+import { withoutAddress } from '@/lib/connection-hints';
 import { recordOperationAudit } from '@/lib/file-audit';
 import { classifyQueueIssue } from '@/lib/queue-state';
 import {
@@ -784,7 +785,7 @@ export async function runQueueCleanerCycle(opts: RunOptions): Promise<QueueEvalu
     if (failedCount === 0 && succeededCount > 0) resetFailureNotify('queue');
     if (failedCount > 0 && shouldNotifyFailure('queue')) {
       try {
-        const firstError = failureOutcomes[0]?.errorMessage ?? 'unknown error';
+        const firstError = withoutAddress(failureOutcomes[0]?.errorMessage ?? 'unknown error');
         await notifyEvent({
           eventType: 'cleanupFailed',
           title: 'Cleanup: action failed',
