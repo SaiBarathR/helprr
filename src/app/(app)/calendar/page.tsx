@@ -14,6 +14,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactElement,
 } from 'react';
 import Link from '@/components/ui/app-link';
@@ -1382,6 +1383,15 @@ function ViewTabs({
  */
 
 export default function CalendarPage() {
+  // The server's day can differ from the browser's (time zones), so the server
+  // renders no day at all, only what loading.tsx shows.
+  const isClient = useSyncExternalStore(subscribeToNothing, () => true, () => false);
+  return isClient ? <Calendar /> : <PageSpinner />;
+}
+
+const subscribeToNothing = () => () => {};
+
+function Calendar() {
   const calendarView = useUIStore((s) => s.calendarView);
   const setCalendarView = useUIStore((s) => s.setCalendarView);
   const visibleArr = useVisibleArr();
