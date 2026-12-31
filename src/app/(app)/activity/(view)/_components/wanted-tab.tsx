@@ -345,7 +345,7 @@ export function WantedTab({ type, filterBy, instanceFilter, showUnmonitored = fa
       >
         <div className={cn('flex items-center gap-3 py-2 px-3 rounded-lg hover:bg-muted/50 active:bg-muted/50 transition-colors', dimmed)}>
           {href ? (
-            <Link href={href} className="p-1.5 rounded bg-muted hover:bg-muted/80 transition-colors">
+            <Link href={href} aria-hidden tabIndex={-1} className="p-1.5 rounded bg-muted hover:bg-muted/80 transition-colors">
               {icon}
             </Link>
           ) : (
@@ -370,7 +370,7 @@ export function WantedTab({ type, filterBy, instanceFilter, showUnmonitored = fa
               className="h-7 w-7 p-0 shrink-0"
               onClick={() => handleSearch(record)}
               disabled={searching.has(key)}
-              aria-label="Search for release"
+              aria-label={`Search for a release of ${displayTitle}`}
             >
               {searching.has(key) ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />

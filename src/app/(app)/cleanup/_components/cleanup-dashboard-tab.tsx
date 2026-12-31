@@ -329,7 +329,7 @@ export function CleanupDashboardTab({ onNavigate }: { onNavigate: (target: 'queu
                   Preview decisions before applying. Removes files from qBittorrent and (if configured) blocklists in Sonarr/Radarr/Lidarr.
                 </div>
               </div>
-              <Button size="sm" onClick={startQueueDryRun} disabled={!status?.queue.enabled} className="ml-auto shrink-0">
+              <Button size="sm" aria-label="Preview Queue Cleaner" onClick={startQueueDryRun} disabled={!status?.queue.enabled} className="ml-auto shrink-0">
                 <Eye className="w-4 h-4 mr-1" /> Preview
               </Button>
             </div>
@@ -340,7 +340,7 @@ export function CleanupDashboardTab({ onNavigate }: { onNavigate: (target: 'queu
                   Preview seeding rule matches before applying. Removes torrents based on ratio / seed-time policy.
                 </div>
               </div>
-              <Button size="sm" onClick={startDownloadDryRun} disabled={!status?.download.enabled} className="ml-auto shrink-0">
+              <Button size="sm" aria-label="Preview Download Cleaner" onClick={startDownloadDryRun} disabled={!status?.download.enabled} className="ml-auto shrink-0">
                 <Eye className="w-4 h-4 mr-1" /> Preview
               </Button>
             </div>

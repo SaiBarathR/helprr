@@ -1119,6 +1119,8 @@ function MonthView({
                       e.stopPropagation();
                       selectDay(key);
                     }}
+                    aria-pressed={selected}
+                    aria-current={today ? 'date' : undefined}
                     className={`text-xs font-medium rounded-full ${today
                       ? 'text-primary font-bold'
                       : inMonth
@@ -1127,6 +1129,7 @@ function MonthView({
                       }`}
                   >
                     <span
+                      aria-hidden
                       className={`inline-flex items-center justify-center w-5 h-5 ${today
                         ? 'bg-primary text-primary-foreground rounded-full text-[10px]'
                         : ''

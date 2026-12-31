@@ -796,15 +796,15 @@ function RuleCard<R extends CommonRuleShape>({
             onCheckedChange={(v) => onChange({ ...rule, enabled: v })}
           />
           {editing ? (
-            <Button size="sm" variant="ghost" onClick={onDone} aria-label="Collapse rule">
+            <Button size="sm" variant="ghost" onClick={onDone} aria-label={`Collapse ${rule.name || 'untitled rule'}`}>
               <ChevronUp className="w-4 h-4" />
             </Button>
           ) : (
-            <Button size="sm" variant="ghost" onClick={onEdit} aria-label="Edit rule">
+            <Button size="sm" variant="ghost" onClick={onEdit} aria-label={`Edit ${rule.name || 'untitled rule'}`}>
               <Pencil className="w-4 h-4" />
             </Button>
           )}
-          <Button size="sm" variant="ghost" onClick={onDelete} aria-label="Delete rule">
+          <Button size="sm" variant="ghost" onClick={onDelete} aria-label={`Delete ${rule.name || 'untitled rule'}`}>
             <Trash2 className="w-4 h-4" />
           </Button>
         </div>

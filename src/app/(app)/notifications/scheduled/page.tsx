@@ -519,7 +519,7 @@ export default function ScheduledAlertsPage() {
                             <button
                               type="button"
                               className="relative touch-target p-1.5 rounded-md text-muted-foreground hover:bg-muted"
-                              aria-label="Alert actions"
+                              aria-label={`Actions for ${alert.title}`}
                             >
                               <MoreHorizontal className="h-4 w-4" />
                             </button>
@@ -558,7 +558,7 @@ export default function ScheduledAlertsPage() {
                             <button
                               type="button"
                               className="relative touch-target p-1.5 rounded-md text-muted-foreground hover:bg-muted"
-                              aria-label="Alert actions"
+                              aria-label={`Actions for ${alert.title}`}
                             >
                               <MoreHorizontal className="h-4 w-4" />
                             </button>

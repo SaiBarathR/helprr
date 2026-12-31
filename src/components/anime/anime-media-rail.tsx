@@ -182,14 +182,14 @@ function RailCard({
       {showActions && (
         <div className="absolute top-1 right-1 z-10 hidden md:flex items-center gap-1.5">
           {canAdd && (
-            <Link href={addHref} aria-label="Add to library" className={iconClass}>
+            <Link href={addHref} aria-label={`Add ${item.title} to library`} className={iconClass}>
               <Plus className="h-3.5 w-3.5" />
             </Link>
           )}
           {libraryHref ? (
             <Link
               href={libraryHref}
-              aria-label="Open in library"
+              aria-label={`Open ${item.title} in library`}
               className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-black/55 backdrop-blur-md text-green-400 hover:bg-black/70 transition-colors"
             >
               <Check className="h-3 w-3" strokeWidth={3} />
@@ -207,7 +207,7 @@ function RailCard({
           {canWatchlist && (
             <button
               type="button"
-              aria-label="Add to watchlist"
+              aria-label={`Add ${item.title} to watchlist`}
               onClick={() => onOpenWatchlist(item)}
               className={iconClass}
             >
@@ -217,7 +217,7 @@ function RailCard({
           {canSchedule && (
             <button
               type="button"
-              aria-label="Schedule alert"
+              aria-label={`Schedule alert for ${item.title}`}
               onClick={() => onOpenSchedule(item)}
               className={iconClass}
             >
@@ -265,7 +265,7 @@ function RailCard({
               <DropdownMenuTrigger asChild>
                 <button
                   type="button"
-                  aria-label="Item actions"
+                  aria-label={`${item.title} actions`}
                   className="relative inline-flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground hover:text-foreground touch-target"
                 >
                   <MoreVertical className="h-4 w-4" />

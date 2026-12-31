@@ -669,6 +669,7 @@ export function InteractiveSearch({
                             <button
                               className="min-w-[28px] min-h-[28px] flex items-center justify-center rounded hover:bg-accent text-muted-foreground hover:text-foreground"
                               title="Copy indexer page URL"
+                              aria-label={`Copy indexer page URL: ${release.title}`}
                               onClick={() => copyToClipboard(infoUrl)}
                             >
                               <Copy className="h-3.5 w-3.5" />
@@ -682,7 +683,7 @@ export function InteractiveSearch({
                               rel="noopener noreferrer"
                               className="min-w-[28px] min-h-[28px] flex items-center justify-center rounded hover:bg-accent text-muted-foreground hover:text-foreground"
                               title="Open indexer page in new tab"
-                              aria-label='Open indexer page in new tab'
+                              aria-label={`Open indexer page in new tab: ${release.title}`}
                             >
                               <ExternalLink className="h-3.5 w-3.5" />
                             </a>
@@ -699,9 +700,9 @@ export function InteractiveSearch({
                                 : 'Add to download queue'}
                             onClick={() => handleGrab(release)}
                             disabled={rowGrab?.status === 'grabbing' || rowGrab?.status === 'grabbed'}
-                            aria-label={rowGrab?.status === 'grabbed' ? 'Added to download queue'
+                            aria-label={`${rowGrab?.status === 'grabbed' ? 'Added to download queue'
                               : rowGrab?.status === 'failed' ? `Grab failed: ${rowGrab.error ?? 'Grab failed'}. Add to download queue`
-                                : 'Add to download queue'}
+                                : 'Add to download queue'}: ${release.title}`}
                           >
                             {rowGrab?.status === 'grabbing' ? (
                               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -717,7 +718,7 @@ export function InteractiveSearch({
                           <button
                             className="min-w-[28px] min-h-[28px] flex items-center justify-center rounded hover:bg-accent text-muted-foreground hover:text-foreground disabled:opacity-50"
                             title="Override and add to download queue"
-                            aria-label="Override and add to download queue"
+                            aria-label={`Override and add to download queue: ${release.title}`}
                             onClick={() => openOverride(release)}
                             disabled={rowGrab?.status === 'grabbing'}
                           >

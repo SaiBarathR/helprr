@@ -381,7 +381,7 @@ export function AniListRemapDrawer({
                     <button
                       onClick={() => removeEntry(entry.anilistMediaId)}
                       disabled={busy}
-                      aria-label="Remove season"
+                      aria-label={`Remove ${detail?.title ?? entry.titleSnapshot ?? `AniList #${entry.anilistMediaId}`}`}
                       className="self-center min-w-[36px] min-h-[44px] flex items-center justify-center text-muted-foreground disabled:opacity-60"
                     >
                       {busyId === entry.anilistMediaId ? (

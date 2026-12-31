@@ -1319,7 +1319,7 @@ function WatchlistCard({
           trigger={(
             <button
               type="button"
-              aria-label="Item actions"
+              aria-label={`${item.title} actions`}
               className="relative touch-target inline-flex h-7 w-7 items-center justify-center rounded-full bg-black/55 backdrop-blur-sm hover:bg-black/70 text-white"
             >
               <MoreVertical className="h-4 w-4" />
@@ -1346,7 +1346,7 @@ function WatchlistCard({
           <button
             type="button"
             onClick={() => setScheduleOpen(true)}
-            aria-label="Schedule alert"
+            aria-label={`Schedule alert for ${item.title}`}
             className="flex h-7 w-7 items-center justify-center rounded-full bg-black/45 backdrop-blur-md text-white hover:bg-black/60 transition-colors"
           >
             <Bell className="h-3.5 w-3.5" />
@@ -1356,7 +1356,7 @@ function WatchlistCard({
           <button
             type="button"
             onClick={() => onRemove()}
-            aria-label="Remove from watchlist"
+            aria-label={`Remove ${item.title} from watchlist`}
             className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-black/55 backdrop-blur-sm hover:bg-black/70 text-white"
           >
             <Trash2 className="h-3 w-3" />

@@ -851,40 +851,39 @@ export default function NotificationsPage() {
                   ]}
                 >
                   <div
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => void handleNotificationClick(n)}
-                    onKeyDown={(e) => {
-                      if (e.currentTarget === e.target && (e.key === 'Enter' || e.key === ' ')) {
-                        e.preventDefault();
-                        void handleNotificationClick(n);
-                      }
-                    }}
-                    className={`group w-full text-left flex items-start gap-3 py-3 cursor-pointer transition-colors active:bg-muted/50 ${!n.read ? 'border-l-2 border-l-primary bg-primary/5' : ''
+                    className={`group relative w-full text-left flex items-start gap-3 py-3 cursor-pointer transition-colors active:bg-muted/50 ${!n.read ? 'border-l-2 border-l-primary bg-primary/5' : ''
                       }`}
                   >
                     <div className={`p-1.5 rounded-lg mt-0.5 ${getEventColorClass(n.eventType)}`}>
                       <EventIcon type={n.eventType} className="h-4 w-4" />
                     </div>
-                    <div className="flex-1 min-w-0">
-                      <p className={`text-sm ${!n.read ? 'font-semibold' : ''} truncate`}>
+                    {/* Stretched over the row. Its own button, not the row, since a
+                        screen reader can't reach a button inside a button. */}
+                    <button
+                      type="button"
+                      data-context-menu-row
+                      onClick={() => void handleNotificationClick(n)}
+                      className="block flex-1 min-w-0 cursor-pointer text-left after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
+                    >
+                      {!n.read && <span className="sr-only">Unread. </span>}
+                      <span className={`block text-sm ${!n.read ? 'font-semibold' : ''} truncate`}>
                         {n.metadata?.grouped && (
                           <Layers className="inline-block h-3 w-3 mr-1 -mt-0.5 text-muted-foreground" aria-label="Grouped" />
                         )}
                         {n.title}
-                      </p>
-                      <p className="text-xs text-muted-foreground truncate">{n.body}</p>
-                    </div>
+                      </span>{' '}
+                      <span className="block text-xs text-muted-foreground truncate">{n.body}</span>
+                    </button>
                     <span className="text-[11px] text-muted-foreground shrink-0">
                       {formatDistanceToNow(new Date(n.createdAt), { addSuffix: true })}
                     </span>
                     <button
                       type="button"
-                      aria-label="View details"
-                      onClick={(e) => { e.stopPropagation(); handleOpenDetail(n); }}
+                      aria-label={`View details of ${n.title}`}
+                      onClick={() => handleOpenDetail(n)}
                       // 28px drawn, with a 44px tap area (touch-target). The row clips at
                       // its edge, so the area grows leftward from the button's right edge.
-                      className="relative touch-target after:left-auto after:right-0 after:[transform:translateY(-50%)] shrink-0 p-1.5 rounded-md text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+                      className="relative z-10 touch-target after:left-auto after:right-0 after:[transform:translateY(-50%)] shrink-0 p-1.5 rounded-md text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
                     >
                       <Info className="h-4 w-4" />
                     </button>

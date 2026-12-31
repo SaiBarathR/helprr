@@ -61,7 +61,7 @@ function request(overrides: Partial<EnrichedSeerrRequest> & Pick<EnrichedSeerrRe
 async function openHrefs(title: string) {
   const user = userEvent.setup();
   const row = screen.getByText(title).closest('div.border') as HTMLElement;
-  await user.click(within(row).getByRole('button', { name: 'Request actions' }));
+  await user.click(within(row).getByRole('button', { name: `Actions for ${title}` }));
   const menu = await screen.findByRole('menu');
   const hrefs = within(menu).queryAllByRole('menuitem', { name: 'Open in Helprr' }).map((item) => item.getAttribute('href'));
   await user.keyboard('{Escape}');

@@ -121,7 +121,7 @@ function SortableNavItem({
       >
         <button
           className="relative touch-none p-1 -m-1 text-muted-foreground/50 cursor-grab active:cursor-grabbing touch-target"
-          aria-label="Drag to reorder"
+          aria-label={`Reorder ${item.label}`}
           {...attributes}
           {...listeners}
         >
@@ -134,7 +134,7 @@ function SortableNavItem({
             onClick={onSetDefault}
             className="relative p-1 -m-0.5 rounded-md transition-colors touch-target"
             title={isDefault ? 'Default page' : 'Set as default page'}
-            aria-label={isDefault ? 'Default page' : 'Set as default page'}
+            aria-label={isDefault ? `${item.label} is the default page` : `Set ${item.label} as default page`}
           >
             <Home
               className={`h-3.5 w-3.5 ${

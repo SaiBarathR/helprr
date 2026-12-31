@@ -239,7 +239,7 @@ export function TorrentRowActions({
           variant="ghost"
           size="icon"
           className={triggerClassName ?? 'h-7 w-7 shrink-0'}
-          aria-label="Torrent actions"
+          aria-label={`Actions for ${torrent.name}`}
         >
           <MoreVertical className="h-4 w-4" />
         </Button>

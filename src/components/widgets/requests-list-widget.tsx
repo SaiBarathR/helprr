@@ -730,7 +730,7 @@ export function RequestsListWidget({
                 <div className="hidden shrink-0 items-center gap-0.5 lg:flex">
                   <button
                     type="button"
-                    aria-label="Approve request"
+                    aria-label={`Approve ${title}`}
                     title="Approve"
                     disabled={isBusy}
                     onClick={() => setModal({ req, mode: 'approve' })}
@@ -740,7 +740,7 @@ export function RequestsListWidget({
                   </button>
                   <button
                     type="button"
-                    aria-label="Decline request"
+                    aria-label={`Decline ${title}`}
                     title="Decline"
                     disabled={isBusy}
                     onClick={() => void runAction(req.id, 'decline')}
@@ -755,7 +755,7 @@ export function RequestsListWidget({
                   <DropdownMenuTrigger asChild>
                     <button
                       type="button"
-                      aria-label="Request actions"
+                      aria-label={`Actions for ${title}`}
                       disabled={isBusy}
                       className="relative touch-target flex shrink-0 items-center justify-center rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:cursor-wait disabled:opacity-50"
                     >
