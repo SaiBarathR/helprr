@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useMutation, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query';
-import { Eye, EyeOff } from 'lucide-react';
+import { Eye, Undo2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useMe, hasCapability } from '@/components/permission-provider';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -233,7 +233,7 @@ export function useMarkVideos() {
       return {
         id: canWatch(target) ? 'watched' : 'seen',
         label,
-        icon: value ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />,
+        icon: value ? <Eye className="h-4 w-4" /> : <Undo2 className="h-4 w-4" />,
         onSelect: () => start([target], value),
       };
     },
@@ -249,7 +249,7 @@ export function useMarkVideos() {
       ...(targets.some(isMarked) ? [{
         id: 'unmark',
         label: bulkLabel(targets, false),
-        icon: <EyeOff className="h-4 w-4" />,
+        icon: <Undo2 className="h-4 w-4" />,
         onSelect: () => start(targets, false, onStart),
       }] : []),
     ],
