@@ -921,7 +921,7 @@ export class JellyfinClient {
     return res.data;
   }
 
-  async getPlaybackInfo(request: PlaybackInfoRequest): Promise<PlaybackInfoResponse> {
+  async getPlaybackInfo(request: PlaybackInfoRequest, timeout?: number): Promise<PlaybackInfoResponse> {
     const params: Record<string, unknown> = {
       userId: this.requireUserId(),
       startTimeTicks: request.startTimeTicks ?? 0,
@@ -962,6 +962,7 @@ export class JellyfinClient {
       {
         params,
         headers: this.playbackHeaders(request.deviceId, request.deviceName),
+        ...(timeout ? { timeout } : {}),
       },
     );
     return res.data;
@@ -1027,6 +1028,18 @@ export class JellyfinClient {
   async stopActiveEncodings(playSessionId: string, deviceId: string, deviceName?: string): Promise<void> {
     await this.client.delete('/Videos/ActiveEncodings', {
       params: { deviceId, playSessionId },
+      headers: this.playbackHeaders(deviceId, deviceName),
+    });
+  }
+
+  /**
+   * Let go of a live stream one PlaybackInfo call opened. Jellyfin counts who is
+   * using a channel's stream and frees the tuner at zero, so call this once for
+   * an opening that no Stopped report will name.
+   */
+  async closeLiveStream(liveStreamId: string, deviceId: string, deviceName?: string): Promise<void> {
+    await this.client.post('/LiveStreams/Close', null, {
+      params: { liveStreamId },
       headers: this.playbackHeaders(deviceId, deviceName),
     });
   }

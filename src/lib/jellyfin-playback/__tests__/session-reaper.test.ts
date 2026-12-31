@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/lib/db', () => ({ prisma: { user: { findUnique: vi.fn().mockResolvedValue(null) } } }));
 vi.mock('@/lib/service-helpers', () => ({ getJellyfinPlaybackContext: vi.fn() }));
+const takeOpening = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/jellyfin-playback/live-stream-binding', () => ({ takeLiveStreamOpening: takeOpening }));
 
 import {
   SILENCE_MS,
@@ -139,5 +141,52 @@ describe('reapDeviceSessions', () => {
 
     expect(await reapDeviceSessions(REPORT.deviceId, REPORT.userId)).toBe(1);
     expect(trackedSessionCount()).toBe(0);
+  });
+});
+
+describe('an abandoned channel', () => {
+  const reportPlayback = vi.fn();
+  const closeLiveStream = vi.fn();
+  beforeEach(async () => {
+    vi.useFakeTimers();
+    vi.clearAllMocks();
+    const { prisma } = await import('@/lib/db');
+    const { getJellyfinPlaybackContext } = await import('@/lib/service-helpers');
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({ id: 'user-1' } as never);
+    vi.mocked(getJellyfinPlaybackContext).mockResolvedValue({ client: { reportPlayback, closeLiveStream, stopActiveEncodings: vi.fn() } } as never);
+    notePlaybackReport({ ...REPORT, liveStreamId: 'tuner' });
+  });
+  afterEach(() => { vi.useRealTimers(); });
+
+  const reap = async () => {
+    vi.advanceTimersByTime(SILENCE_MS);
+    await reapDeviceSessions(REPORT.deviceId, REPORT.userId);
+    return reportPlayback.mock.lastCall?.[0];
+  };
+
+  it('is ended by its stream id, without which Jellyfin keeps the tuner', async () => {
+    takeOpening.mockResolvedValue(true);
+    expect(await reap()).toMatchObject({ event: 'stopped', liveStreamId: 'tuner' });
+    expect(takeOpening).toHaveBeenCalledWith('user-1', 'play-1', 'tuner');
+  });
+
+  it('is not closed a second time when the player already did', async () => {
+    takeOpening.mockResolvedValue(false);
+    expect((await reap()).liveStreamId).toBeUndefined();
+  });
+
+  it('is closed when the reopened app plays something else before the sweep', async () => {
+    takeOpening.mockResolvedValue(true);
+    vi.advanceTimersByTime(30_000);
+    notePlaybackReport({ ...REPORT, event: 'playing', itemId: 'film', playSessionId: 'play-2' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(closeLiveStream).toHaveBeenCalledExactlyOnceWith('tuner', REPORT.deviceId, REPORT.deviceName);
+  });
+
+  it('is left alone while it still reports, from another tab of the same browser', async () => {
+    vi.advanceTimersByTime(10_000);
+    notePlaybackReport({ ...REPORT, event: 'playing', itemId: 'film', playSessionId: 'play-2' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(closeLiveStream).not.toHaveBeenCalled();
   });
 });
