@@ -37,6 +37,8 @@ vi.mock('@/components/seerr/seerr-request-modal', () => ({ SeerrRequestModal: ()
 vi.mock('@/components/watchlist/watchlist-button', () => ({ WatchlistButton: () => null }));
 vi.mock('@/components/scheduled-alerts/scheduled-alert-dialog', () => ({ ScheduledAlertButton: () => null }));
 vi.mock('@/hooks/use-is-mobile', () => ({ useIsMobile: () => true }));
+// jsdom has no layout, so no card would count as near the screen.
+vi.mock('@/components/jellyfin-streaming/windowed-rail-items', () => ({ WindowedRailItems: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
 vi.mock('@/components/hero-carousel', () => ({ HeroCarousel: ({ slides }: { slides: React.ReactNode[] }) => <div aria-label="Hero">{slides}</div> }));
 vi.mock('@/components/ui/sheet', () => ({
   Sheet: ({ open, children }: { open: boolean; children: React.ReactNode }) => (open ? <div role="dialog" aria-label="Advanced Filters">{children}</div> : null),
