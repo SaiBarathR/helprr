@@ -43,6 +43,7 @@ import { mediaBadges } from '@/lib/jellyfin-playback/media-badges';
 import { usePreviewSource } from '@/components/jellyfin-streaming/cinematic/use-preview-item';
 import { useWatchSkin } from '@/lib/hooks/use-watch-skin';
 import { useCompactViewport } from '@/lib/hooks/use-compact-viewport';
+import { isOfflineError, OFFLINE_MESSAGE } from '@/lib/network-error';
 import { cn } from '@/lib/utils';
 import { formatDate, formatTime } from '@/lib/date-format';
 
@@ -841,20 +842,6 @@ function StackedAction({
   );
 }
 
-/** Whether Jellyfin took it. */
-async function postUserData(url: string, body: Record<string, unknown>): Promise<boolean> {
-  try {
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    });
-    return response.ok;
-  } catch {
-    return false;
-  }
-}
-
 function FavoriteButton({ itemId, favorite: saved, stacked = false }: { itemId: string; favorite: boolean; stacked?: boolean }) {
   const { isFavorite: favorite, toggle } = useFavoriteToggle(itemId, saved);
   if (stacked) {
@@ -878,11 +865,36 @@ function FavoriteButton({ itemId, favorite: saved, stacked = false }: { itemId: 
   );
 }
 
-function WatchedButton({ itemId, played, seriesId, stacked = false }: { itemId: string; played: boolean; seriesId?: string; stacked?: boolean }) {
+function WatchedButton({ itemId, played: saved, seriesId, stacked = false }: { itemId: string; played: boolean; seriesId?: string; stacked?: boolean }) {
   const queryClient = useQueryClient();
+  // Answers the tap at once and goes back on failure, like the heart (useFavoriteToggle).
+  const [played, setPlayed] = useState(saved);
+  const [known, setKnown] = useState(saved);
+  if (known !== saved) {
+    setKnown(saved);
+    setPlayed(saved);
+  }
+  const inFlight = useRef(false);
   const toggle = async () => {
-    if (!await postUserData('/api/jellyfin/watch-status', { jellyfinItemId: itemId, played: !played, seriesId })) {
-      toast.error('Couldn’t update watch status');
+    if (inFlight.current) return;
+    inFlight.current = true;
+    const next = !played;
+    setPlayed(next);
+    const undo = (message: string) => {
+      setPlayed(!next);
+      toast.error(message);
+    };
+    try {
+      const response = await fetch('/api/jellyfin/watch-status', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ jellyfinItemId: itemId, played: next, seriesId }),
+      });
+      if (!response.ok) undo('Couldn’t update watch status');
+    } catch (error) {
+      undo(isOfflineError(error) ? OFFLINE_MESSAGE : 'Couldn’t update watch status');
+    } finally {
+      inFlight.current = false;
     }
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ['jellyfin', 'catalog'] }),

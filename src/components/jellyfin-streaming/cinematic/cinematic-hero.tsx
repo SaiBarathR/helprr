@@ -14,6 +14,7 @@ import { useWatchModal } from '@/components/jellyfin-streaming/cinematic/watch-m
 import { useHoverPreviewActive } from '@/components/jellyfin-streaming/cinematic/hover-preview-slot';
 import { usePreviewSource } from '@/components/jellyfin-streaming/cinematic/use-preview-item';
 import { useCompactViewport } from '@/lib/hooks/use-compact-viewport';
+import { useCan } from '@/components/permission-provider';
 import { useFavoriteToggle } from '@/components/jellyfin-streaming/cinematic/use-favorite-toggle';
 import { sampleWashColor, washGradient } from '@/lib/jellyfin-playback/ambient-color';
 import { jellyfinPosterUrl } from '@/lib/jellyfin-playback/image';
@@ -305,6 +306,7 @@ function CompactHero({
   item: JellyfinItem;
   onPlay: (item: JellyfinItem) => void;
 }) {
+  const canFavorite = useCan('jellyfin.watchedState');
   const favorite = useFavoriteToggle(item.Id, item.UserData?.IsFavorite ?? false);
   const poster = jellyfinPosterUrl(item, 720) ?? jellyfinBackdropUrl(item, 720);
   const logo = item.ImageTags?.Logo ? jellyfinImageUrl(item.Id, 'Logo', 640) : null;
@@ -368,17 +370,19 @@ function CompactHero({
             </Button>
             {/* The app's phone hero is Play plus "+ My List" — More Info is
                 the desktop billboard's second button, not this one. */}
-            <Button
-              variant="secondary"
-              className="h-11 flex-1 rounded font-semibold"
-              onClick={() => favorite.toggle()}
-              aria-pressed={favorite.isFavorite}
-            >
-              {favorite.isFavorite
-                ? <Check data-icon="inline-start" strokeWidth={3} />
-                : <Plus data-icon="inline-start" />}
-              My List
-            </Button>
+            {canFavorite && (
+              <Button
+                variant="secondary"
+                className="h-11 flex-1 rounded font-semibold"
+                onClick={() => favorite.toggle()}
+                aria-pressed={favorite.isFavorite}
+              >
+                {favorite.isFavorite
+                  ? <Check data-icon="inline-start" strokeWidth={3} />
+                  : <Plus data-icon="inline-start" />}
+                My List
+              </Button>
+            )}
           </div>
         </div>
       </div>
