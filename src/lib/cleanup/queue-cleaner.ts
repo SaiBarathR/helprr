@@ -708,26 +708,29 @@ export async function runQueueCleanerCycle(opts: RunOptions): Promise<QueueEvalu
     // First-time strikes (count === 1): batch into one notification if many,
     // otherwise notify per-torrent.
     const firstTimeStrikes = journal.list().filter((ch) => ch.kind === 'upsert' && ch.newCount === 1);
-    if (firstTimeStrikes.length === 1) {
+    // A stalled download is often a slow one too: two strikes, but one torrent.
+    const struckTorrents = new Set(firstTimeStrikes.map((ch) => ch.hash)).size;
+    if (struckTorrents === 1) {
       const ch = firstTimeStrikes[0];
+      const strikeTypes = firstTimeStrikes.map((strike) => strike.strikeType).join(', ');
       try {
         await notifyEvent({
           eventType: 'cleanupStrike',
           title: 'Cleanup: torrent struck',
-          body: `${ch.torrentName} (${ch.strikeType})`,
+          body: `${ch.torrentName} (${strikeTypes})`,
           metadata: { hash: ch.hash, cleaner: 'queue', cleanupStrikeType: ch.strikeType },
           url: '/cleanup',
         });
       } catch (err) {
         logger.warn('cleanupStrike notify failed', { err: String(err) }, { scope: LOG });
       }
-    } else if (firstTimeStrikes.length > 1) {
+    } else if (struckTorrents > 1) {
       try {
         await notifyEvent({
           eventType: 'cleanupStrike',
           title: 'Cleanup cycle: strikes recorded',
-          body: `${firstTimeStrikes.length} torrent${firstTimeStrikes.length === 1 ? '' : 's'} received their first strike.`,
-          metadata: { cleaner: 'queue', count: firstTimeStrikes.length },
+          body: `${struckTorrents} torrents received their first strike.`,
+          metadata: { cleaner: 'queue', count: struckTorrents },
           url: '/cleanup',
         });
       } catch (err) {
