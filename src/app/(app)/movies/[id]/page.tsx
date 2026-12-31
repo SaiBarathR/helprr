@@ -121,7 +121,7 @@ export default function MovieDetailPage() {
     enabled: Number.isFinite(movieId),
   });
   const movie = movieQuery.data ?? null;
-  usePinInstance(instance, movie?.instanceId, (id) => queryKeys.detail('radarr', movieId, id));
+  usePinInstance(instance, movie?.instanceId);
   const loading = movieQuery.isLoading;
   const [deleting, setDeleting] = useState(false);
   const [showDelete, setShowDelete] = useState(false);
@@ -824,7 +824,7 @@ export default function MovieDetailPage() {
               )}
             </div>
 
-            <MediaDownloadProgress source="radarr" mediaId={movie.id} instanceId={instance} className="[grid-area:progress]" />
+            <MediaDownloadProgress source="radarr" mediaId={movie.id} instanceId={instance ?? movie.instanceId} className="[grid-area:progress]" />
 
             {/* With no overview the actions open the right column (globals.css). */}
             <div className={`flex flex-col gap-6 ${movie.overview ? '[grid-area:actions]' : '[grid-area:overview]'}`}>

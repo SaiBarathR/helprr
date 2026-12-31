@@ -524,6 +524,8 @@ function episodeLabel(episode: { seasonNumber: number; episodeNumber: number }) 
 /** What the server found: what Arr read from the name, what it will do, and anything in the way. */
 export function PreflightSummary({ result, app }: { result: PreflightResult; app: string }) {
   const { plan } = result;
+  // With a file in place it is up to the app: only an upgrade is taken.
+  const mayRefuse = result.warnings.some((issue) => issue.code === 'TARGET_HAS_FILE');
   const read = [
     plan.parsed?.quality,
     plan.parsed?.year ? String(plan.parsed.year) : null,
@@ -533,7 +535,7 @@ export function PreflightSummary({ result, app }: { result: PreflightResult; app
     <section className={`space-y-3 rounded-lg border p-3 ${result.ok ? 'border-green-500/40' : 'border-destructive/40'}`} aria-live="polite">
       <p className={`flex items-center gap-2 text-sm font-medium ${result.ok ? 'text-green-500' : 'text-destructive'}`}>
         {result.ok ? <Check className="h-4 w-4" /> : <CircleAlert className="h-4 w-4" />}
-        {result.ok ? `Ready: ${app} will take it` : 'Not ready to send'}
+        {result.ok ? (mayRefuse ? 'Ready to send' : `Ready: ${app} will take it`) : 'Not ready to send'}
       </p>
       <dl className="space-y-1.5 text-xs">
         {plan.target && (

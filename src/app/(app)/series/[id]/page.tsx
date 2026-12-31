@@ -78,7 +78,7 @@ export default function SeriesDetailPage() {
     enabled: Number.isFinite(seriesId),
   });
   const series = seriesQuery.data ?? null;
-  usePinInstance(instance, series?.instanceId, (id) => queryKeys.detail('sonarr', seriesId, id));
+  usePinInstance(instance, series?.instanceId);
   const episodesQuery = useQuery({
     queryKey: queryKeys.episodes(seriesId, instance),
     queryFn: jsonFetcher<SonarrEpisode[]>(`/api/sonarr/${seriesId}/episodes`, instance),
@@ -371,7 +371,7 @@ export default function SeriesDetailPage() {
                 (and adds nothing when there is no download). The wrapper is always there so
                 the wide grid's progress row exists even without a download (globals.css). */}
             <div className="[grid-area:progress]">
-              <MediaDownloadProgress source="sonarr" mediaId={series.id} instanceId={instance} className="my-4" />
+              <MediaDownloadProgress source="sonarr" mediaId={series.id} instanceId={instance ?? series.instanceId} className="my-4" />
             </div>
 
             {/* Play sits right under the hero, ahead of the facts and overview, like the

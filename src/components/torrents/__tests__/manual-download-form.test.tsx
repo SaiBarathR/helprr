@@ -147,6 +147,15 @@ describe('sending a release to Sonarr/Radarr', () => {
     expect(screen.queryByText(/\(0\)|\(\)/)).toBeNull();
   });
 
+  it('does not promise the app will take a release for a title that has a file', async () => {
+    mocks.preflight.push(() => json(plan({ warnings: [{ code: 'TARGET_HAS_FILE', message: 'It already has a file.' }] as PreflightResult['warnings'] })));
+    renderForm();
+    const user = await chooseFilm();
+    await user.click(screen.getByRole('button', { name: 'Check' }));
+    expect(await screen.findByText('Ready to send')).toBeTruthy();
+    expect(screen.queryByText('Ready: Radarr will take it')).toBeNull();
+  });
+
   it('checks first, then sends exactly what was checked and opens the linked download', async () => {
     mocks.preflight.push(() => json(plan()));
     mocks.send.push(() => json({ download: { id: 'md1', status: 'QUEUED' } }, 201));
