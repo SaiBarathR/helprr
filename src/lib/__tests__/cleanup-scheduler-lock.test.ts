@@ -56,6 +56,18 @@ describe('scheduled cleanup cycles', () => {
     vi.useRealTimers();
   });
 
+  it('start a minute later when the settings could not be read at startup', async () => {
+    vi.useFakeTimers();
+    const config = { enabled: true, intervalMinutes: 1, autoRunMode: 'enabled' };
+    vi.mocked(loadQueueCleanerConfig).mockRejectedValueOnce(new Error("Can't reach database server")).mockResolvedValue(config as never);
+    vi.mocked(loadDownloadCleanerConfig).mockResolvedValue({ ...config, enabled: false } as never);
+    vi.mocked(runQueueCleanerCycle).mockResolvedValue({ decisions: [], succeeded: 0, failed: 0, warnings: [] } as never);
+
+    await startCleanupJobs();
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(runQueueCleanerCycle).toHaveBeenCalledTimes(1);
+  });
+
   it('run as the cleanup scheduler, outside the request that started them', async () => {
     vi.useFakeTimers();
     const config = { enabled: true, intervalMinutes: 1, autoRunMode: 'enabled' };
