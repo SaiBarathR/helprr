@@ -117,7 +117,7 @@ export default function ArtistFilesPage() {
   });
 
   const artist = artistQuery.data ?? null;
-  usePinInstance(instance, artist?.instanceId, (id) => queryKeys.detail('lidarr', artistId, id));
+  usePinInstance(instance, artist?.instanceId);
   const albums = useMemo(() => albumsQuery.data ?? [], [albumsQuery.data]);
   const files = useMemo(() => filesQuery.data ?? [], [filesQuery.data]);
   const history = historyQuery.data ?? [];

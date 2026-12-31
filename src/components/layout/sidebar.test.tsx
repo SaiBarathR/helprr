@@ -6,15 +6,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   collapsed: true,
+  pathname: '/dashboard',
   navOrder: [] as string[],
   disabledNavItems: [] as string[],
   denied: new Set<string>(),
   counts: {} as Record<string, { total: number; attention: number }>,
 }));
-vi.mock('next/navigation', () => ({ usePathname: () => '/dashboard' }));
+vi.mock('next/navigation', () => ({ usePathname: () => mocks.pathname }));
 vi.mock('@/components/ui/app-link', () => ({
-  default: ({ children, href, className, 'aria-label': label }: { children: React.ReactNode; href: string; className?: string; 'aria-label'?: string }) => (
-    <a href={href} className={className} aria-label={label}>{children}</a>
+  default: ({ children, href, className, 'aria-label': label, 'aria-current': current }: { children: React.ReactNode; href: string; className?: string; 'aria-label'?: string; 'aria-current'?: 'page' }) => (
+    <a href={href} className={className} aria-label={label} aria-current={current}>{children}</a>
   ),
 }));
 vi.mock('@/components/layout/navigation-provider', () => ({ usePendingHref: () => null }));
@@ -39,6 +40,7 @@ import { DEFAULT_NAV_ORDER, NAV_ITEMS } from '@/lib/nav-config';
 import { Sidebar } from './sidebar';
 
 let root: Root;
+const scrollIntoView = vi.fn();
 
 beforeEach(() => {
   (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -49,6 +51,9 @@ beforeEach(() => {
   mocks.disabledNavItems = [];
   mocks.denied = new Set();
   mocks.counts = {};
+  mocks.pathname = '/dashboard';
+  Element.prototype.scrollIntoView = scrollIntoView;
+  scrollIntoView.mockClear();
   root = createRoot(document.getElementById('root')!);
 });
 afterEach(async () => {
@@ -106,6 +111,18 @@ describe('Sidebar names', () => {
 });
 
 describe('Sidebar active item', () => {
+  it('brings the entry of the open page into view, on opening and on every change of page', async () => {
+    const shown = () => scrollIntoView.mock.contexts.map((link) => (link as Element).getAttribute('href'));
+    mocks.pathname = '/insights';
+    await render();
+    expect(shown()).toEqual(['/insights']);
+    mocks.pathname = '/movies';
+    await render();
+    expect(shown()).toEqual(['/insights', '/movies']);
+    await render();
+    expect(shown()).toHaveLength(2);
+  });
+
   it('in Liquid Glass (dark and light) tints only the icon, keeping the label the primary text colour', async () => {
     mocks.collapsed = false;
     await render();

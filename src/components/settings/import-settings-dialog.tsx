@@ -1047,7 +1047,7 @@ export function ImportSettingsDialog({ open, onOpenChange, onImported }: ImportS
                   </SelectContent>
                 </Select>
                 {currentEndpoint === null && (
-                  <p className="text-xs text-amber-400 mt-2">
+                  <p className="text-xs text-amber-400 light:text-amber-700 mt-2">
                     No push subscription on this browser. Enable notifications first to import these.
                   </p>
                 )}

@@ -20,6 +20,7 @@ vi.mock('@/components/layout/navigation-provider', () => ({ useAppRouter: () => 
 vi.mock('@/lib/anilist-viewer', () => ({ fetchAnilistViewer: mocks.viewer }));
 
 import { toast } from 'sonner';
+import { ApiError } from '@/lib/query-fetch';
 import { AnilistConnectionCard } from '../anilist-connection-card';
 
 let root: Root;
@@ -62,4 +63,12 @@ it("shows the redirect URL for this browser's own origin in the setup steps", as
   await render();
   await act(async () => (document.querySelector('button.grouped-row') as HTMLButtonElement).click());
   expect(document.body.textContent).toContain(`${window.location.origin}/api/services/anilist/callback`);
+});
+
+it('says why there is no status for someone who is not an admin', async () => {
+  mocks.search = new URLSearchParams();
+  mocks.viewer.mockRejectedValueOnce(new ApiError(403, 'Unable to load AniList connection'));
+  await render();
+  await vi.waitFor(() => expect(document.body.textContent).toContain('Only admins see the status'));
+  expect(document.body.textContent).not.toContain('Not connected');
 });

@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
   toast: { success: vi.fn(), error: vi.fn() },
   notFound: vi.fn(() => { throw new Error('NEXT_NOT_FOUND'); }),
 }));
-vi.mock('next/navigation', () => ({ notFound: mocks.notFound }));
+vi.mock('next/navigation', () => ({ notFound: mocks.notFound, usePathname: () => window.location.pathname }));
 vi.mock('@/components/layout/navigation-provider', () => ({ useAppRouter: () => ({ back: vi.fn(), push: vi.fn() }) }));
 vi.mock('sonner', () => ({ toast: mocks.toast }));
 
@@ -61,10 +61,13 @@ afterEach(() => {
 });
 
 function renderSearch(searchParams: Record<string, string | number> = { movieId: '5', instanceId: 'rad-1' }, seasonPacks = false) {
-  return render(
+  return render(searchPage(searchParams, seasonPacks));
+}
+function searchPage(searchParams: Record<string, string | number>, seasonPacks = false) {
+  return (
     <QueryClientProvider client={client}>
       <InteractiveSearch service="radarr" subtitle="Movie (2026)" searchParams={searchParams} showSeasonPackFilter={seasonPacks} />
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
 }
 const searches = () => fetchMock.mock.calls.filter(([url, init]) => url === URL_ && !init?.method).length;
@@ -138,6 +141,25 @@ describe('InteractiveSearch page', () => {
     renderSearch();
     expect(screen.getByText('Movie.2026.2160p.Big')).toBeTruthy();
     expect(searches()).toBe(1);
+  });
+
+  it('stays with the instance it searched when the address named none', async () => {
+    const user = userEvent.setup();
+    window.history.replaceState(null, '', '/movies/5/search?title=Movie');
+    searchResponse = () => Response.json(RELEASES, { headers: { 'X-Helprr-Instance': 'rad-1' } });
+    const page = renderSearch({ movieId: '5' });
+    await screen.findByText('Movie.2026.2160p.Big');
+    await waitFor(() => expect(window.location.search).toBe('?title=Movie&instance=rad-1'));
+    // The route reads the address again. The results move along, so nothing is searched twice.
+    page.rerender(searchPage({ movieId: '5', instanceId: 'rad-1' }));
+    expect(screen.getByText('Movie.2026.2160p.Big')).toBeTruthy();
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(['/api/radarr/release?movieId=5']);
+    // Another instance can be the default by now: the next search and the grab still name the first.
+    await user.click(screen.getByRole('button', { name: 'Search again' }));
+    await waitFor(() => expect(searches()).toBe(1));
+    const row = (await screen.findByText('Movie.2026.1080p.Small')).closest('.rounded-lg') as HTMLElement;
+    await user.click(within(row).getByRole('button', { name: 'Add to download queue' }));
+    await waitFor(() => expect(fetchMock.mock.calls.find(([, init]) => init?.method === 'POST')?.[0]).toBe(URL_));
   });
 
   it('is a 404 for an id that is not a whole number, without searching', () => {

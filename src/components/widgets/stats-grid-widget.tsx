@@ -57,7 +57,8 @@ export function StatsGridWidget({
 
   const free =
     data?.diskSpace && data.diskSpace.length > 0
-      ? formatBytes(data.diskSpace.reduce((acc, d) => acc + d.freeSpace, 0))
+      // "229.9 GB" is too long for a phone's tile, and the unit was what got cut.
+      ? formatBytes(data.diskSpace.reduce((acc, d) => acc + d.freeSpace, 0)).replace(/^\d{3,}\.\d+/, (n) => String(Math.round(Number(n))))
       : '--';
 
   const tiles: Tile[] = [

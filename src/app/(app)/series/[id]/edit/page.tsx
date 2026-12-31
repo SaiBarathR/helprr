@@ -44,7 +44,7 @@ export default function SeriesEditPage() {
     enabled: Number.isFinite(Number(id)),
   });
   const series = seriesQuery.data ?? null;
-  usePinInstance(instance, series?.instanceId, (id) => queryKeys.detail('sonarr', Number(id), id));
+  usePinInstance(instance, series?.instanceId);
   const loading = seriesQuery.isLoading;
   const { data: qualityProfiles = [] } = useQualityProfiles('sonarr', instance);
   // The rootfolders route 403s without add/changePath, so skip the fetch (and

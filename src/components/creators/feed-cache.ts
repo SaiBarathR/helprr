@@ -34,6 +34,12 @@ export async function fetchFeedPage<T extends CreatorVideoPage | FeedGroupPage>(
   return { ...data, asOf: asOf ?? data.asOf, without };
 }
 
+/** A new video moves the rest down, so the next page starts with a row the last one ended with. It is shown once. */
+export function uniqueRows<T>(rows: T[], idOf: (row: T) => string): T[] {
+  const shown = new Set<string>();
+  return rows.filter((row) => !shown.has(idOf(row)) && shown.add(idOf(row)));
+}
+
 /** Lets go of every list as it was held, so that the next read shows what is new now. Says whether there was one. */
 export function releaseFeed(queryClient: QueryClient, platform: CreatorPlatform['id']): boolean {
   const held = queryClient.getQueriesData<FeedData>({ queryKey: feedKey(platform) }).some(([, data]) => isFeed(data) && data.pages[0]?.asOf);

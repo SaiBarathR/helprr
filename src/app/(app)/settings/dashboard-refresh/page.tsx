@@ -383,7 +383,7 @@ export default function DashboardRefreshSettingsPage() {
                                     {def?.name ?? `Unknown (${inst.widgetId})`}
                                   </div>
                                   <div className="text-xs text-muted-foreground truncate">
-                                    {inst.id} · default {defaultSecs}s
+                                    default {defaultSecs}s
                                   </div>
                                   {!valid && (
                                     <div className="text-xs text-red-500 mt-0.5">

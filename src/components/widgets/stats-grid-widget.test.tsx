@@ -7,13 +7,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   me: null as null | { role: string; capabilities: Record<string, boolean> },
   size: { width: 600, height: 300 },
+  free: undefined as undefined | number,
 }));
 vi.mock('@/components/permission-provider', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/components/permission-provider')>()),
   useMe: () => mocks.me,
 }));
 vi.mock('@/lib/widgets/use-widget-data', () => ({
-  useWidgetData: () => ({ data: { totalMovies: 10, totalSeries: 5, activeDownloads: 0, jellyfin: { episodeCount: 321 } }, loading: false }),
+  useWidgetData: () => ({ data: { totalMovies: 10, totalSeries: 5, activeDownloads: 0, jellyfin: { episodeCount: 321 }, diskSpace: mocks.free === undefined ? undefined : [{ freeSpace: mocks.free }] }, loading: false }),
 }));
 vi.mock('@/lib/widgets/use-element-size', () => ({ useElementSize: () => ({ ref: { current: null }, ...mocks.size }) }));
 vi.mock('@/components/ui/app-link', () => ({
@@ -78,6 +79,18 @@ describe('StatsGridWidget', () => {
     act(() => root.render(<StatsGridWidget refreshInterval={30_000} />));
     expect(value().style.fontSize).toBe('16px');
     mocks.size = { width: 600, height: 300 };
+  });
+
+  it('keeps the free space short enough for a phone tile', () => {
+    mocks.me = { role: 'admin', capabilities: {} };
+    const shown = (free: number) => {
+      mocks.free = free;
+      act(() => root.render(<StatsGridWidget key={free} refreshInterval={30_000} />));
+      return container.textContent;
+    };
+    expect(shown(229.9 * 1024 ** 3)).toContain('230 GB');
+    expect(shown(22.9 * 1024 ** 3)).toContain('22.9 GB');
+    mocks.free = undefined;
   });
 
   it('links every tile for an admin', () => {

@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerDescription, DrawerFooter, DrawerClose } from '@/components/ui/drawer';
 import { SharedFilesWarning, useSharedFiles } from '@/components/torrents/shared-files-warning';
+import { HiddenSelectionNote } from '@/components/media/bulk-action-bar';
 import { Loader2 } from 'lucide-react';
 
 export interface DeleteDrawerState {
@@ -12,6 +13,8 @@ export interface DeleteDrawerState {
   hash: string;
   name: string;
   deleteFiles: boolean;
+  /** How many of the torrents the search or a filter hides from the list. */
+  hidden?: number;
 }
 
 /** Confirms deleting one torrent or the selected ones, with the files only when asked. */
@@ -38,6 +41,7 @@ export function TorrentDeleteDrawer({
           <DrawerTitle>Delete Torrent</DrawerTitle>
           <DrawerDescription>
             Are you sure you want to delete &ldquo;{deleteDrawer.name}&rdquo;?
+            <HiddenSelectionNote hidden={deleteDrawer.hidden ?? 0} count={hashes.length} />
           </DrawerDescription>
         </DrawerHeader>
 

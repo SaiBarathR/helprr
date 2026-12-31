@@ -86,6 +86,11 @@ export function Sidebar() {
     };
   }, [navItems.length]);
 
+  // On a short screen the page's own entry can start out of view.
+  useEffect(() => {
+    navRef.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest' });
+  }, [activeHref, navItems.length, sidebarCollapsed]);
+
   const searchButton = (
     <button
       onClick={() => openSearch(true)}
@@ -118,8 +123,11 @@ export function Sidebar() {
         key={href}
         href={href}
         prefetch={null}
+        aria-current={isActive ? 'page' : undefined}
         aria-label={navBadgeName(label, slice, badgeArea) ?? (sidebarCollapsed ? label : undefined)}
         className={cn(
+          // Scrolled into view, it stays clear of the faded edge.
+          'scroll-my-8',
           // 44px rows in a touch screen's icon rail; expanded (a landscape
           // tablet) the rows stay 36px, so the whole list fits on screen.
           'relative flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors',

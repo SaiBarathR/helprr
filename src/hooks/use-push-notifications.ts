@@ -97,7 +97,7 @@ async function getAppServerKey(): Promise<Uint8Array> {
 async function registerWithServer(
   sub: PushSubscription,
   oldEndpoint = getOldEndpoint(),
-): Promise<NotificationDeviceSummary | null> {
+): Promise<{ device: NotificationDeviceSummary } | { refused: string }> {
   const json = sub.toJSON();
   const res = await fetch('/api/push/subscribe', {
     method: 'POST',
@@ -111,10 +111,13 @@ async function registerWithServer(
       oldEndpoint,
     }),
   });
-  if (!res.ok) return null;
+  if (!res.ok) {
+    const reason = (await res.json().catch(() => null) as { error?: unknown } | null)?.error;
+    return { refused: typeof reason === 'string' ? reason : 'Failed to save subscription on server.' };
+  }
   const device = (await res.json()) as NotificationDeviceSummary;
   setOldEndpoint(null);
-  return device;
+  return { device };
 }
 
 // Environment facts that never change within a session — read them as external
@@ -172,9 +175,9 @@ export function usePushNotifications() {
         userVisibleOnly: true,
         applicationServerKey: appServerKey.buffer as ArrayBuffer,
       });
-      const device = await registerWithServer(sub, oldEndpoint);
-      if (!device) throw new Error('Failed to save subscription on server.');
-      await syncRegisteredNotificationDevice(queryClient, device);
+      const saved = await registerWithServer(sub, oldEndpoint);
+      if ('refused' in saved) throw new Error(saved.refused);
+      await syncRegisteredNotificationDevice(queryClient, saved.device);
       return sub;
     })().finally(() => pendingRegistrations.delete(registration));
     pendingRegistrations.set(registration, task);
@@ -217,8 +220,8 @@ export function usePushNotifications() {
     }
     if (data.exists === false) {
       const reregistered = await registerWithServer(sub);
-      if (reregistered) {
-        await syncRegisteredNotificationDevice(queryClient, reregistered);
+      if ('device' in reregistered) {
+        await syncRegisteredNotificationDevice(queryClient, reregistered.device);
         setWasReregistered(true);
       }
     }

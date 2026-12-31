@@ -106,6 +106,13 @@ describe('Radarr preflight', () => {
     expect(codes(allowed.warnings)).toEqual(['TARGET_WILL_BE_MONITORED']);
   });
 
+  it('warns that an existing film has a file, which Radarr\'s lookup names by id only', async () => {
+    mocks.radarr = arrMock([{ ...movie, id: 15, monitored: true, movieFileId: 3 }], { parsedMovieInfo: { year: 1968, quality: quality('Bluray-1080p') }, movie: { id: 15, title: movie.title, year: 1968 } });
+    const result = await preflightManualDownload(radarrInput({ add: undefined }));
+    expect(result.ok).toBe(true);
+    expect(codes(result.warnings)).toEqual(['TARGET_HAS_FILE']);
+  });
+
   it('never leaves Radarr to rotate between download clients', async () => {
     mocks.radarr = arrMock([movie], { parsedMovieInfo: { year: 1968, quality: quality('Bluray-1080p') } });
     mocks.radarr.getDownloadClients.mockResolvedValue([client(1), client(2), client(3, { enable: false })]);

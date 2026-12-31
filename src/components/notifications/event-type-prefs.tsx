@@ -9,7 +9,7 @@ import { Switch } from '@/components/ui/switch';
 import { Input } from '@/components/ui/input';
 import { GroupedSection } from '@/components/settings/grouped-section';
 import { EVENT_GROUPS, EVENT_META, eventEnabledByDefault } from '@/lib/notification-events';
-import { ADMIN_ONLY_EVENT_TYPES, EVENT_TYPE_TO_CAPABILITY } from '@/lib/capabilities';
+import { canReceiveEvent } from '@/lib/capabilities';
 import { useMe, hasCapability } from '@/components/permission-provider';
 import { WatchingWindowRow } from '@/components/notifications/watching-window-row';
 import { TorrentStalledRow } from '@/components/notifications/torrent-stalled-row';
@@ -248,10 +248,7 @@ export function EventTypePrefs({ subscriptionEndpoint }: EventTypePrefsProps) {
       {EVENT_GROUPS.map((group) => {
         // Only show toggles for events the user is actually eligible to receive
         // (a Member never sees Cleanup/Health). Hide a group that's fully gated.
-        const visibleTypes = group.types.filter((t) =>
-          hasCapability(me, EVENT_TYPE_TO_CAPABILITY[t])
-          && (!ADMIN_ONLY_EVENT_TYPES.has(t) || me?.role === 'admin')
-        );
+        const visibleTypes = group.types.filter((t) => canReceiveEvent(t, me?.role === 'admin', (cap) => hasCapability(me, cap)));
         if (visibleTypes.length === 0) return null;
         return (
         <GroupedSection key={group.id} title={group.title}>
@@ -289,8 +286,7 @@ export function EventTypePrefs({ subscriptionEndpoint }: EventTypePrefsProps) {
                     aria-label={meta.label}
                   />
                 </div>
-                {/* The alert also needs series.view, which the toggle's capability doesn't cover. */}
-                {eventType === 'watchingNewEpisode' && hasCapability(me, 'series.view') && <WatchingWindowRow />}
+                {eventType === 'watchingNewEpisode' && <WatchingWindowRow />}
                 {eventType === 'torrentStalled' && <TorrentStalledRow />}
                 {canFilter && checked && isExpanded && (
                   <div className="px-4 pb-3 pt-1 space-y-2">

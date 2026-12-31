@@ -57,6 +57,9 @@ export async function arrMutationFetch(
   return res;
 }
 
+/** Whether the server said the thing does not exist, so asking again is no use. */
+export const isNotFound = (error: unknown): boolean => error instanceof ApiError && error.status === 404;
+
 /**
  * Map a 404 ApiError to `null` ("confirmed missing"), rethrowing everything
  * else. Detail pages use this so only a real 404 renders "not found" while

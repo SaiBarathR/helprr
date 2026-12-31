@@ -57,6 +57,7 @@ export function AnilistConnectionCard() {
   });
   const viewer = viewerQuery.data ?? null;
   const loading = viewerQuery.isLoading;
+  const adminsOnly = viewerQuery.error instanceof ApiError && viewerQuery.error.status === 403;
   const { refetch: refetchViewer } = viewerQuery;
   const reload = useCallback(() => {
     void refetchViewer();
@@ -98,11 +99,13 @@ export function AnilistConnectionCard() {
 
   const statusLabel = useMemo(() => {
     if (loading) return 'Loading…';
+    // Someone else given the Instances page may connect the account, but not see whose it is.
+    if (adminsOnly) return 'Only admins see the status';
     if (isConnected && viewer?.user) return viewer.user.name;
     if (requiresReauth) return 'Reconnect required';
     if (isConfigured) return 'Configured';
     return 'Not connected';
-  }, [loading, isConnected, requiresReauth, isConfigured, viewer]);
+  }, [loading, adminsOnly, isConnected, requiresReauth, isConfigured, viewer]);
 
   const connectMutation = useMutation({
     mutationFn: async (body: { clientId: string; clientSecret: string }) => {
@@ -217,7 +220,7 @@ export function AnilistConnectionCard() {
               <span className="text-sm font-medium truncate">AniList</span>
             </div>
             <div className="flex items-center gap-2">
-              <span className={`text-sm ${isConnected ? 'text-emerald-400' : requiresReauth ? 'text-amber-400' : 'text-muted-foreground'}`}>
+              <span className={`text-sm ${isConnected ? 'text-emerald-400' : requiresReauth ? 'text-amber-400 light:text-amber-700' : 'text-muted-foreground'}`}>
                 {statusLabel}
               </span>
               <ChevronRight

@@ -62,6 +62,13 @@ describe("a title's blocklist", () => {
     await waitFor(() => expect(fetchMock.mock.calls.filter(([u]) => u.startsWith('/api/activity/blocklist/title'))).toHaveLength(2));
   });
 
+  it("names a plugin's protocol as the other pages do", async () => {
+    fetchMock.mockImplementationOnce(async () => Response.json({ records: [{ ...ENTRY, protocol: 'SoulseekDownloadProtocol' }], totalRecords: 1 }));
+    renderList('son-1');
+    expect(await screen.findByText('Soulseek')).toBeTruthy();
+    expect(screen.queryByText('SoulseekDownloadProtocol')).toBeNull();
+  });
+
   it('reads nothing until the instance is known', async () => {
     renderList(undefined);
     await new Promise((resolve) => setTimeout(resolve, 0));

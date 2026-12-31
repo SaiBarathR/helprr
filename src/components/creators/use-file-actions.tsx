@@ -256,7 +256,7 @@ export function useFileActions() {
           description={bulk && (
             <>
               <span className="block font-medium text-foreground">{bulk.size}</span>
-              {bulk.keepForever && <span className="mt-2 block font-medium text-amber-400">{bulk.keepForever}</span>}
+              {bulk.keepForever && <span className="mt-2 block font-medium text-amber-400 light:text-amber-700">{bulk.keepForever}</span>}
               {bulk.skipped && <span className="mt-2 block">{bulk.skipped}</span>}
               <span className="mt-2 block">Removed from the disk and from Jellyfin, with subtitles, any chat and any kept original. This cannot be undone.</span>
             </>

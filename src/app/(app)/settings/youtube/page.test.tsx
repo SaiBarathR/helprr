@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/components/ui/app-link', () => ({ default: () => null }));
@@ -12,10 +13,13 @@ import YoutubeSettingsPage from './page';
 
 const puts: unknown[] = [];
 
-function show(pinnedYtdlp: string | null, worker: unknown, mounted = true) {
+function show(pinnedYtdlp: string | null, worker: unknown, mounted = true, refuse = false) {
   puts.length = 0;
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
-    if (init?.method === 'PUT') puts.push(JSON.parse(String(init.body)));
+    if (init?.method === 'PUT') {
+      puts.push(JSON.parse(String(init.body)));
+      if (refuse) return Response.json({ error: 'Invalid yt-dlp version' }, { status: 400 });
+    }
     if (url.endsWith('/worker')) return Response.json(worker);
     if (url.endsWith('/settings')) return Response.json({ autoDownloadEnabled: false, pollVideosSecs: 600, pinnedYtdlp });
     if (url.endsWith('/setup')) {
@@ -39,6 +43,14 @@ describe('the YouTube yt-dlp pin', () => {
     await waitFor(() => expect(puts).toEqual([{ pinnedYtdlp: '2026.12.12' }]));
     fireEvent.blur(field, { target: { value: '' } });
     await waitFor(() => expect(puts[1]).toEqual({ pinnedYtdlp: null }));
+  });
+
+  it('Return saves, and a refused version leaves the field as it was', async () => {
+    const field = await show('2026.10.26', { online: true, tools: { ytdlp: '2026.10.26' }, toolFailed: null }, true, true);
+    await userEvent.clear(field);
+    await userEvent.type(field, 'not a version{Enter}');
+    await waitFor(() => expect(puts).toEqual([{ pinnedYtdlp: 'not a version' }]));
+    await waitFor(() => expect(field.value).toBe('2026.10.26'));
   });
 
   it.each([

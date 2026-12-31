@@ -7,6 +7,7 @@ import { WhatsNewOnUpdate } from '@/components/whats-new/whats-new-dialog';
 import { StandaloneLaunchRedirect } from '@/components/layout/standalone-launch-redirect';
 import { PageCacheWarmup } from '@/components/page-cache-warmup';
 import { DiscoverLayoutHydrator } from '@/components/discover-layout-hydrator';
+import { AccessRefresh } from '@/components/access-refresh';
 import { PermissionProvider, type MePayload } from '@/components/permission-provider';
 import { QueryProvider } from '@/components/query-provider';
 import { BadgeProvider } from '@/components/layout/badge-provider';
@@ -91,6 +92,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <QueryProvider>
       <NavigationProvider>
       <PermissionProvider value={me}>
+        <AccessRefresh />
         <ImageCacheGenerationInit value={imageCacheGeneration} />
         {dateTimePrefs && <DateFormatInit value={dateTimePrefs} />}
         <RequestedMediaProvider>

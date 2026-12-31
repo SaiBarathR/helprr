@@ -5,6 +5,7 @@ import { TmdbRateLimitError } from '@/lib/tmdb-client';
 import type { DiscoverFiltersResponse } from '@/types';
 import { withApiLogging } from '@/lib/api-logger';
 import { upstreamErrorResponse } from '@/lib/api-error';
+import { ConfigurationError } from '@/lib/config-error';
 
 const FILTERS_CACHE_TTL_MS = 10 * 60 * 1000;
 let filtersCache:
@@ -168,6 +169,9 @@ async function getHandler(request: NextRequest): Promise<NextResponse> {
       );
     }
 
+    if (error instanceof ConfigurationError) {
+      return NextResponse.json({ error: error.message }, { status: 409 });
+    }
     return upstreamErrorResponse(error, 'Failed to load discover filters');
   }
 }

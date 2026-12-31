@@ -6,7 +6,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { cn } from '@/lib/utils';
 import { CreatorSubNav } from './subnav';
 
-const BUTTON = 'relative p-2 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg transition-colors disabled:opacity-60 disabled:cursor-default';
+// 40px wide on the narrowest phones, so the feed's buttons and its view switch fit in 360px.
+const BUTTON = 'relative p-2 min-h-[44px] min-w-[44px] max-[375px]:min-w-10 flex items-center justify-center rounded-lg transition-colors disabled:opacity-60 disabled:cursor-default';
 const PLAIN = 'hover:bg-accent active:bg-accent/80';
 const FILLED = 'bg-primary text-primary-foreground hover:bg-primary/90 active:bg-primary/80';
 
@@ -14,7 +15,7 @@ export function toolbarButtonClass(filled = false): string {
   return cn(BUTTON, filled ? FILLED : PLAIN);
 }
 
-export function ToolbarButton({ label, href, onClick, disabled, filled, pressed, children }: {
+export function ToolbarButton({ label, href, onClick, disabled, filled, pressed, pinned, children }: {
   label: string;
   href?: string;
   onClick?: () => void;
@@ -22,13 +23,15 @@ export function ToolbarButton({ label, href, onClick, disabled, filled, pressed,
   /** The page's main action, or a mode that is switched on. */
   filled?: boolean;
   pressed?: boolean;
+  /** Stays at the right edge while a row too wide for the screen scrolls under it. */
+  pinned?: boolean;
   children: ReactNode;
 }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
         {href ? (
-          <Link href={href} aria-label={label} className={toolbarButtonClass(filled)}>{children}</Link>
+          <Link href={href} aria-label={label} className={cn(toolbarButtonClass(filled), pinned && 'sticky right-0')}>{children}</Link>
         ) : (
           <button
             type="button"

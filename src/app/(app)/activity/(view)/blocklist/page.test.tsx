@@ -52,7 +52,7 @@ describe('Blocklist page', () => {
     renderPage();
     expect(await screen.findByText('Show.S01E01.1080p-GRP')).toBeTruthy();
     expect(screen.getByText('Movie.2026.2160p-GRP')).toBeTruthy();
-    expect(screen.getByText('usenet')).toBeTruthy();
+    expect(screen.getByText('Usenet')).toBeTruthy();
     expect(screen.getAllByText('Nyaa')).toHaveLength(2);
 
     await userEvent.click(screen.getByText('Show.S01E01.1080p-GRP'));
