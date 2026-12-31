@@ -12,6 +12,7 @@ import { Sheet, SheetContent, SheetTitle } from './sheet';
 import { Tabs, TabsList, TabsTrigger } from './tabs';
 import { Input } from './input';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './tooltip';
+import { returnFocusFromRemoved } from '@/lib/focus-return';
 import { skipAutoFocusOnTouch } from '@/lib/touch-autofocus';
 
 beforeAll(() => {
@@ -163,6 +164,59 @@ it('a dialog that keeps the keyboard down on a phone takes the focus itself', as
     </>,
   );
   await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('dialog')));
+});
+
+describe('a player that Stop takes away', () => {
+  function PlayerPage({ library = true }: { library?: boolean }) {
+    const [playing, setPlaying] = useState(false);
+    return (
+      <>
+        <main id="main">{library && <button onClick={() => setPlaying(true)}>Play album</button>}<button onClick={() => setPlaying(true)}>Play song</button></main>
+        {playing && (
+          <div>
+            {Array.from({ length: 9 }, (_, i) => <button key={i}>{`Control ${i}`}</button>)}
+            <button onClick={() => { setPlaying(false); returnFocusFromRemoved(); }}>Stop</button>
+          </div>
+        )}
+      </>
+    );
+  }
+  const button = (name: string) => screen.getByRole('button', { name });
+
+  it('gives a keyboard its place on the page back, past all of its own buttons', async () => {
+    const user = userEvent.setup();
+    render(<PlayerPage />);
+    button('Play album').focus();
+    await user.keyboard('{Enter}');
+    for (let i = 0; i < 11; i += 1) await user.tab();
+    expect(document.activeElement).toBe(button('Stop'));
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(document.activeElement).toBe(button('Play song')));
+  });
+
+  it("goes to the page's content when nothing that was used is left", async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<PlayerPage />);
+    button('Play album').focus();
+    await user.keyboard('{Enter}');
+    button('Stop').focus();
+    rerender(<PlayerPage library={false} />);
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(document.activeElement).toBe(document.getElementById('main')));
+    button('Play song').focus();
+    expect(document.getElementById('main')!.hasAttribute('tabindex')).toBe(false);
+  });
+
+  it('moves nothing after a mouse', async () => {
+    render(<PlayerPage />);
+    fireEvent.click(button('Play album'));
+    const down = new MouseEvent('pointerdown', { bubbles: true });
+    Object.assign(down, { pointerType: 'mouse', pressure: 0.5 });
+    button('Stop').dispatchEvent(down);
+    fireEvent.click(button('Stop'));
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    expect(document.activeElement).toBe(document.body);
+  });
 });
 
 describe('a text field', () => {
