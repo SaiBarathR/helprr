@@ -8,7 +8,7 @@ import { YOUTUBE } from '@/lib/youtube/platform';
 import { decideForYoutubeVideo, optionsFromPolicy, POLICY_VIDEO, settleTime } from '@/lib/youtube/policy';
 import { reconcileYoutubeJobs } from '@/lib/youtube/reconcile';
 import { sweepWatchedVideos } from '@/lib/youtube/cleanup';
-import { syncPlaylist } from '@/lib/youtube/playlists';
+import { settlePlaylistVideos, syncPlaylist } from '@/lib/youtube/playlists';
 import { getYoutubeSettings } from '@/lib/youtube/settings';
 import { syncChannelVideos } from '@/lib/youtube/sync';
 import { errorMessage, notifyAndLog } from './shared';
@@ -83,6 +83,8 @@ export async function pollYoutube(now = new Date()): Promise<void> {
         const { newVideoIds } = await syncPlaylist(list, now);
         await notifyListVideos(list.id, list.title, newVideoIds);
         await autoEnqueue(newVideoIds, now, list.id);
+        // Last, as for a channel: a sweep that stopped before this finds them new again.
+        if (newVideoIds.length > 0) await settlePlaylistVideos(list.id, newVideoIds);
       } catch (error) {
         if (error instanceof YoutubeQuotaError || error instanceof YoutubeKeyRejectedError) throw error;
         noteJobFailure(error);

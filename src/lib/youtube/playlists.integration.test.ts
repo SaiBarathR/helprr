@@ -10,7 +10,7 @@ vi.mock('@/lib/logger', () => ({ logger: { warn: vi.fn() } }));
 vi.mock('@/lib/youtube/api', async (original) => ({ ...await original<typeof import('@/lib/youtube/api')>(), ...api }));
 
 import type { YoutubeVideo } from '@/lib/youtube/api';
-import { followPlaylist, syncPlaylist } from './playlists';
+import { followPlaylist, settlePlaylistVideos, syncPlaylist } from './playlists';
 
 const LIST = 'PLabcdefghijklmnop';
 const FOLLOWED = 'UCfollowedfollowedfollow';
@@ -111,6 +111,35 @@ describe.skipIf(!url || !url.endsWith('/helprr_migration_test'))('syncing a play
     const { newVideoIds } = await syncPlaylist(await stored(), LATER);
 
     expect(newVideoIds).toEqual([(await row('bbbbbbbbbbb')).id]);
+    await settlePlaylistVideos((await stored()).id, newVideoIds);
+    expect(await syncPlaylist(await stored(), LATER)).toEqual({ newVideoIds: [] });
+  });
+
+  it('keeps calling an item new until its download is settled, also on an idle list', async () => {
+    listed = [video('aaaaaaaaaaa', STRANGER)];
+    await followPlaylist(userId, LIST);
+    listed = [...listed, video('bbbbbbbbbbb', STRANGER)];
+    // Its download could not be queued, so nobody settled it.
+    await syncPlaylist(await stored(), LATER);
+
+    const second = (await row('bbbbbbbbbbb')).id;
+    expect(await syncPlaylist(await stored(), LATER)).toEqual({ newVideoIds: [second] });
+    listed = [...listed, video('ccccccccccc', STRANGER)];
+    const { newVideoIds } = await syncPlaylist(await stored(), LATER);
+    expect(newVideoIds.sort()).toEqual([second, (await row('ccccccccccc')).id].sort());
+  });
+
+  it('does not take what an earlier version already handled as new', async () => {
+    listed = [video('aaaaaaaaaaa', STRANGER)];
+    await followPlaylist(userId, LIST);
+    // A row as the version before wrote it, without the new column.
+    listed = [...listed, video('bbbbbbbbbbb', STRANGER)];
+    const channel = await db.creator.findFirstOrThrow({ where: { externalId: FOLLOWED } });
+    const old = await db.creatorVideo.create({
+      data: { platform: 'YOUTUBE', externalId: 'bbbbbbbbbbb', creatorId: channel.id, type: 'UPLOAD', title: 'Old', sourceCreatedAt: FIRST, durationSeconds: 60 },
+    });
+    await db.$executeRaw`INSERT INTO "CreatorPlaylistVideo" ("playlistId", "videoId", "position") VALUES (${(await stored()).id}, ${old.id}, 1)`;
+
     expect(await syncPlaylist(await stored(), LATER)).toEqual({ newVideoIds: [] });
   });
 
@@ -187,10 +216,13 @@ describe.skipIf(!url || !url.endsWith('/helprr_migration_test'))('syncing a play
     await db.creatorPlaylistSubscription.delete({ where: { id: subscription.id } });
     const before = (await stored()).baselinedAt!;
     listed = [...listed, video('bbbbbbbbbbb', STRANGER)];
+    // Still to be settled when the last follower left.
+    await db.creatorPlaylistVideo.updateMany({ data: { pending: true } });
 
     await followPlaylist(userId, LIST);
 
     expect((await stored()).baselinedAt!.getTime()).toBeGreaterThan(before.getTime());
+    expect(await syncPlaylist(await stored(), LATER)).toEqual({ newVideoIds: [] });
     expect(await members()).toEqual(['aaaaaaaaaaa', 'bbbbbbbbbbb']);
   });
 });

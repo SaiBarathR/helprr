@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   advanceList: vi.fn(),
   listSubscribers: vi.fn(),
   syncList: vi.fn(),
+  settleList: vi.fn(),
   videos: vi.fn(),
   stamp: vi.fn(),
   subscribers: vi.fn(),
@@ -41,7 +42,7 @@ vi.mock('@/lib/youtube/policy', () => ({
   optionsFromPolicy: () => ({ quality: '1080' }),
   settleTime: () => new Date('2026-11-01T15:00:00Z'),
 }));
-vi.mock('@/lib/youtube/playlists', () => ({ syncPlaylist: mocks.syncList }));
+vi.mock('@/lib/youtube/playlists', () => ({ syncPlaylist: mocks.syncList, settlePlaylistVideos: mocks.settleList }));
 vi.mock('./shared', () => ({ errorMessage: String, notifyAndLog: mocks.notify }));
 vi.mock('@/lib/youtube/api', async (original) => ({
   ...await original<typeof import('@/lib/youtube/api')>(),
@@ -142,6 +143,23 @@ describe('polling YouTube', () => {
     await pollYoutube(NOW);
     expect(mocks.enqueue).toHaveBeenCalledTimes(1);
     expect(mocks.stamp).not.toHaveBeenCalled();
+  });
+
+  it("settles a list's videos only once their downloads are queued", async () => {
+    mocks.due.mockResolvedValue([]);
+    mocks.lists.mockResolvedValue([{ id: 'l', title: 'Best of' }]);
+    mocks.syncList.mockResolvedValue({ newVideoIds: ['v'] });
+    mocks.listSubscribers.mockResolvedValue([]);
+    mocks.decide.mockResolvedValue({ policy: { notify: true, autoDownload: true }, trace: {}, autoDownloadReason: 'on' });
+    mocks.enqueue.mockRejectedValueOnce(new Error("Can't reach database server"));
+
+    await pollYoutube(NOW);
+    expect(mocks.enqueue).toHaveBeenCalledTimes(1);
+    expect(mocks.settleList).not.toHaveBeenCalled();
+
+    await pollYoutube(NOW);
+    expect(mocks.enqueue).toHaveBeenCalledTimes(2);
+    expect(mocks.settleList).toHaveBeenCalledWith('l', ['v']);
   });
 
   it('queues nothing the rules leave alone', async () => {

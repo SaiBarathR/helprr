@@ -2091,7 +2091,9 @@ The section below describes the engine through Twitch. YouTube differs as follow
   together cannot lose a count or pass a limit. `search.list` has its own daily bucket.
 - **Discovery:** one unit per channel for its uploads list, then `videos.list` only for new
   ids and streams that have not ended. A playlist spends one unit on its item count, and
-  reads its items only when that moved. Titles come free with the list.
+  reads its items only when that moved. Titles come free with the list. A video a sweep adds
+  is `pending` on its playlist row until its alert is out and its download is queued, so a
+  sweep that stops halfway repeats it; a list's first sweep marks nothing.
 - **`FORMATS` jobs:** a small lane with one reserved slot, so a person is never kept waiting
   by long downloads. Only format ids, picture sizes, codecs and byte sizes are stored, never a
   format link, and the job row is removed when it finishes.

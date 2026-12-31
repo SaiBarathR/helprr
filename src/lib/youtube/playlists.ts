@@ -72,7 +72,8 @@ export async function storeVideoById(externalId: string, now = new Date()): Prom
 /**
  * One unit to see whether anything changed, then the items only if the count moved, so a
  * long list costs the same as a short one on an idle day. Removing a video from a list
- * only removes it from the list: its row and its file stay.
+ * only removes it from the list: its row and its file stay. A video stays new until
+ * settlePlaylistVideos, so a sweep that stopped halfway loses no download.
  */
 export async function syncPlaylist(
   playlist: Pick<CreatorPlaylist, 'id' | 'externalId' | 'itemCount' | 'baselinedAt'>,
@@ -85,7 +86,7 @@ export async function syncPlaylist(
   const isBaseline = playlist.baselinedAt === null;
   if (!isBaseline && info.itemCount === playlist.itemCount) {
     await prisma.creatorPlaylist.update({ where: { id: playlist.id }, data: details });
-    return { newVideoIds: [] };
+    return { newVideoIds: await pendingVideoIds(playlist.id) };
   }
 
   const items = await allItems(playlist.externalId);
@@ -106,7 +107,12 @@ export async function syncPlaylist(
     return videoId ? [{ playlistId: playlist.id, videoId, position: item.position, createdAt: now }] : [];
   });
   const added = rows.filter((row) => !wasIn.has(row.videoId));
-  await prisma.creatorPlaylistVideo.createMany({ data: added, skipDuplicates: true });
+  await prisma.creatorPlaylistVideo.createMany({
+    data: added.map((row) => ({ ...row, pending: !isBaseline })),
+    skipDuplicates: true,
+  });
+  // Left by followers who have gone: a new baseline is silent.
+  if (isBaseline) await prisma.creatorPlaylistVideo.updateMany({ where: { playlistId: playlist.id, pending: true }, data: { pending: false } });
   await prisma.creatorPlaylistVideo.deleteMany({
     where: { playlistId: playlist.id, videoId: { notIn: rows.map((row) => row.videoId) } },
   });
@@ -123,7 +129,21 @@ export async function syncPlaylist(
     where: { id: playlist.id },
     data: { ...details, ...(isBaseline ? { baselinedAt: now } : {}) },
   });
-  return { newVideoIds: isBaseline ? [] : added.map((row) => row.videoId) };
+  return { newVideoIds: await pendingVideoIds(playlist.id) };
+}
+
+async function pendingVideoIds(playlistId: string): Promise<string[]> {
+  const rows = await prisma.creatorPlaylistVideo.findMany({
+    where: { playlistId, pending: true },
+    orderBy: { position: 'asc' },
+    select: { videoId: true },
+  });
+  return rows.map((row) => row.videoId);
+}
+
+/** Their alerts are out and the downloads the rules pick are queued: no longer new. */
+export async function settlePlaylistVideos(playlistId: string, videoIds: string[]): Promise<void> {
+  await prisma.creatorPlaylistVideo.updateMany({ where: { playlistId, videoId: { in: videoIds } }, data: { pending: false } });
 }
 
 /** Subscribes a user. Following a list nobody watched takes a new silent baseline, as with a channel. */
