@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import type { ReactNode } from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Settings → Notifications → Check push setup (plan item 3.5): the page gathers the
@@ -85,6 +85,27 @@ describe('Check push setup', () => {
     expect(screen.getByText(/missing VAPID_PRIVATE_KEY/)).toBeTruthy();
     expect(screen.getByText(/3 things stop push on this device/)).toBeTruthy();
     expect(row(/Needs the service worker first/).textContent).toContain('Not checked');
+  });
+
+  // An installed app has no reload button, and the setting is in another app.
+  it('sees notifications allowed in the phone settings on return', async () => {
+    browser({ permission: 'denied' });
+    render(<PushCheckPage />);
+    await waitFor(() => expect(screen.getByText('Notifications are blocked')).toBeTruthy());
+    browser({ permission: 'granted' });
+    act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+    expect(screen.getByText('Allowed to notify')).toBeTruthy();
+    expect(screen.queryByText('Notifications are blocked')).toBeNull();
+  });
+
+  // Chrome on Android hides alerts it takes for spam, and stops them all after a few.
+  it('says on Android how to get past Chrome\'s spam filter', () => {
+    const { unmount } = render(<PushCheckPage />);
+    expect(screen.queryByText(/Possible spam/)).toBeNull();
+    unmount();
+    browser({ ua: 'Mozilla/5.0 (Linux; Android 16; K) AppleWebKit/537.36 Chrome/145.0.0.0 Mobile Safari/537.36' });
+    render(<PushCheckPage />);
+    expect(screen.getByText(/Possible spam.*Always allow/)).toBeTruthy();
   });
 
   it('does not call a secure browser without push ready', async () => {

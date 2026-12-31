@@ -2,7 +2,7 @@
 
 import { ListMusic, Pause, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { repeatLabel, transportShowsPlay, useJellyfinPlayback } from '@/components/jellyfin-streaming/playback-provider';
+import { hasNextItem, repeatLabel, transportShowsPlay, useJellyfinPlayback } from '@/components/jellyfin-streaming/playback-provider';
 import { LiveBadge } from '@/components/jellyfin-streaming/live-badge';
 import { jellyfinPosterUrl } from '@/lib/jellyfin-playback/image';
 import { formatClock } from '@/lib/jellyfin-playback/device';
@@ -67,7 +67,7 @@ export function NowPlayingBar() {
           <Button variant="ghost" size="icon-sm" onClick={playback.togglePause} aria-label={transportShowsPlay(playback.status) ? 'Play' : 'Pause'}>
             {transportShowsPlay(playback.status) ? <Play className="fill-current" /> : <Pause className="fill-current" />}
           </Button>
-          <Button variant="ghost" size="icon-sm" onClick={() => void playback.next()} aria-label="Next">
+          <Button variant="ghost" size="icon-sm" onClick={() => void playback.next()} disabled={!hasNextItem(playback)} aria-label="Next">
             <SkipForward />
           </Button>
           <Button

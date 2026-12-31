@@ -75,6 +75,7 @@ import { refreshProwlarrHealth, useIndexerActions, useIndexersWithPending, type 
 import { formatDate as formatShortDate, formatTime as formatDisplayTime, localDateStamp } from '@/lib/date-format';
 import { pollCommand } from '@/lib/arr-command';
 import { useUIStore } from '@/lib/store';
+import { useCloseOnBack } from '@/lib/overlay-history';
 import { DEFAULT_PROWLARR_INDEXER_VIEW } from '@/lib/prowlarr-indexer-view';
 import { applyIndexerView, hasIndexerFilters } from './indexer-list';
 import { IndexerToolbar, indexerActiveFilters } from './indexer-toolbar';
@@ -371,6 +372,7 @@ function IndexersTab({ actions, onOpen, toolbar }: {
     setSelectionMode(false);
     setSelectedIds(new Set());
   }
+  useCloseOnBack(selectionMode, exitSelection);
 
   function toggleSelected(id: number) {
     setSelectedIds((prev) => {
