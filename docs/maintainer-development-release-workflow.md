@@ -1017,7 +1017,10 @@ The workflow first scans both supplied digests again on both platforms, with the
 gate and the `.trivyignore` of the branch it runs from (`main`). A `.trivyignore`
 exception that has expired since the build, or a fixable high or critical finding
 published since, stops it before any alias moves: fix it in a patch release and promote
-that one. It then verifies that the exact version tag resolves
+that one. The same holds for moving `stable` back to an older version, which often no
+longer passes; the rollback rule in Part 7 pins the exact version and needs no promotion.
+After a failure, dispatch a new run: "Re-run failed jobs" keeps an earlier green scan. The
+workflow then verifies that the exact version tag resolves
 to the supplied digest, and moves these aliases to that exact manifest:
 
 - the matching minor alias, such as `1.2`
