@@ -54,6 +54,8 @@ export async function claimJob(
 async function failWornOutJobs(prisma: PrismaClient, platforms: ArchivePlatform[]): Promise<void> {
   const wornOut: Prisma.ArchiveJobWhereInput = {
     platform: { in: platforms }, state: 'RUNNING', cancelRequested: false, leaseUntil: { lt: new Date() }, attempts: { gte: MAX_ATTEMPTS },
+    // Died between the two renames of a swap: only taking it over puts the file back.
+    OR: [{ kind: { not: 'REENCODE' } }, { stage: null }, { stage: { not: 'swapping' } }],
   };
   // A format lookup leaves no history, as when it fails by itself.
   await prisma.archiveJob.deleteMany({ where: { ...wornOut, kind: 'FORMATS' } });

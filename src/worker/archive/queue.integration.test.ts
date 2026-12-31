@@ -160,6 +160,17 @@ describe.skipIf(!url || !url.endsWith('/helprr_migration_test'))('Twitch queue a
       expect(await db.archiveJob.findUniqueOrThrow({ where: { id: jobId } })).toMatchObject({ state: 'RUNNING', leaseOwner: 'first' });
     });
 
+    it('is still taken over when it died while swapping files, which only a takeover can repair', async () => {
+      const dead = { platform: 'TWITCH' as const, kind: 'REENCODE' as const, videoId, state: 'RUNNING' as const, attempts: 6, leaseUntil: new Date(0) };
+      const swapping = await db.archiveJob.create({ data: { ...dead, stage: 'swapping' } });
+      const encoding = await db.archiveJob.create({ data: { ...dead, stage: 'encoding' } });
+      const early = await db.archiveJob.create({ data: dead });
+
+      expect((await claimJob(db, 'next', ['REENCODE'], ['TWITCH']))?.id).toBe(swapping.id);
+      const states = await db.archiveJob.findMany({ where: { id: { in: [encoding.id, early.id] } }, select: { state: true } });
+      expect(states).toEqual([{ state: 'FAILED' }, { state: 'FAILED' }]);
+    });
+
     it('is removed when it was a format lookup, like any other failed one', async () => {
       const job = await db.archiveJob.create({
         data: { platform: 'YOUTUBE', kind: 'FORMATS', videoId, state: 'RUNNING', attempts: 6, leaseUntil: new Date(0) },
