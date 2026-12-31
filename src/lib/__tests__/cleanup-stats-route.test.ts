@@ -34,7 +34,7 @@ describe('cleanup stats route', () => {
     const response = await GET(new NextRequest('http://localhost/api/cleanup/stats'));
     expect(response.status).toBe(200);
 
-    const removedActions = ['removedFromClient', 'removedFromQueue', 'categoryChanged'];
+    const removedActions = ['removedFromClient', 'removedFromQueue', 'categoryChanged', 'removedFromLibrary'];
     const removalCountCalls = mocks.historyCount.mock.calls
       .map(([arg]) => arg)
       .filter((arg) => arg.where.action?.in);
