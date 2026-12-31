@@ -281,6 +281,24 @@ Make the proxy ask for its sign-in on every Helprr address: a rule that lets som
 through without it (Authelia's `bypass`, for example) sends those requests with no user,
 and Helprr then treats a session made this way as signed out.
 
+Calendar apps and dashboards cannot pass that sign-in. If you use Helprr's calendar links
+or API tokens, let exactly those addresses through; each still needs its own link or
+token. In Authelia, above any other rule for this domain (the first match counts):
+
+```yaml
+access_control:
+  rules:
+    - domain: helprr.example.com
+      policy: bypass
+      resources:
+        - '^/api/calendar/feed\.ics([?].*)?$'
+        - '^/api/v1/(summary|queue)([?].*)?$'
+```
+
+Sonarr and Radarr cannot pass it either: to add torrents by `.torrent` file, set
+`ARR_CALLBACK_ORIGIN` to an address that does not go through the proxy (see
+[What Helprr needs from it](#what-helprr-needs-from-it)).
+
 Then, in `.env`, with a secret from `openssl rand -hex 32`:
 
 ```sh
