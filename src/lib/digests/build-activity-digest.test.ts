@@ -26,4 +26,10 @@ describe('activity digest', () => {
     });
     expect(digest.body).toContain('6 titles added · 1 title deleted · 1 file deleted');
   });
+
+  it('does not tell everybody who asked for a title', () => {
+    const digest = buildActivityDigest({ period: 'daily', rows: [row('requestAvailable', 'Dune (2021) is now available (requested by Ann (kids))'), row('requestAvailable', 'Dune (2021) is now available (requested by Ben)')] });
+    expect(digest.body).toContain('fulfilled. Dune (2021) is now available');
+    expect(digest.body).not.toMatch(/Ann|Ben|available · Dune/);
+  });
 });

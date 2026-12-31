@@ -54,7 +54,8 @@
       {
        "id": 13,
        "state": "failedPending",
-       "status": "warning"
+       "status": "warning",
+       "failedDownload": "HASH13"
       }
      ],
      "lastHistoryDate": "2026-10-19T03:30:00.000Z",
@@ -186,7 +187,8 @@
       {
        "id": 13,
        "state": "failedPending",
-       "status": "warning"
+       "status": "warning",
+       "failedDownload": "HASH13"
       }
      ],
      "lastHistoryDate": "2026-10-19T03:30:00.000Z",
@@ -270,7 +272,8 @@
       {
        "id": 13,
        "state": "failedPending",
-       "status": "warning"
+       "status": "warning",
+       "failedDownload": "HASH13"
       }
      ],
      "lastHistoryDate": "2026-10-19T03:30:00.000Z",
@@ -394,7 +397,8 @@
       {
        "id": 13,
        "state": "failedPending",
-       "status": "warning"
+       "status": "warning",
+       "failedDownload": "HASH13"
       }
      ],
      "lastHistoryDate": "2026-10-19T03:30:00.000Z",
@@ -478,7 +482,8 @@
       {
        "id": 13,
        "state": "failedPending",
-       "status": "warning"
+       "status": "warning",
+       "failedDownload": "HASH13"
       }
      ],
      "lastHistoryDate": "2026-10-19T03:30:00.000Z",
@@ -606,7 +611,8 @@
       {
        "id": 13,
        "state": "failedPending",
-       "status": "warning"
+       "status": "warning",
+       "failedDownload": "HASH13"
       }
      ],
      "lastHistoryDate": "2026-10-19T03:30:00.000Z",
@@ -1459,7 +1465,8 @@
       {
        "id": 13,
        "state": "failedPending",
-       "status": "warning"
+       "status": "warning",
+       "failedDownload": "HASH13"
       }
      ],
      "lastHistoryDate": "2026-10-19T03:33:00.000Z",
@@ -1623,7 +1630,8 @@
       {
        "id": 13,
        "state": "failedPending",
-       "status": "warning"
+       "status": "warning",
+       "failedDownload": "HASH13"
       }
      ],
      "lastHistoryDate": "2026-10-19T03:30:00.000Z",

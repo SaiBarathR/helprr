@@ -11,6 +11,7 @@ import { fetchAllQueueRecords } from '@/lib/activity-queue';
 import { getMediaHrefFromIds } from '@/lib/media-href';
 import crypto from 'crypto';
 import { notifyArrHealth } from './health-transition';
+import { downloadFailureNotices, failedDownload } from './download-failures';
 import { withHeldQueueItems } from './list-gap';
 import { importFailureBody, downloadFailureBody, buildTagMap, mediaFilterMeta, readQueueSnapshots, errorMessage, getPollingState, historyCursorFromState, fetchNewHistoryPages, advanceHistoryCursor, notifyAndLog, instanceTitle, type CycleContext, type QueueSnapshot } from './shared';
 
@@ -58,6 +59,7 @@ export async function pollLidarr(context: CycleContext) {
         id: r.id,
         state: r.trackedDownloadState ?? '',
         status: r.trackedDownloadStatus ?? '',
+        ...failedDownload(r),
       }));
 
       for (const item of sentRecords) {
@@ -164,6 +166,10 @@ export async function pollLidarr(context: CycleContext) {
             url: redirect,
           }, { service: 'lidarr', instanceId, reason: 'history-imported', historyId: item.id });
         }
+      }
+      // A failed download has mostly left the queue by now; its history row stays.
+      for (const notice of downloadFailureNotices(newHistory, { records: sentRecords, current: currentSnapshots, previous: prevMap }, { service: 'lidarr', instanceId, instanceLabel, instanceCount: n, tagMap })) {
+        collector.add(notice.event, notice.context);
       }
 
       // A new import means the library changed: bust the cached library here

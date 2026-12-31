@@ -154,6 +154,19 @@ describe('activity digest and the music library', () => {
     expect(mocks.sent[2].metadata).toMatchObject({ includesAdminEvents: true });
   });
 
+  it('leaves health alerts out for people who may not receive them', async () => {
+    mocks.rows = [row('healthWarning', 'Unable to reach qBittorrent (10.0.0.9:8080)', 'sonarr'), row('serviceDown', 'Radarr is down', 'service-health'), row('imported', 'Severance S02E01', 'sonarr')];
+    mocks.users.push({ id: 'with-health', role: 'member', template: 'member', permissions: { 'notify.health': true } });
+    await checkActivityDigest(context);
+
+    const key = 'activity-digest-daily-2026-11-13';
+    expect(mocks.sent.map((e) => [e.dedupeKey, e.userIds, e.metadata?.eventCount, e.metadata?.includesHealth])).toEqual([
+      [`${key}-without-health`, ['member', 'no-music'], 1, undefined],
+      [key, undefined, 3, true],
+    ]);
+    expect(mocks.sent[0].body).toBe('1 import. Severance S02E01. via 1 Sonarr');
+  });
+
   it('sends members no digest when only admin-only events happened', async () => {
     mocks.rows = [row('jellyfinPlaybackStart', 'Ann is watching Dune', 'jellyfin')];
     await checkActivityDigest(context);

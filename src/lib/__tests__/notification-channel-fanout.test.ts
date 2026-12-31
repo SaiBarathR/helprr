@@ -125,6 +125,12 @@ describe('channel fan-out', () => {
     expect(dispatchedIds()).toEqual(['a']);
   });
 
+  it('sends a digest that quotes health alerts only to people who may receive those', async () => {
+    mocks.findChannels.mockResolvedValue([channel('a', admin), channel('m', member), channel('h', healthMember)]);
+    await notifyEvent({ eventType: 'activityDigest', title: 'T', body: '1 health warning', metadata: { source: 'digest', includesHealth: true } });
+    expect(dispatchedIds()).toEqual(['a', 'h']);
+  });
+
   it('holds back a channel during its owner\'s quiet hours, except for critical alerts', async () => {
     mocks.findChannels.mockResolvedValue([channel('a', admin), channel('s', sleepyMember)]);
     await notifyEvent({ eventType: 'imported', title: 'T', body: 'B' });

@@ -116,6 +116,17 @@ export function connectionFailure(error: unknown, url: string, context: HintCont
   }
 }
 
+/**
+ * A raw connection error for a notification, without the address or name it was for
+ * (`connect ECONNREFUSED 192.168.1.10:8989`): that is for those who manage the
+ * connections (the Status page), and a push, mail or webhook leaves the network.
+ */
+export function withoutAddress(message: string): string {
+  return message
+    .replace(/\b(E(?!RROR\b)[A-Z][A-Z_]+) [^\s,;]+( - Local \([^)]*\))?/g, '$1')
+    .replace(/(does not match certificate's altnames).*/, '$1');
+}
+
 let gatewayCheck: { at: number; resolves: Promise<boolean> } | null = null;
 const GATEWAY_CHECK_TTL_MS = 60_000;
 

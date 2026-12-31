@@ -328,7 +328,8 @@ them get a digest built without the hidden ones instead, one per combination
 (dedupe key such as `…-without-music` or `…-without-series-movies`, targeted at
 those users). Admin-only events in the window work the same way: the full digest
 is then marked `includesAdminEvents` and goes to admins only, and members get one
-without them (`…-without-admin-events`). The full digest's row ends the window,
+without them (`…-without-admin-events`). So do health alerts, for people without
+`notify.health` (`includesHealth`, `…-without-health`). The full digest's row ends the window,
 so it waits until the others are recorded, and an admin's notification list
 (`historyScope`) shows only the full one. A scheduled alert on a Sonarr, Radarr or Lidarr title needs the
 same capability when it is refreshed and when it is due: without it the

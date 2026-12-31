@@ -123,10 +123,12 @@ export function buildActivityDigest(options: BuildOptions): ActivityDigestResult
   const highlights: string[] = [];
   for (const row of sorted) {
     if (!HIGHLIGHT_TYPES.includes(row.eventType)) continue;
-    const key = `${row.eventType}:${row.body}`;
+    // The alert itself goes only to the requester and the admins; a digest goes to more people.
+    const line = row.eventType === 'requestAvailable' ? row.body.replace(/ \(requested by .*$/, '') : row.body;
+    const key = `${row.eventType}:${line}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    highlights.push(row.body);
+    highlights.push(line);
     if (highlights.length >= 3) break;
   }
 
