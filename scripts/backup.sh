@@ -183,7 +183,8 @@ printf 'Created and validated PostgreSQL backup: %s\n' "$backup_file"
 secrets_file=${backup_file%.dump}.secrets.tar
 if compose config --services 2>/dev/null | grep -qx helprr-init; then
   secrets_temporary=$(mktemp "$output_dir/.helprr-secrets.XXXXXX") || fail 'Could not create a temporary secrets file.'
-  secrets_valid() { tar -tf "$secrets_temporary" 2>/dev/null | grep -q .; }
+  # Reads to the end, and holds something.
+  secrets_valid() { secrets_list=$(tar -tf "$secrets_temporary" 2>/dev/null) && [ -n "$secrets_list" ]; }
   if ! compose exec -T -u 0 helprr tar -C /app/secrets -cf - . > "$secrets_temporary" 2>/dev/null || ! secrets_valid; then
     if ! compose run --rm --no-deps -T --entrypoint tar helprr-init -C /secrets -cf - . > "$secrets_temporary" \
       || ! secrets_valid; then
