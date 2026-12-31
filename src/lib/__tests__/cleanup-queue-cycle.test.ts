@@ -556,6 +556,20 @@ describe('queue cleaner cycle', () => {
     expect(notifyEvent).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ body: '2 torrents received their first strike.', metadata: { cleaner: 'queue', count: 2 } }));
   });
 
+  it('leaves a private torrent alone quietly: no failure alert, and one history row a day', async () => {
+    setTorrents([torrent({ private: true })]); mocks.stallFindMany.mockResolvedValue([stall()]);
+    mocks.strikeFindMany.mockResolvedValueOnce([strikeRecord('stall', 'stall-a', 3)]).mockResolvedValue([strikeRecord('stall', 'stall-a', 4)]);
+    const auto = () => runQueueCleanerCycle({ dryRun: false, triggeredBy: 'auto', actor: scheduler });
+    expect(await auto()).toMatchObject({ succeeded: 0, failed: 0, outcomes: [{ status: 'skipped' }] });
+    expect(notifyEvent).not.toHaveBeenCalled();
+    expect(mocks.historyCreate.mock.calls.map(([{ data }]) => data.action)).toEqual(['skipped']);
+
+    mocks.historyFindFirst.mockResolvedValue({ id: 'row' });
+    mocks.strikeFindMany.mockReset().mockResolvedValueOnce([strikeRecord('stall', 'stall-a', 4)]).mockResolvedValue([strikeRecord('stall', 'stall-a', 5)]);
+    expect((await auto()).outcomes).toMatchObject([{ status: 'skipped' }]);
+    expect(mocks.historyCreate).toHaveBeenCalledOnce();
+  });
+
   it('returns no warnings for a normal run', async () => {
     expect((await run()).warnings).toEqual([]);
   });

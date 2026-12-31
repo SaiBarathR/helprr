@@ -80,6 +80,9 @@ import {
 
 const LOG = 'queue-cleaner';
 
+// A torrent the rules must leave alone qualifies again every cycle: one skipped row a day says so.
+const SKIPPED_ROW_EVERY_MS = 24 * 60 * 60 * 1000;
+
 // Max parallel removals per cycle. Each removal makes 1–3 arr/qBit calls;
 // keeping this low avoids surprise backpressure on self-hosted services.
 const CLEANUP_CONCURRENCY = 4;
@@ -676,6 +679,9 @@ export async function runQueueCleanerCycle(opts: RunOptions): Promise<QueueEvalu
           succeededCount++;
           successOutcomes.push({ decision: d, outcome });
           outcomes.push(toQueueItemOutcome(d, outcome));
+        } else if (outcome.status === 'skipped') {
+          // Left alone on purpose (a private torrent, say), as the preview said: not a failure.
+          outcomes.push(toQueueItemOutcome(d, outcome));
         } else {
           failedCount++;
           failureOutcomes.push({ decision: d, errorMessage: outcome.errorMessage });
@@ -1120,6 +1126,8 @@ async function writeStrikeAddedHistory(
   { triggeredBy, actor }: CleanupRunContext,
 ): Promise<void> {
   for (const ps of pendingStrikes) {
+    // Past its limit the removal tells the story (or its one skipped row, for a torrent that stays).
+    if (ps.count > ps.maxStrikes) continue;
     try {
       await prisma.cleanupHistory.create({
         data: {
@@ -1618,6 +1626,16 @@ async function writeQueueHistory(
   // The outcome is decided by now, and a removal has already happened. A row
   // that cannot be written must not turn it into a reported failure.
   try {
+    if (outcome.status === 'skipped' && triggeredBy === 'auto') {
+      const recent = await prisma.cleanupHistory.findFirst({
+        where: {
+          cleaner: 'queue', action: 'skipped', outcomeStatus: 'skipped', hash: hashLc, strikeType: d.strikeType, ruleId: d.ruleId,
+          createdAt: { gte: new Date(Date.now() - SKIPPED_ROW_EVERY_MS) },
+        },
+        select: { id: true },
+      });
+      if (recent) return;
+    }
     await prisma.cleanupHistory.create({
       data: {
         cleaner: 'queue',
