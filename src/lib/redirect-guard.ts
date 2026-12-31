@@ -9,7 +9,9 @@
  * request fails, and the connection's URL is the thing to correct.
  *
  * The same host and port is still followed, including an upgrade from http to
- * https on the same port or from one default port to the other. Pass this as
+ * https on the same port or from one default port to the other. The HTTP client
+ * counts that upgrade as another origin and drops the two headers there too, so
+ * they are put back once the address has passed. Pass this as
  * `beforeRedirect` to every client that carries a credential.
  */
 export class RedirectRefusedError extends Error {}
@@ -27,9 +29,9 @@ export function isRefusedRedirect(error: unknown): boolean {
 }
 
 export function refuseRedirectToAnotherHost(
-  options: { href?: string },
+  options: { href?: string; headers?: Record<string, unknown> },
   _response: unknown,
-  request: { url?: string },
+  request: { url?: string; headers?: Record<string, unknown> },
 ): void {
   let from: URL;
   let to: URL;
@@ -49,5 +51,8 @@ export function refuseRedirectToAnotherHost(
       `Refusing to follow a redirect from ${from.protocol}//${from.host} to ${to.protocol}//${to.host}: `
       + 'it would send this service\'s credentials to another address',
     );
+  }
+  for (const [name, value] of Object.entries(request.headers ?? {})) {
+    if (options.headers && /^(?:authorization|cookie)$/i.test(name)) options.headers[name] = value;
   }
 }

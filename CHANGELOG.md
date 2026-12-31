@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **qBittorrent 5.2 and 5.3 connect again** (#827). They name the session cookie after
+  the Web UI port and refuse the old name, so every sign-in looked like a different
+  app. Setting share limits, editing a tracker, adding a torrent without a hash check
+  and subcategories now follow the newer versions too, and a torrent keeps what it does
+  at its limits. A wrong password is reported as one, and the two newer tracker states
+  are named.
+
+### Security
+
+- axios is updated to 1.23.0 (CVE-2026-139876) and es-toolkit, which the charts use, to
+  1.54.0 (CVE-2026-144776).
+- The arm64 image takes Alpine's fixed BusyBox too (1.37.0-r35 or newer, CVE-2026-38754
+  and CVE-2026-124747), as amd64 did in 1.19.1.
+- A member who can only view the library could reset admin-only settings of a movie,
+  series or artist (series type, season folders, minimum availability), unmonitor its
+  seasons or point it at another title by leaving fields out of an edit request. A
+  member's edit now changes only monitoring, tags and the folder, each with its own
+  permission.
+
 ## [1.19.1] - 2026-12-18
 
 A patch release: "Request Available" is no longer repeated for old requests, Health

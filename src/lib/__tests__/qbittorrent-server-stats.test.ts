@@ -25,19 +25,16 @@ describe('qBittorrent server stats', () => {
   let client: QBittorrentClient;
   let requests: string[];
   let maindata: unknown;
-  let shareBody: Record<string, string> | null;
 
   beforeAll(async () => {
     server = http.createServer((req, res) => {
-      let raw = '';
-      req.on('data', (chunk) => { raw += chunk; });
+      req.resume();
       req.on('end', () => {
         if (req.url === '/api/v2/auth/login') {
           res.writeHead(200, { 'content-type': 'text/plain', 'set-cookie': 'SID=abc; path=/' });
           return res.end('Ok.');
         }
         requests.push(req.url!);
-        if (req.url === '/api/v2/torrents/setShareLimits') shareBody = Object.fromEntries(new URLSearchParams(raw));
         res.writeHead(200, { 'content-type': 'application/json' });
         res.end(req.url!.startsWith('/api/v2/sync/maindata') ? JSON.stringify(maindata) : '');
       });
@@ -50,7 +47,6 @@ describe('qBittorrent server stats', () => {
     vi.clearAllMocks();
     resetQBittorrentSyncForTests();
     requests = [];
-    shareBody = null;
     mocks.requireUserCapability.mockResolvedValue({ ok: true, user: { id: 'u1' }, session: {} });
     mocks.getQBittorrentClient.mockResolvedValue(client);
     maindata = {
@@ -89,11 +85,6 @@ describe('qBittorrent server stats', () => {
     expect(() => serverStatsFrom(null)).toThrow();
     maindata = { rid: 2, full_update: true };
     expect((await get()).status).toBe(500);
-  });
-
-  it('sends all three share limits', async () => {
-    await client.setShareLimits('aaa|bbb', 1.5, 120, -2);
-    expect(shareBody).toEqual({ hashes: 'aaa|bbb', ratioLimit: '1.5', seedingTimeLimit: '120', inactiveSeedingTimeLimit: '-2' });
   });
 
   it('the route returns the stats, never a torrent or tracker, and reuses a recent read', async () => {

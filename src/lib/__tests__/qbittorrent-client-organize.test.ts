@@ -9,6 +9,7 @@ describe('qBittorrent location, tag and queue calls', () => {
   let client: QBittorrentClient;
   let requests: { method: string; path: string; body: Record<string, string> }[];
   let preferences: Record<string, unknown>;
+  let torrents: Record<string, unknown>[];
 
   beforeAll(async () => {
     server = http.createServer((req, res) => {
@@ -23,6 +24,7 @@ describe('qBittorrent location, tag and queue calls', () => {
         res.writeHead(200, { 'content-type': 'application/json' });
         if (req.url === '/api/v2/torrents/tags') return res.end(JSON.stringify(['4k', 'movies']));
         if (req.url === '/api/v2/app/preferences') return res.end(JSON.stringify(preferences));
+        if (req.url!.startsWith('/api/v2/torrents/info')) return res.end(JSON.stringify(torrents));
         res.end('');
       });
     });
@@ -32,6 +34,7 @@ describe('qBittorrent location, tag and queue calls', () => {
   afterAll(() => new Promise<void>((resolve) => server.close(() => resolve())));
   beforeEach(() => {
     requests = [];
+    torrents = [{ hash: 'aaa' }, { hash: 'bbb' }];
     preferences = { queueing_enabled: true, save_path: '/downloads' };
   });
 
@@ -66,6 +69,38 @@ describe('qBittorrent location, tag and queue calls', () => {
     await expect(client.createTags([])).rejects.toThrow();
     await expect(client.deleteTags([])).rejects.toThrow();
     expect(requests).toHaveLength(2);
+  });
+
+  const shareRequests = () => requests.filter(({ path }) => path === '/api/v2/torrents/setShareLimits').map(({ body }) => body);
+  const LIMITS = { ratioLimit: '1.5', seedingTimeLimit: '120', inactiveSeedingTimeLimit: '-2' };
+
+  it('sends all three share limits in one request to a version without a limit action', async () => {
+    await client.setShareLimits('aaa|bbb', 1.5, 120, -2);
+    expect(shareRequests()).toEqual([{ hashes: 'aaa|bbb', ...LIMITS }]);
+  });
+
+  it('sets every torrent for "all", which torrents/info does not know', async () => {
+    await client.setShareLimits('all', 1.5, 120, -2);
+    expect(requests[0].path).toBe('/api/v2/torrents/info');
+    expect(shareRequests()).toEqual([{ hashes: 'aaa|bbb', ...LIMITS }]);
+  });
+
+  it("sends each torrent's own limit action and mode back, which newer versions require", async () => {
+    torrents = [
+      { hash: 'aaa', share_limit_action: 'Remove', share_limits_mode: 'MatchAll' },
+      { hash: 'bbb', share_limit_action: 'Default', share_limits_mode: 'Default' },
+      { hash: 'ccc', share_limit_action: 'Remove', share_limits_mode: 'MatchAll' },
+    ];
+    await client.setShareLimits('aaa|bbb|ccc', 1.5, 120, -2);
+    expect(shareRequests()).toEqual([
+      { hashes: 'aaa|ccc', ...LIMITS, shareLimitAction: 'Remove', shareLimitsMode: 'MatchAll' },
+      { hashes: 'bbb', ...LIMITS, shareLimitAction: 'Default', shareLimitsMode: 'Default' },
+    ]);
+  });
+
+  it('names the tracker to edit as older and newer versions do', async () => {
+    await client.editTracker('aaa', 'http://t/a', 'http://t/b');
+    expect(requests[0].body).toEqual({ hash: 'aaa', origUrl: 'http://t/a', url: 'http://t/a', newUrl: 'http://t/b' });
   });
 
   it('reads the tag list', async () => {
@@ -128,9 +163,9 @@ describe('qBittorrent location, tag and queue calls', () => {
     ]);
   });
 
-  it('reads the subcategory mode', async () => {
-    expect(await client.isSubcategoriesEnabled()).toBe(false);
-    preferences.use_subcategories = true;
+  it('reads the subcategory mode, always on in the newer versions that no longer send it', async () => {
     expect(await client.isSubcategoriesEnabled()).toBe(true);
+    preferences.use_subcategories = false;
+    expect(await client.isSubcategoriesEnabled()).toBe(false);
   });
 });

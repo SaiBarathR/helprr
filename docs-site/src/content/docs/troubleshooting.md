@@ -119,7 +119,9 @@ The app answered and turned the key down. Copy it again from the app (see
 [Connect your apps](/helprr/connect/) for where each one is), and check for spaces. For
 Jellyfin, use an admin API key from **Dashboard → Advanced → API Keys**. For
 qBittorrent, check the Web UI username and password, set in qBittorrent's **Tools →
-Options → Web UI → Authentication**.
+Options → Web UI → Authentication**. qBittorrent also refuses an address whose port is
+not its own Web UI port, as when Docker maps another port to it: use the same number on
+both sides, or turn off **Enable Host header validation** on that page.
 
 ### qBittorrent blocks Helprr
 

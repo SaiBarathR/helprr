@@ -66,7 +66,7 @@ describe('a key the service turns down', () => {
     mocks.upstream.mockRejectedValue(new QBittorrentLoginError('Fails.'));
     const res = await post(testConnection, '/api/services/test', { type: 'QBITTORRENT', url: 'http://qbit.lan:8080', apiKey: 'wrong', username: 'admin' });
     expect(res.status).toBe(400);
-    expect(await res.json()).toEqual({ success: false, error: 'qBittorrent turned down the username or password.', help: 'the-key-was-refused' });
+    expect(await res.json()).toEqual({ success: false, error: 'qBittorrent refused the sign-in. Check the username and password, and that the port in the address is the Web UI port set in qBittorrent.', help: 'the-key-was-refused' });
   });
 
   it('says a 403 from qBittorrent is a block, not a wrong password', async () => {

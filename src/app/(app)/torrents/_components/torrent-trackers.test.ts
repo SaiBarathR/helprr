@@ -33,6 +33,8 @@ describe('trackerStatusLabel', () => {
     expect(trackerStatusLabel(2)).toBe('Working');
     expect(trackerStatusLabel(3)).toBe('Updating');
     expect(trackerStatusLabel(4)).toBe('Not working');
+    expect(trackerStatusLabel(5)).toBe('Tracker error');
+    expect(trackerStatusLabel(6)).toBe('Unreachable');
     expect(trackerStatusLabel(9)).toBe('Unknown');
   });
 });

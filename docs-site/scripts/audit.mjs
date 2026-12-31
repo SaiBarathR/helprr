@@ -6,16 +6,7 @@
 //   node scripts/audit.mjs
 import { spawnSync } from 'node:child_process';
 
-const ACCEPTED = [
-  {
-    id: 'GHSA-fc5q-39xc-vjpf',
-    package: 'picomatch',
-    until: '2026-12-31',
-    reason: 'ReDoS through repeated extglobs; no fixed picomatch release yet (<= 4.0.7). '
-      + 'Only Astro, Vite and their file watchers use it here, at build time, on the '
-      + "guides' own file paths: nothing outside reaches it.",
-  },
-];
+const ACCEPTED = [];
 
 const today = new Date().toISOString().slice(0, 10);
 const result = spawnSync('npm', ['audit', '--json'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getLidarrClient } from '@/lib/service-helpers';
 import { requireUserCapability } from '@/lib/auth';
-import { diffArtistEdit, editedPathError, type LibraryEditCaps, type LibraryEditDiff } from '@/lib/library-edit-guard';
+import { diffArtistEdit, editedPathError, memberLibraryEdit, type LibraryEditCaps, type LibraryEditDiff } from '@/lib/library-edit-guard';
 import { resolveConnection } from '@/lib/arr-instances';
 import { can, type PermissionUser } from '@/lib/permissions';
 import type { Capability } from '@/lib/capabilities';
@@ -88,7 +88,7 @@ async function putHandler(
       return NextResponse.json({ error: 'Path id and body id must match' }, { status: 400 });
     }
     // Forward the validated path id, never the body's own spelling of it.
-    const update = { ...body, id: pathId };
+    let update = { ...body, id: pathId };
     const moveFiles = new URL(request.url).searchParams.get('moveFiles') === 'true';
     const instanceId = request.nextUrl.searchParams.get('instanceId') ?? undefined;
     const client = await getLidarrClient(instanceId);
@@ -108,6 +108,7 @@ async function putHandler(
         monitoring: 'music.editMonitoring',
       });
       if (guardError) return guardError;
+      update = { ...memberLibraryEdit(current, body), id: pathId };
     } else if (moveFiles) {
       // Only names the move in its audit row, so a failed read must not fail the edit.
       current = await client.getArtistById(pathId).catch(() => null);
@@ -116,7 +117,7 @@ async function putHandler(
     // A new path goes only into one of this instance's root folders, as the Edit page
     // offers and the bulk editor checks, never anywhere else the *arr can write, and
     // under a folder name the Edit page allows.
-    const newPath = typeof update.path === 'string' ? update.path : null;
+    const newPath = typeof body.path === 'string' ? body.path : null;
     // An admin's edit with Move Files off is not diffed above. Only its folder name is
     // checked, here: a new name the Edit page refuses (".." would point the *arr at the
     // root folder's parent) is caught, with a read only for such a name. Where else an
