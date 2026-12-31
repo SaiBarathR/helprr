@@ -503,7 +503,7 @@ export function CleanupHistoryTab() {
           <p className="text-sm">
             {deleteMode === 'all'
               ? `This will delete all ${total} history record${total === 1 ? '' : 's'}. This cannot be undone.`
-              : 'This will delete history records matching the current filters. This cannot be undone.'}
+              : `This will delete the ${total} history record${total === 1 ? '' : 's'} matching the current filters. This cannot be undone.`}
           </p>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setDeleteMode(null)}>Cancel</Button>
