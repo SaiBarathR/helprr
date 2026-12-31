@@ -440,7 +440,7 @@ const SERIES_QUEUE_LIMIT = 500;
  */
 const ASS_RENDER_PROBE_MS = 4000;
 
-/** Every episode of a series, in season-then-episode order. */
+/** Every episode of a series (or of one season, by its id), in season-then-episode order. */
 async function seriesEpisodes(seriesId: string, signal?: AbortSignal): Promise<JellyfinItem[]> {
   return fetchCatalogItems({
     parentId: seriesId,
@@ -538,16 +538,23 @@ async function resolvePlayable(item: JellyfinItem, signal?: AbortSignal): Promis
    */
   if (item.Type === 'Series' || item.Type === 'Season') {
     const seriesId = (item.Type === 'Season' ? item.SeriesId : item.Id) || item.Id;
-    const episodes = await seriesEpisodes(seriesId, signal);
+    let episodes = await seriesEpisodes(seriesId, signal);
     if (episodes.length === 0) return { items: [item], startIndex: 0 };
     // Asking for a season means starting inside that season, even though the
     // queue runs the length of the series.
-    const scope = item.Type === 'Season'
-      ? episodes.filter((candidate) => candidate.SeasonId === item.Id
-        || (item.IndexNumber != null && candidate.ParentIndexNumber === item.IndexNumber))
-      : episodes;
+    const wanted = (candidate: JellyfinItem) => item.Type !== 'Season' || candidate.SeasonId === item.Id
+      || (item.IndexNumber != null && candidate.ParentIndexNumber === item.IndexNumber);
+    const nextUp = await nextUpEpisode(seriesId, signal);
+    const upNext = nextUp && wanted(nextUp) ? nextUp : null;
+    // What should start is past SERIES_QUEUE_LIMIT: queue its season instead,
+    // or a long show started again from its first episode.
+    if (!episodes.some(wanted) || (upNext && !episodes.some((candidate) => candidate.Id === upNext.Id))) {
+      const seasonId = item.Type === 'Season' ? item.Id : upNext?.SeasonId;
+      const season = seasonId ? await seriesEpisodes(seasonId, signal) : [];
+      if (season.length > 0) episodes = season;
+    }
+    const scope = episodes.filter(wanted);
     const pool = scope.length > 0 ? scope : episodes;
-    const upNext = await nextUpEpisode(seriesId, signal);
     const pick = (upNext && pool.find((candidate) => candidate.Id === upNext.Id))
       ?? pool.find((candidate) => !candidate.UserData?.Played)
       ?? pool[0];
@@ -558,10 +565,13 @@ async function resolvePlayable(item: JellyfinItem, signal?: AbortSignal): Promis
   if (item.Type === 'Episode' && item.SeriesId) {
     const episodes = await seriesEpisodes(item.SeriesId, signal);
     const at = episodes.findIndex((candidate) => candidate.Id === item.Id);
-    // A missing episode means the list was truncated by the limit above, or
-    // Jellyfin does not file it under this series; play it on its own rather
-    // than dropping the viewer somewhere else in the show.
     if (at >= 0) return { items: episodes, startIndex: at };
+    // A missing episode is past the limit above, so its season is the queue, or
+    // Jellyfin does not file it under this series; then play it on its own
+    // rather than dropping the viewer somewhere else in the show.
+    const season = item.SeasonId ? await seriesEpisodes(item.SeasonId, signal) : [];
+    const inSeason = season.findIndex((candidate) => candidate.Id === item.Id);
+    if (inSeason >= 0) return { items: season, startIndex: inSeason };
   }
 
   return { items: [item], startIndex: 0 };

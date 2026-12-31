@@ -46,7 +46,8 @@ async function getHandler(request: NextRequest): Promise<NextResponse> {
     const officialRatings = searchParams.get('officialRatings') ?? undefined;
     const recursive = searchParams.get('recursive') !== 'false';
     const startIndex = clampInt(searchParams.get('startIndex'), 0, 0, 100_000);
-    const limit = clampInt(searchParams.get('limit'), 50, 1, 200);
+    // 500: the player's queue holds that many episodes of a show.
+    const limit = clampInt(searchParams.get('limit'), 50, 1, 500);
     const sortByRaw = searchParams.get('sortBy') ?? 'SortName';
     const sortBy = sortByRaw
       .split(',')
