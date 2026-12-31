@@ -1,4 +1,5 @@
 import { QueryClient, QueryCache, MutationCache, isServer } from '@tanstack/react-query';
+import { OFFLINE_MESSAGE, OfflineError } from '@/lib/network-error';
 import { ApiError } from '@/lib/query-fetch';
 
 // Canonical App Router pattern: a fresh client per request on the server, a
@@ -11,12 +12,24 @@ function makeQueryClient() {
     // request proxy only redirects full navigations, not in-page
     // fetches. Catch it here so a revoked session redirects instead of leaving
     // the page stranded on an error.
-    queryCache: new QueryCache({ onError: handleAuthError }),
+    queryCache: new QueryCache({
+      onError: (error) => {
+        handleAuthError(error);
+        reportRefusal(error);
+      },
+    }),
     // Same redirect for a 401 thrown by a mutation (a PUT/POST/DELETE after the
     // session was revoked): QueryCache.onError only covers reads, so without this
     // a write would just toast "failed" and strand the user on an authed page.
     // Mutations must throw an ApiError carrying the status for this to fire.
-    mutationCache: new MutationCache({ onError: handleAuthError }),
+    mutationCache: new MutationCache({
+      // Runs before the mutation's own onError, which is what shows the message.
+      onError: (error) => {
+        nameOfflineFailure(error);
+        handleAuthError(error);
+        reportRefusal(error);
+      },
+    }),
     defaultOptions: {
       queries: {
         staleTime: 30_000, // baseline; reference hooks raise this, live hooks lower it
@@ -28,9 +41,26 @@ function makeQueryClient() {
         // twice), only a timeout or rate limit among the 4xx.
         retry: (count, error) => !isFinalClientError(error) && count < 1,
       },
-      mutations: { retry: 0 },
+      // 'always': by default an action tapped offline waits without a word and is
+      // sent on its own when the connection returns, a confirmed delete included.
+      mutations: { retry: 0, networkMode: 'always' },
     },
   });
+}
+
+/** Sent on window when the server answers 403: what this user may do may have changed since the page loaded. */
+export const REQUEST_REFUSED = 'helprr:request-refused';
+
+function reportRefusal(error: unknown) {
+  if (error instanceof ApiError && error.status === 403 && typeof window !== 'undefined') {
+    window.dispatchEvent(new Event(REQUEST_REFUSED));
+  }
+}
+
+/** The browser's own text for a request that never left ("Load failed") says nothing useful offline. */
+function nameOfflineFailure(error: unknown) {
+  const unsent = error instanceof TypeError && typeof navigator !== 'undefined' && navigator.onLine === false;
+  if (unsent || error instanceof OfflineError) error.message = OFFLINE_MESSAGE;
 }
 
 /**

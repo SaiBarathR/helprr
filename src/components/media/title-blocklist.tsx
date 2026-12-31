@@ -83,7 +83,7 @@ export function TitleBlocklist({
         ))}
       </div>
       {data?.truncated && (
-        <p className="text-xs text-amber-400">Only the newest entries are listed here.</p>
+        <p className="text-xs text-amber-400 light:text-amber-700">Only the newest entries are listed here.</p>
       )}
 
       <BlocklistDrawer

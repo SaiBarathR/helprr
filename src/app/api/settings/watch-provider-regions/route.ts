@@ -3,6 +3,7 @@ import { requireAuth } from '@/lib/auth';
 import { getTMDBClient } from '@/lib/service-helpers';
 import { TmdbRateLimitError } from '@/lib/tmdb-client';
 import { withApiLogging } from '@/lib/api-logger';
+import { ConfigurationError } from '@/lib/config-error';
 import { logger } from '@/lib/logger';
 import { normalizeRegionCode } from '@/lib/region';
 
@@ -39,6 +40,9 @@ async function getHandler(): Promise<NextResponse> {
         },
         { status: 429 }
       );
+    }
+    if (error instanceof ConfigurationError) {
+      return NextResponse.json({ error: error.message }, { status: 409 });
     }
     logger.error('Failed to load watch-provider regions', error, {
       scope: 'api/settings/watch-provider-regions',

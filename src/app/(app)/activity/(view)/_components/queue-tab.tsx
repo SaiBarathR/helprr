@@ -44,7 +44,7 @@ import { compareActivityQueueItems } from '@/lib/activity-queue-sort';
 import { queueTimeLeftLabel } from '@/lib/media-download-progress';
 import { useCloseOnBack } from '@/lib/overlay-history';
 import type { ActivitySortDirectionPreference } from '@/lib/store';
-import { QUEUE_PAGE_SIZE, QUEUE_QUERY_KEY, QueuePage, QueueRecord, RemoveTarget, appNameFor, bulkGrabOutcome, canManualImport, downloadSiblings, episodeLabel, formatBytes, getQueueCustomFormats, getQueueItemQuality, getQueueMediaHref, groupQueueByDownload, isPendingRelease, manualImportHref, packNoun, queueRecordKey, queueRemovalBatches, queueRemovalDelta, statusColor, statusLabel, uniqueQueueRecords } from './queue-records';
+import { QUEUE_PAGE_SIZE, QUEUE_QUERY_KEY, QueuePage, QueueRecord, RemoveTarget, appNameFor, bulkGrabOutcome, canManualImport, downloadSiblings, episodeLabel, formatBytes, getQueueCustomFormats, getQueueItemQuality, getQueueMediaHref, groupQueueByDownload, isPendingRelease, manualImportHref, packNoun, queueRecordKey, queueRemovalBatches, queueRemovalDelta, statusColor, statusLabel, torrentHashes, uniqueQueueRecords } from './queue-records';
 import { ManualImportStrip, TabErrorState, useSourceChipLabel } from './shared';
 import { SortKey } from './view-state';
 
@@ -76,7 +76,7 @@ export function QueueTab({
   const { adjustBadge } = useBadgeActions();
   const queryClient = useQueryClient();
   const pendingImports = usePendingImports();
-  const [selectedItem, setSelectedItem] = useState<(QueueItem & { source?: string }) | null>(null);
+  const [openedItem, setSelectedItem] = useState<(QueueItem & { source?: string }) | null>(null);
   const [removing, setRemoving] = useState(false);
   // The queue record or season-pack group the remove dialog is currently confirming.
   const [removeTarget, setRemoveTarget] = useState<RemoveTarget | null>(null);
@@ -135,6 +135,9 @@ export function QueueTab({
     () => applyPendingImports(uniqueQueueRecords(queueQuery.data?.pages.flatMap((page) => page.records ?? []) ?? []), pendingImports),
     [queueQuery.data, pendingImports],
   );
+  // The open drawer follows the queue as it refreshes. A download that left the queue
+  // keeps showing as it was last seen, until the drawer is closed.
+  const selectedItem = openedItem && (queue.find((record) => queueRecordKey(record) === queueRecordKey(openedItem)) ?? openedItem);
   // The drawer offers the import when any record of the selected download needs
   // one: a season pack opens it on its first episode.
   const selectedImportItem = selectedItem
@@ -970,6 +973,7 @@ export function QueueTab({
         title={removeRep?.title ?? ''}
         appName={appNameFor(removeRep?.source)}
         canChangeCategory={!!removeRep?.downloadClientHasPostImportCategory}
+        hashes={removeRep ? torrentHashes([removeRep]) : []}
         busy={removing}
         onConfirm={executeRemoval}
       />
@@ -1014,6 +1018,7 @@ export function QueueTab({
           [...new Set(selectedGroups.map((group) => appNameFor(group.rep.source)))],
         )}
         canChangeCategory={selectedGroups.length > 0 && selectedGroups.every((group) => !!group.rep.downloadClientHasPostImportCategory)}
+        hashes={torrentHashes(selectedGroups.map((group) => group.rep))}
         busy={removing}
         onConfirm={executeBulkRemoval}
       />

@@ -110,12 +110,12 @@ export default function TwitchSettingsPage() {
   const saveTime = (field: 'reencodeWindowStart' | 'reencodeWindowEnd', value: string) => {
     if (value && value !== settings.data?.[field]) saveSettings.mutate({ [field]: value });
   };
-  const savePin = (tool: 'ytdlp' | 'td', value: string) => {
+  const savePin = async (tool: 'ytdlp' | 'td', value: string) => {
     const pins = { ...settings.data?.pinnedTools };
-    if ((pins[tool] ?? '') === value.trim()) return;
+    if ((pins[tool] ?? '') === value.trim()) return true;
     if (value.trim()) pins[tool] = value.trim();
     else delete pins[tool];
-    saveSettings.mutate({ pinnedTools: pins });
+    return saveSettings.mutateAsync({ pinnedTools: pins }).then(() => true, () => false);
   };
   const saveToken = useMutation({
     mutationFn: () => send('/api/twitch/browser-token', 'PUT', { token: browserToken.trim() }),
@@ -219,7 +219,7 @@ export default function TwitchSettingsPage() {
       <GroupedSection title="Twitch browser token" footer="Only for sub-only VODs and 1440p. It grants full access to your Twitch account">
         {data?.hasBrowserAuthToken ? (
           <div className="grouped-row gap-3">
-            <span className={cn('text-sm', data.browserAuthTokenValid === false && 'text-amber-400')}>
+            <span className={cn('text-sm', data.browserAuthTokenValid === false && 'text-amber-400 light:text-amber-700')}>
               {data.browserAuthTokenValid === false ? 'Stopped working' : 'Saved'}
             </span>
             <button type="button" disabled={removeToken.isPending} onClick={() => removeToken.mutate()} className="min-h-9 px-1 text-sm text-destructive">

@@ -197,6 +197,15 @@ describe('PATCH and DELETE /api/notifications/channels/[id]', () => {
     expect(mocks.update.mock.calls[0][0].data.config).toEqual({ serverUrl: 'https://ntfy.sh', priority: '5' });
   });
 
+  it('keeps a stored event the caller cannot receive now, and drops one that was only asked for', async () => {
+    const noSeries = { ...member, permissions: { 'series.view': false } };
+    mocks.requireUserCapability.mockResolvedValue({ ok: true, user: noSeries });
+    mocks.findFirst.mockResolvedValue(stored({ events: ['imported', 'grabbed', 'watchingNewEpisode'] }));
+    const res = await PATCH(request('PATCH', { events: ['imported', 'jellyfinPlaybackStart'] }), ctx('ch-1'));
+    expect(mocks.update.mock.calls[0][0].data.events).toEqual(['imported', 'watchingNewEpisode']);
+    expect((await res.json()).events).toEqual(['imported']);
+  });
+
   it('will not move saved secrets to a new address', async () => {
     mocks.findFirst.mockResolvedValue(stored());
     const res = await PATCH(request('PATCH', { config: { serverUrl: 'https://elsewhere.example' }, secrets: {} }), ctx('ch-1'));

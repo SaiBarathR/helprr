@@ -21,6 +21,7 @@ import {
   statusLabel,
   uniqueQueueRecords,
   type QueueRecord,
+  torrentHashes,
 } from '../queue-records';
 
 const record = (extra: Record<string, unknown> = {}) => ({
@@ -197,4 +198,11 @@ describe('bulkGrabOutcome', () => {
   ] as const)('%o → %s', (tally, tone, message) => {
     expect(bulkGrabOutcome(tally)).toEqual({ tone, message });
   });
+});
+
+it('names the torrents of a selection once each, in the same order however the queue is sorted', () => {
+  const record = (id: number, hash: string, protocol = 'torrent') => ({ id, downloadId: hash, protocol }) as QueueRecord;
+  const items = [record(1, 'b'.repeat(40)), record(2, 'a'.repeat(40)), record(3, 'b'.repeat(40)), record(4, 'nzo_1', 'usenet'), record(5, '')];
+  expect(torrentHashes(items)).toEqual(['a'.repeat(40), 'b'.repeat(40)]);
+  expect(torrentHashes(items.toReversed())).toEqual(torrentHashes(items));
 });

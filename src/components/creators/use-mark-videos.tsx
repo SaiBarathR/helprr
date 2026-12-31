@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { useMe, hasCapability } from '@/components/permission-provider';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import type { ContextAction } from '@/components/ui/quick-context-menu';
+import { isOfflineError, OFFLINE_MESSAGE } from '@/lib/network-error';
 import { markedByHand } from './feed-cache';
 import type { ArchiveFile, FileGroupPage } from './file-types';
 import { useCreatorPlatform, type CreatorPlatform } from './platform';
@@ -68,7 +69,7 @@ async function sendMarks(platform: CreatorPlatform, { value, watched, seen }: Ma
       if (!res.ok || !data?.results) throw new Error(data?.error || 'Helprr did not answer');
       outcome.results.push(...data.results);
     } catch (error) {
-      outcome.unsent = { count: (outcome.unsent?.count ?? 0) + part.length, reason: (error as Error).message };
+      outcome.unsent = { count: (outcome.unsent?.count ?? 0) + part.length, reason: isOfflineError(error) ? OFFLINE_MESSAGE.toLowerCase() : (error as Error).message };
     }
   }
   return outcome;

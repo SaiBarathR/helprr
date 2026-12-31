@@ -1,5 +1,7 @@
 import type { FetchStatus } from '@tanstack/react-query';
 
+export const OFFLINE_MESSAGE = "You're offline";
+
 /** A request that never got a response: the device is offline, or on Wi-Fi with no route to Helprr. */
 export class OfflineError extends Error {
   constructor(cause: unknown) {
@@ -39,4 +41,15 @@ export function isOfflineError(error: unknown): boolean {
 export function isQueryOffline(query: { isError: boolean; error: unknown; fetchStatus: FetchStatus; data: unknown }): boolean {
   if (query.isError) return isOfflineError(query.error);
   return query.fetchStatus === 'paused' && query.data === undefined;
+}
+
+/**
+ * What to say in place of a list that could not load, offline or not. Null once
+ * anything has loaded: a refresh or a next page that fails must not take the
+ * list away.
+ */
+export function loadFailure(query: Parameters<typeof isQueryOffline>[0], message: string): string | null {
+  if (query.data !== undefined) return null;
+  if (isQueryOffline(query)) return OFFLINE_MESSAGE;
+  return query.isError ? message : null;
 }

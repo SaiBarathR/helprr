@@ -72,6 +72,28 @@ describe('marking a title on its page', () => {
     await waitFor(() => expect(mocks.toast.error).toHaveBeenCalledOnce());
   });
 
+  it('fills the heart before Jellyfin has answered', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
+    await renderPage();
+    await userEvent.click(screen.getByRole('button', { name: 'Add to favorites' }));
+    expect(screen.getByRole('button', { name: 'Remove from favorites' })).toBeTruthy();
+  });
+
+  it.each([
+    ['keeps it when Jellyfin takes it', 200, 'Mark unwatched'],
+    ['goes back when Jellyfin refuses', 502, 'Mark watched'],
+  ])('shows the watched mark before Jellyfin has answered, and %s', async (_name, status, after) => {
+    let answer: (response: Response) => void = () => {};
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((resolve) => { answer = resolve; })));
+    await renderPage();
+    await userEvent.click(screen.getByRole('button', { name: 'Mark watched' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Mark unwatched' }));
+    expect(fetch).toHaveBeenCalledOnce();
+    await act(async () => answer(Response.json({}, { status })));
+    expect(screen.getByRole('button', { name: after })).toBeTruthy();
+    expect(mocks.toast.error).toHaveBeenCalledTimes(status === 200 ? 0 : 1);
+  });
+
   it('refreshes the watched marks on the other pages', async () => {
     client.setQueryData(['jellyfin', 'watch-status', 'map'], { keys: {}, items: [] });
     await renderPage();

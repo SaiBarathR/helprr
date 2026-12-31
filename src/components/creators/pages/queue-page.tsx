@@ -30,6 +30,7 @@ import { formatDuration, JOB_STATE_BADGES, stageLabel, startsLabel } from '@/com
 import { useRouteViewState } from '@/lib/hooks/use-route-view-state';
 import { formatBytes } from '@/lib/format';
 import { toCachedImageSrc } from '@/lib/image';
+import { loadFailure } from '@/lib/network-error';
 import { backoffRefetchInterval } from '@/lib/query-fetch';
 import { cn } from '@/lib/utils';
 import { PageTitle } from '@/components/layout/page-title';
@@ -82,7 +83,8 @@ const SECTIONS = [
   { id: 'done', label: 'Done' },
 ] as const;
 
-const errorLabels = (name: string): Record<string, string> => ({
+/** Only someone who manages the platform can open its settings; others are told who can help. */
+const errorLabels = (name: string, canManage: boolean): Record<string, string> => ({
   auth: `${name} refused access`,
   subOnly: 'Subscribers only',
   gone: 'The video is gone',
@@ -91,13 +93,17 @@ const errorLabels = (name: string): Record<string, string> => ({
   transient: `Network or ${name} error`,
   disk: 'Not enough disk space',
   workerStopped: 'The worker stopped before it could finish this',
-  ageRestricted: 'Age-restricted. Add your spare account in Settings → YouTube.',
+  ageRestricted: canManage
+    ? 'Age-restricted. Add your spare account in Settings → YouTube.'
+    : 'Age-restricted. Ask an admin.',
   blocked: 'YouTube is blocking this server for now. Downloads will try again later.',
   rateLimited: 'Too many requests. Downloads will try again later.',
   membersOnly: 'For channel members, which Helprr does not support',
   notStarted: 'Has not started yet. It will download when it is ready.',
   regionBlocked: 'YouTube does not offer this video in your country',
-  cookiesExpired: 'Your spare account needs signing in again in Settings → YouTube',
+  cookiesExpired: canManage
+    ? 'Your spare account needs signing in again in Settings → YouTube'
+    : 'Sign-in expired. Ask an admin.',
 });
 
 function gb(bytes: number): string {
@@ -120,13 +126,14 @@ const cancelNoun = (job: Job) => CANCEL_NOUNS[job.kind] ?? 'download';
 
 function JobRow({ job, onCancel, onRetry }: { job: Job; onCancel?: () => void; onRetry?: () => void }) {
   const platform = useCreatorPlatform();
+  const canManage = hasCapability(useMe(), platform.canManage);
   const video = job.video;
   const progress = Math.round((job.progress ?? 0) * 100);
   const badge = JOB_STATE_BADGES[job.state] ?? { label: job.state.toLowerCase(), className: '' };
   const thumbnail = toCachedImageSrc(video?.thumbnailUrl, undefined, { width: 240 });
   const running = job.state === 'RUNNING';
   const subtitle = job.state === 'FAILED'
-    ? errorLabels(platform.name)[job.errorClass ?? ''] ?? 'Failed'
+    ? errorLabels(platform.name, canManage)[job.errorClass ?? ''] ?? 'Failed'
     : [video?.creator.displayName, job.chosenFormat].filter(Boolean).join(' · ');
   const speed = [
     job.speedBps ? `${(job.speedBps / 1024 ** 2).toFixed(1)} MB/s` : null,
@@ -239,6 +246,7 @@ export function CreatorQueuePage() {
     },
     refetchIntervalInBackground: false,
   });
+  const failure = loadFailure(jobsQuery, "Couldn't load the queue");
   const jobs = jobsQuery.data?.jobs ?? [];
 
   const workerQuery = useQuery({
@@ -371,8 +379,8 @@ export function CreatorQueuePage() {
 
       {jobsQuery.isLoading ? (
         <ListSkeleton count={5} />
-      ) : jobsQuery.isError ? (
-        <ErrorState message="Couldn't load the queue" onRetry={() => void jobsQuery.refetch()} />
+      ) : failure ? (
+        <ErrorState message={failure} onRetry={() => void jobsQuery.refetch()} />
       ) : shown.length === 0 ? (
         <div className="rounded-xl bg-card p-8 text-center text-muted-foreground">
           <p>{section ? 'Nothing here.' : 'The queue is empty.'}</p>
@@ -406,7 +414,7 @@ export function CreatorQueuePage() {
                   key={label}
                   label={label}
                   value={!failed ? active! : active ? `${active}, could not install ${failed}` : `Could not install ${failed}`}
-                  tone={failed ? 'text-amber-400' : undefined}
+                  tone={failed ? 'text-amber-400 light:text-amber-700' : undefined}
                 />
               ))}
               {worker?.seen && <WorkerRow label="Graphics" value={worker.gpuAvailable ? 'Intel GPU ready' : 'No GPU'} />}

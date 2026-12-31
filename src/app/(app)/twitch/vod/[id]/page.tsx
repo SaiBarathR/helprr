@@ -13,6 +13,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from '@/components/ui/drawer';
 import { ErrorState } from '@/components/ui/error-state';
+import { NotFoundState } from '@/components/ui/not-found-state';
 import { Progress } from '@/components/ui/progress';
 import { QuickContextMenu } from '@/components/ui/quick-context-menu';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -24,6 +25,8 @@ import { daysUntil, formatDuration, jobBadge, stageLabel, startsLabel, VIDEO_TYP
 import { useVideoActions } from '@/components/creators/use-video-actions';
 import { useSeenOnOpen } from '@/components/creators/use-video-states';
 import { toCachedImageSrc } from '@/lib/image';
+import { loadFailure } from '@/lib/network-error';
+import { ApiError, isNotFound } from '@/lib/query-fetch';
 import { cn } from '@/lib/utils';
 
 type VideoDetail = CreatorVideoItem & {
@@ -89,7 +92,7 @@ export default function TwitchVodPage({ params }: { params: Promise<{ id: string
     queryKey: ['twitch', 'video', id],
     queryFn: async ({ signal }) => {
       const res = await fetch(`/api/twitch/videos/${id}`, { signal });
-      if (!res.ok) throw new Error('Failed to load video');
+      if (!res.ok) throw new ApiError(res.status, 'Failed to load video');
       return (await res.json()) as VideoDetail;
     },
     refetchInterval: (state) => (state.state.data?.activeJob ? 5_000 : false),
@@ -100,11 +103,14 @@ export default function TwitchVodPage({ params }: { params: Promise<{ id: string
   const actions = useVideoActions(video ? [video] : []);
   useSeenOnOpen('twitch', video);
 
-  if (query.isError) {
+  const failure = loadFailure(query, "Couldn't load this video");
+  if (failure) {
     return (
       <div className="animate-content-in">
         <PageHeader title="Video" backHref="/twitch" />
-        <ErrorState message="Couldn't load this video" onRetry={() => void query.refetch()} />
+        {isNotFound(query.error)
+          ? <NotFoundState message="Video not found" />
+          : <ErrorState message={failure} onRetry={() => void query.refetch()} />}
       </div>
     );
   }

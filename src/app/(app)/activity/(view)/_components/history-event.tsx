@@ -242,9 +242,9 @@ export function HistoryEventRow({ item, sourceLabel, onSelect }: {
               {item.quality.quality.name}
             </Badge>
           )}
-          {item.data?.droppedPath && (
+          {item.data?.droppedPath && (item.data.indexer || item.data.downloadClient) && (
             <Badge variant="outline" className="text-[9px] px-1.5 py-0">
-              {item.data.indexer || item.data.downloadClient || ''}
+              {item.data.indexer || item.data.downloadClient}
             </Badge>
           )}
           {!item.data?.droppedPath && item.data?.indexer && (

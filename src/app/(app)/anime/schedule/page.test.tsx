@@ -2,7 +2,7 @@
 
 import { act, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/lib/hooks/use-route-view-state', () => ({
@@ -11,7 +11,7 @@ vi.mock('@/lib/hooks/use-route-view-state', () => ({
 vi.mock('@/lib/route-scroll-state', () => ({ readRouteScrollState: () => null, routeScrollKey: () => 'k' }));
 vi.mock('@/components/ui/app-link', () => ({ default: ({ children }: { children: React.ReactNode }) => <a>{children}</a> }));
 vi.mock('@/components/ui/page-spinner', () => ({ PageSpinner: () => <p>loading</p> }));
-vi.mock('@/components/anime/anime-schedule-week-nav', () => ({ AnimeScheduleWeekNav: () => null }));
+vi.mock('@/components/anime/anime-schedule-week-nav', () => ({ AnimeScheduleWeekNav: ({ onNext }: { onNext: () => void }) => <button type="button" onClick={onNext}>Next week</button> }));
 vi.mock('@/components/anime/anime-schedule-card', () => ({
   AnimeScheduleCard: ({ entry, now }: { entry: { episode: number; airingAt: number }; now: number }) => (
     <p data-episode={entry.episode}>{entry.airingAt < now ? 'aired' : 'upcoming'}</p>
@@ -50,6 +50,35 @@ afterEach(() => {
 // lands, so an episode that aired while the request was in flight is not shown
 // as upcoming until the next minute tick.
 describe('AnimeSchedulePage', () => {
+  it("gives today's heading a colour that reads on a light page too", async () => {
+    airingAt = Math.floor(Date.now() / 1000);
+    act(() => root.render(<QueryClientProvider client={new QueryClient()}><AnimeSchedulePage /></QueryClientProvider>));
+    await act(async () => {
+      release?.();
+      for (let i = 0; i < 5; i += 1) await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(document.querySelector('[data-schedule-today] h2, [data-schedule-today] h3')?.className).toContain('light:text-amber-700');
+  });
+
+  it('says offline instead of leaving the old week under the new one', async () => {
+    airingAt = Math.floor(Date.now() / 1000);
+    act(() => root.render(<QueryClientProvider client={new QueryClient()}><AnimeSchedulePage /></QueryClientProvider>));
+    await act(async () => {
+      release?.();
+      for (let i = 0; i < 5; i += 1) await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(document.querySelector('[data-episode="5"]')).not.toBeNull();
+
+    onlineManager.setOnline(false);
+    try {
+      act(() => [...document.querySelectorAll('button')].find((button) => button.textContent === 'Next week')!.click());
+      expect(document.querySelector('[role="alert"]')?.textContent).toContain("You're offline");
+      expect(document.querySelector('[data-episode="5"]')).toBeNull();
+    } finally {
+      onlineManager.setOnline(true);
+    }
+  });
+
   it('re-anchors "now" when the week\'s data lands', async () => {
     const mountedAt = Math.floor(Date.now() / 1000);
     airingAt = mountedAt + 30;

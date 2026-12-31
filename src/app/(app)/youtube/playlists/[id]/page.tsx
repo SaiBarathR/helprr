@@ -2,16 +2,18 @@
 
 import { use } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ExternalLink, ListChecks, Loader2, MoreHorizontal, Trash2 } from 'lucide-react';
+import { ExternalLink, ListChecks, MoreHorizontal, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { PageHeader } from '@/components/layout/page-header';
-import { Button } from '@/components/ui/button';
 import { ErrorState } from '@/components/ui/error-state';
+import { NotFoundState } from '@/components/ui/not-found-state';
 import { PullToRefresh } from '@/components/ui/pull-to-refresh';
 import type { ContextActionGroup } from '@/components/ui/quick-context-menu';
 import { ActionsMenu } from '@/components/creators/actions-menu';
 import { BellSwitch } from '@/components/creators/bell';
 import { ClampedText } from '@/components/creators/clamped-text';
+import { uniqueRows } from '@/components/creators/feed-cache';
+import { LoadMore } from '@/components/creators/load-more';
 import { followedBy, showUnfollowNotice, type UnfollowResult } from '@/components/creators/unfollow-notice';
 import type { CreatorVideoPage } from '@/components/creators/types';
 import { useFeedLayout } from '@/components/creators/use-feed-view';
@@ -20,6 +22,8 @@ import { useVideoSelection } from '@/components/creators/use-video-selection';
 import { CreatorVideoCard } from '@/components/creators/video-card';
 import { CreatorVideoList, CreatorVideoSkeleton } from '@/components/creators/video-list';
 import { useRestorableInfiniteQuery } from '@/lib/hooks/use-restorable-infinite-query';
+import { loadFailure } from '@/lib/network-error';
+import { ApiError, isNotFound } from '@/lib/query-fetch';
 
 const HEADER_BUTTON = 'flex h-11 w-10 items-center justify-center text-primary';
 
@@ -45,7 +49,7 @@ export default function YoutubePlaylistPage({ params }: { params: Promise<{ id: 
     queryKey: ['youtube', 'playlist', id],
     queryFn: async ({ signal }) => {
       const res = await fetch(`/api/youtube/playlists/${id}`, { signal });
-      if (!res.ok) throw new Error('Failed to load');
+      if (!res.ok) throw new ApiError(res.status, 'Failed to load');
       return (await res.json()) as Playlist;
     },
   });
@@ -61,7 +65,8 @@ export default function YoutubePlaylistPage({ params }: { params: Promise<{ id: 
     initialPageParam: 1,
     getNextPageParam: (last: CreatorVideoPage) => (last.page * last.pageSize < last.total ? last.page + 1 : undefined),
   });
-  const rows = videos.data?.pages.flatMap((page) => page.videos) ?? [];
+  const failure = loadFailure(videos, "Couldn't load the videos");
+  const rows = uniqueRows(videos.data?.pages.flatMap((page) => page.videos) ?? [], (video) => video.id);
   const actions = useVideoActions(rows);
   const selection = useVideoSelection(rows, actions);
 
@@ -76,12 +81,17 @@ export default function YoutubePlaylistPage({ params }: { params: Promise<{ id: 
     },
     // The bell answers the tap; a failure puts it back.
     onMutate: (notifyNewVideos) => {
+      const before = queryClient.getQueryData<Playlist>(['youtube', 'playlist', id]);
       queryClient.setQueryData<Playlist>(['youtube', 'playlist', id], (data) => data?.subscription
         ? { ...data, subscription: { ...data.subscription, notifyNewVideos } }
         : data);
+      return before;
     },
     onSettled: () => void refresh(),
-    onError: (error) => toast.error(error.message),
+    onError: (error, _on, before) => {
+      queryClient.setQueryData(['youtube', 'playlist', id], before);
+      toast.error(error.message);
+    },
   });
   const unfollow = useMutation({
     mutationFn: async () => {
@@ -96,11 +106,14 @@ export default function YoutubePlaylistPage({ params }: { params: Promise<{ id: 
     onError: (error) => toast.error(error.message),
   });
 
-  if (query.isError) {
+  const missing = loadFailure(query, "Couldn't load this playlist");
+  if (missing) {
     return (
       <>
         <PageHeader title="Playlist" backHref="/youtube/channels" />
-        <ErrorState message="Couldn't load this playlist" onRetry={() => void query.refetch()} />
+        {isNotFound(query.error)
+          ? <NotFoundState message="Playlist not found" />
+          : <ErrorState message={missing} onRetry={() => void query.refetch()} />}
       </>
     );
   }
@@ -159,8 +172,8 @@ export default function YoutubePlaylistPage({ params }: { params: Promise<{ id: 
 
         {videos.isLoading ? (
           <CreatorVideoSkeleton />
-        ) : videos.isError ? (
-          <ErrorState compact message="Couldn't load the videos" onRetry={() => void videos.refetch()} />
+        ) : failure ? (
+          <ErrorState compact message={failure} onRetry={() => void videos.refetch()} />
         ) : rows.length === 0 ? (
           <div className="rounded-xl bg-card p-8 text-center text-muted-foreground">No videos here.</div>
         ) : (
@@ -173,10 +186,7 @@ export default function YoutubePlaylistPage({ params }: { params: Promise<{ id: 
           />
         )}
         {videos.hasNextPage && (
-          <Button variant="ghost" className="w-full" disabled={videos.isFetchingNextPage} onClick={() => void videos.fetchNextPage()}>
-            {videos.isFetchingNextPage && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            Load more
-          </Button>
+          <LoadMore query={videos} />
         )}
       </div>
       {actions.sheet}

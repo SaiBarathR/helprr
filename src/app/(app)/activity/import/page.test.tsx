@@ -5,9 +5,13 @@ import { createRoot, type Root } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ search: new URLSearchParams(), back: vi.fn(), track: vi.fn() }));
+const mocks = vi.hoisted(() => ({ search: new URLSearchParams(), back: vi.fn(), replace: vi.fn(), track: vi.fn() }));
 vi.mock('next/navigation', () => ({ useSearchParams: () => mocks.search, usePathname: () => '/activity/import' }));
-vi.mock('@/components/layout/navigation-provider', () => ({ useAppRouter: () => ({ push: vi.fn(), back: mocks.back }) }));
+// The real goBackOr, which goes Back only when this tab has an earlier in-app page.
+vi.mock('@/components/layout/navigation-provider', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/components/layout/navigation-provider')>(),
+  useAppRouter: () => ({ push: vi.fn(), back: mocks.back, replace: mocks.replace }),
+}));
 vi.mock('@/lib/manual-import-tracker', () => ({ trackManualImport: mocks.track }));
 import ManualImportPage from './page';
 
@@ -48,7 +52,8 @@ beforeEach(() => {
   commands = [];
   reprocessed = null;
   reprocessReply = arrAnswer;
-  mocks.back.mockClear(); mocks.track.mockClear();
+  mocks.back.mockClear(); mocks.replace.mockClear(); mocks.track.mockClear();
+  window.sessionStorage.clear();
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
     requests.push(url);
     if (init?.method === 'POST' && url.startsWith('/api/sonarr/command')) { commands.push({ url, body: JSON.parse(String(init.body)) }); return Response.json({}); }
@@ -310,6 +315,18 @@ describe('manual import page', () => {
     await waitFor(() => expect(buttonContaining('Episode 2')).toBeDefined());
     await act(async () => buttonContaining('Episode 2')!.click());
     expect(button('Import 2 Files')!.disabled).toBe(false);
+  });
+
+  it('goes to Activity after an import opened from a link, and Back when there is an earlier page', async () => {
+    await renderPage('downloadId=D&source=sonarr&title=Pack');
+    await waitFor(() => expect(button('Import 2 Files')).toBeDefined());
+    await act(async () => button('Import 2 Files')!.click());
+    await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith('/activity'));
+    expect(mocks.back).not.toHaveBeenCalled();
+
+    window.sessionStorage.setItem('helprr:in-app-history', '1');
+    await act(async () => button('Import 2 Files')!.click());
+    await waitFor(() => expect(mocks.back).toHaveBeenCalledOnce());
   });
 
   it('sends only checked files and keeps episode overrides on the correct file', async () => {

@@ -437,6 +437,29 @@ describe('torrents page (characterization)', () => {
     expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull();
   });
 
+  it('says before a delete how many of the selected torrents the search hides', async () => {
+    const { user } = renderPage();
+    await waitFor(() => expect(names()).toHaveLength(3));
+    await user.click(screen.getByRole('checkbox', { name: 'Select Alpha.Movie' }));
+    await user.type(screen.getByPlaceholderText('Search torrents…'), 'bravo');
+    await waitFor(() => expect(names()).toEqual(['Bravo.Show']));
+    // One selected and one listed, but not the same one.
+    const all = screen.getByRole('checkbox', { name: 'Select all' }) as HTMLInputElement;
+    expect(all.checked).toBe(false);
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(screen.getByRole('dialog').textContent).toContain("The list doesn't show what you selected: it is hidden by the search or a filter.");
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+
+    // Select all adds the listed ones to the selection, and takes only those out again.
+    await user.click(all);
+    expect(all.checked).toBe(true);
+    expect(screen.getByText('2')).toBeTruthy();
+    await user.click(screen.getAllByRole('button', { name: 'Delete' })[0]);
+    expect(screen.getByRole('dialog').textContent).toContain("Your selection includes 1 the list doesn't show");
+    await user.click(all);
+    expect(screen.getByText('1')).toBeTruthy();
+  });
+
   it('rechecks, reannounces and sets the category of the selection at once', async () => {
     const { user } = renderPage();
     await waitFor(() => expect(names()).toHaveLength(3));

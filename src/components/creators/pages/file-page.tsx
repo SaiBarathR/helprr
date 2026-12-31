@@ -31,7 +31,8 @@ import { useFileActions } from '@/components/creators/use-file-actions';
 import { fileTarget } from '@/components/creators/use-mark-videos';
 import { formatBytes } from '@/lib/format';
 import { toCachedImageSrc } from '@/lib/image';
-import { ApiError } from '@/lib/query-fetch';
+import { loadFailure } from '@/lib/network-error';
+import { ApiError, isNotFound } from '@/lib/query-fetch';
 import { cn } from '@/lib/utils';
 
 const DATE = 'PP';
@@ -115,7 +116,7 @@ function keptLabel(days: number | null): string {
 function cleanupStatus(file: TwitchFileDetail): { text: string; tone?: string } {
   const { cleanup } = file;
   if (file.keepForever) return { text: 'Never: kept forever' };
-  if (cleanup.reason) return { text: `Due: ${cleanup.reason}`, tone: 'text-amber-400' };
+  if (cleanup.reason) return { text: `Due: ${cleanup.reason}`, tone: 'text-amber-400 light:text-amber-700' };
   if (cleanup.deleteAfter) return { text: `From ${format(new Date(cleanup.deleteAfter), DATE)}` };
   if (cleanup.keepLatest !== null) return { text: `When it is no longer one of the latest ${cleanup.keepLatest}` };
   if (cleanup.deleteAfterWatchedDays !== null) return { text: `${cleanup.deleteAfterWatchedDays} days after it is watched` };
@@ -171,8 +172,6 @@ function deletionEntry(row: TimelineDeletion): TimelineEntry {
   };
 }
 
-const isGone = (error: unknown) => error instanceof ApiError && error.status === 404;
-
 export function CreatorFilePage({ params }: { params: Promise<{ id: string }> }) {
   const platform = useCreatorPlatform();
   const { id } = use(params);
@@ -187,14 +186,16 @@ export function CreatorFilePage({ params }: { params: Promise<{ id: string }> })
     },
     // The app's retry rule (query-client.ts): a deleted file (404) or a refusal
     // (403) answers the same again; an outage gets one retry.
-    refetchInterval: (state) => (state.state.data?.activeJob && !isGone(state.state.error) ? 3_000 : false),
+    refetchInterval: (state) => (state.state.data?.activeJob && !isNotFound(state.state.error) ? 3_000 : false),
     refetchIntervalInBackground: false,
   });
   const file = query.data;
   // The last good copy stays cached after a 404, so a deleted file is told by the error.
-  const gone = isGone(query.error);
+  const gone = isNotFound(query.error);
 
-  if (gone || (query.isError && !file)) {
+  const failure = loadFailure(query, "Couldn't load this file");
+
+  if (gone || failure) {
     return (
       <div className="animate-content-in">
         <PageHeader title="File details" backHref={`${platform.base}/library`} />
@@ -204,7 +205,7 @@ export function CreatorFilePage({ params }: { params: Promise<{ id: string }> })
             <Button asChild variant="outline" size="sm" className="mt-3"><Link href={`${platform.base}/library`}>Back to the library</Link></Button>
           </div>
         ) : (
-          <ErrorState message="Couldn't load this file" onRetry={() => void query.refetch()} />
+          <ErrorState message={failure ?? ''} onRetry={() => void query.refetch()} />
         )}
       </div>
     );
@@ -297,7 +298,7 @@ export function CreatorFilePage({ params }: { params: Promise<{ id: string }> })
               <Row label={platform.id === 'youtube' ? 'Published' : 'Streamed'} value={format(new Date(file.streamedAt), DATE)} />
               <Row label="Downloaded" value={format(new Date(file.downloadedAt), DATE)} />
               {platform.id === 'twitch' && <Row label="Chat" value={file.chatArchived ? 'Archived' : 'Not archived'} />}
-              <Row label="Jellyfin" value={file.jellyfinItemId ? 'In the library' : 'Not found yet'} tone={file.jellyfinItemId ? undefined : 'text-amber-400'} />
+              <Row label="Jellyfin" value={file.jellyfinItemId ? 'In the library' : 'Not found yet'} tone={file.jellyfinItemId ? undefined : 'text-amber-400 light:text-amber-700'} />
             </GroupedSection>
 
             <GroupedSection
@@ -325,7 +326,7 @@ export function CreatorFilePage({ params }: { params: Promise<{ id: string }> })
                   value={file.originalKept
                     ? keptLabel(originalDays)
                     : file.originalDeletedAt ? `Deleted ${format(new Date(file.originalDeletedAt), DATE)}` : 'Deleted'}
-                  tone={file.originalKept ? 'text-amber-400' : undefined}
+                  tone={file.originalKept ? 'text-amber-400 light:text-amber-700' : undefined}
                 />
                 <Row label="Size" value={file.originalSizeBytes ? formatBytes(file.originalSizeBytes) : 'Not recorded'} />
                 {file.originalKept && actions.idle(file) && (

@@ -18,9 +18,10 @@ import { ToolbarButton, toolbarButtonClass, CreatorToolbar } from '@/components/
 import { FeedGroups, FeedGroupsSkeleton, whileGroupsDownloading, type FeedGroupPage } from '@/components/creators/feed-groups';
 import { CreatorVideoCard } from '@/components/creators/video-card';
 import { CreatorVideoList, CreatorVideoSkeleton } from '@/components/creators/video-list';
+import { LoadMore } from '@/components/creators/load-more';
 import { useCreatorPlatform } from '@/components/creators/platform';
 import { whileDownloading, type CreatorVideoPage } from '@/components/creators/types';
-import { fetchFeedPage, releaseFeed } from '@/components/creators/feed-cache';
+import { fetchFeedPage, releaseFeed, uniqueRows } from '@/components/creators/feed-cache';
 import { useFeedView } from '@/components/creators/use-feed-view';
 import { useMarkAllSeen } from '@/components/creators/use-mark-all-seen';
 import { ScrolledVideo, useSeenOnScroll } from '@/components/creators/use-seen-on-scroll';
@@ -29,6 +30,7 @@ import { useVideoSelection } from '@/components/creators/use-video-selection';
 import { useRestorableInfiniteQuery } from '@/lib/hooks/use-restorable-infinite-query';
 import { useRouteViewState } from '@/lib/hooks/use-route-view-state';
 import { toCachedImageSrc } from '@/lib/image';
+import { loadFailure } from '@/lib/network-error';
 import { isFreshArrival } from '@/lib/route-scroll-state';
 import { PageTitle } from '@/components/layout/page-title';
 
@@ -142,9 +144,9 @@ export function CreatorFeedPage() {
     refetchIntervalInBackground: false,
     enabled: grouped,
   });
-  const groups = useMemo(() => groupsQuery.data?.pages.flatMap((page) => page.groups) ?? [], [groupsQuery.data]);
+  const groups = useMemo(() => uniqueRows(groupsQuery.data?.pages.flatMap((page) => page.groups) ?? [], (group) => group.creator.id), [groupsQuery.data]);
   const videos = useMemo(
-    () => (grouped ? groups.flatMap((group) => group.videos) : feed.data?.pages.flatMap((page) => page.videos) ?? []),
+    () => (grouped ? groups.flatMap((group) => group.videos) : uniqueRows(feed.data?.pages.flatMap((page) => page.videos) ?? [], (video) => video.id)),
     [grouped, groups, feed.data],
   );
   const active = grouped ? groupsQuery : feed;
@@ -185,16 +187,19 @@ export function CreatorFeedPage() {
 
   // The list is virtual, so a sentinel under it asks for the next page.
   const loadMoreRef = useRef<HTMLDivElement>(null);
-  const { hasNextPage, isFetchingNextPage, fetchNextPage } = active;
+  const { hasNextPage, isFetching, isFetchingNextPage, isFetchNextPageError, fetchNextPage } = active;
   useEffect(() => {
     const sentinel = loadMoreRef.current;
-    if (!sentinel || !hasNextPage) return;
+    // After a failure it waits for a tap: the sentinel is still in view, so it would ask again without end.
+    // While a refresh runs it waits too, as the next page would cancel it.
+    if (!sentinel || !hasNextPage || isFetching || isFetchNextPageError) return;
     const observer = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting && !isFetchingNextPage) void fetchNextPage();
+      if (entry.isIntersecting) void fetchNextPage();
     }, { rootMargin: '800px' });
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
+  }, [hasNextPage, isFetching, isFetchNextPageError, fetchNextPage]);
+  const failure = loadFailure(active, "Couldn't load the feed");
 
   const markAll = useMarkAllSeen();
   const tracker = useSeenOnScroll(selection.active);
@@ -277,7 +282,7 @@ export function CreatorFeedPage() {
             <ToolbarButton label="Refresh" disabled={active.isRefetching} onClick={() => void refresh()}>
               <RefreshCw className={`h-5 w-5 ${active.isRefetching ? 'animate-spin' : ''}`} />
             </ToolbarButton>
-            <ToolbarButton label={`Add ${platform.creatorLabel.toLowerCase()}`} href={`${platform.creatorsPath}/add`} filled>
+            <ToolbarButton label={`Add ${platform.creatorLabel.toLowerCase()}`} href={`${platform.creatorsPath}/add`} filled pinned>
               <Plus className="h-5 w-5" />
             </ToolbarButton>
           </>
@@ -334,8 +339,8 @@ export function CreatorFeedPage() {
 
       {active.isLoading ? (
         grouped ? <FeedGroupsSkeleton /> : <CreatorVideoSkeleton />
-      ) : active.isError ? (
-        <ErrorState message="Couldn't load the feed" onRetry={() => void active.refetch()} />
+      ) : failure ? (
+        <ErrorState message={failure} onRetry={() => void active.refetch()} />
       ) : videos.length === 0 ? (
         <div className="rounded-xl bg-card p-8 text-center text-muted-foreground">
           {filtered ? (
@@ -382,7 +387,8 @@ export function CreatorFeedPage() {
       )}
 
       <div ref={loadMoreRef} aria-hidden className="h-1" />
-      {active.isFetchingNextPage && <p className="py-2 text-center text-sm text-muted-foreground">Loading…</p>}
+      {isFetchingNextPage && !isFetchNextPageError && <p className="py-2 text-center text-sm text-muted-foreground">Loading…</p>}
+      {hasNextPage && (isFetchNextPageError || active.fetchStatus === 'paused') && <LoadMore query={active} />}
       {actions.sheet}
       {markAll.dialog}
       {selection.bar}

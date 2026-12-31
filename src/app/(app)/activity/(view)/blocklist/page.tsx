@@ -192,7 +192,7 @@ export default function BlocklistPage() {
       <ActiveFilterBar filters={activeFilters} onClearAll={() => setInstanceFilter('all')} className="pb-2" />
 
       {partial && (
-        <p className="pb-2 text-xs text-amber-400">Some instances could not be reached; their entries are missing.</p>
+        <p className="pb-2 text-xs text-amber-400 light:text-amber-700">Some instances could not be reached; their entries are missing.</p>
       )}
 
       <div data-scroll-restoration-key="activity-blocklist" className="page-bleed flex-1 pb-4">
@@ -227,7 +227,7 @@ export default function BlocklistPage() {
               </Button>
             )}
             {truncated && !hasNextPage && (
-              <p className="px-3 py-2 text-center text-xs text-amber-400">
+              <p className="px-3 py-2 text-center text-xs text-amber-400 light:text-amber-700">
                 Only the newest entries are listed here.
               </p>
             )}

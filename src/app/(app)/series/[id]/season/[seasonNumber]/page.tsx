@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { FadeInImage } from '@/components/media/fade-in-image';
 import { useParams, useSearchParams } from 'next/navigation';
-import { useAppRouter as useRouter } from '@/components/layout/navigation-provider';
+import { goBackOr, useAppRouter as useRouter } from '@/components/layout/navigation-provider';
 import Link from '@/components/ui/app-link';
 import { PageHeader } from '@/components/layout/page-header';
 import { NotFoundState } from '@/components/ui/not-found-state';
@@ -78,7 +78,7 @@ export default function SeasonDetailPage() {
     enabled: Number.isFinite(seriesId) && Number.isFinite(seasonNumber),
   });
   const series = seriesQuery.data ?? null;
-  usePinInstance(instance, series?.instanceId, (id) => queryKeys.detail('sonarr', seriesId, id));
+  usePinInstance(instance, series?.instanceId);
   const allEpisodesQuery = useQuery({
     queryKey: queryKeys.episodes(seriesId, instance),
     queryFn: jsonFetcher<SonarrEpisode[]>(`/api/sonarr/${seriesId}/episodes`, instance),
@@ -272,7 +272,7 @@ export default function SeasonDetailPage() {
       queryClient.setQueryData(queryKeys.detail('sonarr', seriesId, instance), updated);
       toast.success('Season unmonitored');
       setShowDeleteDrawer(false);
-      router.back();
+      goBackOr(router, `/series/${seriesId}${instance ? `?instance=${instance}` : ''}`);
     } catch (e) {
       handleAuthError(e);
       toast.error('Failed to unmonitor season');
@@ -301,6 +301,12 @@ export default function SeasonDetailPage() {
     instance,
   );
   const fileCount = episodes.filter((e) => e.hasFile).length;
+  // Sonarr marks the finales it knows. Without a mark the last episode counts as one only
+  // when the season is over: a running season may still get more.
+  const seasonOver = series.status === 'ended' || series.seasons.some((season) => season.seasonNumber > seasonNumber);
+  const assumedFinale = seasonOver && episodes.length > 1 && !episodes.some((ep) => ep.finaleType && ep.finaleType !== 'midseason')
+    ? episodes.find((ep) => ep.episodeNumber === episodes.length)
+    : undefined;
   const seasonContextGroups: ContextActionGroup[] = [
     {
       id: 'activity',
@@ -353,8 +359,8 @@ export default function SeasonDetailPage() {
               </button>
             )}
 
-            {/* 3-dot menu */}
-            <ResponsiveMenu
+            {/* 3-dot menu, for those who can do something in it */}
+            {(canManageActivity || canScheduleAlert || canDeleteSeries) && <ResponsiveMenu
               title="More actions"
               actions
               align="end"
@@ -364,14 +370,18 @@ export default function SeasonDetailPage() {
                 </button>
               )}
             >
-              <ResponsiveMenuActionItem onSelect={handleRefresh} disabled={!!actionLoading}>
-                <RefreshCw className="h-4 w-4" />
-                Refresh
-              </ResponsiveMenuActionItem>
-              <ResponsiveMenuActionItem onSelect={handleAutomaticSearch} disabled={!!actionLoading}>
-                <Search className="h-4 w-4" />
-                Automatic Search
-              </ResponsiveMenuActionItem>
+              {canManageActivity && (
+                <ResponsiveMenuActionItem onSelect={handleRefresh} disabled={!!actionLoading}>
+                  <RefreshCw className="h-4 w-4" />
+                  Refresh
+                </ResponsiveMenuActionItem>
+              )}
+              {canManageActivity && (
+                <ResponsiveMenuActionItem onSelect={handleAutomaticSearch} disabled={!!actionLoading}>
+                  <Search className="h-4 w-4" />
+                  Automatic Search
+                </ResponsiveMenuActionItem>
+              )}
               {canScheduleAlert && (
                 <ResponsiveMenuActionItem onSelect={() => setShowScheduleAlert(true)}>
                   <Bell className="h-4 w-4" />
@@ -380,7 +390,7 @@ export default function SeasonDetailPage() {
               )}
               {canDeleteSeries && (
                 <>
-                  <ResponsiveMenuSeparator />
+                  {(canManageActivity || canScheduleAlert) && <ResponsiveMenuSeparator />}
                   <ResponsiveMenuActionItem
                     onSelect={() => setShowDeleteDrawer(true)}
                     destructive
@@ -390,7 +400,7 @@ export default function SeasonDetailPage() {
                   </ResponsiveMenuActionItem>
                 </>
               )}
-            </ResponsiveMenu>
+            </ResponsiveMenu>}
           </div>
         }
       />
@@ -442,7 +452,7 @@ export default function SeasonDetailPage() {
       {/* Episode list */}
       <div className="space-y-0.5">
         {episodes.map((ep) => {
-          const isFinale = ep.episodeNumber === episodes.length && episodes.length > 1;
+          const isFinale = seasonNumber !== 0 && (!!ep.finaleType || ep === assumedFinale);
           const isPremiere = ep.episodeNumber === 1;
           const tmdbEp = tmdbSeason?.episodes.find((e) => e.episodeNumber === ep.episodeNumber);
 
@@ -505,7 +515,7 @@ export default function SeasonDetailPage() {
                   )}
                   {isFinale && (
                     <Badge variant="secondary" className="text-[10px] shrink-0">
-                      Finale
+                      {ep.finaleType === 'midseason' ? 'Midseason Finale' : 'Finale'}
                     </Badge>
                   )}
                 </div>

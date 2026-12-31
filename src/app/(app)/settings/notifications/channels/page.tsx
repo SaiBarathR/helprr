@@ -164,7 +164,7 @@ export default function NotificationChannelsPage() {
           </div>
           <div className="grouped-row">
             <span className="text-sm">Failing</span>
-            <span className={overview.failing > 0 ? 'text-sm text-amber-400' : 'text-sm text-muted-foreground'}>{overview.failing}</span>
+            <span className={overview.failing > 0 ? 'text-sm text-amber-400 light:text-amber-700' : 'text-sm text-muted-foreground'}>{overview.failing}</span>
           </div>
           {Object.keys(overview.byType).length > 0 && (
             <div className="grouped-row">
@@ -228,7 +228,7 @@ export default function NotificationChannelsPage() {
               </span>
             </div>
             {channel.lastError && (
-              <div role="status" className="px-4 py-3 text-sm text-amber-400 flex items-start gap-2">
+              <div role="status" className="px-4 py-3 text-sm text-amber-400 light:text-amber-700 flex items-start gap-2">
                 <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
                 <span>
                   {channel.consecutiveFailures > 0

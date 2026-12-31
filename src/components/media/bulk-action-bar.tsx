@@ -25,6 +25,8 @@ export type BulkTagApplyMode = 'add' | 'remove' | 'replace';
 
 interface BulkActionBarProps {
   count: number;
+  /** How many of them the search or a filter hides from the list; the delete prompt says so. */
+  hiddenCount?: number;
   allSelected: boolean;
   onToggleSelectAll: () => void;
   onCancel: () => void;
@@ -72,6 +74,17 @@ function TagPickMark({ checked }: { checked: boolean }) {
   );
 }
 
+/** Before a delete: some of the selected items aren't in the list on screen. */
+export function HiddenSelectionNote({ hidden, count }: { hidden: number; count: number }) {
+  if (hidden <= 0) return null;
+  return (
+    <span className="mt-1.5 block text-xs text-amber-600 dark:text-amber-500">
+      {hidden === count ? "The list doesn't show what you selected: " : `Your selection includes ${hidden} the list doesn't show: `}
+      {hidden === 1 ? 'it is' : 'they are'} hidden by the search or a filter.
+    </span>
+  );
+}
+
 function BarButton({
   icon: Icon,
   label,
@@ -109,6 +122,7 @@ function BarButton({
 
 export function BulkActionBar({
   count,
+  hiddenCount = 0,
   allSelected,
   onToggleSelectAll,
   onCancel,
@@ -455,10 +469,10 @@ export function BulkActionBar({
           open={deleteOpen}
           onOpenChange={setDeleteOpen}
           title={`${deleteVerb} ${count} ${plural}?`}
-          description={
-            deleteDescription ??
-            `This removes ${count === 1 ? 'it' : 'them'} from your library. This cannot be undone.`
-          }
+          description={<>
+            {deleteDescription ?? `This removes ${count === 1 ? 'it' : 'them'} from your library. This cannot be undone.`}
+            <HiddenSelectionNote hidden={hiddenCount} count={count} />
+          </>}
           confirmLabel={deleteVerb}
           showDeleteFiles={deleteFilesOption}
           showImportListExclusion={importListExclusionOption}

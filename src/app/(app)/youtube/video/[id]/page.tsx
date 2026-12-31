@@ -13,6 +13,7 @@ import { HeroImage } from '@/components/media/hero-image';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ErrorState } from '@/components/ui/error-state';
+import { NotFoundState } from '@/components/ui/not-found-state';
 import { Progress } from '@/components/ui/progress';
 import { QuickContextMenu } from '@/components/ui/quick-context-menu';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -23,6 +24,8 @@ import { canChooseDownload, formatDuration, jobBadge, stageLabel, startsLabel, t
 import { useVideoActions } from '@/components/creators/use-video-actions';
 import { useSeenOnOpen } from '@/components/creators/use-video-states';
 import { toCachedImageSrc } from '@/lib/image';
+import { loadFailure } from '@/lib/network-error';
+import { ApiError, isNotFound } from '@/lib/query-fetch';
 import { cn } from '@/lib/utils';
 
 type VideoDetail = CreatorVideoItem & { seenRecorded: boolean; liveEndedAt: string | null; ageRestricted: boolean };
@@ -57,7 +60,7 @@ export default function YoutubeVideoPage({ params }: { params: Promise<{ id: str
     queryKey: ['youtube', 'video', id],
     queryFn: async ({ signal }) => {
       const res = await fetch(`/api/youtube/videos/${id}`, { signal });
-      if (!res.ok) throw new Error('Failed to load video');
+      if (!res.ok) throw new ApiError(res.status, 'Failed to load video');
       return (await res.json()) as VideoDetail;
     },
     refetchInterval: (state) => (state.state.data?.activeJob ? 3_000 : false),
@@ -68,11 +71,14 @@ export default function YoutubeVideoPage({ params }: { params: Promise<{ id: str
   const actions = useVideoActions(video ? [video] : []);
   useSeenOnOpen('youtube', video);
 
-  if (query.isError) {
+  const failure = loadFailure(query, "Couldn't load this video");
+  if (failure) {
     return (
       <>
         <PageHeader title="Video" backHref="/youtube" />
-        <ErrorState message="Couldn't load this video" onRetry={() => void query.refetch()} />
+        {isNotFound(query.error)
+          ? <NotFoundState message="Video not found" />
+          : <ErrorState message={failure} onRetry={() => void query.refetch()} />}
       </>
     );
   }

@@ -9,7 +9,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import type { ContextActionGroup } from '@/components/ui/quick-context-menu';
 import type { SwipeAction } from '@/components/ui/swipe-row';
 import { formatBytes } from '@/lib/format';
-import { deleteFiles, deleteMessage } from './delete-files';
+import { deleteFiles, deleteMessage, nothingDeleted } from './delete-files';
 import type { ArchiveFile, FileGroupPage } from './file-types';
 import { useCreatorPlatform } from './platform';
 import { fileTarget, useMarkVideos } from './use-mark-videos';
@@ -130,7 +130,8 @@ export function useFileActions() {
       if (ok) toast.success(text);
       else toast.error(text);
       setDeleting(null);
-      onDone();
+      // A selection that could not be deleted stays, to try again.
+      if (!nothingDeleted(outcome)) onDone();
       refresh();
     },
   });
@@ -255,7 +256,7 @@ export function useFileActions() {
           description={bulk && (
             <>
               <span className="block font-medium text-foreground">{bulk.size}</span>
-              {bulk.keepForever && <span className="mt-2 block font-medium text-amber-400">{bulk.keepForever}</span>}
+              {bulk.keepForever && <span className="mt-2 block font-medium text-amber-400 light:text-amber-700">{bulk.keepForever}</span>}
               {bulk.skipped && <span className="mt-2 block">{bulk.skipped}</span>}
               <span className="mt-2 block">Removed from the disk and from Jellyfin, with subtitles, any chat and any kept original. This cannot be undone.</span>
             </>

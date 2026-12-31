@@ -9,6 +9,7 @@ import { useMe, hasCapability } from '@/components/permission-provider';
 import { HeroImage } from '@/components/media/hero-image';
 import { Button } from '@/components/ui/button';
 import { ErrorState } from '@/components/ui/error-state';
+import { NotFoundState } from '@/components/ui/not-found-state';
 import { PullToRefresh } from '@/components/ui/pull-to-refresh';
 import type { ContextActionGroup } from '@/components/ui/quick-context-menu';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -17,8 +18,10 @@ import { ActionsMenu } from '@/components/creators/actions-menu';
 import { BellSwitch } from '@/components/creators/bell';
 import { ClampedText } from '@/components/creators/clamped-text';
 import { CreatorAvatar } from '@/components/creators/creator-avatar';
+import { uniqueRows } from '@/components/creators/feed-cache';
 import { CreatorVideoCard } from '@/components/creators/video-card';
 import { CreatorVideoList, CreatorVideoSkeleton } from '@/components/creators/video-list';
+import { LoadMore } from '@/components/creators/load-more';
 import { useCreatorPlatform } from '@/components/creators/platform';
 import { followedBy, showUnfollowNotice, turnOffAutoDownload, type UnfollowResult } from '@/components/creators/unfollow-notice';
 import { whileDownloading, type CreatorVideoPage } from '@/components/creators/types';
@@ -29,6 +32,8 @@ import { useVideoSelection } from '@/components/creators/use-video-selection';
 import { useRestorableInfiniteQuery } from '@/lib/hooks/use-restorable-infinite-query';
 import { useRouteViewState } from '@/lib/hooks/use-route-view-state';
 import { toCachedImageSrc } from '@/lib/image';
+import { loadFailure } from '@/lib/network-error';
+import { ApiError, isNotFound } from '@/lib/query-fetch';
 import { cn } from '@/lib/utils';
 
 const HEADER_BUTTON = 'flex h-11 w-10 items-center justify-center text-primary';
@@ -65,7 +70,7 @@ export function CreatorPage({ params }: { params: Promise<{ id: string }> }) {
     queryKey: [platform.id, 'streamer', id],
     queryFn: async ({ signal }) => {
       const res = await fetch(`${platform.creatorsApi}/${id}`, { signal });
-      if (!res.ok) throw new Error('Failed to load');
+      if (!res.ok) throw new ApiError(res.status, 'Failed to load');
       return (await res.json()) as Streamer;
     },
   });
@@ -86,7 +91,8 @@ export function CreatorPage({ params }: { params: Promise<{ id: string }> }) {
     refetchInterval: whileDownloading,
     refetchIntervalInBackground: false,
   });
-  const rows = useMemo(() => videos.data?.pages.flatMap((page) => page.videos) ?? [], [videos.data]);
+  const failure = loadFailure(videos, "Couldn't load the videos");
+  const rows = useMemo(() => uniqueRows(videos.data?.pages.flatMap((page) => page.videos) ?? [], (video) => video.id), [videos.data]);
   const actions = useVideoActions(rows);
   const selection = useVideoSelection(rows, actions);
 
@@ -127,12 +133,17 @@ export function CreatorPage({ params }: { params: Promise<{ id: string }> }) {
     },
     // The bell answers the tap; a failure puts it back.
     onMutate: (notifyNewVods) => {
+      const before = queryClient.getQueryData<Streamer>([platform.id, 'streamer', id]);
       queryClient.setQueryData<Streamer>([platform.id, 'streamer', id], (data) => data?.subscription
         ? { ...data, subscription: { ...data.subscription, notifyNewVods } }
         : data);
+      return before;
     },
     onSettled: () => void refresh(),
-    onError: (error) => toast.error(error.message),
+    onError: (error, _on, before) => {
+      queryClient.setQueryData([platform.id, 'streamer', id], before);
+      toast.error(error.message);
+    },
   });
 
   const markAll = useMarkAllSeen({ id, displayName: streamer?.displayName ?? '' });
@@ -151,11 +162,14 @@ export function CreatorPage({ params }: { params: Promise<{ id: string }> }) {
     onError: (error) => toast.error(error.message),
   });
 
-  if (streamerQuery.isError) {
+  const missing = loadFailure(streamerQuery, `Couldn't load this ${platform.creatorLabel.toLowerCase()}`);
+  if (missing) {
     return (
       <div className="animate-content-in">
         <PageHeader title={platform.creatorLabel} backHref={platform.creatorsPath} />
-        <ErrorState message={`Couldn't load this ${platform.creatorLabel.toLowerCase()}`} onRetry={() => void streamerQuery.refetch()} />
+        {isNotFound(streamerQuery.error)
+          ? <NotFoundState message={`${platform.creatorLabel} not found`} />
+          : <ErrorState message={missing} onRetry={() => void streamerQuery.refetch()} />}
       </div>
     );
   }
@@ -270,8 +284,8 @@ export function CreatorPage({ params }: { params: Promise<{ id: string }> }) {
         {/* Channel and streamer pages take the feed rails' tile size (owner, 2026-11-07). */}
         {videos.isLoading ? (
           <CreatorVideoSkeleton tile="rail" />
-        ) : videos.isError ? (
-          <ErrorState compact message="Couldn't load the videos" onRetry={() => void videos.refetch()} />
+        ) : failure ? (
+          <ErrorState compact message={failure} onRetry={() => void videos.refetch()} />
         ) : rows.length === 0 ? (
           <div className="rounded-xl bg-card p-8 text-center text-muted-foreground">No videos here.</div>
         ) : (
@@ -292,10 +306,7 @@ export function CreatorPage({ params }: { params: Promise<{ id: string }> }) {
           />
         )}
         {videos.hasNextPage && (
-          <Button variant="ghost" className="w-full" disabled={videos.isFetchingNextPage} onClick={() => void videos.fetchNextPage()}>
-            {videos.isFetchingNextPage && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            Load more
-          </Button>
+          <LoadMore query={videos} />
         )}
       </div>
       {actions.sheet}

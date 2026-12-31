@@ -73,6 +73,18 @@ async function unfollow(label = 'Unfollow') {
   return { rules };
 }
 
+it('turns the bell back when the connection is gone, with nothing to read it from', async () => {
+  respond({ 'GET /api/youtube/channels/c1': channel() });
+  await renderPage();
+  const bell = screen.getByRole('switch', { name: /Notifications and new count/ });
+  expect(bell.getAttribute('aria-checked')).toBe('true');
+
+  vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Load failed'); }));
+  await userEvent.click(bell);
+  await waitFor(() => expect(mocks.toast.error).toHaveBeenCalled());
+  expect(bell.getAttribute('aria-checked')).toBe('true');
+});
+
 describe('leaving a channel others still follow', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -187,4 +199,19 @@ describe('the video tiles', () => {
     expect(skeletonGrid()).toContain('@[1164px]:grid-cols-5');
     expect(skeletonGrid()).not.toContain('@[1112px]:grid-cols-3');
   });
+});
+
+it.each([['youtube', 'Channel'], ['twitch', 'Streamer']] as const)('says a missing %s creator was not found, with no Retry', async (platform, label) => {
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({ error: 'Not found' }, { status: 404 })));
+  await act(async () => {
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <CreatorPlatformProvider platform={platform}>
+          <Suspense fallback={null}><CreatorPage params={Promise.resolve({ id: 'gone' })} /></Suspense>
+        </CreatorPlatformProvider>
+      </QueryClientProvider>,
+    );
+  });
+  expect(await screen.findByText(`${label} not found`)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
 });
