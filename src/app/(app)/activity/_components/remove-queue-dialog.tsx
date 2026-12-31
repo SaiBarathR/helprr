@@ -13,6 +13,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { useCan } from '@/components/permission-provider';
+import { ArrDeletesDataWarning, useArrDeletesData, type ArrDownload } from '@/components/torrents/arr-deletes-data';
 import { SharedFilesWarning, useSharedFiles } from '@/components/torrents/shared-files-warning';
 import {
   Select,
@@ -46,6 +47,8 @@ interface RemoveQueueDialogProps {
   canChangeCategory: boolean;
   /** Hashes of the torrents behind the downloads: their files may be used by other torrents. */
   hashes: string[];
+  /** The same torrents, by the app and download client they are in. */
+  arrDownloads: ArrDownload[];
   busy: boolean;
   onConfirm: (options: RemoveQueueOptions) => void;
 }
@@ -58,6 +61,7 @@ export function RemoveQueueDialog({
   appName,
   canChangeCategory,
   hashes,
+  arrDownloads,
   busy,
   onConfirm,
 }: RemoveQueueDialogProps) {
@@ -81,6 +85,9 @@ export function RemoveQueueDialog({
   const canDeleteTorrents = useCan('torrents.delete');
   const canCheck = canViewTorrents && canDeleteTorrents;
   const shared = useSharedFiles(hashes, 'all', open && method === 'removeFromClient' && !busy && canCheck);
+
+  const keepsBlocklisted = open && method !== 'removeFromClient' && blocklistMode !== 'none';
+  const arrDeletes = useArrDeletesData(arrDownloads, keepsBlocklisted && !busy);
 
   const methodHint =
     method === 'removeFromClient'
@@ -154,6 +161,7 @@ export function RemoveQueueDialog({
               </SelectContent>
             </Select>
             <p className="text-xs text-muted-foreground">{blocklistHint}</p>
+            {keepsBlocklisted && <ArrDeletesDataWarning state={arrDeletes} several={hashes.length > 1} />}
           </div>
         </div>
 
@@ -170,7 +178,7 @@ export function RemoveQueueDialog({
                 skipRedownload: blocklistMode === 'only',
               })
             }
-            disabled={busy || shared.checking}
+            disabled={busy || shared.checking || arrDeletes.checking}
           >
             {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             Remove
