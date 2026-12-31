@@ -8,6 +8,7 @@ import type { DateRange } from 'react-day-picker';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { ActiveFilterBar, multiSelectFilters, type ActiveFilter } from '@/components/ui/active-filter-bar';
+import { ErrorState } from '@/components/ui/error-state';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Calendar } from '@/components/ui/calendar';
@@ -326,12 +327,14 @@ export function CleanupHistoryTab() {
       {/* Records */}
       <section className="grouped-section">
         <div className="grouped-section-title flex items-center justify-between">
-          <span>Records ({total})</span>
+          <span>Records{historyQuery.data ? ` (${total})` : ''}</span>
           <span className="text-xs text-muted-foreground">page {page} / {totalPages}</span>
         </div>
         <div className="grouped-section-content">
           {loading ? (
             <div className="grouped-row text-muted-foreground"><Loader2 className="w-4 h-4 animate-spin mr-2" /> Loading…</div>
+          ) : !historyQuery.data ? (
+            <ErrorState compact message="Couldn't load the history." onRetry={() => void historyQuery.refetch()} retrying={historyQuery.isFetching} />
           ) : rows.length === 0 ? (
             <div className="grouped-row text-sm text-muted-foreground">
               {hasFilter ? 'No records match the current filters.' : 'No history records yet. Once cleaners run, removals and previews will show up here.'}
