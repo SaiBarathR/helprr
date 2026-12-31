@@ -1684,6 +1684,12 @@ export function JellyfinPlaybackProvider({ children }: { children: ReactNode }) 
     // reads the viewer's intent and not the element `attachMedia` has just
     // played. Absent for a fresh start — picking a title means playing it.
     pausedIntentRef.current = Boolean(options.startPaused);
+    // The next video in a queue opens the stage, as `playItems` does for a fresh
+    // pick. Now, and not once its stream is there: that undid a Minimize pressed
+    // while it loaded, and opened a minimized player again when a quality change
+    // or a recovery restarted the same title.
+    const freshPick = owner !== undefined && owner === freshPickRef.current;
+    if (nextItem.MediaType !== 'Audio' && !freshPick && lastRequestRef.current?.itemId !== nextItem.Id) setVideoExpanded(true);
     unreachableRef.current = false;
     setStatus('loading');
     setError(null);
@@ -1805,12 +1811,11 @@ export function JellyfinPlaybackProvider({ children }: { children: ReactNode }) 
       setAudioStreamIndex(chosenAudio);
       setSubtitleStreamIndex(chosenSubtitle);
       setDurationSeconds(ticksToSeconds(nextStream.mediaSource.RunTimeTicks || nextItem.RunTimeTicks));
-      // A video opens the stage, and a fresh pick of music starts in the mini
-      // player. Otherwise a track after a track keeps the player the way the
-      // listener left it: this runs for every track change and every restart,
-      // so collapsing here shut an expanded player on each one.
-      const freshPick = owner !== undefined && owner === freshPickRef.current;
-      setVideoExpanded((expanded) => nextItem.MediaType !== 'Audio' || (!freshPick && outgoingWasAudio && expanded));
+      // A fresh pick of music starts in the mini player. Otherwise a track after
+      // a track keeps the player the way the listener left it: this runs for
+      // every track change and every restart, so collapsing here shut an expanded
+      // player on each one.
+      if (nextItem.MediaType === 'Audio') setVideoExpanded((expanded) => !freshPick && outgoingWasAudio && expanded);
       const ready = await attachMedia(nextStream, chosenSubtitle, stillCurrent);
       if (superseded()) return;
       // Autoplay rejection is a paused session, not a failed codec. Preserve

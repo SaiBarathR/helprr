@@ -49,6 +49,40 @@ describe('public playback intent and clock isolation', () => {
   });
 });
 
+describe('a video minimized by the viewer', () => {
+  it('stays minimized when its stream arrives after that', async () => {
+    h = await mountPlayback(); h.holdStreamInfo();
+    let pending!: Promise<void>;
+    await h.act(() => { pending = h!.playback().playItems([ITEM]); });
+    expect(h.playback().videoExpanded).toBe(true);
+    await h.act(() => h!.playback().setVideoExpanded(false));
+    await h.act(async () => { h!.releaseStreamInfo(); await pending; });
+    expect(h.playback().status).toBe('playing');
+    expect(h.playback().videoExpanded).toBe(false);
+  });
+  it('stays minimized when a folder it was picked from is still being read', async () => {
+    h = await mountPlayback(); h.holdCatalog();
+    let pending!: Promise<void>;
+    await h.act(() => { pending = h!.playback().playItem({ ...ITEM, Id: 'folder', Type: 'Folder', IsFolder: true, MediaType: undefined } as typeof ITEM); });
+    await h.act(() => h!.playback().setVideoExpanded(false));
+    await h.act(async () => { h!.releaseCatalog([ITEM]); await pending; });
+    expect(h.playback().status).toBe('playing');
+    expect(h.playback().videoExpanded).toBe(false);
+  });
+  it('stays minimized when the same title restarts, and opens for the next one', async () => {
+    h = await mountPlayback();
+    await h.act(() => h!.playback().playItems([ITEM, { ...ITEM, Id: 'item-2' }]));
+    await h.act(() => h!.playback().setVideoExpanded(false));
+    await h.act(async () => { h!.playback().setMaxBitrate(4_000_000); });
+    await h.act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
+    expect(h.requests).toHaveLength(2);
+    expect(h.playback().videoExpanded).toBe(false);
+    await h.act(() => h!.playback().next());
+    expect(h.playback().stream?.item.Id).toBe('item-2');
+    expect(h.playback().videoExpanded).toBe(true);
+  });
+});
+
 describe('the expanded player across tracks', () => {
   const TRACK = (id: string) => ({ ...ITEM, Id: id, Type: 'Audio', MediaType: 'Audio' }) as typeof ITEM;
 
