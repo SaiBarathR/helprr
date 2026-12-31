@@ -30,6 +30,23 @@ describe('the tuner behind a channel', () => {
     expect(h.liveCloses).toEqual(['session-1']);
   });
 
+  it('is freed by the encoder release when Stop comes before the play was announced', async () => {
+    // Jellyfin ignores a stream named by a session it does not know yet.
+    h = await mountPlayback({ live: true });
+    h.element().play = () => new Promise<void>(() => {});
+    let named: unknown = 'unset';
+    const original = globalThis.fetch;
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).includes('/stream/session')) named = JSON.parse(String(init?.body)).liveStreamId;
+      return original(input, init);
+    }));
+    await h.act(() => { void h.playback().playItem(CHANNEL); });
+    await h.act(() => h.playback().stop());
+    expect(h.reports.map((report) => report.event)).toEqual(['stopped']);
+    expect(named).toBeUndefined();
+    expect(h.liveCloses).toEqual(['session-1']);
+  });
+
   it('is freed when the channel is closed while it is still opening', async () => {
     h = await mountPlayback({ live: true });
     h.holdStreamInfo();
@@ -64,6 +81,15 @@ describe('the tuner behind a channel', () => {
 });
 
 describe('a channel that sends nothing', () => {
+  it('says so when its source ends, instead of closing the player', async () => {
+    h = await mountPlayback({ live: true });
+    await h.act(() => h.playback().playItem(CHANNEL));
+    await h.act(() => { h.element().dispatchEvent(new Event('ended')); });
+    expect(h.playback().status).toBe('error');
+    expect(h.playback().error).toMatch(/stopped sending/);
+    expect(h.liveCloses).toEqual(['session-1']);
+  });
+
   it('is asked for once: a second try waits behind the first', async () => {
     h = await mountPlayback({ live: true });
     h.failStreamInfoFor('channel-1');

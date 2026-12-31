@@ -224,11 +224,14 @@ async function fetchStream(itemId: string, options: PlayOptions): Promise<Helprr
 }
 
 /**
- * A channel's stream holds a tuner until Jellyfin is told to close it: by a
- * Stopped report that names it, or by the encoder release when there is no
- * such report. Never both: two viewers of one channel share a stream, and a
- * second close would end the other one's. Undefined once it has been given out.
+ * A channel's stream holds a tuner until Jellyfin is told to close it, once for
+ * each opening: a missing close keeps the tuner busy until Jellyfin restarts,
+ * and a second one cuts off another viewer, who shares the stream. A Stopped
+ * report naming the stream closes it only when this play was announced
+ * (Jellyfin ignores one from a session it does not know while someone else is
+ * watching); otherwise the encoder release does.
  */
+const announcedLiveStreams = new WeakSet<HelprrStreamInfo>();
 const closedLiveStreams = new WeakSet<HelprrStreamInfo>();
 function liveStreamToClose(stream: HelprrStreamInfo): string | undefined {
   if (closedLiveStreams.has(stream)) return undefined;
@@ -236,8 +239,10 @@ function liveStreamToClose(stream: HelprrStreamInfo): string | undefined {
   return stream.liveStreamId;
 }
 function reportedLiveStream(event: 'playing' | 'progress' | 'stopped', stream: HelprrStreamInfo): string | undefined {
-  if (event === 'stopped') return liveStreamToClose(stream);
-  return closedLiveStreams.has(stream) ? undefined : stream.liveStreamId;
+  if (event === 'stopped') return announcedLiveStreams.has(stream) ? liveStreamToClose(stream) : undefined;
+  if (closedLiveStreams.has(stream)) return undefined;
+  announcedLiveStreams.add(stream);
+  return stream.liveStreamId;
 }
 
 function reportBody(event: 'playing' | 'progress' | 'stopped', stream: HelprrStreamInfo, extra: Record<string, unknown>) {
@@ -270,11 +275,7 @@ function beaconStopped(stream: HelprrStreamInfo, positionTicks: number) {
   if (stream.playSessionId) {
     navigator.sendBeacon(
       '/api/jellyfin/stream/stop-encodings',
-      new Blob([JSON.stringify({
-        playSessionId: stream.playSessionId,
-        deviceId: getJellyfinPlaybackDeviceId(),
-        deviceName: getJellyfinPlaybackDeviceName(),
-      })], { type: 'application/json' }),
+      new Blob([stopEncodingsBody(stream)], { type: 'application/json' }),
     );
   }
 }
@@ -319,19 +320,23 @@ async function report(event: 'playing' | 'progress' | 'stopped', stream: HelprrS
   }).then((res) => res.arrayBuffer()).catch(() => undefined);
 }
 
+function stopEncodingsBody(stream: HelprrStreamInfo) {
+  return JSON.stringify({
+    playSessionId: stream.playSessionId,
+    itemId: stream.item.Id,
+    liveStreamId: liveStreamToClose(stream),
+    deviceId: getJellyfinPlaybackDeviceId(),
+    deviceName: getJellyfinPlaybackDeviceName(),
+  });
+}
+
 async function stopEncodings(stream: HelprrStreamInfo, signal?: AbortSignal) {
   await fetch('/api/jellyfin/stream/stop-encodings', {
     signal,
     keepalive: true,
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      playSessionId: stream.playSessionId,
-      itemId: stream.item.Id,
-      liveStreamId: liveStreamToClose(stream),
-      deviceId: getJellyfinPlaybackDeviceId(),
-      deviceName: getJellyfinPlaybackDeviceName(),
-    }),
+    body: stopEncodingsBody(stream),
   }).then((res) => res.arrayBuffer()).catch(() => undefined);
 }
 
@@ -616,6 +621,7 @@ const QUEUE_LOOKUP_TIMEOUT_MS = 15_000;
  * and a 4K transcode restart took about 20 s.
  */
 const PLAY_LOAD_LIMIT_MS = 45_000;
+const CHANNEL_STOPPED = 'This channel stopped sending. Try again or pick another one.';
 
 function clearPlayDeadline(ref: { current: ReturnType<typeof setTimeout> | null }): void {
   if (ref.current) clearTimeout(ref.current);
@@ -2192,7 +2198,7 @@ export function JellyfinPlaybackProvider({ children }: { children: ReactNode }) 
           return;
         }
         void failPlayback(stalledLive
-          ? 'This channel stopped sending. Try again or pick another one.'
+          ? CHANNEL_STOPPED
           : 'Playback did not start. Try again or choose another quality.');
       }
     };
@@ -2590,7 +2596,13 @@ export function JellyfinPlaybackProvider({ children }: { children: ReactNode }) 
       clearPlayDeadline(playDeadlineRef);
       if (isCurrent() && streamRef.current) setStatus('paused');
     };
-    const onEnded = () => { if (isCurrent()) void next(); };
+    const onEnded = () => {
+      if (!isCurrent()) return;
+      // A channel has no end: its source went away. Moving on closed the player
+      // without a word.
+      if (streamRef.current?.item.Type === 'TvChannel') void failPlayback(CHANNEL_STOPPED);
+      else void next();
+    };
     const onVolume = () => {
       setVolumeState(el.volume);
       setMutedState(el.muted);
