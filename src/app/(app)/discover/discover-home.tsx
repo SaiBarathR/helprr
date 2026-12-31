@@ -37,6 +37,7 @@ import { DiscoverHomeSections } from './_components/discover-home-sections';
 import { DiscoverResults } from './_components/discover-results';
 import { DiscoverFilterSheet } from './_components/discover-filter-sheet';
 import { useTmdbMissing } from '@/hooks/use-tmdb-missing';
+import { ApiError } from '@/lib/query-fetch';
 import { PullToRefresh } from '@/components/ui/pull-to-refresh';
 import { PageTitle } from '@/components/layout/page-title';
 
@@ -176,7 +177,9 @@ export default function DiscoverPage() {
   const hasNextPage = gridQuery.hasNextPage;
   const loadingItems = gridIsLoading;
   const loadingMore = isFetchingNextPage;
-  const tmdbMissing = useTmdbMissing(gridMode ? gridQuery.error : sectionsQuery.error);
+  // The sections can still come from the server's cache just after TMDB went, so every home query counts.
+  const homeErrors = [sectionsQuery, filtersMetaQuery, ...customResults].map((result) => result.error);
+  const tmdbMissing = useTmdbMissing(gridMode ? gridQuery.error : homeErrors.find((error) => error instanceof ApiError && error.status === 409));
 
   // TMDB rate-limit banner, derived from query state (replaces the rateLimitInfo
   // useState + applyRateLimit + per-fetch set/clear). Any discover query carrying

@@ -212,7 +212,7 @@ export function torrentHashes(items: QueueRecord[]): string[] {
 /** Sonarr's and Radarr's torrents among these records, with where each one is. */
 export function arrTorrents(items: QueueRecord[]): ArrDownload[] {
   return items.flatMap((item) => (item.source !== 'lidarr' && torrentHashes([item]).length > 0
-    ? [{ service: item.source === 'radarr' ? 'RADARR' as const : 'SONARR' as const, instanceId: item.instanceId, client: item.downloadClient }]
+    ? [{ service: item.source === 'radarr' ? 'RADARR' as const : 'SONARR' as const, instanceId: item.instanceId, instanceLabel: item.instanceLabel, client: item.downloadClient }]
     : []));
 }
 

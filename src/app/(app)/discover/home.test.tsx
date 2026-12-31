@@ -505,6 +505,16 @@ describe('Discover without TMDB', () => {
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
   });
 
+  it('says so when only the sections still come from the cache', async () => {
+    const missingFetch = fetch;
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => (/mode=sections/.test(String(input))
+      ? Response.json({ sections: SECTIONS })
+      : missingFetch(input))));
+    renderHome();
+    expect(await screen.findByText(missing)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  });
+
   it('says so in the results, not that nothing matched', async () => {
     renderHome();
     await userEvent.setup().click(await screen.findByRole('button', { name: 'Popular' }));

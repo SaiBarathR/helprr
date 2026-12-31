@@ -19,3 +19,8 @@ export class TmdbNotConfiguredError extends ConfigurationError {
     this.name = 'TmdbNotConfiguredError';
   }
 }
+
+/** What a page says then. Only an admin can open the settings. */
+export function tmdbMissingMessage(isAdmin: boolean): string {
+  return isAdmin ? 'TMDB is not connected. Add it in Settings.' : 'TMDB is not connected. Ask an admin to add it.';
+}

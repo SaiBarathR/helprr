@@ -12,6 +12,7 @@ const names = new Intl.ListFormat('en', { type: 'conjunction' });
 export interface ArrDownload {
   service: 'SONARR' | 'RADARR';
   instanceId?: string | null;
+  instanceLabel?: string;
   client?: string | null;
 }
 
@@ -44,14 +45,16 @@ export function useArrDeletesData(downloads: ArrDownload[], enabled: boolean) {
 
   const deletes: ArrDeletes[] = [];
   if (!checking) {
-    for (const { service, instanceId, client } of downloads) {
+    for (const { service, instanceId, instanceLabel, client } of downloads) {
       const query = queries[instances.findIndex((entry) => entry.service === service && (entry.instanceId ?? '') === (instanceId ?? ''))];
       // Not asked yet. An answer stays while the choice is carried out.
       if (!query.isFetched) continue;
       const settings = query.data?.find((entry) => entry.name === client);
       if (settings && !(settings.removeCompletedDownloads === true && settings.removeFailedDownloads === true)) continue;
       const app = APP[service];
-      const name = client ?? 'the download client';
+      // Two instances often call their clients the same.
+      const several = instances.filter((entry) => entry.service === service).length > 1;
+      const name = `${client ?? 'the download client'}${several && instanceLabel ? ` (${instanceLabel})` : ''}`;
       const known = deletes.find((entry) => entry.app === app && entry.sure === !!settings);
       if (!known) deletes.push({ app, clients: [name], sure: !!settings });
       else if (!known.clients.includes(name)) known.clients.push(name);

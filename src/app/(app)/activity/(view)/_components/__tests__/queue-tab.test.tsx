@@ -330,8 +330,8 @@ describe('Queue tab: a blocklist that keeps the data', () => {
   const both = { removeCompletedDownloads: true, removeFailedDownloads: true };
   const torrent = { ...base, protocol: 'torrent', status: 'downloading' };
   const TORRENTS = [
-    { ...torrent, id: 1, title: 'Movie.One', source: 'radarr', instanceId: 'rad-1', downloadId: 'A'.repeat(40), downloadClient: 'qbit' },
-    { ...torrent, id: 2, title: 'Movie.Two', source: 'radarr', instanceId: 'rad-2', downloadId: 'B'.repeat(40), downloadClient: 'seedbox' },
+    { ...torrent, id: 1, title: 'Movie.One', source: 'radarr', instanceId: 'rad-1', instanceLabel: 'HD', downloadId: 'A'.repeat(40), downloadClient: 'qbit' },
+    { ...torrent, id: 2, title: 'Movie.Two', source: 'radarr', instanceId: 'rad-2', instanceLabel: '4K', downloadId: 'B'.repeat(40), downloadClient: 'qbit' },
     { ...torrent, id: 3, title: 'Show.One', source: 'sonarr', instanceId: 'son-1', downloadId: 'C'.repeat(40), downloadClient: 'qbit' },
     { ...torrent, id: 4, title: 'Album.One', source: 'lidarr', instanceId: 'lid-1', downloadId: 'D'.repeat(40), downloadClient: 'qbit' },
   ];
@@ -345,7 +345,7 @@ describe('Queue tab: a blocklist that keeps the data', () => {
       if (url.startsWith('/api/activity/queue?')) return Response.json({ records: TORRENTS, totalRecords: TORRENTS.length });
       if (url.startsWith('/api/qbittorrent/shared-files')) return Response.json({ names: [], complete: true });
       const instance = /downloadclient\?instanceId=(.*)$/.exec(url)?.[1];
-      if (instance) return settings[instance] ? Response.json([{ id: 1, name: instance === 'rad-2' ? 'seedbox' : 'qbit', ...settings[instance] }]) : new Response('{}', { status: 500 });
+      if (instance) return settings[instance] ? Response.json([{ id: 1, name: 'qbit', ...settings[instance] }]) : new Response('{}', { status: 500 });
       return Response.json({ success: true });
     });
   });
@@ -385,11 +385,17 @@ describe('Queue tab: a blocklist that keeps the data', () => {
     expect(await within(dialog).findByRole('alert')).toBeTruthy();
   });
 
+  it('says which instance it is about when two call their clients the same', async () => {
+    settings['rad-2'] = { ...both, removeCompletedDownloads: false };
+    const dialog = await openFor('Movie.One', 'Movie.Two');
+    expect(within(dialog).getByRole('alert').textContent).toMatch(/are both on for qbit \(HD\)\.$/);
+  });
+
   it('covers every torrent of a bulk removal, and says which settings it could not read', async () => {
     settings['son-1'] = null;
     const dialog = await openFor('Movie.One', 'Movie.Two', 'Show.One', 'Album.One');
     expect(settingsReads()).toEqual(['/api/radarr/downloadclient?instanceId=rad-1', '/api/radarr/downloadclient?instanceId=rad-2', '/api/sonarr/downloadclient?instanceId=son-1']);
-    expect(within(dialog).getByRole('alert').textContent).toMatch(/^If a torrent has finished seeding, Radarr deletes .* both on for (qbit and seedbox|seedbox and qbit)\.$/);
+    expect(within(dialog).getByRole('alert').textContent).toMatch(/^If a torrent has finished seeding, Radarr deletes .* both on for (qbit \(HD\) and qbit \(4K\)|qbit \(4K\) and qbit \(HD\))\.$/);
     expect(within(dialog).getByText(/couldn't check whether Sonarr deletes the data itself/)).toBeTruthy();
   });
 });
