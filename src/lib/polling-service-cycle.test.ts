@@ -184,6 +184,29 @@ describe('polling service cycle orchestration', () => {
     );
   });
 
+  it('waits at shutdown for a cycle that has run past its interval', async () => {
+    vi.useFakeTimers();
+    try {
+      const service = new PollingService();
+      const internal = stubCycle(service);
+      let finish = () => {};
+      internal.pollSonarr = vi.fn(() => new Promise<void>((resolve) => { finish = resolve; }));
+      service.start(1_000);
+      // Two ticks find the first cycle still running.
+      await vi.advanceTimersByTimeAsync(2_500);
+      service.stop();
+      let drained = false;
+      const wait = service.awaitInFlightPoll().then(() => { drained = true; });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(drained).toBe(false);
+      finish();
+      await wait;
+      expect(internal.pollSonarr).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('never checks for a release while the update check is off', async () => {
     const internal = new PollingService() as unknown as InternalPollingService;
     const check = (internal.checkUpdateAvailable as (context: unknown) => Promise<void>).bind(internal);

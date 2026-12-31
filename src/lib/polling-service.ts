@@ -239,10 +239,15 @@ export class PollingService {
     initVapid();
     logger.info('Polling service starting', { intervalMs }, { scope: 'polling' });
     this.currentIntervalMs = intervalMs;
-    this.intervalId = setInterval(() => {
-      this.currentPoll = this.poll();
-    }, intervalMs);
-    this.currentPoll = this.poll();
+    this.intervalId = setInterval(() => this.startPoll(), intervalMs);
+    this.startPoll();
+  }
+
+  /** While a cycle runs, poll() only queues the next one; the running one stays the one shutdown waits for. */
+  private startPoll(): void {
+    const running = this.isPolling;
+    const poll = this.poll();
+    if (!running) this.currentPoll = poll;
   }
 
   restart(intervalMs: number): void {
