@@ -59,6 +59,10 @@ export interface QBittorrentTorrentInfo extends QBittorrentTorrent {
   magnet_uri: string;
   /** Current working tracker URL (empty when qBittorrent has none active). */
   tracker?: string;
+  /** What the torrent does at its share limits ("Default", "Stop", "Remove", …); qBittorrent 5.2 and newer. */
+  share_limit_action?: string;
+  /** How its share limits combine ("Default", "MatchAny", "MatchAll"); qBittorrent 5.3 and newer. */
+  share_limits_mode?: string;
 }
 
 export interface QBittorrentTransferInfo {

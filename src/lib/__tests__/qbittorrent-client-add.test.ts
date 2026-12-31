@@ -15,7 +15,7 @@ const OPTIONS: AddTorrentOptions = {
   dlLimit: 1048576,
   upLimit: 102400,
 };
-// qBittorrent 5.1.4's torrents/add field names, read back from a real one.
+// qBittorrent's torrents/add field names, read back from a real 5.1.4; seedMode is skip_checking from 5.3.
 const SENT = {
   tags: '4k,movies',
   rename: 'My Film',
@@ -24,6 +24,7 @@ const SENT = {
   autoTMM: 'false',
   contentLayout: 'NoSubfolder',
   skip_checking: 'true',
+  seedMode: 'true',
   addToTopOfQueue: 'true',
   dlLimit: '1048576',
   upLimit: '102400',

@@ -9,13 +9,15 @@ export function realTrackers(trackers: TorrentTracker[]): TorrentTracker[] {
   return trackers.filter((t) => !t.url.startsWith('** ['));
 }
 
-/** qBittorrent `torrents/trackers` status codes (the API reports tracker errors as 4). */
+/** qBittorrent `torrents/trackers` status codes (5 and 6 from qBittorrent 5.2; older versions report every error as 4). */
 const TRACKER_STATUS: Record<number, string> = {
   0: 'Disabled',
   1: 'Not contacted',
   2: 'Working',
   3: 'Updating',
   4: 'Not working',
+  5: 'Tracker error',
+  6: 'Unreachable',
 };
 
 export function trackerStatusLabel(status: number): string {

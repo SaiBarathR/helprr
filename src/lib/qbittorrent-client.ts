@@ -7,8 +7,10 @@ import { normalizeTransferInfo } from '@/lib/qbittorrent-summary';
 import { sha256Hex, stableStringify } from '@/lib/cache/keys';
 import type { QBittorrentTorrentInfo, QBittorrentTransferInfo } from '@/types';
 
-/** qBittorrent turned the Web UI username or password down (it answered "Fails."). */
+/** qBittorrent turned the Web UI username or password down ("Fails.", or a 401 in newer versions). */
 export class QBittorrentLoginError extends Error {}
+
+const WRONG_LOGIN = 'qBittorrent authentication failed: wrong username or password';
 
 export interface TorrentFile {
   index: number;
@@ -110,7 +112,11 @@ function appendAddOptions(append: (key: string, value: string) => void, options:
   if (options.firstLastPiecePrio !== undefined) append('firstLastPiecePrio', String(options.firstLastPiecePrio));
   if (options.autoTMM !== undefined) append('autoTMM', String(options.autoTMM));
   if (options.contentLayout) append('contentLayout', options.contentLayout);
-  if (options.skipChecking !== undefined) append('skip_checking', String(options.skipChecking));
+  if (options.skipChecking !== undefined) {
+    // qBittorrent 5.3 renamed the param to "seedMode"; send both, unknown params are ignored.
+    append('skip_checking', String(options.skipChecking));
+    append('seedMode', String(options.skipChecking));
+  }
   if (options.addToTopOfQueue !== undefined) append('addToTopOfQueue', String(options.addToTopOfQueue));
   if (options.dlLimit) append('dlLimit', String(options.dlLimit));
   if (options.upLimit) append('upLimit', String(options.upLimit));
@@ -154,12 +160,17 @@ interface TorrentProperties {
   up_speed: number;
 }
 
-/** "SID=…" from a response's Set-Cookie, or null without one. */
+/**
+ * The session from a response's Set-Cookie, as the Cookie header to send back, or null
+ * without one. The cookie is "SID" up to qBittorrent 5.1 and "QBT_SID_<port>" in newer
+ * versions, which accept only that name.
+ */
 function sessionCookie(setCookieHeader: string[] | undefined): string | null {
-  const sidMatch = setCookieHeader
-    ?.map((c: string) => c.match(/SID=([^;]+)/))
-    .find((m: RegExpMatchArray | null) => m !== null);
-  return sidMatch ? `SID=${sidMatch[1]}` : null;
+  for (const cookie of setCookieHeader ?? []) {
+    const session = /^(?:QBT_SID_\d+|SID)=[^;]+/.exec(cookie);
+    if (session) return session[0];
+  }
+  return null;
 }
 
 export class QBittorrentClient {
@@ -238,6 +249,9 @@ export class QBittorrentClient {
       headers: {
         'Content-Type': 'application/x-www-form-urlencoded',
       },
+    }).catch((error: unknown) => {
+      if (axios.isAxiosError(error) && error.response?.status === 401) throw new QBittorrentLoginError(WRONG_LOGIN);
+      throw error;
     });
 
     const session = sessionCookie(response.headers['set-cookie']);
@@ -247,8 +261,9 @@ export class QBittorrentClient {
       // "Fails." is qBittorrent refusing the username or password. Anything else with no
       // session is not qBittorrent's sign-in (a sign-in page, the wrong port).
       const body = typeof response.data === 'string' ? response.data.trim() : '';
-      if (body === 'Fails.') throw new QBittorrentLoginError('qBittorrent authentication failed: wrong username or password');
-      if (body === 'Ok.') throw new Error('qBittorrent authentication failed: no SID cookie received');
+      if (body === 'Fails.') throw new QBittorrentLoginError(WRONG_LOGIN);
+      // Newer versions answer a sign-in with an empty 204 instead of "Ok.".
+      if (body === 'Ok.' || response.status === 204) throw new Error('qBittorrent authentication failed: no session cookie received');
       throw new NotServiceApiError();
     }
   }
@@ -548,10 +563,10 @@ export class QBittorrentClient {
     await this.post('/api/v2/torrents/removeCategories', params.toString());
   }
 
-  /** qBittorrent's "Use subcategories": "a/b" is then a child of "a". */
+  /** qBittorrent's "Use subcategories": "a/b" is then a child of "a". Always on, and no longer sent, from 5.2. */
   async isSubcategoriesEnabled(): Promise<boolean> {
     const preferences = await this.get<{ use_subcategories?: unknown }>('/api/v2/app/preferences');
-    return preferences.use_subcategories === true;
+    return preferences.use_subcategories !== false;
   }
 
   /**
@@ -563,7 +578,7 @@ export class QBittorrentClient {
     const preferences = await this.get<Record<string, unknown>>('/api/v2/app/preferences');
     const flag = (value: unknown) => (typeof value === 'boolean' ? value : null);
     return {
-      subcategories: preferences.use_subcategories === true,
+      subcategories: preferences.use_subcategories !== false,
       autoTmmByDefault: flag(preferences.auto_tmm_enabled),
       categoryPathsInManualMode: flag(preferences.use_category_paths_in_manual_mode),
       // qBittorrent's "When Category Save Path changed": true relocates the
@@ -611,13 +626,30 @@ export class QBittorrentClient {
     await this.post('/api/v2/torrents/setCategory', params.toString());
   }
 
+  /**
+   * Newer versions also require what a torrent does at its limits (5.2) and how the
+   * limits combine (5.3), so each torrent's own are read and sent back unchanged: one
+   * request per distinct pair, and one without them on an older version.
+   */
   async setShareLimits(hashes: string, ratioLimit: number, seedingTimeLimit: number, inactiveSeedingTimeLimit: number): Promise<void> {
-    const params = new URLSearchParams();
-    params.append('hashes', hashes);
-    params.append('ratioLimit', String(ratioLimit));
-    params.append('seedingTimeLimit', String(seedingTimeLimit));
-    params.append('inactiveSeedingTimeLimit', String(inactiveSeedingTimeLimit));
-    await this.post('/api/v2/torrents/setShareLimits', params.toString());
+    const groups = new Map<string, { hashes: string[]; action?: string; mode?: string }>();
+    for (const torrent of await this.getTorrents(undefined, undefined, undefined, undefined, hashes)) {
+      const { share_limit_action: action, share_limits_mode: mode } = torrent;
+      const key = `${action}|${mode}`;
+      const group = groups.get(key) ?? { hashes: [], action, mode };
+      group.hashes.push(torrent.hash);
+      groups.set(key, group);
+    }
+    for (const group of groups.values()) {
+      const params = new URLSearchParams();
+      params.append('hashes', group.hashes.join('|'));
+      params.append('ratioLimit', String(ratioLimit));
+      params.append('seedingTimeLimit', String(seedingTimeLimit));
+      params.append('inactiveSeedingTimeLimit', String(inactiveSeedingTimeLimit));
+      if (group.action !== undefined) params.append('shareLimitAction', group.action);
+      if (group.mode !== undefined) params.append('shareLimitsMode', group.mode);
+      await this.post('/api/v2/torrents/setShareLimits', params.toString());
+    }
   }
 
   async recheckTorrent(hashes: string): Promise<void> {
@@ -684,7 +716,9 @@ export class QBittorrentClient {
   async editTracker(hash: string, origUrl: string, newUrl: string): Promise<void> {
     const params = new URLSearchParams();
     params.append('hash', hash);
+    // qBittorrent 5.2 renamed the param to "url"; send both, unknown params are ignored.
     params.append('origUrl', origUrl);
+    params.append('url', origUrl);
     params.append('newUrl', newUrl);
     await this.post('/api/v2/torrents/editTracker', params.toString());
   }

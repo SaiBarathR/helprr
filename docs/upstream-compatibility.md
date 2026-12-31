@@ -33,7 +33,7 @@ product release number.
 | `SONARR` | Sonarr | REST `/api/v3` | `4.0.20.3014` (two instances); `4.0.19.2979` (earlier qualification) | On `4.0.20.3014`: system-status probe; live series, queue, history, and wanted reads; unmatched-download queue listing, manual-import scan, series re-evaluation, and manual import (see below). On `4.0.19.2979`: live cleanup, file, and whole-series operations |
 | `RADARR` | Radarr | REST `/api/v3` | `7.0.3.10918` (two instances; interactive-search grabs only); `6.4.4.10685` (two instances); `6.2.1.10461` (earlier qualification) | On `7.0.3.10918`: interactive search and its plain, searched-movie and Manual grab bodies (see Interactive-search grabs). On `6.4.4.10685`: system-status probe; live movie-list and quality-profile reads; paged reads checked. On `6.2.1.10461`: live cleanup and whole-movie operations |
 | `LIDARR` | Lidarr | REST `/api/v1` | `3.1.2.4913` | Authenticated system-status probe; live track-file and album operations. Artist-list and health reads re-run 2026-10-07 |
-| `QBITTORRENT` | qBittorrent | Web API `/api/v2` | `v5.1.4` | Authenticated app-version probe; live queue, cleanup, keep-data, and delete-data operations. Torrent-list, transfer-summary, and category reads re-run 2026-10-07 |
+| `QBITTORRENT` | qBittorrent | Web API `/api/v2` | `v5.3.1` (client calls only); `v5.1.4` | On `5.3.1`: see qBittorrent 5.2 and 5.3. On `5.1.4`: authenticated app-version probe; live queue, cleanup, keep-data, and delete-data operations. Torrent-list, transfer-summary, and category reads re-run 2026-10-07 |
 | `PROWLARR` | Prowlarr | REST `/api/v1` | `2.5.2.5491`; `2.4.0.5397` (earlier qualification) | Authenticated system-status probe on both; live indexer-list, status, health and history reads and `PUT /api/v1/indexer/bulk` enable, priority and tags (other properties unchanged, unknown id refused), `GET`/`POST /api/v1/search` with a real grab, and applications list and test on `2.5.2.5491` |
 | `JELLYFIN` | Jellyfin | Unversioned REST routes such as `/System/Info`, `/Items`, `/Items/{id}/PlaybackInfo`, `/Videos/{id}/…`, `/Audio/{id}/…`, `/Sessions/Playing*`, `/Users/AuthenticateByName` | `12.2.0`; `12.0.0` and `10.11.11` (earlier qualifications) | On `12.2.0`: catalog reads, playback negotiation, HLS and subtitle delivery through the media proxy, member-attributed sessions under a new device id, resume, proxy refusals, and Playback Reporting reads; in-player direct play, remux, transcode, track and quality changes, libass, burned-in PGS, and Live TV on 2026-10-08 (see below). On `12.0.0`: live v12 API, catalog, and Chrome HLS playback checks with legacy authorization disabled (see below) |
 | `TMDB` | TMDB | Hosted API `v3` | No product version exposed | Authenticated `/configuration` request succeeded; Discover read re-run 2026-10-07 |
@@ -711,6 +711,27 @@ on the same session does not reset it. A restart forgets sessions: with sign-in
 required a stale cookie gets 403, and with "bypass authentication" for the client's
 subnet it gets a new session and `Set-Cookie: SID=…` with 200, so the client keeps
 any `SID` it is sent (`src/lib/qbittorrent-client.ts`, `src/lib/qbittorrent-sync.ts`).
+
+### qBittorrent 5.2 and 5.3 (2026-12-31)
+
+Live on a disposable qBittorrent `5.3.1` (Web API `2.16.2`) beside a `5.1.4`, by driving
+`src/lib/qbittorrent-client.ts` through sign-in, adds, organizing, limits, trackers,
+files, export and deletion on both; the versions below are from qBittorrent's
+`WebAPI_Changelog.md` and source.
+
+- Sign-in (5.2): a right password answers an empty `204` with `Set-Cookie:
+  QBT_SID_<port>=…` and a wrong one `401` "Unauthorized" (`200` "Ok."/"Fails." and `SID`
+  before). Only that cookie name is accepted; `SID` gets 403, as no session does.
+- `torrents/setShareLimits` requires `shareLimitAction` (5.2) and `shareLimitsMode`
+  (5.3), 400 without them. Helprr reads each torrent's own from `torrents/info` and
+  sends them back, so an action set in qBittorrent survives.
+- `torrents/editTracker` takes `url` instead of `origUrl` (5.2), and `torrents/add`
+  `seedMode` instead of `skip_checking` (5.3). Helprr sends both names.
+- `torrents/add` answers JSON counts, and 409 when every torrent fails (5.2).
+- `app/preferences` has no `use_subcategories` (5.2): subcategories are always on.
+- `torrents/trackers` adds status `5` (tracker error) and `6` (unreachable) (5.2).
+
+Not checked on `5.3.1`: cleanup runs, polling over a long session, and Helprr's screens.
 
 ### Library filters (2026-11-24)
 

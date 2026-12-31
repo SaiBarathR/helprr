@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **qBittorrent 5.2 and 5.3 connect again** (#827). They name the session cookie after
+  the Web UI port and refuse the old name, so every sign-in looked like a different
+  app. Setting share limits, editing a tracker, adding a torrent without a hash check
+  and subcategories now follow the newer versions too, and a torrent keeps what it does
+  at its limits. A wrong password is reported as one, and the two newer tracker states
+  are named.
+
 ### Security
 
 - axios is updated to 1.23.0 (CVE-2026-139876) and es-toolkit, which the charts use, to

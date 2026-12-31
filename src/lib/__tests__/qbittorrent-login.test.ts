@@ -7,7 +7,8 @@ import { NotServiceApiError } from '@/lib/service-response';
 // What answers POST /api/v2/auth/login decides the error: qBittorrent's "Fails." is a
 // wrong password; a page with no session is something that is not qBittorrent.
 describe('qBittorrent sign-in', () => {
-  let answer = 'Fails.';
+  let answer: string | number = 'Fails.';
+  let cookie: string | undefined;
   let server: http.Server;
   let url = '';
 
@@ -15,11 +16,21 @@ describe('qBittorrent sign-in', () => {
     server = http.createServer((req, res) => {
       req.resume();
       if (req.url === '/api/v2/auth/login') {
+        // qBittorrent 5.2 and newer: an empty 204 and a cookie named after the port, or a 401.
+        if (answer === 204) {
+          res.writeHead(204, { 'set-cookie': 'QBT_SID_8080=abc; HttpOnly; SameSite=Lax; path=/' });
+          return res.end();
+        }
+        if (answer === 401) {
+          res.writeHead(401, { 'content-type': 'text/plain' });
+          return res.end('Unauthorized');
+        }
         const headers: http.OutgoingHttpHeaders = { 'content-type': 'text/plain' };
         if (answer === 'Ok.') headers['set-cookie'] = 'SID=abc; HttpOnly; path=/';
         res.writeHead(200, headers);
         return res.end(answer);
       }
+      cookie = req.headers.cookie;
       res.writeHead(200, { 'content-type': 'text/plain' });
       res.end('v5.1.2');
     });
@@ -41,5 +52,16 @@ describe('qBittorrent sign-in', () => {
   it('signs in when qBittorrent sets a session', async () => {
     answer = 'Ok.';
     await expect(new QBittorrentClient(url, 'right', 'admin').getVersion()).resolves.toBe('v5.1.2');
+  });
+
+  it('signs in to a newer version and sends its cookie back under the same name', async () => {
+    answer = 204;
+    await expect(new QBittorrentClient(url, 'right', 'admin').getVersion()).resolves.toBe('v5.1.2');
+    expect(cookie).toBe('QBT_SID_8080=abc');
+  });
+
+  it("reads a newer version's 401 as a refused username or password", async () => {
+    answer = 401;
+    await expect(new QBittorrentClient(url, 'wrong', 'admin').getVersion()).rejects.toBeInstanceOf(QBittorrentLoginError);
   });
 });
