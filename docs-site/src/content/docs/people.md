@@ -29,6 +29,11 @@ Radarr still needs **Manage Prowlarr**, which includes searching.
 lets them clear the cleanup history. Only an admin can turn failed request and response
 bodies on or off in **Settings → Logging**, because those bodies can hold other people's data.
 
+If another admin changed the same person's permissions after you opened the page, Helprr
+refuses your change and shows the current permissions; tap the switch again if you still
+want it. Other settings pages that save a whole form, such as the cleaners, say so too and
+keep what you typed. **Load current** then shows the newer settings in its place.
+
 Giving someone admin asks you to confirm it is you: adding an admin, making someone
 admin, setting another admin's password or Jellyfin account, and making a reset or invite
 link for another admin need your current password, plus a code from your authenticator

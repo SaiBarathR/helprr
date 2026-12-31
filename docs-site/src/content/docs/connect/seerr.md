@@ -12,7 +12,8 @@ In **Settings → Instances**, open **Seerr** under **Services**. Enter the addr
 **Save** once it works.
 
 A member's request waits in Helprr for approval, unless they have **Request without
-approval**. A member can have 50 requests waiting, and can't ask twice for what already
+approval**. The number on **Requests** in the menu counts those together with the ones
+waiting in Seerr, for people who may approve. A member can have 50 requests waiting, and can't ask twice for what already
 waits. They can choose only a server, quality profile, folder and tags that Seerr offers. When
 you approve, the sheet marks a choice that is gone: pick another profile or folder, or
 Seerr's default, and remove the tag. A request for a server that is gone goes to the default

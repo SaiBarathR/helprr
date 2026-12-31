@@ -85,6 +85,7 @@ take this release's scripts before you update (see **For admins**).
 - **Alerts about the Twitch token, YouTube cookies and paused YouTube cleanup** go only to
   people who can change those settings.
 - Sign-in limits count checks as they start, and invite links are checked first.
+- **Seen** is shown on the thumbnail in the Twitch and YouTube Library.
 - The support bundle downloads like the other files, with the share sheet on an iPhone.
 - **An action tapped while offline fails at once** with a message. Before, it could wait
   silently and be sent when the connection came back, even a confirmed delete.
@@ -161,6 +162,12 @@ take this release's scripts before you update (see **For admins**).
 - **Apps are no longer called unreachable while they run** because the internet's name
   service (DNS) doesn't answer. Pages that need Sonarr, Jellyfin or another local app could
   also take up to 30 seconds or fail then; now they stay fast.
+- **An imported album is announced once**, by its name, not as one album per track. A file
+  with two episodes sends one notice.
+- **The Requests badge counts members' requests that wait in Helprr**, not only those in
+  Seerr. Approvers no longer get "New Request" for one they just approved, and the notices
+  about an approved or declined request name the member who asked.
+- A health alert gives every problem some room, so a long one no longer hides the others.
 - **Health Restored** is sent only for a problem you were warned about.
 - A deleted notification is not sent again while its event is still due.
 - Pushes about two apps, instances or groups no longer replace each other on the device,
@@ -189,6 +196,8 @@ take this release's scripts before you update (see **For admins**).
   asks first. Its totals include what Library cleanup deleted, a list that couldn't be
   loaded says so with Retry, and deleting filtered history says how many records go. The
   "24h" filter is now called Today, which is what it showed.
+- A scheduled Queue or Download Cleaner run is no longer lost when a preview is open at that
+  moment.
 - The Download Cleaner's setting to remove imported downloads no longer leaves a second,
   outdated rule behind.
 - **qBittorrent 5.2 and 5.3 connect again** (#827). They name the session cookie after
@@ -237,7 +246,9 @@ take this release's scripts before you update (see **For admins**).
   pages is no longer shown as "No results".
 - **Insights** shows grab-to-import times and failures per indexer again. It counts in your
   device's days, and its cards say when your apps don't answer instead of showing an empty
-  library.
+  library. An empty Movies, Series or Music list no longer asks for a connection you have.
+- Album search shows seeders and links for torrent releases.
+- Rare failed calls to an app that was just closing an idle connection are gone.
 - Calendar, Insights and the anime schedule open without an error when the server's day is
   not your device's. The schedule, the Jellyfin charts and New & Hot follow your date format.
 - A slow or missing poster no longer covers the requests waiting for approval. Approving one
@@ -255,6 +266,10 @@ take this release's scripts before you update (see **For admins**).
   were on, instead of showing "Page not found", "Unauthorized" or "Failed". If you had typed
   something, the page stays open so that you can copy it first. A refused AniList connection
   no longer sends you to sign-in.
+- **Behind a proxy with its own sign-in**, such as Authelia, Helprr leads back to that
+  sign-in when it ends, instead of saying "You're offline". The
+  [HTTPS guide](https://saibarathr.github.io/helprr/https/) has a corrected nginx example, and
+  a rule that lets calendar links and API tokens through.
 - Phone keyboards no longer capitalise the username, which is case-sensitive.
 - The sign-in, invite and first-admin pages say when Helprr can't be reached. Creating the
   first admin says when an admin already exists.
@@ -282,6 +297,14 @@ VoiceOver on an iPhone.
 
 **Settings and access**
 
+- **A page opened earlier no longer undoes someone else's newer change.** That could even
+  give back a permission or take admin away without a word. Member permissions, the cleaners
+  and Library cleanup, bandwidth, low-space alerts, and Twitch and YouTube rules now refuse
+  the save and say so; what you typed in a form stays. In Settings → Users, saving someone's
+  details sends only what you changed.
+- Settings → Downloads shows the new schedule when you open it again right after saving, and
+  a settings import no longer clashes with a Download Cleaner save at the same moment.
+- Copy buttons say so when the browser can't copy, as over plain `http://`.
 - Adding a title to the watchlist twice, or deleting the same rule, layout or connection
   twice, no longer shows an error although it worked. The limits on calendar links, API
   tokens, notification channels and dashboard layouts also hold when many are made at once.
