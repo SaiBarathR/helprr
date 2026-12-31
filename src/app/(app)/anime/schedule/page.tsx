@@ -239,7 +239,7 @@ function DaySection({ bucket, now }: { bucket: DayBucket; now: number }) {
       <header className="flex items-baseline gap-3 pb-3 border-b border-border/40 mb-3">
         <h2
           className={`font-display text-xl sm:text-2xl font-semibold leading-none ${
-            bucket.isToday ? 'text-amber-300' : ''
+            bucket.isToday ? 'text-amber-300 light:text-amber-700' : ''
           }`}
         >
           {bucket.dayName}

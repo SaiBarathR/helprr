@@ -383,7 +383,7 @@ export function LibraryCleanupTab({ onDirtyChange }: { onDirtyChange?: (dirty: b
                   </p>
                 )}
                 {preview.warnings.map((w) => (
-                  <p key={w} className="flex items-center gap-1.5 text-xs text-amber-400"><AlertTriangle className="h-3.5 w-3.5 shrink-0" />{w}</p>
+                  <p key={w} className="flex items-center gap-1.5 text-xs text-amber-400 light:text-amber-700"><AlertTriangle className="h-3.5 w-3.5 shrink-0" />{w}</p>
                 ))}
               </div>
               {selectable.length > 0 && (
@@ -422,7 +422,7 @@ export function LibraryCleanupTab({ onDirtyChange }: { onDirtyChange?: (dirty: b
                       {c.requestedBy.length > 0 && ` · Requested by ${c.requestedBy.join(', ')}`}
                       {` · ${c.instanceLabel}`}
                     </p>
-                    {c.leavingSoon && <p className="text-xs text-amber-400">Already leaving soon</p>}
+                    {c.leavingSoon && <p className="text-xs text-amber-400 light:text-amber-700">Already leaving soon</p>}
                   </div>
                   <span className="text-sm tabular-nums text-muted-foreground shrink-0">{formatBytes(c.sizeBytes)}</span>
                 </label>
@@ -445,7 +445,7 @@ export function LibraryCleanupTab({ onDirtyChange }: { onDirtyChange?: (dirty: b
             <div key={item.id} className="grouped-row items-start gap-3">
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium truncate">{item.title}{item.year ? ` (${item.year})` : ''}</p>
-                <p className="text-xs text-amber-400">{countdownLabel(item.deleteAfter, now)} · {formatDate(item.deleteAfter)}</p>
+                <p className="text-xs text-amber-400 light:text-amber-700">{countdownLabel(item.deleteAfter, now)} · {formatDate(item.deleteAfter)}</p>
                 <p className="text-xs text-muted-foreground">
                   {[formatBytes(item.sizeBytes), ...(item.reasons ?? []),
                     item.requestedBy?.length ? `Requested by ${item.requestedBy.join(', ')}` : null,
@@ -496,7 +496,7 @@ export function LibraryCleanupTab({ onDirtyChange }: { onDirtyChange?: (dirty: b
             ))}
           </ul>
           {deletePreview?.warnings.map((w) => (
-            <p key={w} className="flex items-center gap-1.5 text-xs text-amber-400"><AlertTriangle className="h-3.5 w-3.5 shrink-0" />{w}</p>
+            <p key={w} className="flex items-center gap-1.5 text-xs text-amber-400 light:text-amber-700"><AlertTriangle className="h-3.5 w-3.5 shrink-0" />{w}</p>
           ))}
           <DialogFooter>
             <Button variant="outline" onClick={() => setDeletePreview(null)} disabled={deleting}>Cancel</Button>

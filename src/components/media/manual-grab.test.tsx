@@ -16,7 +16,7 @@ const mocks = vi.hoisted(() => ({
   toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }),
   notFound: vi.fn(() => { throw new Error('NEXT_NOT_FOUND'); }),
 }));
-vi.mock('next/navigation', () => ({ notFound: mocks.notFound }));
+vi.mock('next/navigation', () => ({ notFound: mocks.notFound, usePathname: () => window.location.pathname }));
 vi.mock('@/components/layout/navigation-provider', () => ({
   useAppRouter: () => ({ back: vi.fn(), push: vi.fn() }),
   canGoBackInApp: () => true,

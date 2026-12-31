@@ -200,3 +200,18 @@ describe('the video tiles', () => {
     expect(skeletonGrid()).not.toContain('@[1112px]:grid-cols-3');
   });
 });
+
+it.each([['youtube', 'Channel'], ['twitch', 'Streamer']] as const)('says a missing %s creator was not found, with no Retry', async (platform, label) => {
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({ error: 'Not found' }, { status: 404 })));
+  await act(async () => {
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <CreatorPlatformProvider platform={platform}>
+          <Suspense fallback={null}><CreatorPage params={Promise.resolve({ id: 'gone' })} /></Suspense>
+        </CreatorPlatformProvider>
+      </QueryClientProvider>,
+    );
+  });
+  expect(await screen.findByText(`${label} not found`)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+});

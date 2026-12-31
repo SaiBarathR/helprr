@@ -132,7 +132,7 @@ function RecentFailures({ filterBy, instanceFilter }: { filterBy: string[]; inst
       <SectionHeading>Recent failures</SectionHeading>
       {content}
       {failuresQuery.data?.incomplete && (
-        <p className="px-3 py-2 text-center text-xs text-amber-400">
+        <p className="px-3 py-2 text-center text-xs text-amber-400 light:text-amber-700">
           Some history couldn&apos;t be checked, so this list may be incomplete.
         </p>
       )}

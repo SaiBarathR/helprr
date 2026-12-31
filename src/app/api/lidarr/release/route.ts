@@ -5,6 +5,7 @@ import { withApiLogging } from '@/lib/api-logger';
 import { upstreamErrorResponse } from '@/lib/api-error';
 import { parseLidarrGrab } from '@/lib/arr-grab';
 import { arrReleaseInstance, resolveReleaseToken, withReleaseTokens } from '@/lib/release-tokens';
+import { SEARCHED_INSTANCE_HEADER } from '@/lib/release-search';
 
 function toPositiveInt(value: unknown): number | null {
   const n = Number(value);
@@ -45,7 +46,9 @@ async function getHandler(request: NextRequest) {
     const client = await getLidarrClient(instance.id);
     const releases = await client.getReleases(params);
     // The browser gets a token per release, not its guid: a guid can be a download link with a passkey.
-    return NextResponse.json(await withReleaseTokens(instance.scope, auth.user.id, releases));
+    return NextResponse.json(await withReleaseTokens(instance.scope, auth.user.id, releases), {
+      headers: { [SEARCHED_INSTANCE_HEADER]: instance.id },
+    });
   } catch (error) {
     return upstreamErrorResponse(error, 'Failed to search releases');
   }

@@ -106,6 +106,11 @@ describe.each([
     expect(body[0]).toMatchObject({ indexerId: 8, indexer: 'Example', infoUrl: 'https://tracker.example/details/1', downloadAllowed: true });
   });
 
+  it('names the instance it searched, also when the address named none', async () => {
+    const res = await get(search, path.replace(/&instanceId=.*/, ''));
+    expect(res.headers.get('X-Helprr-Instance')).toBe(path.split('instanceId=')[1]);
+  });
+
   it('grabs with the guid the token stands for', async () => {
     const [, magnet] = await (await get(search, path)).json();
     // The indexer is the token's too, whatever the browser sends.
@@ -266,10 +271,13 @@ describe('download clients', () => {
     client.getDownloadClients.mockResolvedValue([{
       id: 1, name: 'qBittorrent', enable: true, protocol: 'torrent', priority: 1, implementation: 'QBittorrent', tags: [2],
       configContract: 'QBittorrentSettings',
+      removeCompletedDownloads: true, removeFailedDownloads: false,
       // As Sonarr v4 sends them: the password masked, the host and user name not.
       fields: [{ name: 'host', value: '10.0.0.5' }, { name: 'username', value: 'qbit' }, { name: 'password', value: '********' }],
     }]);
     const body = await (await route(new NextRequest(`http://localhost/api/${service.toLowerCase()}/downloadclient`))).json();
-    expect(body).toEqual([{ id: 1, name: 'qBittorrent', enable: true, protocol: 'torrent', priority: 1, implementation: 'QBittorrent', tags: [2] }]);
+    expect(body).toEqual([{ id: 1, name: 'qBittorrent', enable: true, protocol: 'torrent', priority: 1, implementation: 'QBittorrent', tags: [2],
+      // Lidarr's are not read by anything.
+      ...(service === 'Lidarr' ? {} : { removeCompletedDownloads: true, removeFailedDownloads: false }) }]);
   });
 });

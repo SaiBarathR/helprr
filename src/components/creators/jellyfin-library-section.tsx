@@ -60,13 +60,13 @@ export function JellyfinLibrarySection({ platform, defaultName }: { platform: 't
           <div className="grouped-row gap-3"><span className="text-sm">Library</span><span className="truncate text-sm text-muted-foreground">{status.name}</span></div>
           <div className="grouped-row gap-3">
             <span className="text-sm">Internet metadata</span>
-            <span className={cn('text-sm', status.fetchersOff ? 'text-muted-foreground' : 'text-amber-400')}>{status.fetchersOff ? 'Off' : 'On: turn it off'}</span>
+            <span className={cn('text-sm', status.fetchersOff ? 'text-muted-foreground' : 'text-amber-400 light:text-amber-700')}>{status.fetchersOff ? 'Off' : 'On: turn it off'}</span>
           </div>
         </>
       ) : (
         <div className="space-y-2 px-4 py-3">
           {status?.conflicts?.length ? (
-            <p className="text-sm text-amber-400">Already covered by {status.conflicts.join(', ')}.</p>
+            <p className="text-sm text-amber-400 light:text-amber-700">Already covered by {status.conflicts.join(', ')}.</p>
           ) : null}
           <Input aria-label="Library name" value={name} onChange={(event) => setName(event.target.value)} />
           <Input

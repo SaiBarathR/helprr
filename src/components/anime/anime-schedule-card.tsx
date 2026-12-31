@@ -75,7 +75,7 @@ export function AnimeScheduleCard({ entry, now }: AnimeScheduleCardProps) {
       <div className="flex min-w-0 flex-1 flex-col justify-between gap-1 py-0.5">
         {/* pr-10 keeps the title clear of the absolute w-9 bell button at right-2. */}
         <div className="min-w-0 pr-10">
-          <p className="text-[13px] font-semibold leading-tight line-clamp-2 group-hover:text-amber-200 transition-colors">
+          <p className="text-[13px] font-semibold leading-tight line-clamp-2 group-hover:text-amber-200 light:group-hover:text-amber-700 transition-colors">
             {media.title}
           </p>
           {studio && (
@@ -93,7 +93,7 @@ export function AnimeScheduleCard({ entry, now }: AnimeScheduleCardProps) {
             </span>
             <span className="text-muted-foreground/50">·</span>
             <span
-              className={`font-mono tabular-nums ${past ? 'text-muted-foreground' : 'text-amber-300'}`}
+              className={`font-mono tabular-nums ${past ? 'text-muted-foreground' : 'text-amber-300 light:text-amber-700'}`}
             >
               {formatTime(airingAt)}
             </span>

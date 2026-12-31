@@ -21,7 +21,9 @@ async function getHandler(request: NextRequest) {
     // What the download-client choice shows, not the settings: `fields` holds the
     // client's host, port and user name.
     return NextResponse.json((Array.isArray(clients) ? clients : []).map(
-      ({ id, name, enable, protocol, priority, implementation, tags }) => ({ id, name, enable, protocol, priority, implementation, tags }),
+      ({ id, name, enable, protocol, priority, implementation, tags, removeCompletedDownloads, removeFailedDownloads }) => (
+        { id, name, enable, protocol, priority, implementation, tags, removeCompletedDownloads, removeFailedDownloads }
+      ),
     ));
   } catch (error) {
     return upstreamErrorResponse(error, 'Failed to fetch download clients');

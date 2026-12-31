@@ -201,7 +201,7 @@ export default function HistoryPage() {
           <div className="text-center py-16 text-muted-foreground">
             <p className="text-sm">{activeFilters.length > 0 ? 'No history events match your filters' : 'No history events'}</p>
             {historyTruncated && (
-              <p className="mt-2 text-xs text-amber-400">
+              <p className="mt-2 text-xs text-amber-400 light:text-amber-700">
                 More matching history may exist beyond the scan limit.
               </p>
             )}
@@ -230,7 +230,7 @@ export default function HistoryPage() {
               </Button>
             )}
             {historyTruncated && !hasNextPage && (
-              <p className="px-3 py-2 text-center text-xs text-amber-400">
+              <p className="px-3 py-2 text-center text-xs text-amber-400 light:text-amber-700">
                 More matching history may exist beyond the scan limit.
               </p>
             )}

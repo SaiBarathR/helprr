@@ -12,7 +12,12 @@ function makeQueryClient() {
     // request proxy only redirects full navigations, not in-page
     // fetches. Catch it here so a revoked session redirects instead of leaving
     // the page stranded on an error.
-    queryCache: new QueryCache({ onError: handleAuthError }),
+    queryCache: new QueryCache({
+      onError: (error) => {
+        handleAuthError(error);
+        reportRefusal(error);
+      },
+    }),
     // Same redirect for a 401 thrown by a mutation (a PUT/POST/DELETE after the
     // session was revoked): QueryCache.onError only covers reads, so without this
     // a write would just toast "failed" and strand the user on an authed page.
@@ -22,6 +27,7 @@ function makeQueryClient() {
       onError: (error) => {
         nameOfflineFailure(error);
         handleAuthError(error);
+        reportRefusal(error);
       },
     }),
     defaultOptions: {
@@ -40,6 +46,15 @@ function makeQueryClient() {
       mutations: { retry: 0, networkMode: 'always' },
     },
   });
+}
+
+/** Sent on window when the server answers 403: what this user may do may have changed since the page loaded. */
+export const REQUEST_REFUSED = 'helprr:request-refused';
+
+function reportRefusal(error: unknown) {
+  if (error instanceof ApiError && error.status === 403 && typeof window !== 'undefined') {
+    window.dispatchEvent(new Event(REQUEST_REFUSED));
+  }
 }
 
 /** The browser's own text for a request that never left ("Load failed") says nothing useful offline. */
