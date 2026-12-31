@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import dynamic from 'next/dynamic';
+import { flushSync } from 'react-dom';
 const JellyfinConnectForm = dynamic(() => import('@/components/settings/jellyfin-connect-form').then((module) => module.JellyfinConnectForm));
 import {
   ChevronDown,
@@ -249,17 +250,25 @@ export function VideoStage({ mediaContainer }: { mediaContainer: HTMLDivElement 
   // reveal() is therefore also wired to the surface tap below, and it re-arms
   // the hide timer itself so repeat activity keeps the chrome up.
   const hideTimerRef = useRef<number | null>(null);
+  // Hidden with the focus on one of them, the controls stay mounted, unseen:
+  // unmounting it would drop a keyboard or a screen reader to <body>.
+  const chromeRef = useRef<HTMLDivElement>(null);
+  const [chromeFocused, setChromeFocused] = useState(false);
+  const fadeControls = useCallback(() => {
+    setChromeFocused(chromeRef.current?.contains(document.activeElement) ?? false);
+    setControlsVisible(false);
+  }, []);
   const revealControls = useCallback(() => {
     setControlsVisible(true);
     if (hideTimerRef.current) window.clearTimeout(hideTimerRef.current);
     hideTimerRef.current = window.setTimeout(() => {
-      if (playbackRef.current.status === 'playing') setControlsVisible(false);
+      if (playbackRef.current.status === 'playing') fadeControls();
     }, CONTROLS_HIDE_MS);
-  }, []);
+  }, [fadeControls]);
   const hideControls = useCallback(() => {
     if (hideTimerRef.current) window.clearTimeout(hideTimerRef.current);
-    setControlsVisible(false);
-  }, []);
+    fadeControls();
+  }, [fadeControls]);
 
   const showUnlock = useCallback(() => {
     setUnlockVisible(true);
@@ -322,16 +331,37 @@ export function VideoStage({ mediaContainer }: { mediaContainer: HTMLDivElement 
   useCloseOnBack(expanded && panel !== 'none', closePanel);
   useCloseOnBack(playback.queueOpen && playback.queue.length > 0, () => playback.setQueueOpen(false));
 
+  // The player covers the page: while it does, focus starts in the player and
+  // the page behind is out of reach, or Tab and VoiceOver went on through it.
+  const stageRef = useRef<HTMLDivElement>(null);
+  const audioRef = useRef<HTMLDivElement>(null);
+  const openerRef = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const player = (isAudio ? audioRef : stageRef).current;
+    if (!expanded || !player) return undefined;
+    if (!player.contains(document.activeElement)) {
+      openerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      player.focus({ preventScroll: true });
+    }
+    let page = document.getElementById('main');
+    while (page?.parentElement && !page.parentElement.contains(player)) page = page.parentElement;
+    if (!page) return undefined;
+    page.inert = true;
+    return () => { page.inert = false; };
+  }, [expanded, isAudio]);
+
   // Minimizing unmounts the control that had focus (Escape's, or Minimize
   // itself), which left focus on <body>; the mini player's way back in takes
-  // it instead. Only when focus was lost: anything that took it on purpose
-  // keeps it.
+  // it instead, or after Close what opened the player. Only when focus was
+  // lost: anything that took it on purpose keeps it.
   const wasExpandedRef = useRef(expanded);
   useEffect(() => {
-    const minimized = wasExpandedRef.current && !expanded && isActive;
+    const collapsed = wasExpandedRef.current && !expanded;
     wasExpandedRef.current = expanded;
-    if (!minimized || (document.activeElement && document.activeElement !== document.body)) return;
-    document.querySelector<HTMLElement>('[data-now-playing-expand]')?.focus({ preventScroll: true });
+    const focused = document.activeElement;
+    if (!collapsed || (focused && focused !== document.body && !stageRef.current?.contains(focused))) return;
+    const next = isActive ? document.querySelector<HTMLElement>('[data-now-playing-expand]') : openerRef.current;
+    next?.focus({ preventScroll: true });
   }, [expanded, isActive]);
 
   useEffect(() => {
@@ -339,7 +369,7 @@ export function VideoStage({ mediaContainer }: { mediaContainer: HTMLDivElement 
     // Arm the first hide without touching state — controlsVisible is reset to
     // true during render whenever the player opens (below).
     hideTimerRef.current = window.setTimeout(() => {
-      if (playbackRef.current.status === 'playing') setControlsVisible(false);
+      if (playbackRef.current.status === 'playing') fadeControls();
     }, CONTROLS_HIDE_MS);
     // A finger that drifts during a tap also fires pointermove, which would
     // bring back the controls the same tap just hid. Only a mouse reveals by
@@ -354,11 +384,15 @@ export function VideoStage({ mediaContainer }: { mediaContainer: HTMLDivElement 
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('keydown', revealControls);
     };
-  }, [expanded, revealControls]);
+  }, [expanded, fadeControls, revealControls]);
 
+  // Not :focus-visible, which Chrome also matches on a clicked button once a key is pressed.
+  const tabbedRef = useRef(false);
   useEffect(() => {
     if (!expanded) return undefined;
+    const onPointerDown = () => { tabbedRef.current = false; };
     const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Tab') tabbedRef.current = true;
       if (event.defaultPrevented || keyBelongsElsewhere(event.target)) return;
       // A browser shortcut (Ctrl+5, Ctrl+F, Alt+Left) is not for the player.
       if (event.ctrlKey || event.metaKey || event.altKey) return;
@@ -367,6 +401,8 @@ export function VideoStage({ mediaContainer }: { mediaContainer: HTMLDivElement 
       if (event.key !== 'Escape' && event.target instanceof HTMLElement && event.target.closest('[role="radiogroup"]')) return;
       const p = playbackRef.current;
       if (!p.item) return;
+      // Space presses the button Tab went to. One that was clicked leaves it to pause.
+      if (event.key === ' ' && tabbedRef.current && event.target instanceof HTMLElement && event.target.closest('button')) return;
       if (event.key === ' ' || event.key === 'k') { event.preventDefault(); p.togglePause(); }
       if (event.key === 'ArrowLeft' || event.key === 'j') p.skip(-useUIStore.getState().playerSkipBackSeconds);
       if (event.key === 'ArrowRight' || event.key === 'l') p.skip(useUIStore.getState().playerSkipForwardSeconds);
@@ -389,7 +425,11 @@ export function VideoStage({ mediaContainer }: { mediaContainer: HTMLDivElement 
       }
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener('pointerdown', onPointerDown);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('pointerdown', onPointerDown);
+    };
   }, [closePanel, expanded, mediaRef, panel]);
 
   // Buffered range for the seek bar. Read from the element rather than the
@@ -464,10 +504,11 @@ export function VideoStage({ mediaContainer }: { mediaContainer: HTMLDivElement 
   const audioFull = isAudio && expanded;
   const video = playback.stream?.mediaSource.MediaStreams?.find((stream) => stream.Type === 'Video');
   const showChrome = expanded && !locked && (controlsVisible || panel !== 'none' || playback.status !== 'playing');
+  const chromeMounted = showChrome || (expanded && !locked && chromeFocused);
   // The centre transport replaces the bottom row's on touch screens. An
   // error's message and Retry take the centre instead: drawn over the
   // transport, a two-line message ran through the skips and Retry sat on Play.
-  const centreTransport = coarse && showChrome && panel === 'none' && !playback.error;
+  const centreTransport = coarse && chromeMounted && panel === 'none' && !playback.error;
   const nextItem = isVideo ? playback.queue[playback.index + 1] : undefined;
 
   useEffect(() => {
@@ -638,6 +679,10 @@ export function VideoStage({ mediaContainer }: { mediaContainer: HTMLDivElement 
   return (
     <>
       <div
+        ref={stageRef}
+        role={expanded ? 'region' : undefined}
+        aria-label={expanded ? 'Video player' : undefined}
+        tabIndex={-1}
         data-closing={sheet.exiting || undefined}
         data-mini-player={mini || undefined}
         inert={sheet.exiting}
@@ -648,7 +693,7 @@ export function VideoStage({ mediaContainer }: { mediaContainer: HTMLDivElement 
         }}
         className={cn(
           // hpr-on-dark: a light palette's accent comes back as picked on the black player.
-          'hpr-on-dark overflow-hidden bg-black',
+          'hpr-on-dark overflow-hidden bg-black outline-none',
           !isVideo && !sheet.present && 'pointer-events-none fixed h-px w-px opacity-0',
           // Sits above the now-playing bar rather than on top of it — at
           // md:bottom-4 it used to cover Pause/Next/Repeat/Queue/Stop.
@@ -829,8 +874,26 @@ export function VideoStage({ mediaContainer }: { mediaContainer: HTMLDivElement 
               </div>
             )}
 
-            {showChrome && (
+            {isVideo && expanded && !locked && !chromeMounted && (
+              // Without a pointer there is no tap that brings the controls back.
+              <button
+                type="button"
+                className="sr-only"
+                onClick={() => {
+                  flushSync(revealControls);
+                  chromeRef.current?.querySelector<HTMLElement>('button[aria-label="Pause"]')?.focus({ preventScroll: true });
+                }}
+              >
+                Show controls
+              </button>
+            )}
+
+            {chromeMounted && (
               <div
+                ref={chromeRef}
+                onBlur={(event) => {
+                  if (!event.currentTarget.contains(event.relatedTarget)) setChromeFocused(false);
+                }}
                 // Pressing anything in the chrome counts as activity and
                 // restarts the hide countdown, which is what every streaming
                 // player does and what `pointermove` cannot deliver on a
@@ -838,7 +901,10 @@ export function VideoStage({ mediaContainer }: { mediaContainer: HTMLDivElement 
                 // lands at the start of the gesture — a scrub or a long press
                 // holds the chrome up while the finger is still down.
                 onPointerDown={revealControls}
-                className="absolute inset-0 flex flex-col justify-between bg-gradient-to-t from-black/80 via-black/20 to-black/50"
+                className={cn(
+                  'absolute inset-0 flex flex-col justify-between bg-gradient-to-t from-black/80 via-black/20 to-black/50',
+                  !showChrome && 'pointer-events-none opacity-0 [&_*]:pointer-events-none!',
+                )}
               >
                 {centreTransport && (
                   // First in the chrome so the bars paint over it if a short
@@ -1217,7 +1283,7 @@ export function VideoStage({ mediaContainer }: { mediaContainer: HTMLDivElement 
         </div>
 
       {audioFull && playback.item && (
-        <div className="fixed inset-0 z-[80] flex flex-col bg-background">
+        <div ref={audioRef} role="region" aria-label="Music player" tabIndex={-1} className="fixed inset-0 z-[80] flex flex-col bg-background outline-none">
           <div className="flex items-center justify-between p-4 pt-[max(1rem,calc(env(safe-area-inset-top)+var(--ios-app-top-drop,0px)))]">
             <Button variant="ghost" size="icon" onClick={() => playback.setVideoExpanded(false)} aria-label="Minimize">
               <ChevronDown />
