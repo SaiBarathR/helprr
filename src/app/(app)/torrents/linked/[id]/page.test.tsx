@@ -45,6 +45,8 @@ beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET';
     if (method === 'GET') return new Response(JSON.stringify({ download: mocks.download }));
+    // The cancel dialog's look at which other torrents use the files; not a change.
+    if (url.startsWith('/api/qbittorrent/shared-files')) return new Response(JSON.stringify({ names: [], complete: true }));
     mocks.calls.push({ url, method, body: init?.body ? JSON.parse(String(init.body)) : undefined });
     return new Response(JSON.stringify(method === 'POST' ? { ok: true, message: 'Cancelled.' } : { ok: true }));
   }));

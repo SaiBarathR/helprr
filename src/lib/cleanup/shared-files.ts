@@ -10,7 +10,7 @@ const inside = (path: string, folder: string) => path === folder || path.startsW
  * the others, which then lose their data. Only one qBittorrent's own torrents
  * are compared: paths of two instances can't be.
  */
-export function createSharedFilesCheck(clients: Map<string, QBittorrentClient>, torrents: CleanupTorrent[]) {
+function createSharingCheck(clients: Map<string, QBittorrentClient>, torrents: CleanupTorrent[]) {
   const listed = torrents.map((torrent) => ({ torrent, path: clean(torrent.content_path || torrent.save_path || '') }));
   const files = new Map<CleanupTorrent, Promise<string[]>>();
 
@@ -29,26 +29,54 @@ export function createSharedFilesCheck(clients: Map<string, QBittorrentClient>, 
     return paths;
   }
 
-  /** The name of another torrent using any of this one's files, or null. Throws when qBittorrent can't say. */
-  return async function sharedWith(torrent: CleanupTorrent, ignoring: ReadonlySet<string> = new Set()): Promise<string | null> {
+  /** Other torrents using any of this one's files, up to `limit`. Throws when qBittorrent can't say. */
+  return async function sharing(torrent: CleanupTorrent, ignoring: ReadonlySet<string>, limit = Infinity): Promise<CleanupTorrent[]> {
     const path = clean(torrent.content_path || torrent.save_path || '');
     const hash = torrent.hash.toLowerCase();
-    if (!path) return null;
+    if (!path) return [];
     // The paths rule out nearly every torrent, so files are read for the rest only.
     const near = listed.filter((other) => other.path
       && other.torrent.qbitInstanceId === torrent.qbitInstanceId
       && other.torrent.hash.toLowerCase() !== hash
       && !ignoring.has(other.torrent.hash.toLowerCase())
       && (inside(other.path, path) || inside(path, other.path)));
-    if (near.length === 0) return null;
+    if (near.length === 0) return [];
+    const found: CleanupTorrent[] = [];
     const own = new Set(await filesOf(torrent, path));
     for (const other of near) {
       // A torrent without a folder of its own reports its whole save folder.
       if (![...own].some((file) => inside(file, other.path))) continue;
-      if ((await filesOf(other.torrent, other.path)).some((file) => own.has(file))) return other.torrent.name || other.torrent.hash;
+      if ((await filesOf(other.torrent, other.path)).some((file) => own.has(file))) found.push(other.torrent);
+      if (found.length >= limit) break;
     }
-    return null;
+    return found;
   };
+}
+
+const nameOf = (torrent: CleanupTorrent) => torrent.name || torrent.hash;
+
+/** For the cleaners: the name of one other torrent using any of a torrent's files, or null. */
+export function createSharedFilesCheck(clients: Map<string, QBittorrentClient>, torrents: CleanupTorrent[]) {
+  const sharing = createSharingCheck(clients, torrents);
+  return async function sharedWith(torrent: CleanupTorrent, ignoring: ReadonlySet<string> = new Set()): Promise<string | null> {
+    const [other] = await sharing(torrent, ignoring, 1);
+    return other ? nameOf(other) : null;
+  };
+}
+
+/** For a delete by hand: the names of the torrents in this qBittorrent that would lose their files, the deleted ones left out. */
+export async function torrentsLosingFiles(client: QBittorrentClient, hashes: string[]): Promise<{ names: string[]; found: string[] }> {
+  const listed = (await client.getTorrents()).map((torrent) => ({ ...torrent, qbitInstanceId: '' }));
+  const sharing = createSharingCheck(new Map([['', client]]), listed);
+  const deleted = new Set(hashes.map((hash) => hash.toLowerCase()));
+  const losing = new Map<string, string>();
+  const found: string[] = [];
+  for (const torrent of listed) {
+    if (!deleted.has(torrent.hash.toLowerCase())) continue;
+    found.push(torrent.hash.toLowerCase());
+    for (const other of await sharing(torrent, deleted)) losing.set(other.hash, nameOf(other));
+  }
+  return { names: [...losing.values()], found };
 }
 
 /**

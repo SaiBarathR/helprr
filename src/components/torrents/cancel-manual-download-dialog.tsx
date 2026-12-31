@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import {
   Dialog,
@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { useCan } from '@/components/permission-provider';
+import { SharedFilesWarning, useSharedFiles } from './shared-files-warning';
 import { appName, type ManualDownloadView } from './manual-download-status';
 
 export interface CancelChoices {
@@ -45,6 +46,10 @@ export function CancelManualDownloadDialog({ open, onOpenChange, download, busy,
     setWasOpen(open);
     if (open) setChoices({ removeFromClient: canDeleteTorrent, blocklist: false, removeTitle: offerTitle });
   }
+
+  // Which qBittorrent has it isn't recorded, so all of them are asked.
+  const hashes = useMemo(() => [download.infoHash], [download.infoHash]);
+  const shared = useSharedFiles(hashes, 'all', open && choices.removeFromClient && !busy);
 
   const effects = [
     ...(fallback ? [] : [`Remove it from ${app}'s queue on ${download.instanceLabel}.`]),
@@ -95,6 +100,8 @@ export function CancelManualDownloadDialog({ open, onOpenChange, download, busy,
           )}
         </div>
 
+        {choices.removeFromClient && <SharedFilesWarning shared={shared} />}
+
         <div className="rounded-lg border bg-muted/40 p-3">
           <p className="tracked-caps text-[10px] text-muted-foreground">This will</p>
           <ul className="mt-1.5 list-disc space-y-1 pl-4 text-xs">
@@ -104,7 +111,7 @@ export function CancelManualDownloadDialog({ open, onOpenChange, download, busy,
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>Keep it</Button>
-          <Button variant="destructive" onClick={() => onConfirm(fallback ? { ...choices, blocklist: false } : choices)} disabled={busy}>
+          <Button variant="destructive" onClick={() => onConfirm(fallback ? { ...choices, blocklist: false } : choices)} disabled={busy || shared.checking}>
             {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             Cancel download
           </Button>
