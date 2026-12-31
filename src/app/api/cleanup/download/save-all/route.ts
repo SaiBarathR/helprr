@@ -5,9 +5,12 @@ import { withApiLogging } from '@/lib/api-logger';
 import {
   loadDownloadCleanerConfig,
   loadSeedingRules,
-  saveDownloadCleanerConfig,
+  lockSystemRule,
+  writeDownloadCleanerConfig,
 } from '@/lib/cleanup/download-cleaner';
+import { comparableSettings } from '@/lib/cleanup/comparable-settings';
 import { restartDownloadCleaner } from '@/lib/cleanup/scheduler';
+import { isOutOfDate, staleSaveResponse } from '@/lib/stale-save';
 import { AUTO_RUN_MODES, AutoRunMode, DownloadCleanerConfigShape, PrivacyType, SeedingRuleShape } from '@/lib/cleanup/types';
 
 const PRIVACY_TYPES: PrivacyType[] = ['public', 'private', 'both'];
@@ -124,9 +127,18 @@ async function postHandler(req: NextRequest) {
 
   // Commit rule updates AND the cleaner-config write in one transaction so
   // we never leave the DB with rules saved but config stale (or vice versa).
-  // `syncSystemSeedingRule` and the scheduler restart run after the tx
-  // commits — both are idempotent and run on a successful row state.
-  await prisma.$transaction(async (tx) => {
+  // The scheduler restart runs after the tx commits.
+  const config = cfgResult.value;
+  const saved = await prisma.$transaction(async (tx) => {
+    // Rules first, as saving a single rule locks them in that order too.
+    await tx.$executeRaw`SELECT 1 FROM "SeedingRule" WHERE NOT "isSystem" ORDER BY "id" FOR UPDATE`;
+    await lockSystemRule(tx);
+    await tx.$executeRaw`SELECT 1 FROM "DownloadCleanerConfig" FOR UPDATE`;
+    const stored = {
+      config: await loadDownloadCleanerConfig(tx),
+      seedingRules: (await loadSeedingRules(tx)).filter((rule) => !rule.isSystem),
+    };
+    if (isOutOfDate(comparableSettings(body.loaded), comparableSettings(stored))) return false;
     for (const { id, value } of ruleValidated) {
       await tx.seedingRule.update({
         where: { id },
@@ -147,23 +159,11 @@ async function postHandler(req: NextRequest) {
         },
       });
     }
-    if (cfgResult.ok) {
-      await tx.downloadCleanerConfig.upsert({
-        where: { id: 'singleton' },
-        create: { id: 'singleton', ...cfgResult.value },
-        update: cfgResult.value,
-      });
-    }
+    await writeDownloadCleanerConfig(tx, config);
+    return true;
   });
-
-  if (cfgResult.ok) {
-    // Re-run saveDownloadCleanerConfig to drive syncSystemSeedingRule with
-    // the just-committed config. The inner upsert is a no-op (rules+config
-    // already match), so the extra cost is one redundant write — worth it
-    // to keep the system-rule sync flow centralised in one place.
-    await saveDownloadCleanerConfig(cfgResult.value);
-    await restartDownloadCleaner();
-  }
+  if (!saved) return staleSaveResponse();
+  await restartDownloadCleaner();
 
   const [freshConfig, freshRules] = await Promise.all([
     loadDownloadCleanerConfig(),

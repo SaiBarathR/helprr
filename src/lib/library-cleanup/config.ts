@@ -110,8 +110,10 @@ function storedRule(value: Prisma.JsonValue | null): LibraryRule {
   return parsed.ok ? parsed.value : DEFAULT_LIBRARY_RULE;
 }
 
-export async function loadLibraryCleanupSettings(): Promise<LibraryCleanupSettings> {
-  const row = await prisma.libraryCleanupConfig.findUnique({ where: { id: 'singleton' } });
+export async function loadLibraryCleanupSettings(
+  db: Pick<Prisma.TransactionClient, 'libraryCleanupConfig'> = prisma,
+): Promise<LibraryCleanupSettings> {
+  const row = await db.libraryCleanupConfig.findUnique({ where: { id: 'singleton' } });
   if (!row) return DEFAULT_LIBRARY_CLEANUP_SETTINGS;
   return {
     keepTag: TAG_PATTERN.test(row.keepTag) ? row.keepTag : DEFAULT_LIBRARY_CLEANUP_SETTINGS.keepTag,

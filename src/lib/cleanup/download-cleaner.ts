@@ -84,33 +84,38 @@ export async function loadDownloadCleanerConfig(db: Prisma.TransactionClient = p
 export async function saveDownloadCleanerConfig(input: DownloadCleanerConfigShape): Promise<void> {
   await prisma.$transaction(async (tx) => {
     await lockSystemRule(tx);
-    await tx.downloadCleanerConfig.upsert({
-      where: { id: 'singleton' },
-      create: {
-        id: 'singleton',
-        enabled: input.enabled,
-        intervalMinutes: input.intervalMinutes,
-        ignoredDownloads: input.ignoredDownloads,
-        autoRemoveImportedEnabled: input.autoRemoveImportedEnabled,
-        autoRemoveImportedCategories: input.autoRemoveImportedCategories,
-        autoRemoveImportedDeleteFiles: input.autoRemoveImportedDeleteFiles,
-        autoRemoveImportedPrivacyType: input.autoRemoveImportedPrivacyType,
-        autoRunMode: input.autoRunMode,
-      },
-      update: {
-        enabled: input.enabled,
-        intervalMinutes: input.intervalMinutes,
-        ignoredDownloads: input.ignoredDownloads,
-        autoRemoveImportedEnabled: input.autoRemoveImportedEnabled,
-        autoRemoveImportedCategories: input.autoRemoveImportedCategories,
-        autoRemoveImportedDeleteFiles: input.autoRemoveImportedDeleteFiles,
-        autoRemoveImportedPrivacyType: input.autoRemoveImportedPrivacyType,
-        autoRunMode: input.autoRunMode,
-      },
-    });
-
-    await syncSystemSeedingRule(tx, input);
+    await writeDownloadCleanerConfig(tx, input);
   });
+}
+
+/** Call with lockSystemRule held. */
+export async function writeDownloadCleanerConfig(tx: Prisma.TransactionClient, input: DownloadCleanerConfigShape): Promise<void> {
+  await tx.downloadCleanerConfig.upsert({
+    where: { id: 'singleton' },
+    create: {
+      id: 'singleton',
+      enabled: input.enabled,
+      intervalMinutes: input.intervalMinutes,
+      ignoredDownloads: input.ignoredDownloads,
+      autoRemoveImportedEnabled: input.autoRemoveImportedEnabled,
+      autoRemoveImportedCategories: input.autoRemoveImportedCategories,
+      autoRemoveImportedDeleteFiles: input.autoRemoveImportedDeleteFiles,
+      autoRemoveImportedPrivacyType: input.autoRemoveImportedPrivacyType,
+      autoRunMode: input.autoRunMode,
+    },
+    update: {
+      enabled: input.enabled,
+      intervalMinutes: input.intervalMinutes,
+      ignoredDownloads: input.ignoredDownloads,
+      autoRemoveImportedEnabled: input.autoRemoveImportedEnabled,
+      autoRemoveImportedCategories: input.autoRemoveImportedCategories,
+      autoRemoveImportedDeleteFiles: input.autoRemoveImportedDeleteFiles,
+      autoRemoveImportedPrivacyType: input.autoRemoveImportedPrivacyType,
+      autoRunMode: input.autoRunMode,
+    },
+  });
+
+  await syncSystemSeedingRule(tx, input);
 }
 
 /** Two saves, or a save and a run, would otherwise both find no system rule and add one each. */
@@ -153,8 +158,8 @@ async function syncSystemSeedingRule(tx: Prisma.TransactionClient, cfg: Download
   }
 }
 
-export async function loadSeedingRules(): Promise<SeedingRuleShape[]> {
-  const rows = await prisma.seedingRule.findMany({ orderBy: [{ priority: 'asc' }, { createdAt: 'asc' }] });
+export async function loadSeedingRules(db: Prisma.TransactionClient = prisma): Promise<SeedingRuleShape[]> {
+  const rows = await db.seedingRule.findMany({ orderBy: [{ priority: 'asc' }, { createdAt: 'asc' }] });
   return rows.map((r) => ({
     id: r.id,
     name: r.name,

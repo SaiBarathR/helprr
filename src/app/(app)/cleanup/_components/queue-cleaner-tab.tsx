@@ -34,6 +34,7 @@ import { SizeInput } from './size-input';
 import { StallRuleSummary, SlowRuleSummary } from './rule-summary';
 import { useScopeOptions } from './use-scope-options';
 import { jsonOk } from '@/lib/http';
+import { toastSaveError } from '@/lib/toast-save-error';
 import { scrollBehavior } from '@/lib/reduced-motion';
 
 const CONFIG_KEY = ['cleanup', 'queue', 'config'] as const;
@@ -148,7 +149,7 @@ export function QueueCleanerTab({ onDirtyChange, active = true }: Props) {
       const r = await fetch('/api/cleanup/queue/save-all', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ config: cfg, stallRules, slowRules }),
+        body: JSON.stringify({ config: cfg, stallRules, slowRules, loaded: serverSnapshot.current }),
       });
       const json = await r.json();
       if (!r.ok) {
@@ -166,7 +167,7 @@ export function QueueCleanerTab({ onDirtyChange, active = true }: Props) {
             });
           }
         }
-        toast.error(json.error ?? 'Save failed');
+        toastSaveError(r.status, json.error ?? 'Save failed', () => void configQuery.refetch());
         return;
       }
       setCfg(json.config);

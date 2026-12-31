@@ -8,8 +8,10 @@ import {
   loadStallRules,
   saveQueueCleanerConfig,
 } from '@/lib/cleanup/queue-cleaner';
+import { comparableSettings } from '@/lib/cleanup/comparable-settings';
 import { restartQueueCleaner } from '@/lib/cleanup/scheduler';
 import { capStrikesToThreshold } from '@/lib/cleanup/strikes';
+import { isOutOfDate, staleSaveResponse } from '@/lib/stale-save';
 import {
   AUTO_RUN_MODES,
   AutoRunMode,
@@ -153,7 +155,17 @@ async function postHandler(req: NextRequest) {
 
   // Run all updates in a transaction so a mid-flight failure doesn't leave
   // partial state. autoRunMode/interval restart happens after a successful tx.
-  await prisma.$transaction(async (tx) => {
+  const config = cfgResult.value;
+  const saved = await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT 1 FROM "StallRule" ORDER BY "id" FOR UPDATE`;
+    await tx.$executeRaw`SELECT 1 FROM "SlowRule" ORDER BY "id" FOR UPDATE`;
+    await tx.$executeRaw`SELECT 1 FROM "QueueCleanerConfig" FOR UPDATE`;
+    const stored = {
+      config: await loadQueueCleanerConfig(tx),
+      stallRules: await loadStallRules(tx),
+      slowRules: await loadSlowRules(tx),
+    };
+    if (isOutOfDate(comparableSettings(body.loaded), comparableSettings(stored))) return false;
     for (const { id, value } of stallValidated) {
       await tx.stallRule.update({
         where: { id },
@@ -172,7 +184,10 @@ async function postHandler(req: NextRequest) {
         },
       });
     }
+    await saveQueueCleanerConfig(config, tx);
+    return true;
   });
+  if (!saved) return staleSaveResponse();
 
   // After persistence, cap strikes for any rules whose maxStrikes dropped.
   // We do this outside the transaction because cleanupStrike updates are
@@ -190,10 +205,7 @@ async function postHandler(req: NextRequest) {
     }
   }
 
-  if (cfgResult.ok) {
-    await saveQueueCleanerConfig(cfgResult.value);
-    await restartQueueCleaner();
-  }
+  await restartQueueCleaner();
 
   // Return the fresh state so the client can replace its local view.
   const [freshConfig, freshStall, freshSlow] = await Promise.all([
