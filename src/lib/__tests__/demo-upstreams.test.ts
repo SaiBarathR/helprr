@@ -54,6 +54,14 @@ describe('demo fake upstreams', () => {
     expect(names).toEqual(['Sonarr', 'Radarr', 'Lidarr', 'Prowlarr', 'Jellyfin Server', 'Alex Rivers', 'v5.1.2']);
   });
 
+  it('answers the torrent list the way Helprr reads it (sync/maindata)', async () => {
+    const list = await json(8080, '/api/v2/torrents/info');
+    const sync = await json(8080, '/api/v2/sync/maindata?rid=0');
+    expect(sync).toMatchObject({ rid: 1, full_update: true, server_state: { connection_status: 'connected' } });
+    expect(Object.keys(sync.torrents)).toEqual(list.map((t: { hash: string }) => t.hash));
+    expect(Object.values<{ name: string }>(sync.torrents)[0].name).toBe(list[0].name);
+  });
+
   it('keeps the calendar current: episodes and films still to come', async () => {
     const start = new Date().toISOString().slice(0, 10);
     const end = new Date(Date.now() + 45 * 86_400_000).toISOString().slice(0, 10);
