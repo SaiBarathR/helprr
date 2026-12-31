@@ -10,7 +10,7 @@ import { useCan } from '@/components/permission-provider';
 import { FadeInImage } from '@/components/media/fade-in-image';
 import { toCachedImageSrc, type ImageServiceHint } from '@/lib/image';
 import type { CalendarEvent } from '@/types';
-import { calendarEventDate, compareCalendarEvents } from '@/lib/release-day';
+import { calendarEventDate, compareCalendarEvents, mergeFilmReleaseDays } from '@/lib/release-day';
 import { getDeviceTimeZone } from '@/lib/timezone';
 import { cn } from '@/lib/utils';
 
@@ -79,9 +79,10 @@ export function NewAndHot({ railsFallback }: { railsFallback: React.ReactNode })
   });
 
   const events = useMemo(
-    () => (query.data ?? [])
+    // One card per film and day: they don't name the release type.
+    () => mergeFilmReleaseDays((query.data ?? [])
       .filter((event) => calendarEventDate(event).getTime() >= range.startMs)
-      .sort(compareCalendarEvents)
+      .sort(compareCalendarEvents))
       .slice(0, 40),
     [query.data, range.startMs],
   );

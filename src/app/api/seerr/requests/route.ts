@@ -9,7 +9,8 @@ import { withApiLogging } from '@/lib/api-logger';
 import { logger } from '@/lib/logger';
 import { tmdbImageUrl } from '@/lib/discover';
 import { getLibraryLookups } from '@/lib/watchlist-library-lookup';
-import { getCachedSeerrMediaDetail } from '@/lib/seerr-helpers';
+import { CHOICES_UNCHECKED, findUnofferedChoices, getCachedSeerrMediaDetail } from '@/lib/seerr-helpers';
+import { choiceNames } from '@/lib/seerr-choices';
 import { parseInt32, parseSkipTake } from '@/lib/pagination';
 import type {
   EnrichedSeerrRequest,
@@ -19,6 +20,7 @@ import type {
 } from '@/types/seerr';
 import { upstreamErrorResponse } from '@/lib/api-error';
 import { recordRequestEvent } from '@/lib/recommendations/events';
+import { takeUserQuota, type UserQuota } from '@/lib/user-quota';
 
 const VALID_FILTERS: SeerrRequestFilter[] = [
   'all',
@@ -139,7 +141,6 @@ async function getHandler(request: NextRequest): Promise<NextResponse> {
 interface CreateBody {
   mediaType?: unknown;
   tmdbId?: unknown;
-  title?: unknown;
   is4k?: unknown;
   seasons?: unknown;
   // Advanced overrides (Seerr "Advanced" section).
@@ -170,31 +171,61 @@ function parseSeasons(value: unknown): number[] | 'all' | undefined {
   return cleaned;
 }
 
+/** What `lookup` answers within `ms`; undefined when it fails or is late. */
+async function answerWithin<T>(ms: number, lookup: () => Promise<T>): Promise<T | undefined> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<undefined>((resolve) => {
+    timer = setTimeout(() => resolve(undefined), ms);
+  });
+  try {
+    return await Promise.race([lookup().catch(() => undefined), late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 // The request waits for this lookup, so a slow TMDB (its own timeout is 10 s)
 // must not hold it: past this, the request is recorded without genres, and a
 // later request of the title adds them.
 const GENRE_LOOKUP_TIMEOUT_MS = 2_000;
 
 /** The title's TMDB genre names, as recommendations name them; undefined when TMDB cannot say in time. */
-async function requestedGenres(mediaType: 'movie' | 'tv', tmdbId: number): Promise<string[] | undefined> {
-  const lookup = (async () => {
-    try {
-      const tmdb = await getTMDBClient();
-      const detail = mediaType === 'movie' ? await tmdb.movieDetails(tmdbId) : await tmdb.tvDetails(tmdbId);
-      return (detail.genres ?? []).map((genre) => genre.name).filter(Boolean);
-    } catch {
-      return undefined;
-    }
-  })();
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const late = new Promise<undefined>((resolve) => {
-    timer = setTimeout(() => resolve(undefined), GENRE_LOOKUP_TIMEOUT_MS);
+function requestedGenres(mediaType: 'movie' | 'tv', tmdbId: number): Promise<string[] | undefined> {
+  return answerWithin(GENRE_LOOKUP_TIMEOUT_MS, async () => {
+    const tmdb = await getTMDBClient();
+    const detail = mediaType === 'movie' ? await tmdb.movieDetails(tmdbId) : await tmdb.tvDetails(tmdbId);
+    return (detail.genres ?? []).map((genre) => genre.name).filter(Boolean);
   });
-  try {
-    return await Promise.race([lookup, late]);
-  } finally {
-    clearTimeout(timer);
-  }
+}
+
+// Past this, the request is parked without a name.
+const TITLE_LOOKUP_TIMEOUT_MS = 4_000;
+
+/**
+ * The title as Seerr names it, never as the member's request does: it goes into
+ * every admin's push. Null when Seerr cannot say in time, and the notices then
+ * read "a movie" or "a series".
+ */
+async function requestedTitle(mediaType: 'movie' | 'tv', tmdbId: number): Promise<string | null> {
+  // Not the shared detail cache: it keeps a failure for ten minutes, which would
+  // leave the title nameless after Seerr is back.
+  const detail = await answerWithin(TITLE_LOOKUP_TIMEOUT_MS, async () =>
+    (await getSeerrClient()).getMediaDetail(mediaType, tmdbId));
+  return detail?.title ?? detail?.name ?? null;
+}
+
+// Every parked request pushes to every admin, so one member can have this many
+// waiting, and can try this many an hour (cancelling one frees its place, and a
+// refused try counts too).
+const MAX_PENDING_PER_USER = 50;
+const PARK_QUOTA: UserQuota = { name: 'seerr:pending-requests', max: 50, windowMs: 60 * 60 * 1000 };
+
+/** Whether a title's waiting requests together already ask for all of a new one. Null seasons are all of them. */
+function alreadyAsked(mediaType: 'movie' | 'tv', waiting: Array<{ seasons: unknown }>, wanted: number[] | null): boolean {
+  if (waiting.length === 0) return false;
+  if (mediaType === 'movie' || waiting.some((row) => !Array.isArray(row.seasons))) return true;
+  const asked = new Set(waiting.flatMap((row) => row.seasons as number[]));
+  return wanted !== null && wanted.every((season) => asked.has(season));
 }
 
 // A request is a taste signal for the person who made it, from any surface:
@@ -286,24 +317,59 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
   // — Seerr's API would auto-approve it (approval follows the admin API key, not
   // the attributed user). Admins (and members granted the capability) go straight through.
   if (!can(auth.user, 'requests.autoApprove')) {
-    const title = typeof body.title === 'string' && body.title.trim() ? body.title.trim() : null;
-    const pending = await prisma.pendingRequest.create({
-      data: {
-        userId: auth.user.id,
-        mediaType,
-        tmdbId,
-        title,
-        is4k,
-        seasons: Array.isArray(seasons) ? seasons : undefined,
-        serverId: overrides.serverId,
-        profileId: overrides.profileId,
-        rootFolder: overrides.rootFolder ?? null,
-        languageProfileId: overrides.languageProfileId,
-        tags: overrides.tags ?? undefined,
-        seerrUserId: attributeUserId != null ? String(attributeUserId) : null,
-      },
-      select: { id: true },
+    if (!(await takeUserQuota(PARK_QUOTA, auth.user.id))) {
+      return NextResponse.json({ error: 'Too many requests in the last hour. Try again later.' }, { status: 429 });
+    }
+    const wantedSeasons = Array.isArray(seasons) ? seasons : null;
+    const [title, refused] = await Promise.all([
+      requestedTitle(mediaType, tmdbId),
+      findUnofferedChoices(mediaType, is4k, overrides),
+    ]);
+    if (!refused) return NextResponse.json({ error: CHOICES_UNCHECKED }, { status: 503 });
+    const refusedNames = choiceNames(refused);
+    if (refusedNames) {
+      return NextResponse.json(
+        { error: `Seerr does not offer the chosen ${refusedNames}. Choose again.` },
+        { status: 400 }
+      );
+    }
+
+    const parked = await prisma.$transaction(async (tx) => {
+      // One at a time per member, so a double tap cannot pass the checks twice.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`pending-request:${auth.user.id}`}))`;
+      const waiting = await tx.pendingRequest.findMany({
+        where: { userId: auth.user.id },
+        select: { mediaType: true, tmdbId: true, is4k: true, seasons: true },
+      });
+      const sameTitle = waiting.filter((row) => row.mediaType === mediaType && row.tmdbId === tmdbId && row.is4k === is4k);
+      if (alreadyAsked(mediaType, sameTitle, wantedSeasons)) {
+        return { status: 409, error: 'You already requested this. It is waiting for approval.' };
+      }
+      if (waiting.length >= MAX_PENDING_PER_USER) {
+        return {
+          status: 429,
+          error: `You have ${waiting.length} requests waiting for approval. Cancel one or wait for an admin to answer.`,
+        };
+      }
+      return tx.pendingRequest.create({
+        data: {
+          userId: auth.user.id,
+          mediaType,
+          tmdbId,
+          title,
+          is4k,
+          seasons: wantedSeasons ?? undefined,
+          serverId: overrides.serverId,
+          profileId: overrides.profileId,
+          rootFolder: overrides.rootFolder ?? null,
+          languageProfileId: overrides.languageProfileId,
+          tags: overrides.tags ?? undefined,
+          seerrUserId: attributeUserId != null ? String(attributeUserId) : null,
+        },
+        select: { id: true },
+      });
     });
+    if ('error' in parked) return NextResponse.json({ error: parked.error }, { status: parked.status });
 
     // Notify every active admin that there's something to approve.
     const adminIds = (
@@ -318,13 +384,13 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
       body: `${auth.user.displayName} requested ${title ?? (mediaType === 'tv' ? 'a series' : 'a movie')}`,
       // Deep-link to the pending item so a notification tap (the iOS path, where
       // action buttons aren't shown) opens the approve sheet directly.
-      url: `/requests?focus=${pending.id}`,
-      metadata: { source: 'helprr-pending', id: pending.id, tmdbId, mediaType, redirect: `/requests?focus=${pending.id}` },
+      url: `/requests?focus=${parked.id}`,
+      metadata: { source: 'helprr-pending', id: parked.id, tmdbId, mediaType, redirect: `/requests?focus=${parked.id}` },
       userIds: adminIds.length ? adminIds : undefined,
     }).catch((err) => logger.warn('Pending-request notify failed', { err }, { scope: 'api/seerr/requests' }));
 
     await noteRequestForRecommendations(auth.user, requestedAsOther, mediaType, tmdbId);
-    return NextResponse.json({ pending: true, id: pending.id });
+    return NextResponse.json({ pending: true, id: parked.id });
   }
 
   try {

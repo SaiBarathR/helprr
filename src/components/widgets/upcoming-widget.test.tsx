@@ -15,7 +15,8 @@ vi.mock('@/lib/widgets/use-list-fetch-size', () => ({ useListFetchSize: () => ({
 vi.mock('./dashboard-layout-context', () => ({ useDashboardLayout: () => ({ setWidgetLayoutOverride: vi.fn() }) }));
 vi.mock('@/components/ui/app-link', () => ({ default: ({ children, ...props }: { children: ReactNode }) => <a {...props}>{children}</a> }));
 
-import { UpcomingWidget, mergeFilmReleaseDays } from './upcoming-widget';
+import { mergeFilmReleaseDays } from '@/lib/release-day';
+import { UpcomingWidget } from './upcoming-widget';
 
 // A film's release day arrives as that day's UTC midnight (release-day.ts).
 const film = (id: string, day: string): CalendarEvent => ({

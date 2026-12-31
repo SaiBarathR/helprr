@@ -14,6 +14,7 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
+import { RadioGroup } from '@/components/ui/radio-group';
 import {
   Select,
   SelectContent,
@@ -978,7 +979,7 @@ export function ImportSettingsDialog({ open, onOpenChange, onImported }: ImportS
                   </div>
                 </label>
                 {/* Applies to "Replace everything" too, so it shows while unticked. */}
-                <div className="mt-3 space-y-2" role="radiogroup" aria-label="How to import user accounts">
+                <RadioGroup label="How to import user accounts" className="mt-3 space-y-2">
                   {USERS_MODE_OPTIONS.map((option) => (
                     <UsersModeOption
                       key={option.mode}
@@ -989,7 +990,7 @@ export function ImportSettingsDialog({ open, onOpenChange, onImported }: ImportS
                       description={option.description}
                     />
                   ))}
-                </div>
+                </RadioGroup>
                 {usersModeWarnings.length > 0 && (
                   <div className="mt-2 space-y-2" data-testid="users-mode-warnings">
                     {usersModeWarnings.map((w) => <AmberNote key={w}>{w}</AmberNote>)}

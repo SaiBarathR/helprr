@@ -31,6 +31,7 @@ import {
   X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { RadioGroup } from '@/components/ui/radio-group';
 import {
   audioStreams,
   playMethodLabel,
@@ -1602,51 +1603,11 @@ function Panel({ children }: { children: React.ReactNode }) {
  *  other pickers mark theirs: a radio group whose picked row says so, not
  *  only by its colour.
  *
- *  Keyboard as the ARIA radio group pattern has it: Tab enters the group once,
- *  on the picked row (the first when none is), and the next Tab leaves it;
- *  the arrow keys, Home and End move between rows, taking the tab stop with
- *  them so Tab leaves from where focus is. They move focus without picking,
- *  and Space or Enter picks: a pick of audio or quality restarts the stream,
- *  which arrowing past three tracks would do three times. */
+ *  The arrow keys move focus without picking, and Space or Enter picks: a pick
+ *  of audio or quality restarts the stream, which arrowing past three tracks
+ *  would do three times. */
 function PanelChoices({ label, children }: { label: string; children: React.ReactNode }) {
-  const groupRef = useRef<HTMLDivElement>(null);
-  const radios = () => Array.from(groupRef.current?.querySelectorAll<HTMLElement>('[role="radio"]') ?? []);
-  const setStop = (stop: HTMLElement | undefined) => {
-    for (const row of radios()) row.tabIndex = row === stop ? 0 : -1;
-  };
-  const stopOnPicked = () => {
-    const rows = radios();
-    setStop(rows.find((row) => row.getAttribute('aria-checked') === 'true') ?? rows[0]);
-  };
-  // Every render, since a pick moves the tab stop; not while focus is in the
-  // group, where the stop follows focus.
-  useLayoutEffect(() => {
-    if (!groupRef.current?.contains(document.activeElement)) stopOnPicked();
-  });
-  const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    const rows = radios();
-    const at = rows.indexOf(document.activeElement as HTMLElement);
-    if (at < 0) return;
-    const next = event.key === 'ArrowDown' || event.key === 'ArrowRight' ? (at + 1) % rows.length
-      : event.key === 'ArrowUp' || event.key === 'ArrowLeft' ? (at - 1 + rows.length) % rows.length
-        : event.key === 'Home' ? 0
-          : event.key === 'End' ? rows.length - 1
-            : null;
-    if (next === null) return;
-    // Handled here, so the player's own arrow keys (seek, volume) stay out of it.
-    event.preventDefault();
-    setStop(rows[next]);
-    rows[next].focus();
-  };
-  // Focus that lands on a row any other way (a click) takes the stop too.
-  const onFocus = (event: React.FocusEvent<HTMLDivElement>) => {
-    if ((event.target as HTMLElement).getAttribute('role') === 'radio') setStop(event.target as HTMLElement);
-  };
-  // Leaving the group puts the stop back on the picked row, for the next Tab in.
-  const onBlur = (event: React.FocusEvent<HTMLDivElement>) => {
-    if (!groupRef.current?.contains(event.relatedTarget as Node | null)) stopOnPicked();
-  };
-  return <div ref={groupRef} role="radiogroup" aria-label={label} onKeyDown={onKeyDown} onFocus={onFocus} onBlur={onBlur} className="flex flex-col gap-1">{children}</div>;
+  return <RadioGroup label={label} arrowsPick={false} className="flex flex-col gap-1">{children}</RadioGroup>;
 }
 
 /** A row in a panel: a radio in a PanelChoices list (`active` given), else a

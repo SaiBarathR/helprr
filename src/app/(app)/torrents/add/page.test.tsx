@@ -76,6 +76,19 @@ describe('Add Torrent: where it goes', () => {
     expect(screen.queryByLabelText('Save at')).toBeNull();
   });
 
+  it('switches with the arrow keys, as one Tab stop', async () => {
+    mocks.caps = new Set(LINKER);
+    renderPage();
+    const arr = await screen.findByRole('radio', { name: /Send to Sonarr or Radarr/ });
+    const client = screen.getByRole('radio', { name: /Add to qBittorrent only/ });
+    expect([arr.tabIndex, client.tabIndex]).toEqual([0, -1]);
+    arr.focus();
+    await userEvent.keyboard('{ArrowDown}');
+    expect(document.activeElement).toBe(client);
+    expect(client.getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByLabelText('Save at')).toBeTruthy();
+  });
+
   it('is the plain qBittorrent add for a user who may not send to Sonarr/Radarr', async () => {
     mocks.caps = new Set(['torrents.add', 'movies.add']);
     renderPage();

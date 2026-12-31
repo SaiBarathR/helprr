@@ -17,7 +17,7 @@ vi.mock('@/lib/hooks/use-compact-viewport', () => ({ useCompactViewport: () => f
 vi.mock('@/components/media/fade-in-image', () => ({ FadeInImage: () => null }));
 vi.mock('@/components/ui/app-link', () => ({ default: (props: ComponentProps<'a'>) => <a {...props} /> }));
 vi.mock('@/components/jellyfin-streaming/media-rail', () => ({ MediaRail: ({ children }: { children: ReactNode }) => <div>{children}</div> }));
-vi.mock('@/components/jellyfin-streaming/media-tile', () => ({ MediaTile: () => null }));
+vi.mock('@/components/jellyfin-streaming/media-tile', () => ({ MediaTile: ({ title }: { title: string }) => <p>{title}</p> }));
 
 import { NewAndHot } from './cinematic/new-and-hot';
 import { UpcomingRails, airsAt } from './upcoming-rails';
@@ -41,6 +41,16 @@ describe('Watch calendar rails', () => {
     render(ui());
     const url = new URL(mocks.urls.at(-1)!, 'http://localhost');
     expect(url.searchParams.get('tz')).toBe(Intl.DateTimeFormat().resolvedOptions().timeZone);
+  });
+
+  it.each([
+    ['the Upcoming rails', () => <UpcomingRails />],
+    ['New & Hot', () => <NewAndHot railsFallback={null} />],
+  ])('%s show a film out digitally and on disc the same day once, and its other days too', (_name, ui) => {
+    const release = (releaseType: 'cinema' | 'digital' | 'physical', date: string) => ({ ...ev('Dune', 'movie', date), id: releaseType, releaseType });
+    mocks.data = [release('cinema', '2099-10-01T00:00:00Z'), release('physical', '2099-11-20T00:00:00Z'), release('digital', '2099-11-20T00:00:00Z')];
+    render(ui());
+    expect(screen.getAllByText('Dune')).toHaveLength(2);
   });
 
   it("New & Hot lists by this device's day: a Nov 20 film after the evening before's episode in Los Angeles", () => {

@@ -38,6 +38,7 @@ interface RawServiceServer {
 interface RawServiceDetail {
   profiles?: { id: number; name: string }[];
   rootFolders?: { id: number; path: string; freeSpace?: number }[];
+  languageProfiles?: { id: number; name: string }[] | null;
   tags?: { id: number; label: string }[];
 }
 interface RawTvDetail {
@@ -236,28 +237,35 @@ export class SeerrClient {
   }
 
   /**
-   * Resolve the default Radarr/Sonarr server's quality profiles, root folders and
-   * tags for the request/approve modal. Two calls: the list endpoint gives the
-   * default server + its active defaults; the detail endpoint gives the options.
+   * Resolve a Radarr/Sonarr server's quality profiles, root folders and tags for
+   * the request/approve modal: the one asked for, or the default server when it
+   * is not given or Seerr does not offer it for this 4K choice. A 4K request is
+   * only ever offered a 4K server. Two calls: the list endpoint gives the servers
+   * + their active defaults; the detail endpoint gives the options.
    */
-  async getServiceData(service: 'radarr' | 'sonarr', is4k = false): Promise<SeerrServiceData> {
-    const servers = await this.get<RawServiceServer[]>(`/service/${service}`);
+  async getServiceData(
+    service: 'radarr' | 'sonarr',
+    { is4k = false, serverId, timeout }: { is4k?: boolean; serverId?: number; timeout?: number } = {}
+  ): Promise<SeerrServiceData> {
+    const servers = await this.get<RawServiceServer[]>(`/service/${service}`, undefined, timeout);
+    const sameKind = servers.filter((s) => !!s.is4k === is4k);
     const chosen =
-      servers.find((s) => s.isDefault && !!s.is4k === is4k) ??
-      servers.find((s) => s.isDefault) ??
-      servers[0];
+      sameKind.find((s) => s.id === serverId) ??
+      sameKind.find((s) => s.isDefault) ??
+      (is4k ? sameKind[0] : servers.find((s) => s.isDefault) ?? servers[0]);
     if (!chosen) {
       return {
         serverId: null,
         profiles: [],
         rootFolders: [],
+        languageProfiles: [],
         tags: [],
         defaultProfileId: null,
         defaultRootFolder: null,
         defaultTags: [],
       };
     }
-    const detail = await this.get<RawServiceDetail>(`/service/${service}/${chosen.id}`);
+    const detail = await this.get<RawServiceDetail>(`/service/${service}/${chosen.id}`, undefined, timeout);
     return {
       serverId: chosen.id,
       profiles: (detail.profiles ?? []).map((p) => ({ id: p.id, name: p.name })),
@@ -266,6 +274,7 @@ export class SeerrClient {
         path: r.path,
         freeSpace: r.freeSpace,
       })),
+      languageProfiles: (detail.languageProfiles ?? []).map((p) => ({ id: p.id, name: p.name })),
       tags: (detail.tags ?? []).map((t) => ({ id: t.id, label: t.label })),
       defaultProfileId: chosen.activeProfileId ?? null,
       defaultRootFolder: chosen.activeDirectory ?? null,
