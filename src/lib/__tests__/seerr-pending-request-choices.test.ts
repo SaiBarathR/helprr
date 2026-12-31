@@ -8,7 +8,7 @@ type Row = Record<string, unknown> & { id: string };
 const mocks = vi.hoisted(() => ({
   rows: [] as unknown[],
   seerrUrl: '',
-  notify: vi.fn(async () => 1),
+  notify: vi.fn<(event: { body: string; userIds?: string[] }) => Promise<number>>(async () => 1),
   user: { id: 'member-1', role: 'member', template: 'member', permissions: {}, seerrUserId: '7', displayName: 'Sam' },
 }));
 const rows = mocks.rows as Row[];
@@ -43,6 +43,7 @@ vi.mock('@/lib/db', () => {
     prisma: {
       pendingRequest,
       $transaction: async (run: (tx: unknown) => unknown) => run({ $executeRaw: vi.fn(), $queryRaw: async () => rows, pendingRequest }),
+      $executeRaw: async () => rows.splice(0).length,
       user: { findMany: async () => [{ id: 'admin-1' }] },
     },
   };
@@ -50,6 +51,7 @@ vi.mock('@/lib/db', () => {
 
 import { POST as park } from '@/app/api/seerr/requests/route';
 import { POST as approve } from '@/app/api/seerr/pending-requests/[id]/approve/route';
+import { DELETE as decline } from '@/app/api/seerr/pending-requests/[id]/route';
 import { GET as serviceOptions } from '@/app/api/seerr/service/[service]/route';
 
 // A Seerr with an HD and a 4K Radarr, a second HD one, and one Sonarr.
@@ -124,6 +126,26 @@ describe('what a member chose for a request, on its way to Seerr', () => {
     await post({ rootFolder: '/etc/made-up' });
     if (rows.length > 0) await approveRow();
     expect(created.map((request) => request.rootFolder)).not.toContain('/etc/made-up');
+  });
+});
+
+// An admin's list holds everyone's notices, so "Your request" would read as the admin's own.
+describe('the answer a member gets', () => {
+  const admin = { id: 'admin-1', role: 'admin', template: 'admin', permissions: {}, seerrUserId: '1', displayName: 'Boss' };
+  const bodies = () => mocks.notify.mock.calls.map(([event]) => [event.body, event.userIds]);
+  it.each([
+    ['approved', () => approveRow()],
+    ['declined', () => decline(new NextRequest('http://localhost/x', { method: 'DELETE' }), { params: Promise.resolve({ id: 'pending-1' }) })],
+  ])('says whose request was %s', async (answer, act) => {
+    waiting({ user: { displayName: 'Sam' } });
+    const before = mocks.user;
+    mocks.user = admin;
+    try {
+      expect((await act()).status).toBe(200);
+    } finally {
+      mocks.user = before;
+    }
+    expect(bodies()).toEqual([[`Sam's request for The Matrix was ${answer}`, ['member-1']]]);
   });
 });
 
