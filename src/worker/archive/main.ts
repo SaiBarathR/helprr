@@ -270,6 +270,11 @@ async function runJob(job: ArchiveJob): Promise<void> {
   }
 }
 
+/** Never rejects: a job whose end could not be saved keeps its lease until that runs out, and is claimed again. */
+async function runJobSafely(job: ArchiveJob): Promise<void> {
+  await runJob(job).catch((error) => log('error', 'Could not save how a job ended', { jobId: job.id, error: String(error).slice(0, 300) }));
+}
+
 async function heartbeat(): Promise<void> {
   const stats = await statfs(libraryFor(TWITCH).root).catch(() => null);
   const [ytdlp, td, ytdlpYoutube] = await Promise.all([activeVersion('ytdlp'), activeVersion('td'), activeVersion('ytdlpYoutube')]);
@@ -318,12 +323,12 @@ async function networkLane(): Promise<void> {
       // Nothing new uses the tools while they are about to be swapped, and a platform whose
       // tools are broken stops alone. File housekeeping needs no tools.
       const held = Boolean(toolsBusy || settings?.toolUpdateRequestedAt);
-      const job = await claimNetworkJob(held, await readyPlatforms(settings)).catch((error) => {
+      const job = await readyPlatforms(settings).then((ready) => claimNetworkJob(held, ready)).catch((error) => {
         log('error', 'Claim failed', { error: String(error) });
         return null;
       });
       if (job) {
-        void runJob(job);
+        void runJobSafely(job);
         continue;
       }
     }
@@ -340,7 +345,7 @@ async function formatsLane(): Promise<void> {
     const job = held ? null : await claimJob(prisma, workerId, ['FORMATS'], ready).catch(() => null);
     if (job) {
       formatsBusy = true;
-      await runJob(job).finally(() => {
+      await runJobSafely(job).finally(() => {
         formatsBusy = false;
       });
     } else {
@@ -365,7 +370,7 @@ async function cpuLane(): Promise<void> {
     const job = await claimJob(prisma, workerId, ['REENCODE'], PLATFORMS, open ? undefined : REENCODE_NOW_PRIORITY).catch(() => null);
     if (!job) continue;
     cpuBusy = true;
-    void runJob(job).finally(() => {
+    void runJobSafely(job).finally(() => {
       cpuBusy = false;
     });
   }
