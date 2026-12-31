@@ -97,7 +97,7 @@ function VideoTile({ video, showStreamer, actions, selection, onSelect }: CardPr
         aria-pressed={selection.selected}
         aria-label={`${selection.selected ? 'Deselect' : 'Select'} ${video.title}`}
         onClick={selection.onToggle}
-        className="relative block w-full min-w-0 rounded-xl text-left"
+        className="relative block w-full min-w-0 select-none rounded-xl text-left"
       >
         <Thumbnail
           video={video}
@@ -151,7 +151,7 @@ function VideoRow({ video, showStreamer, actions, selection, onSelect }: CardPro
         aria-pressed={selection.selected}
         aria-label={`${selection.selected ? 'Deselect' : 'Select'} ${video.title}`}
         onClick={selection.onToggle}
-        className="flex w-full items-center gap-3 px-3 py-2.5 text-left active:bg-foreground/5"
+        className="flex w-full select-none items-center gap-3 px-3 py-2.5 text-left active:bg-foreground/5"
       >
         <SelectionCheck selected={selection.selected} className="shrink-0" />
         {body}

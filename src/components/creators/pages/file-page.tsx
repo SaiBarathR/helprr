@@ -28,6 +28,7 @@ import {
 import { SwitchRow } from '@/components/creators/setting-rows';
 import { fileQuality, formatDuration } from '@/components/creators/types';
 import { useFileActions } from '@/components/creators/use-file-actions';
+import { fileTarget } from '@/components/creators/use-mark-videos';
 import { formatBytes } from '@/lib/format';
 import { toCachedImageSrc } from '@/lib/image';
 import { ApiError } from '@/lib/query-fetch';
@@ -223,6 +224,7 @@ export function CreatorFilePage({ params }: { params: Promise<{ id: string }> })
 
   const thumbnail = toCachedImageSrc(file.thumbnailUrl, undefined, { width: 480 });
   const groups = actions.groupsFor(file);
+  const mark = actions.marks.actionFor(fileTarget(file));
   const bitrate = bitrateLabel(file.sizeBytes, file.durationSeconds);
   const originalBitrate = file.originalSizeBytes ? bitrateLabel(file.originalSizeBytes, file.durationSeconds) : null;
   const codec = file.originalVideoCodec && file.reencodedAt
@@ -267,7 +269,7 @@ export function CreatorFilePage({ params }: { params: Promise<{ id: string }> })
             <p className="mt-0.5 truncate text-sm text-muted-foreground">
               <Link href={`${platform.creatorsPath}/${file.creator.id}`}>{file.creator.displayName}</Link>
             </p>
-            <div className="mt-1 flex flex-wrap gap-1"><FileBadges file={file} /></div>
+            <div className="mt-1 flex flex-wrap gap-1"><FileBadges file={file} showSeen={!actions.marks.canWatch(fileTarget(file))} /></div>
           </div>
         </div>
 
@@ -377,7 +379,8 @@ export function CreatorFilePage({ params }: { params: Promise<{ id: string }> })
                 <span className="text-sm">Open on {platform.name}</span>
                 <ExternalLink className="h-4 w-4" />
               </a>
-              {actions.idle(file) && <ActionRow label="Delete video" icon={<Trash2 className="h-4 w-4" />} destructive onClick={() => actions.ask('delete', file)} />}
+              <ActionRow label={mark.label} icon={mark.icon} onClick={() => mark.onSelect?.()} />
+              {actions.canDelete(file) && <ActionRow label="Delete video" icon={<Trash2 className="h-4 w-4" />} destructive onClick={() => actions.ask('delete', file)} />}
             </GroupedSection>
           </div>
         </div>

@@ -52,7 +52,7 @@ const downloading = { ...video, activeJob: { id: 'job-1', state: 'RUNNING', stag
 function setup(platform: 'twitch' | 'youtube' = 'twitch') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}><CreatorPlatformProvider platform={platform}>{children}</CreatorPlatformProvider></QueryClientProvider>;
-  return { client, ...renderHook(() => useVideoActions(), { wrapper }) };
+  return { client, ...renderHook(() => useVideoActions([]), { wrapper }) };
 }
 
 const ids = (groups: ReturnType<ReturnType<typeof useVideoActions>['groupsFor']>) =>

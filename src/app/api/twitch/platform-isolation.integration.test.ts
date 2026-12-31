@@ -30,6 +30,8 @@ import { GET as getStreamerVideos } from './streamers/[id]/videos/route';
 import { DELETE as deleteSubscription, PATCH as patchSubscription } from './subscriptions/[id]/route';
 import { GET as getVideo } from './videos/[id]/route';
 import { POST as setVideoState } from './videos/[id]/state/route';
+import { GET as getVideoStates, POST as markVideos } from './videos/state/route';
+import { POST as deleteFiles } from './files/delete/route';
 import { GET as getPolicies, PUT as putPolicies } from './policies/route';
 import { POST as previewPolicies } from './policies/preview/route';
 import { DEFAULT_DOWNLOAD_OPTIONS, enqueueDownload } from '@/lib/archive/jobs';
@@ -132,6 +134,30 @@ describe.skipIf(!url || !url.endsWith('/helprr_migration_test'))('platform isola
     expect((await getFile(req('/'), ctx(id.file))).status).toBe(200);
     expect((await getStreamer(req('/'), ctx(id.creator))).status).toBe(200);
     expect((await getVideo(req('/'), ctx(id.video))).status).toBe(200);
+  });
+
+  it('marks and deletes only its own rows when a batch names both platforms', async () => {
+    const before = await youtubeRows();
+    const videos = [ids.twitch.video, ids.youtube.video];
+    const marked = await (await markVideos(req('/', { value: true, seen: videos }))).json();
+    expect(marked.results).toEqual([{ id: videos[0], seen: true }, { id: videos[1], seen: false }]);
+    const { states } = await (await getVideoStates(req(`/?ids=${videos.join(',')}`))).json();
+    expect(states).toEqual({ [videos[0]]: { seen: true, watched: false } });
+
+    const removed = await (await deleteFiles(req('/', { fileIds: [ids.twitch.file, ids.youtube.file] }))).json();
+    expect(removed).toEqual({ queued: [ids.twitch.file], busy: [], failed: [ids.youtube.file] });
+    // Asking again is not a second delete.
+    await deleteFiles(req('/', { fileIds: [ids.twitch.file] }));
+    expect(await db.archiveJob.count({ where: { kind: 'DELETE_FILES', mediaFileId: ids.twitch.file } })).toBe(1);
+    expect(await youtubeRows()).toBe(before);
+  });
+
+  it('leaves only the delete on a file whose re-encode was still waiting', async () => {
+    const { file, video } = ids.twitch;
+    const waiting = await db.archiveJob.create({ data: { platform: 'TWITCH', kind: 'REENCODE', videoId: video, mediaFileId: file } });
+    expect((await deleteFile(req('/'), ctx(file))).status).toBe(202);
+    expect((await db.archiveJob.findUniqueOrThrow({ where: { id: waiting.id } })).state).toBe('CANCELLED');
+    expect(await db.archiveJob.findMany({ where: { mediaFileId: file, state: 'QUEUED' }, select: { kind: true } })).toEqual([{ kind: 'DELETE_FILES' }]);
   });
 
   it('answers not found for a YouTube id on every Twitch read', async () => {

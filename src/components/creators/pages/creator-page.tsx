@@ -57,7 +57,6 @@ export function CreatorPage({ params }: { params: Promise<{ id: string }> }) {
   const [pickedTab, setTab] = useRouteViewState<string>('tab', '');
   const [bannerFailed, setBannerFailed] = useState(false);
   const queryClient = useQueryClient();
-  const actions = useVideoActions();
   const refresh = () => queryClient.invalidateQueries({ queryKey: [platform.id] });
 
   const streamerQuery = useQuery({
@@ -86,6 +85,7 @@ export function CreatorPage({ params }: { params: Promise<{ id: string }> }) {
     refetchIntervalInBackground: false,
   });
   const rows = useMemo(() => videos.data?.pages.flatMap((page) => page.videos) ?? [], [videos.data]);
+  const actions = useVideoActions(rows);
   const selection = useVideoSelection(rows, actions);
 
   const follow = useMutation({
@@ -187,7 +187,7 @@ export function CreatorPage({ params }: { params: Promise<{ id: string }> }) {
         backHref={platform.creatorsPath}
         rightContent={(
           <>
-            {selection.canSelect && rows.length > 0 && (
+            {rows.length > 0 && (
               <button
                 type="button"
                 aria-label={selection.active ? 'Exit selection' : 'Select videos'}

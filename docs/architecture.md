@@ -2059,6 +2059,25 @@ hourly, so its safety rules are strict. Change them only with care.
 - Accepted: the worker has no Jellyfin access, so playback starting in the moments after the
   session check is not seen. The video is already watched and can be downloaded again.
 
+### Seen and watched
+
+Seen is Helprr's own `CreatorVideoState.seenAt`. Watched is the viewer's Jellyfin played state,
+which the cleanup rules go by. `/api/{twitch,youtube}/videos/state` reads and marks both, up to
+100 videos a request (`src/lib/archive/video-state.ts`).
+
+- The client sends the videos to mark watched and those to mark seen in separate lists. Watched
+  also needs `jellyfin.watchedState` and a linked account.
+- Jellyfin goes first. A video it refuses is left alone in Helprr too, so nothing says watched
+  that Jellyfin does not. The answer names both halves per video.
+- `libraryHiddenFrom` reads the user's Jellyfin folders, so someone who may not open the library
+  is only offered seen. Listing items by id would not tell: Jellyfin answers for hidden ones too.
+- `markPlayed` sends the date. Without it, Jellyfin keeps the date of an earlier, unfinished
+  play, and cleanup could delete the video at once.
+- A video already in the wanted state is skipped: marking it again would move its watched date,
+  and unmarking a part-watched one would lose its place.
+- `?cleanup=1` adds the days after which cleanup may delete a video once this user has watched
+  it. The bulk mark asks for it and warns first.
+
 ## Twitch archiver
 
 Optional, and off until a Twitch connection is saved. Admin-only by default: the

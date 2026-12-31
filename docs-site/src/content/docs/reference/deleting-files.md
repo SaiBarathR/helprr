@@ -40,6 +40,9 @@ history for 90 days:
   on disk.
 - **Delete episode file / track file / movie file** — deletes that file from
   disk; the media item stays in the library as missing.
+- **Twitch and YouTube → Library** — deletes a saved video, or every video you
+  select, with its subtitles, chat and any kept original. A video with a job on
+  it is left out. Needs `twitch.manage` or `youtube.manage`.
 - **Activity queue removal** — optionally removes the download (and its data)
   from the download client.
 - **Torrent deletion** — optionally deletes the torrent's data from disk.

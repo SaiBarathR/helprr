@@ -154,7 +154,7 @@ export function CreatorFeedPage() {
   });
   const expiring = expiringQuery.data?.videos ?? [];
   const categories = (grouped ? groupsQuery.data?.pages[0]?.categories : feed.data?.pages[0]?.categories) ?? [];
-  const actions = useVideoActions();
+  const actions = useVideoActions([...videos, ...expiring]);
   const selection = useVideoSelection(videos, actions);
 
   // The menu's choices, named so a filtered feed is never mistaken for all of it.
@@ -198,7 +198,7 @@ export function CreatorFeedPage() {
       const res = await fetch(`${platform.api}/feed/seen`, { method: 'POST' });
       if (!res.ok) throw new Error('Could not mark the feed as seen');
     },
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: [platform.id, 'feed'] }),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: [platform.id] }),
     onError: (error) => toast.error(error.message),
   });
   const refresh = () => queryClient.invalidateQueries({ queryKey: [platform.id] });
@@ -260,16 +260,14 @@ export function CreatorFeedPage() {
                 <CheckCheck className="h-5 w-5" />
               </ToolbarButton>
             )}
-            {selection.canSelect && (
-              <ToolbarButton
-                label={selection.active ? 'Exit selection' : 'Select videos'}
-                pressed={selection.active}
-                filled={selection.active}
-                onClick={selection.toggleMode}
-              >
-                <ListChecks className="h-5 w-5" />
-              </ToolbarButton>
-            )}
+            <ToolbarButton
+              label={selection.active ? 'Exit selection' : 'Select videos'}
+              pressed={selection.active}
+              filled={selection.active}
+              onClick={selection.toggleMode}
+            >
+              <ListChecks className="h-5 w-5" />
+            </ToolbarButton>
             <ToolbarButton label="Refresh" disabled={active.isRefetching} onClick={() => void refresh()}>
               <RefreshCw className={`h-5 w-5 ${active.isRefetching ? 'animate-spin' : ''}`} />
             </ToolbarButton>

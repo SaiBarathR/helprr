@@ -1,8 +1,9 @@
-import type { ArchiveJobKind, ArchivePlatform, Prisma } from '@prisma/client';
+import type { ArchiveJobKind, ArchivePlatform, Prisma, User } from '@prisma/client';
 import { prisma } from '@/lib/db';
 import { ACTIVE_JOB_STATES, REMOVING_STAGE } from './jobs';
+import { libraryHiddenFrom } from './library-access';
 import { REENCODE_NOW_PRIORITY } from './reencode-window';
-import { FILE_LOCK_TRANSACTION } from './retention';
+import { FILE_LOCK_TRANSACTION, loadPlayedDates } from './retention';
 import { sizeThumbnail } from '@/lib/twitch/serialize';
 
 // The paths are read only to tell whether an original is there; serializeFile drops them.
@@ -54,7 +55,7 @@ const sidecarNames = (sidecars: Prisma.JsonValue): string[] => (
 );
 
 /** BigInt does not survive JSON, and a path never leaves the server. */
-export function serializeFile(file: FileRow, watchedAt?: Date) {
+export function serializeFile(file: FileRow, viewer: { watchedAt?: Date; seen?: boolean; hiddenInJellyfin?: boolean } = {}) {
   const sidecars = sidecarNames(file.sidecars);
   return {
     id: file.id,
@@ -74,7 +75,9 @@ export function serializeFile(file: FileRow, watchedAt?: Date) {
     keepForever: file.keepForever,
     clearsAt: file.clearsAt,
     jellyfinItemId: file.jellyfinItemId,
-    watchedAt: watchedAt ?? null,
+    watchedAt: viewer.watchedAt ?? null,
+    seen: viewer.seen ?? false,
+    hiddenInJellyfin: viewer.hiddenInJellyfin ?? false,
     chatArchived: sidecars.some((name) => name.endsWith('.chat.json.gz')),
     reencodedAt: file.reencodedAt,
     reencodeQuality: file.reencodeQuality,
@@ -87,6 +90,28 @@ export function serializeFile(file: FileRow, watchedAt?: Date) {
     originalVideoCodec: file.originalVideoCodec,
     activeJob: file.jobs[0] ?? null,
   };
+}
+
+/** serializeFile, with what this user has seen and watched. */
+export async function serializerFor(
+  user: Pick<User, 'id' | 'role' | 'jellyfinUserId'>,
+  files: FileRow[],
+  platform: ArchivePlatform,
+) {
+  const [played, hidden, states] = await Promise.all([
+    loadPlayedDates(user, files.flatMap((file) => file.jellyfinItemId ?? [])),
+    files.some((file) => file.jellyfinItemId) && libraryHiddenFrom(user, platform),
+    files.length === 0 ? [] : prisma.creatorVideoState.findMany({
+      where: { userId: user.id, videoId: { in: files.map((file) => file.videoId) }, seenAt: { not: null } },
+      select: { videoId: true },
+    }),
+  ]);
+  const seen = new Set(states.map((state) => state.videoId));
+  return (file: FileRow) => serializeFile(file, {
+    watchedAt: file.jellyfinItemId ? played.get(file.jellyfinItemId) : undefined,
+    seen: seen.has(file.videoId),
+    hiddenInJellyfin: hidden,
+  });
 }
 
 export type LibraryFilter = 'reencoded' | 'not-reencoded' | 'original-kept' | 'keep-forever' | 'not-in-jellyfin';
@@ -305,6 +330,40 @@ export function requestOriginalJob(
         kind,
         // The worker refuses to act once this re-encode is no longer the current one.
         options: { generation: file.reencodedAt?.toISOString() ?? null },
+        videoId: file.videoId,
+        mediaFileId: fileId,
+        requestedByUserId: actor.id,
+        requestedByUsername: actor.username,
+      },
+    });
+    return 'queued';
+  });
+}
+
+/**
+ * A person deleting a saved video. Refused while anything else is working on it, except a
+ * re-encode that never started: that is cancelled, or it could start first and hold the delete
+ * up. Asking again is not a second delete.
+ */
+export function requestFileDelete(fileId: string, actor: Actor, platform: ArchivePlatform): Promise<Exclude<FileJobResult, 'nothing-to-do'>> {
+  return withFileLock(fileId, async (tx) => {
+    const file = await tx.archiveMediaFile.findUnique({ where: { id: fileId, platform }, select: { videoId: true } });
+    if (!file) return 'missing';
+    const active = await tx.archiveJob.findMany({
+      where: { mediaFileId: fileId, state: { in: ACTIVE_JOB_STATES } },
+      select: { kind: true, startedAt: true },
+    });
+    if (active.some((job) => job.kind === 'DELETE_FILES')) return 'queued';
+    if (active.some((job) => job.kind !== 'REENCODE' || job.startedAt) || await activeDownload(tx, file.videoId)) return 'busy';
+
+    await tx.archiveJob.updateMany({
+      where: { mediaFileId: fileId, kind: 'REENCODE', state: { in: ACTIVE_JOB_STATES, not: 'RUNNING' }, startedAt: null },
+      data: { state: 'CANCELLED', stage: 'cancelled', finishedAt: new Date() },
+    });
+    await tx.archiveJob.create({
+      data: {
+        platform,
+        kind: 'DELETE_FILES',
         videoId: file.videoId,
         mediaFileId: fileId,
         requestedByUserId: actor.id,

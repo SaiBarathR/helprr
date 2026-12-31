@@ -3,8 +3,7 @@ import { requireUserCapability } from '@/lib/auth';
 import { withApiLogging } from '@/lib/api-logger';
 import { prisma } from '@/lib/db';
 import { parsePageParams } from '@/lib/pagination';
-import { buildFileWhere, listFiles, serializeFile } from '@/lib/archive/files';
-import { loadPlayedDates } from '@/lib/archive/retention';
+import { buildFileWhere, listFiles, serializerFor } from '@/lib/archive/files';
 import { TWITCH } from '@/lib/twitch/platform';
 
 async function getHandler(request: NextRequest): Promise<NextResponse> {
@@ -18,9 +17,9 @@ async function getHandler(request: NextRequest): Promise<NextResponse> {
     listFiles(where, TWITCH, searchParams.get('sort'), skip, take),
     prisma.archiveMediaFile.count({ where }),
   ]);
-  const played = await loadPlayedDates(auth.user, files.flatMap((file) => file.jellyfinItemId ?? []));
+  const serialize = await serializerFor(auth.user, files, TWITCH);
   return NextResponse.json({
-    files: files.map((file) => serializeFile(file, file.jellyfinItemId ? played.get(file.jellyfinItemId) : undefined)),
+    files: files.map(serialize),
     total,
     page,
     pageSize,
