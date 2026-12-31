@@ -320,7 +320,9 @@ library copy only while its owner may see that library, and from TMDB otherwise,
 without reading Radarr or Sonarr.
 
 Stored service API keys and custom header values never leave the server; the
-settings API returns a mask. A mask sent back means "keep the stored value", and
+settings API returns a mask: `****`, with the first and last four characters
+around it only for a secret of 24 characters or more. A mask sent back (also the
+older one, which showed the ends of anything over 8) means "keep the stored value", and
 is honoured only with the URL that value was stored for. Testing or saving a
 connection under another URL needs the secret typed again, and a URL change drops
 stored headers the request does not carry. Otherwise managing instances would be

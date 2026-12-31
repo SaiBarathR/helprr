@@ -8,9 +8,25 @@ export function isNonEmptyString(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0;
 }
 
+// Eight shown characters give away much of a password, so only a long secret,
+// such as a generated API key, shows its ends.
+const FULLY_MASKED_BELOW = 24;
+
+function maskSecret(secret: string, fullyMaskedBelow: number): string {
+  return secret.length < fullyMaskedBelow ? '****' : secret.slice(0, 4) + '****' + secret.slice(-4);
+}
+
 export function maskApiKey(key: string): string {
-  if (key.length <= 8) return '****';
-  return key.slice(0, 4) + '****' + key.slice(-4);
+  return maskSecret(key, FULLY_MASKED_BELOW);
+}
+
+/**
+ * Whether the settings form sent back a mask of this stored secret, meaning "keep
+ * it". A form opened before 9-23 character secrets were fully masked still holds
+ * the older mask, which must not be saved as the secret.
+ */
+function isMaskOf(value: string, secret: string): boolean {
+  return value === maskApiKey(secret) || value === maskSecret(secret, 9);
 }
 
 // Custom HTTP headers let a Helprr server reach an *arr instance that sits
@@ -76,7 +92,7 @@ export function resolveCustomHeaders(
 ): Record<string, string> | null {
   const resolved: Record<string, string> = {};
   for (const [name, value] of Object.entries(provided)) {
-    if (name in existing && value === maskApiKey(existing[name])) {
+    if (name in existing && isMaskOf(value, existing[name])) {
       if (!sameUrl) return null;
       resolved[name] = existing[name];
     } else {
@@ -146,7 +162,7 @@ export async function resolveApiKeyForService(
   instanceId?: string
 ): Promise<string | null> {
   const existing = await findStoredConnection(type, instanceId);
-  if (!existing || providedApiKey !== maskApiKey(existing.apiKey)) return providedApiKey;
+  if (!existing || !isMaskOf(providedApiKey, existing.apiKey)) return providedApiKey;
   return normalizeServiceUrl(existing.url) === normalizeServiceUrl(url) ? existing.apiKey : null;
 }
 
