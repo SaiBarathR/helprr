@@ -79,3 +79,26 @@ describe('grouped qBittorrent pushes', () => {
     ]);
   });
 });
+
+describe('two events with the same words', () => {
+  const send = async (enabled: boolean, extra: { dedupeKey?: string } = {}) => {
+    const collector = new PollNotificationCollector();
+    for (const [episodeId, body] of [[1, 'Show.S01E01-E02'], [2, 'Show.S01E01-E02']] as const) {
+      collector.add({
+        eventType: 'imported', title: 'Episode Imported', body, metadata: { source: 'sonarr', instanceId: 's1', seriesId: 7, episodeId },
+        ...(extra.dedupeKey ? { dedupeKey: `${extra.dedupeKey}-${episodeId}` } : {}),
+      }, { service: 'sonarr', reason: 'test' });
+    }
+    const notify = vi.fn<Notify>(async () => 1);
+    await collector.flush({ enabled, notify });
+    return notify.mock.calls.length;
+  };
+
+  it('are sent once for one file with two episodes', async () => {
+    expect(await send(true)).toBe(1);
+  });
+  it('are all sent with grouping off, and when each has its own dedupe key', async () => {
+    expect(await send(false)).toBe(2);
+    expect(await send(true, { dedupeKey: 'sonarr-s1' })).toBe(2);
+  });
+});

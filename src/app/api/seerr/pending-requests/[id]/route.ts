@@ -16,7 +16,7 @@ async function deleteHandler(
   const { id } = await params;
   const row = await prisma.pendingRequest.findUnique({
     where: { id },
-    select: { id: true, userId: true, title: true, mediaType: true },
+    select: { id: true, userId: true, title: true, mediaType: true, user: { select: { displayName: true } } },
   });
   if (!row) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
@@ -36,11 +36,12 @@ async function deleteHandler(
   }
 
   // An admin declining someone else's request tells the requester.
-  if (isApprover && !isOwner && row.userId) {
+  if (isApprover && !isOwner && row.userId && row.user) {
     await notifyEvent({
       eventType: 'requestDeclined',
       title: 'Request declined',
-      body: `Your request for ${row.title ?? (row.mediaType === 'tv' ? 'a series' : 'a movie')} was declined`,
+      // Admins read it too, among everyone's notices.
+      body: `${row.user.displayName}'s request for ${row.title ?? (row.mediaType === 'tv' ? 'a series' : 'a movie')} was declined`,
       url: '/requests',
       userIds: [row.userId],
       ownerUserId: row.userId,

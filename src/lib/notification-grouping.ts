@@ -11,7 +11,7 @@
 
 import { logger } from '@/lib/logger';
 
-// Minimum same-key events in one cycle before we collapse them. 1–2 send individually.
+// Minimum same-key events in one cycle before we collapse them. 1–2 send individually (once, when their words are the same).
 export const GROUP_THRESHOLD = 3;
 
 // Cap embedded items so a huge burst can't bloat the metadata JSON. groupCount
@@ -231,6 +231,19 @@ function buildGroupedNotification(group: Entry[]): {
   return { event: { eventType, title, body, metadata, url: redirect, ...(first.userIds ? { userIds: first.userIds } : {}) }, context };
 }
 
+/** A file that holds two episodes gives two events with the same words: one is enough. */
+function withoutRepeats(group: Entry[]): Entry[] {
+  const said = new Set<string>();
+  return group.filter(({ event }) => {
+    // A dedupe key is remembered per event, so each of those must go out.
+    if (event.dedupeKey) return true;
+    const words = JSON.stringify([event.title, event.body]);
+    if (said.has(words)) return false;
+    said.add(words);
+    return true;
+  });
+}
+
 /**
  * Accumulates groupable notifications during one poll cycle, then emits them on
  * flush: one grouped notification per (source, instance, eventType) group of
@@ -260,7 +273,7 @@ export class PollNotificationCollector {
 
     for (const group of groups.values()) {
       if (!opts.enabled || group.length < GROUP_THRESHOLD) {
-        for (const entry of group) {
+        for (const entry of opts.enabled ? withoutRepeats(group) : group) {
           try {
             await opts.notify(entry.event, entry.context);
           } catch (err) {

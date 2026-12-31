@@ -912,7 +912,7 @@ export default function MusicPage() {
           return (
             <div className="text-center py-12 text-muted-foreground">
               {artists.length === 0
-                ? 'No artists found. Add your Lidarr connection in Settings.'
+                ? 'No artists yet. They come from Lidarr, connected in Settings.'
                 : 'No artists match your filters.'}
             </div>
           );

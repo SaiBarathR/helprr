@@ -12,7 +12,7 @@ vi.mock('@/lib/auth', () => ({ requireUser: vi.fn(async () => ({ ok: true, user:
 vi.mock('@/lib/api-logger', () => ({ withApiLogging: (handler: unknown) => handler }));
 vi.mock('@/lib/redis', () => ({ getRedisClient: async () => ({ hGetAll: mocks.hGetAll }) }));
 vi.mock('@/lib/db', () => ({
-  prisma: { notificationHistory: { count: async () => 0 } },
+  prisma: { notificationHistory: { count: async () => 0 }, pendingRequest: { count: async () => 2 } },
 }));
 vi.mock('@/lib/archive/feed', () => ({ countNewVideos: async () => 0 }));
 
@@ -39,5 +39,17 @@ describe('GET /api/badges — Activity', () => {
     mocks.user = user;
     const body = await (await GET()).json();
     expect(body.activity).toEqual(expected);
+  });
+});
+
+describe('GET /api/badges — Requests', () => {
+  it.each([
+    ['an approver: those waiting in Helprr and in Seerr', admin, { total: 3, attention: 3 }],
+    ['a member: none', member, { total: 0, attention: 0 }],
+  ])('counts for %s', async (_label, user, expected) => {
+    mocks.user = user;
+    mocks.hGetAll.mockResolvedValue({ 'requests:seerr': JSON.stringify({ total: 1, attention: 1 }) });
+    const body = await (await GET()).json();
+    expect(body.requests).toEqual(expected);
   });
 });

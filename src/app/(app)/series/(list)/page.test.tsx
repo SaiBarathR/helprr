@@ -63,7 +63,7 @@ it('says the device is offline, not to add a connection, while the first load is
     const client = renderPage();
     expect(await screen.findByText("You're offline")).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
-    expect(screen.queryByText('No series found. Add your Sonarr connection in Settings.')).toBeNull();
+    expect(screen.queryByText('No series yet. They come from Sonarr, connected in Settings.')).toBeNull();
     client.clear();
   } finally {
     onlineManager.setOnline(true);
@@ -72,7 +72,7 @@ it('says the device is offline, not to add a connection, while the first load is
 
 it('still points to Settings when an online load returns no series', async () => {
   const client = renderPage();
-  expect(await screen.findByText('No series found. Add your Sonarr connection in Settings.')).toBeTruthy();
+  expect(await screen.findByText('No series yet. They come from Sonarr, connected in Settings.')).toBeTruthy();
   expect(screen.queryByText("You're offline")).toBeNull();
   client.clear();
 });
@@ -80,7 +80,7 @@ it('still points to Settings when an online load returns no series', async () =>
 it('applies a sort and closes the menu on one pick, but keeps the multi-select filter open', async () => {
   useUIStore.setState({ seriesSort: 'title', seriesFilter: [] });
   const client = renderPage();
-  await screen.findByText('No series found. Add your Sonarr connection in Settings.');
+  await screen.findByText('No series yet. They come from Sonarr, connected in Settings.');
 
   await userEvent.click(screen.getByRole('button', { name: /^Sort: Title/ }));
   await userEvent.click(within(await screen.findByRole('menu')).getByRole('menuitemcheckbox', { name: 'Year' }));
@@ -100,7 +100,7 @@ it('gives an admin the ⋯ menu with each instance\'s library commands, and a me
     : [])));
   permissions.me = { role: 'member' };
   const memberClient = renderPage();
-  await screen.findByText('No series found. Add your Sonarr connection in Settings.');
+  await screen.findByText('No series yet. They come from Sonarr, connected in Settings.');
   expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull();
   memberClient.clear();
   cleanup();

@@ -8,7 +8,7 @@ type Row = Record<string, unknown> & { id: string };
 const mocks = vi.hoisted(() => ({
   rows: [] as unknown[],
   seerrUrl: '',
-  notify: vi.fn(async () => 1),
+  notify: vi.fn<(event: { body: string; userIds?: string[] }) => Promise<number>>(async () => 1),
   user: { id: 'member-1', role: 'member', template: 'member', permissions: {}, seerrUserId: '7', displayName: 'Sam' },
 }));
 const rows = mocks.rows as Row[];
@@ -19,6 +19,8 @@ vi.mock('@/lib/auth', () => ({
 }));
 vi.mock('@/lib/api-logger', () => ({ withApiLogging: (handler: unknown) => handler }));
 vi.mock('@/lib/logger', () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() } }));
+const redisSet = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/redis', () => ({ getRedisClient: async () => ({ set: redisSet }) }));
 vi.mock('@/lib/notification-service', () => ({ notifyEvent: mocks.notify }));
 vi.mock('@/lib/service-helpers', async () => {
   const { SeerrClient } = await import('@/lib/seerr-client');
@@ -43,6 +45,7 @@ vi.mock('@/lib/db', () => {
     prisma: {
       pendingRequest,
       $transaction: async (run: (tx: unknown) => unknown) => run({ $executeRaw: vi.fn(), $queryRaw: async () => rows, pendingRequest }),
+      $executeRaw: async () => rows.splice(0).length,
       user: { findMany: async () => [{ id: 'admin-1' }] },
     },
   };
@@ -50,6 +53,7 @@ vi.mock('@/lib/db', () => {
 
 import { POST as park } from '@/app/api/seerr/requests/route';
 import { POST as approve } from '@/app/api/seerr/pending-requests/[id]/approve/route';
+import { DELETE as decline } from '@/app/api/seerr/pending-requests/[id]/route';
 import { GET as serviceOptions } from '@/app/api/seerr/service/[service]/route';
 
 // A Seerr with an HD and a 4K Radarr, a second HD one, and one Sonarr.
@@ -64,6 +68,7 @@ const options = (profiles: number[], folders: string[], tags: number[] = []) => 
 });
 let seerr: Record<string, unknown>;
 let created: Array<Record<string, unknown>>;
+let createdStatus = 2;
 let asked: string[];
 let server: Server;
 
@@ -74,7 +79,7 @@ beforeAll(async () => {
     for await (const chunk of req) text += chunk;
     if (req.method === 'POST' && path === '/request') created.push(JSON.parse(text));
     else asked.push(path);
-    const answer = req.method === 'POST' ? { id: 50 } : seerr[path];
+    const answer = req.method === 'POST' ? { id: 50, status: createdStatus } : seerr[path];
     res.writeHead(answer ? 200 : 500, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify(answer ?? { message: 'Unable to reach Radarr' }));
   });
@@ -124,6 +129,43 @@ describe('what a member chose for a request, on its way to Seerr', () => {
     await post({ rootFolder: '/etc/made-up' });
     if (rows.length > 0) await approveRow();
     expect(created.map((request) => request.rootFolder)).not.toContain('/etc/made-up');
+  });
+});
+
+// An admin's list holds everyone's notices, so "Your request" would read as the admin's own.
+describe('the answer a member gets', () => {
+  const admin = { id: 'admin-1', role: 'admin', template: 'admin', permissions: {}, seerrUserId: '1', displayName: 'Boss' };
+  const bodies = () => mocks.notify.mock.calls.map(([event]) => [event.body, event.userIds]);
+  it.each([
+    ['approved', () => approveRow()],
+    ['declined', () => decline(new NextRequest('http://localhost/x', { method: 'DELETE' }), { params: Promise.resolve({ id: 'pending-1' }) })],
+  ])('says whose request was %s', async (answer, act) => {
+    waiting({ user: { displayName: 'Sam' } });
+    const before = mocks.user;
+    mocks.user = admin;
+    try {
+      expect((await act()).status).toBe(200);
+    } finally {
+      mocks.user = before;
+    }
+    expect(bodies()).toEqual([[`Sam's request for The Matrix was ${answer}`, ['member-1']]]);
+  });
+});
+
+describe('approving marks the request for the Seerr poll, so approvers are not told of it as new', () => {
+  it.each([
+    ['approved', 2, ['helprr:seerr:approved-here:50']],
+    ['still pending in Seerr, which they must hear of', 1, []],
+  ])('%s', async (_what, status, marked) => {
+    createdStatus = status;
+    redisSet.mockClear();
+    waiting({});
+    try {
+      expect((await approveRow()).status).toBe(200);
+    } finally {
+      createdStatus = 2;
+    }
+    expect(redisSet.mock.calls.map(([key]) => key)).toEqual(marked);
   });
 });
 

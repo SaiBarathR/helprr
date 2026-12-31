@@ -71,6 +71,14 @@ interface WantedResponse {
   records: LidarrAlbum[];
 }
 
+/** Lidarr names a protocol by its class ("TorrentDownloadProtocol"); Sonarr and Radarr, and so the pages, say "torrent". */
+function withShortProtocol<T extends { protocol: string }>(items: T[]): T[] {
+  if (!Array.isArray(items)) return items;
+  return items.map((item) => (typeof item.protocol === 'string'
+    ? { ...item, protocol: item.protocol.replace(/DownloadProtocol$/, '').toLowerCase() }
+    : item));
+}
+
 /**
  * Lidarr API client. Mirrors the Sonarr/Radarr clients, but Lidarr exposes its
  * REST surface under `/api/v1` (not `/api/v3`). Hierarchy: Artist → Album
@@ -293,7 +301,7 @@ export class LidarrClient {
   // Release (Interactive Search)
   async getReleases(params: { artistId?: number; albumId?: number }): Promise<Release[]> {
     // Without download links: Prowlarr's carries its API key (see arr-release-links).
-    return withoutReleaseLinks(await this.get<Release[]>('/api/v1/release', params, { timeout: ARR_RELEASE_TIMEOUT_MS }));
+    return withShortProtocol(withoutReleaseLinks(await this.get<Release[]>('/api/v1/release', params, { timeout: ARR_RELEASE_TIMEOUT_MS })));
   }
 
   async grabRelease(guid: string, indexerId: number, downloadClientId?: number): Promise<void> {
@@ -303,7 +311,7 @@ export class LidarrClient {
   }
 
   async getDownloadClients(): Promise<DownloadClient[]> {
-    return this.get<DownloadClient[]>('/api/v1/downloadclient');
+    return withShortProtocol(await this.get<DownloadClient[]>('/api/v1/downloadclient'));
   }
 
   // Wanted

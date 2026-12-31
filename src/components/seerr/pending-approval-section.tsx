@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '@/lib/query-fetch';
 import { handleAuthError } from '@/lib/query-client';
 import { useSearchParams } from 'next/navigation';
@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { hasCapability, useCan, useMe } from '@/components/permission-provider';
 import { TMDB_TITLE_PAGE_CAPABILITIES } from '@/lib/capabilities';
 import { SeerrRequestModal } from '@/components/seerr/seerr-request-modal';
+import { useBadgeActions } from '@/components/layout/badge-provider';
 import { useInfiniteScroll } from '@/lib/hooks/use-infinite-scroll';
 import { QuickContextMenu, type ContextActionGroup } from '@/components/ui/quick-context-menu';
 
@@ -110,6 +111,15 @@ export function PendingApprovalSection({
     if (!rows.some((r) => r.id === focusId)) loadMore();
   }, [focusId, rows, handledFocusId, loading, loadingMore, error, hasMore, loadMore]);
 
+  const qc = useQueryClient();
+  const { refreshBadges } = useBadgeActions();
+  /** One row less waits: the menu's badge and the page's own count follow at once. */
+  const answered = () => {
+    refreshBadges();
+    if (canApprove) void qc.invalidateQueries({ queryKey: ['seerr', 'requests', 'count'] });
+    onChanged?.();
+  };
+
   const removeMutation = useMutation({
     mutationFn: async (id: string) => {
       const res = await fetch(`/api/seerr/pending-requests/${id}`, { method: 'DELETE' });
@@ -118,7 +128,7 @@ export function PendingApprovalSection({
     onSuccess: (_data, id) => {
       toast.success(canApprove ? 'Declined' : 'Cancelled');
       removeItem(id);
-      onChanged?.();
+      answered();
     },
     onError: (err) => {
       // 401 is handled globally (redirect to /login); only toast other failures.
@@ -296,7 +306,7 @@ export function PendingApprovalSection({
           onDone={() => {
             setModalRow(null);
             reload();
-            onChanged?.();
+            answered();
           }}
         />
       )}
