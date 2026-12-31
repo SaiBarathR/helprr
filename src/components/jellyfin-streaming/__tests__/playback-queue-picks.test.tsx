@@ -37,3 +37,45 @@ describe('Play after a shuffled album', () => {
     expect(h.playback().shuffled).toBe(false);
   });
 });
+
+describe('picking a title in the queue', () => {
+  const minutes = (count: number) => count * 60 * 10_000_000;
+
+  it('goes back to where it was left in this queue', async () => {
+    h = await mountPlayback();
+    await h.act(() => h.playback().playItems([MOVIE('one'), MOVIE('two')], 0));
+    h.element().currentTime = 300;
+    await h.act(() => h.playback().playQueueIndex(1));
+    expect(h.requests.at(-1)).toMatchObject({ itemId: 'two', startTimeTicks: 0 });
+    h.element().currentTime = 5;
+
+    await h.act(() => h.playback().playQueueIndex(0));
+
+    expect(h.requests.at(-1)).toMatchObject({ itemId: 'one', startTimeTicks: minutes(5) });
+  });
+
+  it('starts a finished title from the beginning', async () => {
+    h = await mountPlayback();
+    await h.act(() => h.playback().playItems([MOVIE('one', { UserData: { PlaybackPositionTicks: minutes(20) } as never }), MOVIE('two')], 0));
+    await h.act(() => {
+      h.element().currentTime = 1495;
+      h.element().dispatchEvent(new Event('timeupdate'));
+    });
+    await h.act(() => h.playback().next());
+
+    await h.act(() => h.playback().playQueueIndex(0));
+
+    expect(h.requests.at(-1)).toMatchObject({ itemId: 'one', startTimeTicks: 0 });
+  });
+
+  it('leaves the title alone that is already playing', async () => {
+    h = await mountPlayback();
+    await h.act(() => h.playback().playItems([MOVIE('one'), MOVIE('two')], 0));
+    h.element().currentTime = 300;
+
+    await h.act(() => h.playback().playQueueIndex(0));
+
+    expect(h.requests).toHaveLength(1);
+    expect(h.element().currentTime).toBe(300);
+  });
+});

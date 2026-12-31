@@ -1565,6 +1565,32 @@ export function JellyfinPlaybackProvider({ children }: { children: ReactNode }) 
     return playMedia(el, isCurrent, undefined, pausedIntentRef.current ? (useNative ? PAUSED_START.native : PAUSED_START.buffered) : null);
   }, [applySubtitleTrack, destroyPlayers, failPlayback, maxBitrate, muted, playbackRate, releaseFrameHold, volume]);
 
+  /**
+   * Note in the queue where a title was left. Its entries hold the resume
+   * points from when it was made, so picking a title again started from there
+   * and lost what had been watched since. Past 90% it starts over, Jellyfin's
+   * own default for a finished title. Music has no place to go back to.
+   */
+  const noteQueuePlace = useCallback((left: HelprrStreamInfo, positionTicks: number) => {
+    if (left.item.MediaType === 'Audio' || isLiveStream(left.item, left)) return;
+    const runtime = left.mediaSource.RunTimeTicks || left.item.RunTimeTicks || 0;
+    const finished = runtime > 0 && positionTicks >= runtime * 0.9;
+    const note = (items: JellyfinItem[]) => items.map((entry) => (entry.Id === left.item.Id
+      ? {
+        ...entry,
+        UserData: {
+          ...entry.UserData,
+          PlaybackPositionTicks: finished ? 0 : positionTicks,
+          PlayedPercentage: finished || !runtime ? 0 : (positionTicks / runtime) * 100,
+          Played: finished || Boolean(entry.UserData?.Played),
+        } as JellyfinItem['UserData'],
+      }
+      : entry));
+    queueRef.current = note(queueRef.current);
+    orderRef.current = note(orderRef.current);
+    setQueue(queueRef.current);
+  }, []);
+
   const startItem = useCallback(async (nextItem: JellyfinItem, options: PlayOptions = {}, owner?: () => boolean, releasedSession?: string) => {
     if (!owner) expansionRef.current?.abort();
     const stillCurrent = owner ?? reserveStart(startTokenRef);
@@ -1646,6 +1672,7 @@ export function JellyfinPlaybackProvider({ children }: { children: ReactNode }) 
       const outgoing = streamRef.current && streamRef.current.item.Id !== nextItem.Id ? streamRef.current : null;
       // Unless a failure has already reported it.
       const outgoingReport = outgoing && failedStopRef.current !== outgoing ? stoppedReportFor(outgoing) : null;
+      if (outgoing && outgoingReport) noteQueuePlace(outgoing, outgoingReport.positionTicks);
       if (outgoing) announcedRef.current = null;
       const releaseOutgoing = Boolean(outgoingSession && outgoingSession !== releasedSession && outgoingSession !== nextStream.playSessionId);
       // Fire and forget: the viewer is waiting on the new stream, not on the
@@ -1832,7 +1859,7 @@ export function JellyfinPlaybackProvider({ children }: { children: ReactNode }) 
       setStatus('error');
       setError(unreachable ? "The stream couldn't be reached. Check the connection and try again." : message);
     }
-  }, [attachMedia, cancelPendingSkip, destroyPlayers, maxBitrate, measureLink, muted, noteRetryPosition, playbackRate, releaseEncodings, releaseFrameHold, retireFailedStream, setPositionSeconds, stoppedReportFor, volume]);
+  }, [attachMedia, cancelPendingSkip, destroyPlayers, maxBitrate, measureLink, muted, noteQueuePlace, noteRetryPosition, playbackRate, releaseEncodings, releaseFrameHold, retireFailedStream, setPositionSeconds, stoppedReportFor, volume]);
 
   const playItems = useCallback(async (items: JellyfinItem[], startIndex = 0, options?: PlayOptions) => {
     // Starting a title, even the same one again, ends a gathering run of skips.
@@ -1989,20 +2016,6 @@ export function JellyfinPlaybackProvider({ children }: { children: ReactNode }) 
     return appended;
   }, []);
 
-  const playQueueIndex = useCallback(async (nextIndex: number) => {
-    // Starting a title, even the same one again, ends a gathering run of skips.
-    cancelPendingSkip();
-    const nextItem = queueRef.current[nextIndex];
-    if (!nextItem) return;
-    indexRef.current = nextIndex;
-    setIndex(nextIndex);
-    // No explicit startTimeTicks, so startItem falls back to the episode's own
-    // resume position. Forcing 0 meant picking a half-watched episode out of
-    // the panel restarted it, which is not what any episode row in the rest of
-    // the app does.
-    await startItem(nextItem);
-  }, [cancelPendingSkip, startItem]);
-
   const stop = useCallback(async () => {
     cancelPendingSkip();
     // Retire any start still in flight, or it will finish into a player the
@@ -2129,6 +2142,27 @@ export function JellyfinPlaybackProvider({ children }: { children: ReactNode }) 
       setStatus('paused');
     }
   }, []);
+
+  const playQueueIndex = useCallback(async (nextIndex: number) => {
+    // The row already playing: starting it again would go back to its old place.
+    const playing = streamRef.current;
+    if (playing && nextIndex === indexRef.current && playing.item.Id === queueRef.current[nextIndex]?.Id
+      && failedStopRef.current !== playing) {
+      if (mediaRef.current?.paused) togglePause();
+      return;
+    }
+    // Starting a title, even the same one again, ends a gathering run of skips.
+    cancelPendingSkip();
+    const nextItem = queueRef.current[nextIndex];
+    if (!nextItem) return;
+    indexRef.current = nextIndex;
+    setIndex(nextIndex);
+    // No explicit startTimeTicks, so startItem falls back to the episode's own
+    // resume position. Forcing 0 meant picking a half-watched episode out of
+    // the panel restarted it, which is not what any episode row in the rest of
+    // the app does.
+    await startItem(nextItem);
+  }, [cancelPendingSkip, startItem, togglePause]);
 
   const seek = useCallback((seconds: number) => {
     cancelPendingSkip();
