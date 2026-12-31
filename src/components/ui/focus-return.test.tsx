@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogTitle } from './dialog';
 import { Drawer, DrawerContent, DrawerTitle } from './drawer';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './dropdown-menu';
 import { Sheet, SheetContent, SheetTitle } from './sheet';
+import { skipAutoFocusOnTouch } from '@/lib/touch-autofocus';
 
 beforeAll(() => {
   HTMLElement.prototype.setPointerCapture ??= () => {};
@@ -112,4 +113,15 @@ describe('focus after a sheet or dialog opened from code closes', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Close' }));
     await waitFor(() => expect(document.activeElement).toBe(button));
   });
+});
+
+it('a dialog that keeps the keyboard down on a phone takes the focus itself', async () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
+  render(
+    <>
+      <button autoFocus>Add</button>
+      <Dialog defaultOpen><DialogContent onOpenAutoFocus={skipAutoFocusOnTouch}><DialogTitle>Add user</DialogTitle><input aria-label="Name" /></DialogContent></Dialog>
+    </>,
+  );
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('dialog')));
 });
