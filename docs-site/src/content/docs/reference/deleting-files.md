@@ -16,7 +16,11 @@ history for 90 days:
   qBittorrent *including their files* when a rule says so. Disabled by
   default; supports dry-run previews, and automatic mode is opt-in per cleaner.
   Files that another torrent in the same qBittorrent also uses (a cross-seed)
-  stay on disk: only the torrent goes, and the preview and history say so.
+  stay on disk: only the torrent goes, and the preview and history say so. A torrent
+  whose files can't be compared is skipped.
+  The Queue Cleaner gives no strikes and removes nothing while a qBittorrent says it has
+  no network connection, for example when its VPN is down. When only the internet behind
+  your router is down, qBittorrent doesn't say so, and strikes go on.
   The Queue Cleaner treats a torrent qBittorrent doesn't call public as private
   and leaves it in qBittorrent unless the rule allows deleting private torrents.
   A magnet still waiting for its metadata is one of these, because qBittorrent
@@ -54,7 +58,11 @@ history for 90 days:
   select, with its subtitles, chat and any kept original. A video with a job on
   it is left out. Needs `twitch.manage` or `youtube.manage`.
 - **Activity queue removal** — optionally removes the download (and its data)
-  from the download client.
+  from the download client, with the same warning about other torrents as
+  **Torrent deletion** below. If you blocklist the release but keep the download,
+  Sonarr or Radarr can still delete a torrent that has finished seeding, with its
+  data: they do when **Remove Completed** and **Remove Failed** are both on for
+  that download client. Helprr checks and warns first.
 - **Torrent deletion** — optionally deletes the torrent's data from disk. When
   other torrents in the same qBittorrent use the same files (a cross-seed), the
   confirmation names them first: they lose the files too. Deleting stays your
@@ -63,7 +71,8 @@ history for 90 days:
 - **Linked downloads** (sent to Sonarr/Radarr from Add Torrent) — cancelling
   one can remove it from Sonarr/Radarr's queue with the torrent and its data
   (`torrents.delete`), with the same warning about other torrents that use the
-  files, and remove the title it added (`movies.delete` /
+  files and about what Sonarr/Radarr delete after a blocklist, and remove the
+  title it added (`movies.delete` /
   `series.delete`), only while that title has no files. Choosing files before
   download imports them by copying (hardlinks when possible), so the torrent
   keeps seeding, and Helprr submits only the chosen files. An import that

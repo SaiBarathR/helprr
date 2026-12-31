@@ -7,26 +7,245 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+Many videos at once in the Twitch and YouTube Library, new-video counts that go down
+again, warnings before a delete takes files another torrent uses, tighter limits on what
+members can see and do, and fixes from testing the whole app on phones and desktop. Three
+small database migrations (52–54) run on start; back up first, as for any upgrade, and
+take this release's scripts before you update (see **For admins**).
+
+### Added
+
+**Twitch and YouTube**
+
+- **Select many videos in the Library**, or a whole channel, and delete them or mark them
+  watched together. Deleting asks first, with the total size and how many are set to Keep
+  forever, and leaves out any video a job is working on. A video whose re-encode has not
+  started yet can now be deleted.
+- **Mark as watched and Mark as unwatched** in the menu of every video that is in your
+  Jellyfin; they change it there too. Other videos have Mark seen and Mark unseen. If a
+  cleanup rule can then delete any of several videos you mark, Helprr says so first.
+- **Mark all as seen** is always in the feed's toolbar, and in a channel's menu for that
+  channel alone.
+- **Settings → Appearance → New videos** hides the numbers, or keeps downloaded videos new
+  until you see them.
+- **Pin YouTube's yt-dlp** to a version (Settings → YouTube → Tool version), to go back
+  after a bad update. The Queue pages say which version of a tool could not be installed.
+
+**Torrents and cleanup**
+
+- **Queue Cleaner → Also remove when it may be private** (off by default) lets the "Stuck
+  on metadata" rule remove a magnet although qBittorrent can't tell yet whether it is
+  private. With auto-run on, magnets that already have enough strikes go on the next run.
+- The Torrents page says when its list couldn't be refreshed, with Retry.
+
+### Changed
+
+- **New Twitch and YouTube videos** no longer count in the badge on More; each keeps its
+  own number. A video counts for 90 days at most, and only through a channel, streamer or
+  playlist whose bell is on. It also counts as seen once you scroll past it, watch it in
+  Jellyfin with your linked account, download it, or its file is deleted.
+- **"Playback Started" goes to admins only.** Members no longer get it, or see it in their
+  notification settings, list or activity digest. App updates and security alerts are no
+  longer counted in members' digests either.
+- **Notifications and digests about series and movies**, health warnings included, go only
+  to people who may view that library, as already for music. Reminders for a Sonarr or
+  Radarr title stop while their owner may not view it.
+- **Notification settings offer only what can reach you**, and the Watchlist Reminder
+  switch, which nothing used any more, is gone.
+- **Before a delete takes files that other torrents use** (a cross-seed), Helprr names
+  those torrents: when you delete torrents, cancel a linked download or remove a download
+  from Activity → Queue. Deleting stays your choice.
+- **Blocklisting a download but keeping its data** warns when Sonarr or Radarr may delete
+  the data by itself, in Activity → Queue and when you cancel a linked download.
+- **Delete dialogs** in Torrents, Movies, Series and Music say when the selection includes
+  items hidden by a search or filter, and Select all in Torrents picks only the listed ones.
+- **The Queue Cleaner gives no strikes and removes nothing while qBittorrent says it has no
+  network connection**, for example when its VPN is down. When only the internet behind your
+  router is down, qBittorrent doesn't say so, and strikes go on.
+- **Requests waiting for approval:** asking for the same thing twice no longer makes a
+  second request or push, and a member can have at most 50 waiting. A member can only
+  choose a server, quality profile, folder and tags that Seerr offers. If one is gone when
+  you approve, the sheet shows it and asks for another.
+- **YouTube no longer offers "Keep the latest" and "Delete after"**, which its cleanup never
+  ran, or shows files as due because of them. Twitch keeps both.
+- **yt-dlp 2026.12.12** for Twitch and YouTube, which solves YouTube's current challenge. A
+  newer version you installed, or Helprr did to repair downloads, now stays when the worker
+  restarts.
+- **The dashboard and Discover open faster**, and pictures out of view no longer keep the
+  phone busy while they wait to load.
+- **An action tapped while offline fails at once** with a message. Before, it could wait
+  silently and be sent when the connection came back, even a confirmed delete.
+- A change to someone's permissions shows in their open app when they come back to it,
+  without a reload.
+
 ### Fixed
+
+**Twitch and YouTube**
+
+- **A video you downloaded again could be cleared at once**, because Jellyfin still had the
+  old copy's watched date. A watch from before the download no longer counts.
+- Downloading over a saved video keeps Keep forever on and the files saved beside it.
+- **"Your spare account needs signing in"** is no longer sent when a download failed for
+  another reason. The setting says "Not confirmed yet" while Helprr can't tell.
+- The worker keeps running through a short database outage, and when a tool can't be
+  installed, so a Twitch tool no longer stops YouTube. Downloads paused because of a broken
+  tool start again once a restart or update brings a newer one, and Update is no longer
+  lost during the daily tool check.
+- A rule's download is no longer lost when it couldn't be queued, a download that fails
+  again after Retry is announced, and one that stops the worker each time fails after six
+  tries instead of going on for ever.
+- Download times are right with your own PostgreSQL server that is not in UTC.
+- The feed keeps its videos when loading more fails, shows none twice after a new one
+  arrives, and keeps your selection after Cancel or a failed action. Long links wrap.
+- The YouTube file page and cleanup confirmation say what really deletes a video.
+
+**Player and Jellyfin**
+
+- **Marking a title watched records today's date.** Before, a title you had half watched
+  long ago counted as watched then, which cleanup goes by. Unmarking a series or season
+  keeps your place in part-watched episodes.
+- Play on a very long show goes on from your next episode instead of the first. Playlists
+  of films and episodes play, and playlists and albums keep their order.
+- The player keeps the speed you picked on the next title, plays the audio track picked on
+  a title's page, keeps your place when you go back in the queue, starts the title you
+  picked after a shuffle, and counts each repeat. Subtitle delay works, in the direction it
+  says, and browser shortcuts no longer drive the player.
+- You stay signed in to Jellyfin when it refuses you for a while, for example outside your
+  account's allowed hours.
+- The player says in plain words why a title can't play. Next is offered only when
+  something follows.
+- Watch asks you to connect your Jellyfin account on every tab that needs it, instead of
+  looking empty. Watched and favorite buttons answer at once, go back if Jellyfin refuses,
+  and show only to people who may use them.
+- Jellyfin → History shows only to people who may see it, and says when Jellyfin can't be
+  reached.
+- Watch no longer shows a film twice when its digital and disc releases are on one day.
+
+**Notifications**
+
+- **Downloads and torrents are no longer announced again** after Sonarr, Radarr, Lidarr or
+  qBittorrent restarts and briefly reports an empty list.
+- **Health Restored** is sent only for a problem you were warned about.
+- A deleted notification is not sent again while its event is still due.
+- Pushes about two apps, instances or groups no longer replace each other on the device,
+  and devices are no longer removed after about a day without internet on the server.
+- The daily "Upcoming" digest goes out later the same day when Helprr or an app was down at
+  its hour.
+- "Request Available" is not repeated for an older request that comes back among the newest
+  50. The first request on an empty Seerr is announced. Low-disk alerts and imports are no
+  longer sometimes sent twice.
+- The notification list skips, repeats and brings back no rows, its date filter uses your
+  device's day, and opening an unread one no longer waits for the server.
+- Helprr notices when notifications were blocked in the phone's settings while it was open,
+  and turning them on again on Android no longer adds the phone twice.
+- A notification button that fails opens the request, download or watchlist item, not the
+  dashboard. **Check push setup** says where the installed app's notifications are allowed,
+  and what to do when Chrome on Android marks them as "Possible spam".
+
+**Torrents and cleanup**
 
 - **qBittorrent 5.2 and 5.3 connect again** (#827). They name the session cookie after
   the Web UI port and refuse the old name, so every sign-in looked like a different
-  app. Setting share limits, editing a tracker, adding a torrent without a hash check
-  and subcategories now follow the newer versions too, and a torrent keeps what it does
-  at its limits. A wrong password is reported as one, and the two newer tracker states
-  are named.
+  app. Setting share limits, editing a tracker, adding a torrent without a hash check,
+  subcategories, the Active and Inactive filters and limits set by a category now follow
+  the newer versions too, and a torrent keeps what it does at its limits. A wrong password
+  is reported as one, and the two newer tracker states are named.
+- **The Download and Queue Cleaner no longer delete files another torrent in the same
+  qBittorrent still uses.** The torrent goes, its files stay, and the preview and history
+  name the other torrent.
+- The Queue Cleaner's preview shows what a run will really do: which torrents it would skip,
+  only take out of the queue or only move to another category, and why.
+- A bandwidth rule that ended while Helprr was down is lifted at the next start, and the
+  cleaners start even when the database wasn't ready at first.
+- Add Torrent starts on "Add to qBittorrent only" when neither Sonarr nor Radarr is
+  connected. Sending a release to Radarr warns when the movie already has a file, and when
+  an app didn't grab a torrent Helprr lists the possible causes.
+- Messages after acting on several torrents say how many.
+
+**Library, Activity and Discover**
+
+- **A page opened from an old link stays on its instance.** With more than one Sonarr,
+  Radarr or Lidarr, such a page named none, so after the default changed, a save or delete
+  could reach another title. Interactive search stays on the one it searched, too.
+- Quick taps on season or album monitoring no longer undo each other or show an old state,
+  and a season change Sonarr refused says so.
+- "Finale" is no longer shown on specials or, in most cases, on running seasons.
+- Back works on pages opened from a link, and a failed file scan is no longer shown as "No
+  files found".
+- On a phone, Back leaves selecting several rows before it leaves the page, and minimizes
+  the open player instead of leaving the page behind it.
+- Pages say you're offline instead of "Nothing here" or "not found", and more error pages
+  have Retry. Discover says when TMDB is not connected.
+- An open page refreshes itself soon after Helprr restarts, and Try again works on Calendar.
+- Approving a 4K request shows the 4K server's options.
+
+**Settings and access**
+
+- Members no longer see pages, buttons, settings or a default page they can't use, and
+  messages no longer send them to settings they can't open.
+- **Importing another Helprr's settings** keeps a working Twitch token and settings.
+- "Download my data" includes the time format, date format and calendar choice.
+- Unsaved low-space alerts ask before you leave. Return saves a Twitch tool version, and a
+  refused one doesn't stay in the field.
+- Pick-one lists in Add Torrent, Import Settings, Prowlarr and the YouTube download sheet
+  work with the arrow keys, each album's monitoring button names its album for screen
+  readers, and yellow text is readable in light mode.
 
 ### Security
 
-- axios is updated to 1.23.0 (CVE-2026-139876) and es-toolkit, which the charts use, to
-  1.54.0 (CVE-2026-144776).
-- The arm64 image takes Alpine's fixed BusyBox too (1.37.0-r35 or newer, CVE-2026-38754
-  and CVE-2026-124747), as amd64 did in 1.19.1.
+- **Hidden libraries stay hidden.** A member without View series or View movies still saw
+  that library's titles in Activity, the Calendar and its feeds, the status API, the random
+  pick, Recommendations, search, release alerts, manual downloads and watchlist links.
+  Members have both unless you turned one off. Discover, Anime and requests still say
+  whether a title is in the library.
+- **A member who may add titles could place one outside the root folders**, in any folder
+  Sonarr, Radarr or Lidarr can write to; deleting it with its files then removed that
+  folder. Only admins can send a folder of their own now.
 - A member who can only view the library could reset admin-only settings of a movie,
   series or artist (series type, season folders, minimum availability), unmonitor its
   seasons or point it at another title by leaving fields out of an edit request. A
   member's edit now changes only monitoring, tags and the folder, each with its own
-  permission.
+  permission. An album edit changes only what is monitored.
+- Members no longer receive the server's disk paths and bandwidth rules through the
+  settings API, the apps' addresses in health errors, the Seerr admin's account and other
+  people's requests in answers about requests, or lyrics from a Jellyfin library hidden
+  from them.
+- Members' request options are checked against what Seerr offers, also for those who may
+  request without approval, and "New request to approve" takes the title from Seerr, not
+  from the member's request.
+- Stored passwords and keys shorter than 24 characters are fully masked in Settings; before,
+  the first and last four characters showed.
+- What one member's browser can write to the server's logs is limited.
+- axios is updated to 1.23.0 (CVE-2026-139876) and es-toolkit, which the charts use, to
+  1.54.0 (CVE-2026-144776).
+- The arm64 image takes Alpine's fixed BusyBox too (1.37.0-r35 or newer, CVE-2026-38754
+  and CVE-2026-124747), as amd64 did in 1.19.1.
+
+#### For admins
+
+- **Take this release's scripts before you update**, as the
+  [Update guide](https://saibarathr.github.io/helprr/maintain/update/) shows. 1.19.1's
+  `backup.sh` downloads the new image during the backup step. If it then says "the generated
+  secrets could not be saved", that download usually failed (a wrong version, no network or a
+  full disk): nothing was changed, so fix that and run it again. The new `backup.sh` doesn't
+  download the image while Helprr is running, and shows the reason.
+- **Have about 3 GB free** where Docker keeps its images, or 5 GB with the Twitch or YouTube
+  worker.
+- **The database changes add four columns** and take a moment. Going back to 1.19.1 means
+  restoring the backup made before the update. If the update is cut off and Helprr keeps
+  restarting, its log links to
+  [what to do](https://saibarathr.github.io/helprr/maintain/update/#if-an-update-is-cut-off).
+- The Compose file and environment variables are unchanged since 1.19.1.
+- **A page left open during this update may show saved data for a minute**, on Calendar until
+  you touch it. Reload it.
+- If your spare YouTube account was wrongly marked "Needs signing in again", add its
+  `cookies.txt` once more to clear that.
+- If Seerr has never answered since you connected it, up to 50 older requests may be
+  announced once.
+- The worker moves an older yt-dlp up to 2026.12.12 when it starts, unless you pinned a
+  version for Twitch.
+- The images use Node.js 24.24.0. In-app backups keep the PostgreSQL 16 client, which
+  matches the bundled database.
 
 ## [1.19.1] - 2026-12-18
 

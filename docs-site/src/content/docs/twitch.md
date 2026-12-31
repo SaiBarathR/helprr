@@ -69,6 +69,11 @@ not change what is watched, or cannot open that Jellyfin library. Marking a vide
 watched" cleanup rule, from that moment. If that applies to your selection, Helprr says so
 before it marks them.
 
+If yt-dlp or TwitchDownloader cannot be installed, Twitch keeps using the version it has,
+**Twitch → Queue** names the one that failed, and the worker tries again every half hour.
+YouTube downloads go on either way. To stay on a version, or go back to one, type it under
+**Settings → Twitch → Tool versions**; clear the field to follow updates again.
+
 ## What counts as new
 
 The number on **Twitch** in the menu, the feed's **New** filter and the "N new" on each

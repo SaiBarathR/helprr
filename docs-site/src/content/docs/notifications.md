@@ -10,7 +10,7 @@ app, any service Apprise reaches, Home Assistant or another automation, or an em
 inbox. It also keeps alerts coming when push on a phone goes quiet.
 
 Each person adds their own channels and picks which events go to each one, from the
-events they already receive. Channels follow that person's quiet hours, and grouped
+events that can reach them. Channels follow that person's quiet hours, and grouped
 bursts arrive as one message, the same as push. Service down and restored, health
 warnings and their all-clear, and security alerts still come through during quiet hours. Quiet hours, the
 calendar feed and other times worked out for you follow **Your time zone** in

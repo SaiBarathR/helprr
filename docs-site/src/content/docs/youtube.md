@@ -170,7 +170,9 @@ YouTube can sign an account out, and using one with yt-dlp is against its terms.
 Helprr keeps only YouTube and Google cookies, stores them encrypted and never shows them
 again. They are used only for a video that needs them, and every other video runs
 without them. If the account stops working, those downloads stop at once and a
-notification asks for a new export, because repeated failed logins could harm it.
+notification asks for a new export, because repeated failed logins could harm it. **Not
+confirmed yet** in Settings means the last video that needed the account failed for another
+reason, so Helprr can't tell yet whether the account works.
 
 ## When something goes wrong
 
@@ -188,7 +190,8 @@ notification asks for a new export, because repeated failed logins could harm it
 
 If downloads broke after a yt-dlp update, go to **Settings → YouTube → Tool version** and
 type the version that worked, such as `2026.12.12`. Helprr installs it once no download is
-running. If it cannot, it keeps the version it has and says so there.
+running. If it cannot, it keeps the version it has, says so there and in
+**YouTube → Queue**, and tries again every half hour.
 
 A pinned version stays until you clear the field. Until then the **Update** button and
 automatic updates do not change YouTube's yt-dlp. When you clear it, Helprr keeps the

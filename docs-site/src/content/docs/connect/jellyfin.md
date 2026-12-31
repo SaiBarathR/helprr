@@ -19,4 +19,6 @@ watch is saved to their account: signing in with **Sign in with Jellyfin** does 
 anyone with a Helprr password can do it in **Settings → Account**. See
 [People and permissions](/helprr/people/).
 
-Statistics need Jellyfin's **Playback Reporting** plugin.
+Statistics need Jellyfin's **Playback Reporting** plugin. **History** and **Stats** on the
+Jellyfin page show only to people with the **View playback analytics** permission; **Users**
+needs **View active sessions** as well.
