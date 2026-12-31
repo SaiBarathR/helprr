@@ -245,6 +245,21 @@ describe('settings import follow-ups', () => {
     expect(mocks.resolveAlertOccurrencesResult.mock.calls[0][0]).toMatchObject({ id: 'music', instanceId: 'lid-default' });
   });
 
+  it('resolves imported series and film alerts only for owners who may see that library', async () => {
+    const member = (permissions: object) => ({ role: 'member', template: 'member', permissions });
+    const row = (id: string, source: string, mediaType: string, user: object) => ({ id, source, mediaType, externalId: '7', title: 'T', offsetMinutes: 0, user });
+    mocks.alertFindMany.mockResolvedValue([
+      row('hidden series', 'SONARR', 'series', member({ 'series.view': false })),
+      row('hidden film', 'RADARR', 'movie', member({ 'movies.view': false })),
+      row('film', 'RADARR', 'movie', member({ 'series.view': false })),
+      row('series', 'SONARR', 'series', member({})),
+    ]);
+
+    await expect(runImportFollowUps({ alertIds: ['x'] })).resolves.toEqual([]);
+
+    expect(mocks.resolveAlertOccurrencesResult.mock.calls.map(([alert]) => (alert as { id: string }).id)).toEqual(['film', 'series']);
+  });
+
   it('reports every requested alert when the alerts cannot be read', async () => {
     mocks.alertFindMany.mockRejectedValue(SECRET_ERROR);
     await expect(runImportFollowUps({ alertIds: ['a', 'b'] })).resolves.toEqual([
