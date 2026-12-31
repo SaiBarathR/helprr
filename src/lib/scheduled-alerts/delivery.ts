@@ -179,9 +179,19 @@ export async function announceNewAlbums(
   await (db === prisma ? prisma.$transaction(write) : write(db));
 }
 
-/** A Lidarr alert reads the music library, so its owner must still have music.view. */
-function ownerMaySee(alert: Pick<ScheduledAlert, 'source'> & { user: PermissionUser }): boolean {
-  return alert.source !== 'LIDARR' || can(alert.user, 'music.view');
+/**
+ * An alert on a Sonarr, Radarr or Lidarr title reads that library, so its owner
+ * must still be allowed to see it. One with the other app's media type (the API
+ * takes it, no page makes it) reads both. TMDB, TVDB and AniList alerts are
+ * about the title itself, from Discover, the watchlist or Anime.
+ */
+function ownerMaySee({ source, mediaType, user }: Pick<ScheduledAlert, 'source' | 'mediaType'> & { user: PermissionUser }): boolean {
+  if (source === 'LIDARR') return can(user, 'music.view');
+  if (source !== 'SONARR' && source !== 'RADARR') return true;
+  return (
+    ((source !== 'SONARR' && mediaType !== 'series') || can(user, 'series.view')) &&
+    ((source !== 'RADARR' && mediaType !== 'movie') || can(user, 'movies.view'))
+  );
 }
 
 const OWNER_PERMISSIONS = { select: { role: true, template: true, permissions: true } } as const;
@@ -215,7 +225,9 @@ export async function refreshScheduledAlertOccurrences(): Promise<void> {
   });
   for (const { user, ...alert } of alerts) {
     try {
-      // An owner who lost music.view gets no more music reminders; Lidarr is not asked.
+      // An owner who lost the library's view gets no more reminders from it, and
+      // the app is not asked. The alert stays active: once they have it back, the
+      // next refresh plans its reminders again.
       const maySee = ownerMaySee({ ...alert, user });
       const { candidates, resolved, upcomingAlbums } = maySee
         ? await resolveAlertOccurrencesResult(alert, ctx)
