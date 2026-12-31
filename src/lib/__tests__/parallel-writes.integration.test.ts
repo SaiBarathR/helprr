@@ -81,6 +81,8 @@ describe.skipIf(!enabled)('writes that arrive at the same moment', () => {
   };
 
   beforeAll(async () => {
+    // Channel secrets are encrypted with it.
+    vi.stubEnv('JWT_SECRET', 'parallel-writes-test-secret-long-enough-for-aes');
     server = createServer((req, res) => {
       if (req.method === 'POST') sentToSeerr += 1;
       req.resume();
