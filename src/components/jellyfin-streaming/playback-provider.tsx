@@ -1661,8 +1661,11 @@ export function JellyfinPlaybackProvider({ children }: { children: ReactNode }) 
       subtitleStreamIndex: options.subtitleStreamIndex,
       // Only meaningful alongside a track index, and only correct while the
       // item is unchanged — a source id from the outgoing item would ask
-      // Jellyfin for a source this one does not have.
-      mediaSourceId: options.mediaSourceId,
+      // Jellyfin for a source this one does not have. A track picked on the
+      // title's page is one of its first file's: without the id Jellyfin
+      // ignored the pick, and the player showed it as playing all the same.
+      mediaSourceId: options.mediaSourceId
+        ?? (options.audioStreamIndex != null || options.subtitleStreamIndex != null ? nextItem.MediaSources?.[0]?.Id : undefined),
       maxStreamingBitrate: ceiling,
       enableDirectPlay: options.enableDirectPlay,
       enableDirectStream: options.enableDirectStream,
@@ -2785,7 +2788,7 @@ export function JellyfinPlaybackProvider({ children }: { children: ReactNode }) 
     void startItem(pending, {
       audioStreamIndex: own ? audioIndexRef.current : last?.request.audioStreamIndex,
       subtitleStreamIndex: own ? subtitleIndexRef.current : last?.request.subtitleStreamIndex,
-      mediaSourceId: own ? streamRef.current!.mediaSource.Id : undefined,
+      mediaSourceId: own ? streamRef.current!.mediaSource.Id : last?.request.mediaSourceId,
       maxStreamingBitrate: maxBitrate,
     });
   }, [maxBitrate, startItem]);

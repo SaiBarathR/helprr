@@ -79,3 +79,19 @@ describe('picking a title in the queue', () => {
     expect(h.element().currentTime).toBe(300);
   });
 });
+
+describe('a track picked before Play', () => {
+  const film = MOVIE('film', { MediaSources: [{ Id: 'file-1' }] as never });
+
+  it('is asked for with the file it belongs to, or Jellyfin ignores it', async () => {
+    h = await mountPlayback();
+    await h.act(() => h.playback().playItem(film, { audioStreamIndex: 2, subtitleStreamIndex: null }));
+    expect(h.requests).toMatchObject([{ audioStreamIndex: 2, mediaSourceId: 'file-1' }]);
+  });
+
+  it('leaves the choice of file to Jellyfin when no track was picked', async () => {
+    h = await mountPlayback();
+    await h.act(() => h.playback().playItem(film, { audioStreamIndex: null, subtitleStreamIndex: null }));
+    expect(h.requests[0].mediaSourceId).toBeUndefined();
+  });
+});
