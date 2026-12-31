@@ -19,6 +19,8 @@ import { getRedisClient } from '@/lib/redis';
 //      never aggregates). Counts failures only, so normal logins can't trip it;
 //      when tripped it blocks all logins for the remainder of the window — a
 //      visible, self-healing brownout instead of an unlimited-rate brute force.
+//      Checks still in progress count toward the cap too (enforceLoginWritable),
+//      so sending guesses in parallel does not get around it.
 // Both routes funnel through the same Redis keys so an attacker can't sidestep a
 // cap by alternating endpoints.
 
@@ -199,23 +201,50 @@ return {tostring(count), tostring(ttl)}`,
   }
 }
 
-// ─── Write check ──────────────────────────────────────────────────────────────
+// ─── Checks in progress ───────────────────────────────────────────────────────
 
-const LOGIN_WRITE_CHECK_KEY = 'login:write-check';
+const LOGIN_CHECKS_WINDOW_MS = 10_000;
+const LOGIN_CHECKS_KEY = 'login:checks:global';
 
 /**
- * 503 when Redis refuses writes while it still answers the read checks (at its
- * memory cap with noeviction), or null. Call after the read checks and before
- * the password or secret is checked: a failure that cannot be counted must not
- * be checked at all, or a 503 for a wrong guess and a 200 for the right one
- * would let guessing go on without a limit. The failure recorders still answer
- * 503 when Redis fills up between the two.
+ * Count this password or secret check before it runs, or refuse it. Call last,
+ * after the read checks: a failure is only recorded once the check is done, so
+ * requests sent together would all pass those. Here, in one step, the checks
+ * started in the last ten seconds count next to the recorded failures, so
+ * together they stay near the global cap (layer 3). Normal use never comes close.
+ *
+ * It is the write check too: 503 when Redis refuses writes while it still
+ * answers reads (at its memory cap with noeviction). A failure that cannot be
+ * counted must not be checked at all, or a 503 for a wrong guess and a 200 for
+ * the right one would let guessing go on without a limit. The failure recorders
+ * still answer 503 when Redis fills up between the two.
  */
 export async function enforceLoginWritable(): Promise<NextResponse | null> {
   try {
     const redis = await getRedisClient();
-    await redis.set(LOGIN_WRITE_CHECK_KEY, '1', { PX: LOGIN_WINDOW_MS });
-    return null;
+    const result = await redis.eval(
+      `local started = redis.call('INCR', KEYS[1])
+if started == 1 then
+  redis.call('PEXPIRE', KEYS[1], ARGV[1])
+end
+local failures = tonumber(redis.call('GET', KEYS[2]) or '0')
+if failures + started <= tonumber(ARGV[2]) then
+  return '0'
+end
+if failures >= tonumber(ARGV[2]) then
+  return tostring(redis.call('PTTL', KEYS[2]))
+end
+return tostring(redis.call('PTTL', KEYS[1]))`,
+      {
+        keys: [LOGIN_CHECKS_KEY, GLOBAL_FAILURES_KEY],
+        arguments: [String(LOGIN_CHECKS_WINDOW_MS), String(GLOBAL_FAILURE_MAX)],
+      },
+    );
+    // Anything but a clear "go ahead" refuses the check.
+    if (result === '0') return null;
+    const retryMs = Number(result);
+    if (!Number.isFinite(retryMs)) throw new Error('Unexpected Redis result for login checks');
+    return lockedResponse(retryMs);
   } catch {
     return NextResponse.json({ error: 'Login service unavailable' }, { status: 503 });
   }
