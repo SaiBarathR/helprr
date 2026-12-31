@@ -9,11 +9,38 @@ import { invalidateTaggedLibrary } from '@/lib/cache/tagged-library';
 import { PollNotificationCollector } from '@/lib/notification-grouping';
 import { fetchAllQueueRecords } from '@/lib/activity-queue';
 import { getMediaHrefFromIds } from '@/lib/media-href';
+import type { HistoryItem } from '@/types';
 import crypto from 'crypto';
 import { notifyArrHealth } from './health-transition';
 import { downloadFailureNotices, failedDownload } from './download-failures';
 import { withHeldQueueItems } from './list-gap';
 import { importFailureBody, downloadFailureBody, buildTagMap, mediaFilterMeta, readQueueSnapshots, errorMessage, getPollingState, historyCursorFromState, fetchNewHistoryPages, advanceHistoryCursor, notifyAndLog, instanceTitle, type CycleContext, type QueueSnapshot } from './shared';
+
+const isImport = (item: HistoryItem) => item.eventType === 'downloadImported' || item.eventType === 'trackFileImported';
+
+/**
+ * The new imports, one per album. Lidarr writes a history row for every track and one more
+ * for the finished download, so an album of ten tracks has eleven. An album whose tracks an
+ * earlier poll already read is not told again.
+ */
+function albumImports(newRecords: HistoryItem[], allFetched: HistoryItem[]): HistoryItem[] {
+  const key = (item: HistoryItem) => (item.albumId ? `${item.downloadId ?? ''}:${item.albumId}` : `row:${item.id}`);
+  const newIds = new Set(newRecords.map((item) => item.id));
+  // Without a download id an older row can be another import of the same album.
+  const told = new Set(allFetched.filter((item) => isImport(item) && item.downloadId && !newIds.has(item.id)).map(key));
+  const albums = new Map<string, HistoryItem>();
+  for (const item of newRecords.filter(isImport)) {
+    const id = key(item);
+    if (!told.has(id) && !albums.has(id)) albums.set(id, item);
+  }
+  return [...albums.values()];
+}
+
+/** A track's row is named after its file, and a download of several albums after them all. */
+function importedAlbumName(item: HistoryItem): string {
+  if (!item.album?.title) return item.sourceTitle;
+  return item.artist?.artistName ? `${item.artist.artistName} — ${item.album.title}` : item.album.title;
+}
 
 export async function pollLidarr(context: CycleContext) {
   context.registerInstanceSource('lidarr');
@@ -146,26 +173,24 @@ export async function pollLidarr(context: CycleContext) {
       const historyCursorState = historyCursorFromState(state);
       const { allFetched: historyRecords, newRecords: newHistory } = await fetchNewHistoryPages(client, historyCursorState);
 
-      for (const item of newHistory) {
-        if (item.eventType === 'downloadImported' || item.eventType === 'trackFileImported') {
-          const metadata = {
-            source: 'lidarr' as const,
-            instanceId,
-            instanceLabel,
-            id: item.id,
-            artistId: item.artistId,
-            albumId: item.albumId,
-            ...mediaFilterMeta(item, tagMap),
-          };
-          const redirect = getMediaHrefFromIds(metadata) ?? '/activity/history';
-          collector.add({
-            eventType: 'imported',
-            title: instanceTitle('Album Imported', instanceLabel, n),
-            body: `${item.sourceTitle}`,
-            metadata: { ...metadata, redirect },
-            url: redirect,
-          }, { service: 'lidarr', instanceId, reason: 'history-imported', historyId: item.id });
-        }
+      for (const item of albumImports(newHistory, historyRecords)) {
+        const metadata = {
+          source: 'lidarr' as const,
+          instanceId,
+          instanceLabel,
+          id: item.id,
+          artistId: item.artistId,
+          albumId: item.albumId,
+          ...mediaFilterMeta(item, tagMap),
+        };
+        const redirect = getMediaHrefFromIds(metadata) ?? '/activity/history';
+        collector.add({
+          eventType: 'imported',
+          title: instanceTitle('Album Imported', instanceLabel, n),
+          body: importedAlbumName(item),
+          metadata: { ...metadata, redirect },
+          url: redirect,
+        }, { service: 'lidarr', instanceId, reason: 'history-imported', historyId: item.id });
       }
       // A failed download has mostly left the queue by now; its history row stays.
       for (const notice of downloadFailureNotices(newHistory, { records: sentRecords, current: currentSnapshots, previous: prevMap }, { service: 'lidarr', instanceId, instanceLabel, instanceCount: n, tagMap })) {
@@ -175,7 +200,7 @@ export async function pollLidarr(context: CycleContext) {
       // A new import means the library changed: bust the cached library here
       // so freshness doesn't depend on a browser polling the command status
       // to completion. warmCaches re-populates fresh data next cycle.
-      if (newHistory.some((item) => item.eventType === 'downloadImported' || item.eventType === 'trackFileImported')) {
+      if (newHistory.some(isImport)) {
         await invalidateTaggedLibrary('lidarr', instanceId);
       }
 

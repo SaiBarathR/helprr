@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { prisma } from '@/lib/db';
 import { getSeerrClient } from '@/lib/service-helpers';
 import { requireUserCapability } from '@/lib/auth';
 import { withApiLogging } from '@/lib/api-logger';
@@ -11,8 +12,9 @@ async function getHandler(): Promise<NextResponse> {
 
   try {
     const client = await getSeerrClient();
-    const counts = await client.getRequestCount();
-    return NextResponse.json(counts);
+    // Members' requests wait in Helprr; Seerr knows of them only once approved.
+    const [counts, waitingHere] = await Promise.all([client.getRequestCount(), prisma.pendingRequest.count()]);
+    return NextResponse.json({ ...counts, pending: counts.pending + waitingHere });
   } catch (error) {
     logger.error(
       'Seerr request count failed',

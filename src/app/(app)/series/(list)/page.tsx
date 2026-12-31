@@ -1022,7 +1022,7 @@ export default function SeriesPage() {
           return (
             <div className="text-center py-12 text-muted-foreground">
               {series.length === 0
-                ? 'No series found. Add your Sonarr connection in Settings.'
+                ? 'No series yet. They come from Sonarr, connected in Settings.'
                 : cutoffFailed
                   ? "Couldn't load Cutoff Unmet from Sonarr."
                   : 'No series match your filters.'}

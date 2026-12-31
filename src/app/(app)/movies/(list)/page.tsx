@@ -1029,7 +1029,7 @@ export default function MoviesPage() {
           return (
             <div className="text-center py-12 text-muted-foreground">
               {movies.length === 0
-                ? 'No movies found. Add your Radarr connection in Settings.'
+                ? 'No movies yet. They come from Radarr, connected in Settings.'
                 : 'No movies match your filters.'}
             </div>
           );

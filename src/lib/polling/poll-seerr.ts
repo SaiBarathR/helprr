@@ -8,6 +8,7 @@ import { getCachedSeerrMediaDetail, formatSeerrMediaLabel } from '@/lib/seerr-he
 import { logger } from '@/lib/logger';
 import { noteJobFailure } from '@/lib/polling-job-report';
 import { writeBadgeSlice } from '@/lib/cache/badge-counts';
+import { wasApprovedHere } from '@/lib/cache/seerr-approved-here';
 import { notifyAndLog } from './shared';
 
 // The newest requests each poll reads.
@@ -119,7 +120,11 @@ export async function pollSeerr() {
   for (const req of requests) {
     const reqStatus = Number(req.status);
     const mediaStatus = Number(req.media?.status ?? 0);
-    const prev = prevMap.get(req.id);
+    const isNew = !prevMap.has(req.id) && !firstRun && req.id > lastMaxId;
+    // Approved in Helprr: known since then, so only what happened to it afterwards is news.
+    const prev = prevMap.get(req.id) ?? (isNew && (await wasApprovedHere(req.id))
+      ? { id: req.id, reqStatus: SEERR_REQUEST_STATUS.APPROVED, mediaStatus: SEERR_MEDIA_STATUS.PENDING }
+      : undefined);
     const requesterLabel =
       req.requestedBy?.displayName ??
       req.requestedBy?.username ??
@@ -131,7 +136,7 @@ export async function pollSeerr() {
     // Decide whether this iteration will actually emit a notification before
     // we spend a TMDB lookup — skipping the fetch for the no-op case on the
     // first run keeps poll cycles cheap.
-    const willCreate = !prev && !firstRun && req.id > lastMaxId;
+    const willCreate = !prev && isNew;
     const willStatusChange =
       !!prev &&
       prev.reqStatus !== reqStatus &&
@@ -170,7 +175,7 @@ export async function pollSeerr() {
     const ownerAndAdmins = Array.from(new Set([...(ownerId ? [ownerId] : []), ...adminIds]));
 
     if (!prev) {
-      if (firstRun || req.id <= lastMaxId) continue;
+      if (!willCreate) continue;
       // A brand-new request notifies approvers (admins), not the requester.
       await notifyAndLog({
         eventType: 'requestCreated',

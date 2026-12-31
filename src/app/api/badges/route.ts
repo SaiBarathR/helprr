@@ -21,7 +21,8 @@ async function getHandler(): Promise<NextResponse> {
   if (!auth.ok) return auth.response;
   const { user } = auth;
 
-  const [service, unread, unseenVideos, unseenYoutube] = await Promise.all([
+  const approver = can(user, 'requests.approve');
+  const [service, unread, unseenVideos, unseenYoutube, waitingHere] = await Promise.all([
     // An app's downloads count only for viewers who may see its library.
     readServiceBadgeCounts({ arrSources: visibleArrSources(user) }),
     can(user, 'notifications.view')
@@ -36,13 +37,17 @@ async function getHandler(): Promise<NextResponse> {
       : Promise.resolve(0),
     can(user, 'twitch.view') ? countNewVideos(TWITCH, user.id) : 0,
     can(user, 'youtube.view') ? countNewVideos(YOUTUBE, user.id) : 0,
+    // Members' requests wait in Helprr; Seerr knows of them only once approved.
+    approver ? prisma.pendingRequest.count() : 0,
   ]);
 
   const counts: BadgeCounts = {
     activity: can(user, 'activity.view') ? service.activity : { ...EMPTY_BADGE_SLICE },
     downloads: can(user, 'torrents.view') ? service.downloads : { ...EMPTY_BADGE_SLICE },
     // Pending approvals are an approver metric.
-    requests: can(user, 'requests.approve') ? service.requests : { ...EMPTY_BADGE_SLICE },
+    requests: approver
+      ? { total: service.requests.total + waitingHere, attention: service.requests.attention + waitingHere }
+      : { ...EMPTY_BADGE_SLICE },
     notifications: { total: unread, attention: unread },
     twitch: { total: unseenVideos, attention: 0 },
     youtube: { total: unseenYoutube, attention: 0 },

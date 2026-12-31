@@ -9,6 +9,8 @@ import { logger } from '@/lib/logger';
 import { CHOICES_UNCHECKED, findUnofferedChoices } from '@/lib/seerr-helpers';
 import { seerrRequestFor } from '@/lib/seerr-own-request';
 import { choiceNames } from '@/lib/seerr-choices';
+import { SEERR_REQUEST_STATUS } from '@/types/seerr';
+import { rememberApprovedHere } from '@/lib/cache/seerr-approved-here';
 
 function parseTags(value: unknown): number[] | undefined {
   if (!Array.isArray(value)) return undefined;
@@ -48,7 +50,7 @@ async function postHandler(
   if (!auth.ok) return auth.response;
 
   const { id } = await params;
-  const pending = await prisma.pendingRequest.findUnique({ where: { id } });
+  const pending = await prisma.pendingRequest.findUnique({ where: { id }, include: { user: { select: { displayName: true } } } });
   if (!pending) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
@@ -130,11 +132,14 @@ async function postHandler(
       return NextResponse.json({ error: 'This request is being handled right now. Reload to see it.' }, { status: 409 });
     }
 
-    if (pending.userId) {
+    if (Number(created.status) === SEERR_REQUEST_STATUS.APPROVED) await rememberApprovedHere(created.id);
+
+    if (pending.userId && pending.user) {
       await notifyEvent({
         eventType: 'requestApproved',
         title: 'Request approved',
-        body: `Your request for ${pending.title ?? (mediaType === 'tv' ? 'a series' : 'a movie')} was approved`,
+        // Admins read it too, among everyone's notices.
+        body: `${pending.user.displayName}'s request for ${pending.title ?? (mediaType === 'tv' ? 'a series' : 'a movie')} was approved`,
         url: '/requests',
         userIds: [pending.userId],
         ownerUserId: pending.userId,
