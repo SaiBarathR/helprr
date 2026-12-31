@@ -51,6 +51,15 @@ const arrRefused = (error: unknown) => axios.isAxiosError(error) && !!error.resp
 /** The request never reached Arr. */
 const neverSent = (error: unknown) => axios.isAxiosError(error) && ['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN'].includes(error.code ?? '');
 
+/** Arr approves a release and only logs why its download client then got nothing, so these are guesses and say so. */
+function possibleGrabFailures(source: PreflightInput['source'], app: string): string {
+  const causes = ['the download client already has this torrent', 'it refused the torrent or did not answer'];
+  if (source.kind === 'TORRENT_FILE') causes.push(`${app} could not fetch the .torrent from Helprr`);
+  // qBittorrent finds peers for such a link through DHT only, and Arr does not send it one while DHT is off.
+  else if (!/&tr=/i.test(source.magnetUrl)) causes.push('the magnet link has no trackers and DHT is off in the download client');
+  return `Possible causes: ${causes.slice(0, -1).join(', ')}, or ${causes.at(-1)}.`;
+}
+
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** An error's text as kept on the workflow: upstream text can quote credentials. */
@@ -417,7 +426,7 @@ class SendRun {
       throw pushError;
     }
     if (grabs.length === 0) {
-      await this.failAndUndo(`${this.app} accepted the release but did not grab it. The download client may already have this torrent${source.kind === 'TORRENT_FILE' ? `, or ${this.app} could not fetch the .torrent from Helprr` : ''}.`);
+      await this.failAndUndo(`${this.app} accepted the release but did not grab it. ${this.app}'s log has the reason. ${possibleGrabFailures(source, this.app)}`);
       return;
     }
 

@@ -168,8 +168,18 @@ describe('sending a film to Radarr', () => {
     const download = await send();
 
     expect(download.status).toBe('FAILED');
-    expect(download.lastError).toContain('accepted the release but did not grab it');
+    expect(download.lastError).toContain("accepted the release but did not grab it. Radarr's log has the reason. Possible causes: ");
     expect(mocks.client.deleteMovie).toHaveBeenCalled();
+  });
+
+  it.each([
+    ['', true],
+    ['&tr=udp%3A%2F%2Ftracker.example%3A80', false],
+  ])('names a missing tracker as a possible cause only when the magnet has none (%s)', async (trackers, named) => {
+    mocks.client.getHistory.mockResolvedValue({ records: [] });
+    const download = await send({ source: parseMagnet(`magnet:?xt=urn:btih:${HASH}&dn=${RELEASE}${trackers}`) });
+    expect(download.lastError).toContain('the download client already has this torrent');
+    expect((download.lastError as string).includes('has no trackers and DHT is off')).toBe(named);
   });
 
   it('flags a grab for a different film instead of calling it done', async () => {
