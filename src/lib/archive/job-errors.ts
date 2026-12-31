@@ -1,7 +1,7 @@
 import type { ArchivePlatform } from '@prisma/client';
 
 export type TwitchErrorClass = 'transient' | 'auth' | 'subOnly' | 'gone' | 'validation' | 'disk' | 'extractor'
-  | 'ageRestricted' | 'blocked' | 'rateLimited' | 'membersOnly' | 'notStarted' | 'regionBlocked' | 'cookiesExpired';
+  | 'ageRestricted' | 'blocked' | 'rateLimited' | 'membersOnly' | 'notStarted' | 'regionBlocked' | 'cookiesExpired' | 'workerStopped';
 
 // yt-dlp's own wording. These come first on YouTube, because several read like a general
 // "sign in" or "unavailable", and each one needs a different next step.
@@ -33,7 +33,7 @@ export function classifyJobError(message: string, platform: ArchivePlatform): Tw
   return rules.find(([pattern]) => pattern.test(message))?.[1] ?? 'transient';
 }
 
-const MAX_ATTEMPTS = 6;
+export const MAX_ATTEMPTS = 6;
 const BASE_BACKOFF_MS = 60_000;
 // Hammering makes a block last longer, and a premiere keeps its own time.
 const SLOW_RETRY_MS = 60 * 60_000;

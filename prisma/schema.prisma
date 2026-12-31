@@ -1507,6 +1507,7 @@ model CreatorPlaylistVideo {
   videoId    String
   video      CreatorVideo    @relation(fields: [videoId], references: [id], onDelete: Cascade)
   position   Int             @default(0)
+  pending    Boolean         @default(false) // new in the list; its alert and download are not settled yet
   createdAt  DateTime        @default(now())
 
   @@id([playlistId, videoId])

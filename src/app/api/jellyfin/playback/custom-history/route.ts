@@ -19,7 +19,9 @@ import { upstreamErrorResponse } from '@/lib/api-error';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const USER_ID_RE = /^(?:[0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i;
-const ALLOWED_TYPES = ['Movie', 'Episode', 'Audio', 'MusicVideo', 'Book'];
+// The filter list comes from the plugin (every Jellyfin item type it has seen),
+// so only the shape is checked here.
+const TYPE_RE = /^[A-Za-z]{1,40}$/;
 
 function escapeSQL(val: string): string {
   return val.replace(/'/g, "''");
@@ -52,8 +54,8 @@ async function getHandler(request: NextRequest): Promise<NextResponse> {
       return NextResponse.json({ error: 'userId must be a valid Jellyfin user ID' }, { status: 400 });
     }
 
-    if (type && !ALLOWED_TYPES.includes(type)) {
-      return NextResponse.json({ error: `Invalid type. Must be one of: ${ALLOWED_TYPES.join(', ')}` }, { status: 400 });
+    if (type && !TYPE_RE.test(type)) {
+      return NextResponse.json({ error: 'type must be a Jellyfin item type' }, { status: 400 });
     }
 
     // Build WHERE clauses

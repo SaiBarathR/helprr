@@ -33,6 +33,7 @@ export interface StreamRequest {
   itemId: string;
   audioStreamIndex?: number | null;
   startTimeTicks?: number;
+  mediaSourceId?: string;
 }
 
 /** A session report the provider sent, in call order. */
@@ -209,6 +210,7 @@ export async function mountPlayback(options: {
         itemId: body.itemId,
         audioStreamIndex: body.audioStreamIndex ?? null,
         startTimeTicks: body.startTimeTicks,
+        mediaSourceId: body.mediaSourceId,
       });
       if (failing.has(body.itemId)) {
         return new Response(JSON.stringify({ error: 'NoCompatibleStream' }), { status: 500 });

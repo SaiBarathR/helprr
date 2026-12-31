@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   serverConfig: vi.fn(), networkConfig: vi.fn(), user: vi.fn(), playbackInfo: vi.fn(),
+  streamInfo: vi.fn(),
 }));
 vi.mock('@/lib/auth', () => ({
   requireUserCapability: async () => ({ ok: true, user: { id: 'member', role: 'member', jellyfinUserId: 'jf-1' } }),
@@ -28,7 +29,7 @@ vi.mock('@/lib/jellyfin-playback/item-access', () => ({ itemAccess: async () => 
 vi.mock('@/lib/jellyfin-playback/live-stream-binding', () => ({
   bindLiveStream: vi.fn(), bindPlaySession: vi.fn(), liveStreamBelongsTo: vi.fn(),
 }));
-vi.mock('@/lib/jellyfin-playback/stream-info', () => ({ buildHelprrStreamInfo: () => ({ playSessionId: '' }) }));
+vi.mock('@/lib/jellyfin-playback/stream-info', () => ({ buildHelprrStreamInfo: mocks.streamInfo }));
 
 import { POST } from './route';
 import { REMOTE_FALLBACK_BITRATE, resetRemoteLimitCacheForTests } from '@/lib/jellyfin-playback/remote-limit';
@@ -57,6 +58,7 @@ beforeEach(() => {
   mocks.networkConfig.mockResolvedValue({ LocalNetworkSubnets: [] });
   mocks.user.mockResolvedValue({ Policy: { RemoteClientBitrateLimit: 8_000_000 } });
   mocks.playbackInfo.mockResolvedValue({ MediaSources: [] });
+  mocks.streamInfo.mockReturnValue({ playSessionId: '' });
 });
 afterEach(() => { vi.unstubAllEnvs(); });
 
@@ -116,5 +118,15 @@ describe('stream/info and Jellyfin\'s Internet streaming limits', () => {
     await negotiate(120_000_000, '203.0.113.9');
     expect(mocks.serverConfig).toHaveBeenCalledTimes(1);
     expect(mocks.user).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('stream/info when Jellyfin will not play the title', () => {
+  it.each(['NoCompatibleStream', 'NotAllowed', 'RateLimitExceeded', 'SomethingNew'])('answers %s with a sentence for the viewer', async (code) => {
+    mocks.streamInfo.mockReturnValue({ error: code });
+    const result = await negotiate(undefined, '192.168.1.20');
+    expect(result.status).toBe(409);
+    expect(result.body.error).not.toContain(code);
+    expect(result.body.error).toMatch(/^[A-Z].* .*\.$/);
   });
 });

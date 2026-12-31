@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Drawer, DrawerContent, DrawerDescription, DrawerFooter, DrawerHeader, DrawerTitle } from '@/components/ui/drawer';
 import { ErrorState } from '@/components/ui/error-state';
+import { RadioGroup } from '@/components/ui/radio-group';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useIsMobile } from '@/hooks/use-is-mobile';
@@ -114,7 +115,7 @@ function CodecRows({ formats, picked, onPick }: {
 }) {
   const rows = formats.offered.filter((format) => format.quality === picked.video.quality);
   return (
-    <div role="radiogroup" aria-label="Codec" className="grouped-section-content overflow-hidden">
+    <RadioGroup label="Codec" className="grouped-section-content overflow-hidden">
       {rows.map((format) => {
         const selected = format.id === picked.video.id;
         return (
@@ -135,7 +136,7 @@ function CodecRows({ formats, picked, onPick }: {
           </button>
         );
       })}
-    </div>
+    </RadioGroup>
   );
 }
 

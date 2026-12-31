@@ -145,11 +145,11 @@ describe('Jellyfin page (characterization)', () => {
     expect(await screen.findByText('Playback Reporting Plugin not detected')).toBeTruthy();
   });
 
-  it("gives a member only Overview and History, and never asks for the admin data", async () => {
+  it("gives a member only Overview, since the server refuses them the rest, and never asks for the admin data", async () => {
     mocks.caps = new Set();
     renderPage();
     expect(await screen.findByText('Continue Watching')).toBeTruthy();
-    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Overview', 'History']);
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Overview']);
     expect(screen.queryByText('media-box')).toBeNull();
     expect(screen.queryByText('Streams')).toBeNull();
     expect(mocks.asked.some((path) => /\/api\/jellyfin\/(sessions|system|tasks|devices|activity)/.test(path))).toBe(false);
@@ -174,6 +174,14 @@ describe('Jellyfin page (characterization)', () => {
     expect(await screen.findByText('ana — Recent Plays')).toBeTruthy();
     expect(await screen.findByText('Severance - s01e01 - Good News About Hell')).toBeTruthy();
     expect(mocks.asked.some((path) => path.startsWith('/api/jellyfin/playback/custom-history?') && path.includes('userId=u1') && path.includes('limit=30'))).toBe(true);
+  });
+
+  it('says the server cannot be reached on History, not that nothing was played', async () => {
+    overrides['/api/jellyfin/playback/custom-history'] = () => new Response('{}', { status: 502 });
+    const user = renderPage();
+    await user.click(await screen.findByRole('tab', { name: 'History' }));
+    expect(await screen.findByText(/reach the Jellyfin server/)).toBeTruthy();
+    expect(screen.queryByText('No plays found')).toBeNull();
   });
 
   it("lists the week's plays with their method, and changes the range", async () => {
