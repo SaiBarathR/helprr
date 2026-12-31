@@ -669,4 +669,24 @@ describe('VAPID key rotation recovery', () => {
     expect(latest.permissionDenied).toBe(false);
     expect(screen.getByRole('button', { name: 'Re-enable' })).toBeTruthy();
   });
+
+  // The service worker subscribes too when notifications are allowed again.
+  it('waits for the service worker to finish registering this device', async () => {
+    let release = () => {};
+    const workerDone = new Promise<void>((resolve) => { release = resolve; });
+    vi.stubGlobal('navigator', Object.assign(Object.create(navigator), {
+      locks: { request: vi.fn(async (_name: string, task: () => Promise<unknown>) => { await workerDone; return task(); }) },
+    }));
+    let result: Promise<{ success: boolean }>;
+    await act(async () => {
+      result = latest.subscribe();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(subscribeBrowser).not.toHaveBeenCalled();
+    await act(async () => {
+      release();
+      expect((await result).success).toBe(true);
+    });
+    expect(subscribeBrowser).toHaveBeenCalledTimes(1);
+  });
 });

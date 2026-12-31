@@ -20,6 +20,7 @@ import { cacheBrowseSnapshot, READONLY_API_NETWORK_FIRST, SNAPSHOT_REVALIDATE, s
 import { cacheShellResponse, hasMatchingShellNonce, matchingShellResponse } from '@/lib/shell-cache';
 import { isImageResponseCacheable } from '@/lib/image-response-cache-policy';
 import { NOTIFICATION_SUBSCRIPTIONS_CHANGED } from '@/lib/notification-subscriptions';
+import { withPushLock } from '@/lib/push-lock';
 import { createUserCacheFence } from '@/lib/sw-user-cache-fence';
 import { rejectionLogLevel } from '@/lib/sw-rejection-log-level';
 import { CACHE_PAGE_MESSAGE_TYPE, isCacheablePagePath, pageAssetPaths, pageWarmupRequest } from '@/lib/page-warmup';
@@ -500,7 +501,7 @@ self.addEventListener('pushsubscriptionchange', (event) => {
     oldSubscription?: PushSubscription | null;
     newSubscription?: PushSubscription | null;
   };
-  e.waitUntil(rotateSubscription(e));
+  e.waitUntil(withPushLock(() => rotateSubscription(e)));
 });
 
 // `url` is the page behind the button that failed: "open the app" on Android

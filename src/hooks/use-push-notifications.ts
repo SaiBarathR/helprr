@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useRef, useSyncExternalStore } from '
 import { useQueryClient } from '@tanstack/react-query';
 import { useNotificationPermission } from '@/hooks/use-notification-permission';
 import { useIsStandalone } from '@/hooks/use-is-standalone';
+import { withPushLock } from '@/lib/push-lock';
 import {
   syncRegisteredNotificationDevice,
   syncRemovedNotificationDevices,
@@ -159,7 +160,7 @@ export function usePushNotifications() {
     if (pending) return pending;
     // The app banner and settings each use this hook. Share the replacement so
     // simultaneous checks cannot unsubscribe each other's new subscription.
-    const task = (async () => {
+    const task = withPushLock(async () => {
       const existing = await getSubscription(registration);
       let oldEndpoint = getOldEndpoint();
       if (existing && !appServerKeyMatches(existing.options.applicationServerKey, appServerKey)) {
@@ -176,7 +177,7 @@ export function usePushNotifications() {
       if ('refused' in saved) throw new Error(saved.refused);
       await syncRegisteredNotificationDevice(queryClient, saved.device);
       return sub;
-    })().finally(() => pendingRegistrations.delete(registration));
+    }).finally(() => pendingRegistrations.delete(registration));
     pendingRegistrations.set(registration, task);
     return task;
   }, [queryClient]);

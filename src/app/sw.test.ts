@@ -490,3 +490,30 @@ describe('labelled offline reads', () => {
     expect((sent[1] as RequestInit | undefined)?.cache ?? request.cache).toBe(mode);
   });
 });
+
+describe('pushsubscriptionchange', () => {
+  it('subscribes only once a page has finished registering this device', async () => {
+    let release = () => {};
+    const pageDone = new Promise<void>((resolve) => { release = resolve; });
+    vi.stubGlobal('navigator', {
+      locks: { request: async (_name: string, task: () => Promise<unknown>) => { await pageDone; return task(); } },
+    });
+    const subscribe = vi.fn(async () => ({
+      endpoint: 'https://push.example/one',
+      toJSON: () => ({ keys: { p256dh: 'p', auth: 'a' } }),
+    }));
+    Object.assign(self, { registration: { pushManager: { subscribe } }, clients: { matchAll: async () => [] } });
+    const fetchMock = vi.fn(async (url: string) => Response.json(url === '/api/push/public-key' ? { publicKey: 'AQID' } : {}));
+    vi.stubGlobal('fetch', fetchMock);
+
+    // Chrome's event after notifications are allowed again carries neither.
+    const event = Object.assign(new NavigationEvent(), { oldSubscription: null, newSubscription: null });
+    recorded.listeners.get('pushsubscriptionchange')!(event);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(subscribe).not.toHaveBeenCalled();
+    release();
+    await Promise.all(event.pending);
+    expect(subscribe).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledWith('/api/push/subscribe', expect.objectContaining({ method: 'POST' }));
+  });
+});
