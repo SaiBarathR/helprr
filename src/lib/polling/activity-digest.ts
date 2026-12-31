@@ -2,7 +2,7 @@
 import { prisma } from '@/lib/db';
 import { startOfLocalDay, toZonedDate, dateInTimeZone } from '@/lib/timezone';
 import { buildActivityDigest, type ActivityDigestPeriod } from '@/lib/digests/build-activity-digest';
-import { ADMIN_ONLY_EVENT_TYPES } from '@/lib/capabilities';
+import { ADMIN_ONLY_EVENT_TYPES, EVENT_TYPE_TO_CAPABILITY } from '@/lib/capabilities';
 import { can } from '@/lib/permissions';
 import { SERVICE_VIEW_CAPABILITY } from '@/lib/server/service-capabilities';
 import { logger } from '@/lib/logger';
@@ -27,6 +27,11 @@ function rowSource(row: { metadata: unknown }): unknown {
 // a member that others were watching.
 function isAdminOnly(row: { eventType: string }): boolean {
   return ADMIN_ONLY_EVENT_TYPES.has(row.eventType as never);
+}
+
+// A digest quotes a health warning's text, so it follows the same capability.
+function isHealth(row: { eventType: string }): boolean {
+  return !isAdminOnly(row) && EVENT_TYPE_TO_CAPABILITY[row.eventType as keyof typeof EVENT_TYPE_TO_CAPABILITY] === 'notify.health';
 }
 
 export async function checkActivityDigest(context: CycleContext): Promise<void> {
@@ -126,11 +131,13 @@ export async function checkActivityDigest(context: CycleContext): Promise<void> 
   // people who may see that library are told about. The full digest is marked
   // with the ones it names, so notifyEvent sends it only to people who may see
   // them all (includesSources), and everyone else gets one built without the
-  // rows they may not see. Admin-only events work the same (includesAdminEvents).
+  // rows they may not see. Admin-only events work the same (includesAdminEvents),
+  // and health alerts for people without notify.health (includesHealth).
   const included = LIBRARIES.filter((library) => rows.some((row) => rowSource(row) === library.source));
   const hasAdminEvents = rows.some(isAdminOnly);
-  if (included.length > 0 || hasAdminEvents) {
-    const allSent = await sendPartialDigests(period, windowStart, rows, included, hasAdminEvents, dedupeKey);
+  const hasHealth = rows.some(isHealth);
+  if (included.length > 0 || hasAdminEvents || hasHealth) {
+    const allSent = await sendPartialDigests(period, windowStart, rows, included, hasAdminEvents, hasHealth, dedupeKey);
     // The full digest's row ends the window (the guard above), so it waits for
     // the next poll to try again the one that could not be recorded.
     if (!allSent) return;
@@ -149,6 +156,7 @@ export async function checkActivityDigest(context: CycleContext): Promise<void> 
       sourceCounts: digest.sourceCounts,
       ...(included.length > 0 ? { includesSources: included.map((library) => library.source) } : {}),
       ...(hasAdminEvents ? { includesAdminEvents: true } : {}),
+      ...(hasHealth ? { includesHealth: true } : {}),
       redirect: '/notifications',
     },
     url: '/notifications',
@@ -161,8 +169,8 @@ export async function checkActivityDigest(context: CycleContext): Promise<void> 
 }
 
 /**
- * The digests for active users who may not see every library in the window, or
- * its admin-only events: one per set of hidden parts, targeted at the users it fits. Sent before the
+ * The digests for active users who may not see every library in the window, its
+ * health alerts or its admin-only events: one per set of hidden parts, targeted at the users it fits. Sent before the
  * full digest, whose row is the window's dedupe guard above, so each checks its
  * own key: a retry after the full digest failed sends it once. False when one
  * could not be recorded.
@@ -173,28 +181,30 @@ async function sendPartialDigests(
   rows: DigestRows,
   included: Library[],
   hasAdminEvents: boolean,
+  hasHealth: boolean,
   fullDedupeKey: string,
 ): Promise<boolean> {
   const users = await prisma.user.findMany({
     where: { status: 'active' },
     select: { id: true, role: true, template: true, permissions: true },
   });
-  const groups = new Map<string, { hidden: Library[]; hideAdminEvents: boolean; userIds: string[] }>();
+  const groups = new Map<string, { hidden: Library[]; hideHealth: boolean; hideAdminEvents: boolean; userIds: string[] }>();
   for (const user of users) {
     const hidden = included.filter((library) => !can(user, library.viewCap));
     const hideAdminEvents = hasAdminEvents && user.role !== 'admin';
-    if (hidden.length === 0 && !hideAdminEvents) continue;
-    const audience = `without-${[...hidden.map((library) => library.name), ...(hideAdminEvents ? ['admin-events'] : [])].join('-')}`;
-    const group = groups.get(audience) ?? { hidden, hideAdminEvents, userIds: [] };
+    const hideHealth = hasHealth && !can(user, 'notify.health');
+    if (hidden.length === 0 && !hideHealth && !hideAdminEvents) continue;
+    const audience = `without-${[...hidden.map((library) => library.name), ...(hideHealth ? ['health'] : []), ...(hideAdminEvents ? ['admin-events'] : [])].join('-')}`;
+    const group = groups.get(audience) ?? { hidden, hideHealth, hideAdminEvents, userIds: [] };
     group.userIds.push(user.id);
     groups.set(audience, group);
   }
 
   let allSent = true;
-  for (const [audience, { hidden, hideAdminEvents, userIds }] of groups) {
+  for (const [audience, { hidden, hideHealth, hideAdminEvents, userIds }] of groups) {
     const digest = buildActivityDigest({
       period,
-      rows: rows.filter((row) => !(hideAdminEvents && isAdminOnly(row)) && !hidden.some((library) => library.source === rowSource(row))),
+      rows: rows.filter((row) => !(hideAdminEvents && isAdminOnly(row)) && !(hideHealth && isHealth(row)) && !hidden.some((library) => library.source === rowSource(row))),
     });
     if (digest.eventCount === 0) continue;
     const dedupeKey = `${fullDedupeKey}-${audience}`;
@@ -219,6 +229,7 @@ async function sendPartialDigests(
         sourceCounts: digest.sourceCounts,
         audience,
         ...(shown.length > 0 ? { includesSources: shown.map((library) => library.source) } : {}),
+        ...(hasHealth && !hideHealth ? { includesHealth: true } : {}),
         redirect: '/notifications',
       },
       url: '/notifications',
