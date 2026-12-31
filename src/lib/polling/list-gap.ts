@@ -7,8 +7,9 @@ import type { QueueSnapshot } from './shared';
 
 // For an arr nothing is announced when an item leaves the queue, so waiting
 // longer delays no push: long enough for a download client it asks only every few
-// minutes while that is failing.
-const QUEUE_GAP_HOLD_MS = 15 * 60 * 1000;
+// minutes while that is failing. Not longer: the same release grabbed again
+// inside it, after the queue really emptied, is not announced.
+const QUEUE_GAP_HOLD_MS = 10 * 60 * 1000;
 /** Also how long "Torrent Removed" waits when the list became empty. */
 export const TORRENT_GAP_HOLD_MS = 2 * 60 * 1000;
 

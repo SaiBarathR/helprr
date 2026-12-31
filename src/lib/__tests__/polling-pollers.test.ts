@@ -493,6 +493,27 @@ describe('pollers on fixed fixtures (golden)', () => {
     expect((await cycle(second)).sent).toEqual([]);
   });
 
+  it('pollSeerr: a reinstalled Seerr, whose ids start again, still announces its requests as available', async () => {
+    seerrFixture();
+    const available = (id: number, extra = {}) => ({ id, reqStatus: 2, mediaStatus: 5, availableSeen: true, ...extra });
+    let previous: unknown[] = [
+      ...Array.from({ length: 50 }, (_, i) => available(120 - i)),
+      ...Array.from({ length: 70 }, (_, i) => available(70 - i, { outsideWindow: true })),
+    ];
+    const sent: string[] = [];
+    for (const mediaStatus of [2, 5]) {
+      mocks.out = [];
+      mocks.states.set('se1', { serviceConnectionId: 'se1', lastQueueIds: previous });
+      (mocks.seerr as { listRequests: unknown }).listRequests = vi.fn(async () => ({ results: [3, 2, 1].map((id) => ({
+        id, status: 2, type: 'tv', media: { status: mediaStatus, tmdbId: 1000 + id }, requestedBy: {},
+      })) }));
+      const out = await run('pollSeerr');
+      sent.push(...notified(out).map((n) => n.eventType));
+      previous = (out.find((o) => 'pollingState.update' in (o as object)) as { 'pollingState.update': { data: { lastQueueIds: unknown[] } } })['pollingState.update'].data.lastQueueIds;
+    }
+    expect(sent).toEqual(['requestAvailable', 'requestAvailable', 'requestAvailable']);
+  });
+
   it('pollSeerr: forgets requests that were deleted, and does not grow without end', async () => {
     seerrFixture();
     const request = (id: number, mediaStatus = 5) => ({ id, status: 2, type: 'tv', media: { status: mediaStatus, tmdbId: 1000 + id }, requestedBy: {} });

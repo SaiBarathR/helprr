@@ -72,7 +72,11 @@ export async function pollSeerr() {
   // were already AVAILABLE.
   const wasAvailable = (s: Snapshot | undefined) =>
     !!s && (s.availableSeen === true || s.mediaStatus === SEERR_MEDIA_STATUS.AVAILABLE);
-  const availableBefore = new Set(prevSnapshots.filter(wasAvailable).map((s) => s.id));
+  // Every id below the last window's means Seerr was reinstalled and counts from
+  // 1 again: these are other requests than the ones remembered.
+  const idsRestarted = Math.max(...requests.map((r) => r.id)) < Math.min(...prevMap.keys());
+  const seenAvailable = idsRestarted ? [] : prevSnapshots.filter(wasAvailable);
+  const availableBefore = new Set(seenAvailable.map((s) => s.id));
 
   logger.debug('Seerr requests polled', {
     requestCount: requests.length,
@@ -240,8 +244,8 @@ export async function pollSeerr() {
   // first); any other request it lacks was deleted.
   if (requests.length === REQUEST_WINDOW) {
     const oldestId = Math.min(...requests.map((r) => r.id));
-    const older = prevSnapshots
-      .filter((s) => s.id < oldestId && wasAvailable(s))
+    const older = seenAvailable
+      .filter((s) => s.id < oldestId)
       .sort((a, b) => b.id - a.id)
       .slice(0, OLDER_AVAILABLE_CAP);
     nextSnapshots.push(...older.map((s) => ({ ...s, availableSeen: true as const, outsideWindow: true as const })));
