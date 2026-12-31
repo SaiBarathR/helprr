@@ -257,4 +257,17 @@ describe('my-data export coverage', () => {
       .map((m) => m[1]);
     expect([...relations].sort()).toEqual([...EXPORTED, ...Object.keys(EXCLUDED)].sort());
   });
+
+  it("exports every one of the person's own settings", async () => {
+    const { readFileSync } = await import('node:fs');
+    const path = await import('node:path');
+    const schema = readFileSync(path.join(process.cwd(), 'prisma/schema.prisma'), 'utf8');
+    const columns = schema.match(/^model UserSettings \{([\s\S]*?)^\}/m)![1]
+      .split('\n')
+      .map((line) => line.trim().match(/^(\w+)\s/)?.[1])
+      .filter((name): name is string => Boolean(name) && !['id', 'userId', 'user'].includes(name!));
+    mocks.requireUser.mockResolvedValue({ ok: true, user: { id: 'u1' }, session: { id: 's1' } });
+    mocks.tables = { userSettings: [Object.fromEntries([['userId', 'u1'], ...columns.map((name) => [name, name])])] };
+    expect(Object.keys((await (await GET()).json()).settings).sort()).toEqual([...columns].sort());
+  });
 });
