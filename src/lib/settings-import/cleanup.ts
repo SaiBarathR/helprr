@@ -22,6 +22,8 @@ export async function applyCleanupInTxn(
         ignoredDownloads: Array.isArray(c.ignoredDownloads) ? c.ignoredDownloads : [],
         processNoContentId: Boolean(c.processNoContentId),
         downloadingMetadataMaxStrikes: Math.max(0, Number(c.downloadingMetadataMaxStrikes) || 0),
+        // It deletes, so only a real true turns it on (an older export has none).
+        removeUnknownPrivacyMetadata: c.removeUnknownPrivacyMetadata === true,
         failedImport: (c.failedImport ?? {}) as unknown as Prisma.InputJsonValue,
         reSearchAfterRemoval: Boolean(c.reSearchAfterRemoval),
         autoRunMode: toAutoRunMode(c.autoRunMode),
@@ -35,6 +37,8 @@ export async function applyCleanupInTxn(
         ignoredDownloads: Array.isArray(c.ignoredDownloads) ? c.ignoredDownloads : [],
         processNoContentId: Boolean(c.processNoContentId),
         downloadingMetadataMaxStrikes: Math.max(0, Number(c.downloadingMetadataMaxStrikes) || 0),
+        // It deletes, so only a real true turns it on (an older export has none).
+        removeUnknownPrivacyMetadata: c.removeUnknownPrivacyMetadata === true,
         failedImport: (c.failedImport ?? {}) as unknown as Prisma.InputJsonValue,
         reSearchAfterRemoval: Boolean(c.reSearchAfterRemoval),
         autoRunMode: toAutoRunMode(c.autoRunMode),

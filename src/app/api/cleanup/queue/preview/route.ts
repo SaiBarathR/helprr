@@ -4,20 +4,7 @@ import { withApiLogging } from '@/lib/api-logger';
 import { runQueueCleanerCycle } from '@/lib/cleanup/queue-cleaner';
 import { runQueueCleanerExclusive } from '@/lib/cleanup/scheduler';
 import { issueCleanupPreview } from '@/lib/cleanup/preview-store';
-import { isTorrentPrivate } from '@/lib/cleanup/helpers';
-import type { QueueDecision } from '@/lib/cleanup/types';
-
-/**
- * What a run does with this decision, by the rules of executeQueueCleanerRemoval
- * (the route's test holds the two together). An unknown privacy counts as private.
- */
-function plannedAction({ torrent, options, linked, linkedAll }: QueueDecision): 'delete' | 'removeFromQueue' | 'changeCategory' | 'skip' {
-  const deletesTorrent = isTorrentPrivate(torrent) === false || options.deletePrivate;
-  const queued = (linkedAll ?? (linked ? [linked] : [])).length > 0;
-  if (!queued && (!deletesTorrent || options.changeCategory)) return 'skip';
-  if (options.changeCategory) return 'changeCategory';
-  return deletesTorrent ? 'delete' : 'removeFromQueue';
-}
+import { isTorrentPrivate, plannedAction } from '@/lib/cleanup/helpers';
 
 async function postHandler() {
   const auth = await requireUserCapability('cleanup.manage');
