@@ -2,7 +2,7 @@
 
 import { useRouteViewState } from '@/lib/hooks/use-route-view-state';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { PullToRefresh } from '@/components/ui/pull-to-refresh';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -15,6 +15,7 @@ import { LibraryCleanupTab } from './_components/library-cleanup-tab';
 import { useCan, useMe } from '@/components/permission-provider';
 import { PageTitle } from '@/components/layout/page-title';
 import { useActiveTabInView } from '@/lib/hooks/use-active-tab-in-view';
+import { markPageDirty } from '@/lib/unsaved-input';
 
 export default function CleanupPage() {
   const [tab, setTab] = useRouteViewState<'dashboard' | 'queue' | 'download' | 'library' | 'history'>('CleanupPage:tab', 'dashboard');
@@ -27,6 +28,8 @@ export default function CleanupPage() {
   const queryClient = useQueryClient();
   // A refetch can re-seed the cleaner forms, so a pull over unsaved edits asks first.
   const editingUnsaved = (activeTab === 'queue' && dirty.queue) || (activeTab === 'download' && dirty.download) || (activeTab === 'library' && dirty.library);
+  // An ended session asks before it leaves them.
+  useEffect(() => (editingUnsaved ? markPageDirty() : undefined), [editingUnsaved]);
   const [confirmRefresh, setConfirmRefresh] = useState(false);
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['cleanup'] });
 

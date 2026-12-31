@@ -35,7 +35,8 @@ describe('ended session', () => {
     const found: Record<string, number> = {};
     for (const path of server) {
       if (path === 'src/lib/server/session-ended-response.ts') continue;
-      const count = code(path).match(/status: 401\b|\bjson\(.*, 401\b/g)?.length ?? 0;
+      // Any 401 but one a status is compared with, or the browser's own error for one.
+      const count = code(path).match(/(?<![=!]== |ApiError\(|→ |\(\?:)\b401\b/g)?.length ?? 0;
       if (count > 0) found[path] = count;
     }
     // A missing session: answer with sessionEndedResponse(). Anything else: use 403,
@@ -45,13 +46,14 @@ describe('ended session', () => {
 
   it("no route passes an app's own 401 on", () => {
     const passedOn = server.filter((path) => path.startsWith('src/app/api/'))
-      .filter((path) => /status: (error\.response\??\.status|responseStatus)\b(?! === 401 \?)/.test(code(path)));
-    expect(passedOn).toEqual([]);
+      .filter((path) => /status: ([\w.?!]*\bresponse[?!]?\.status|upstream\.status|responseStatus)\b(?! === 401 \?)/.test(code(path)));
+    // The player's proxy turns Jellyfin's 401 into its own answer before it passes a status on.
+    expect(passedOn).toEqual(['src/app/api/jellyfin/media/[...path]/route.ts']);
   });
 
   it('no page asks the server by anything but fetch', () => {
     const others = [...sources('src/app/(app)'), ...sources('src/components'), ...sources('src/lib/hooks'), ...sources('src/hooks')]
-      .filter((path) => /new XMLHttpRequest|new EventSource|\baxios[.(]/.test(code(path)));
+      .filter((path) => /new XMLHttpRequest|new EventSource|\baxios[.(]|<a\b[^>]*href=\W{0,3}\/api\//.test(code(path)));
     expect(others).toEqual([]);
   });
 });

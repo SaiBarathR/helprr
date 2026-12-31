@@ -27,6 +27,7 @@ import { writeDeviceCookie as setDeviceCookie } from '@/lib/client-sign-in';
 import type { SetupChecklistState } from '@/lib/setup-checklist-steps';
 import { PageTitle } from '@/components/layout/page-title';
 import { useCan } from '@/components/permission-provider';
+import { markPageDirty } from '@/lib/unsaved-input';
 
 export interface InitialDashboardLayout {
   id: string;
@@ -168,6 +169,9 @@ function DashboardInner({ initialLayout, initialDevice, setupChecklist }: Dashbo
 
   const { widgets, isDirty, setWidgets } = useDashboardLayout();
   const queryClient = useQueryClient();
+
+  // An ended session asks before it leaves unsaved edits.
+  useEffect(() => (isDirty ? markPageDirty() : undefined), [isDirty]);
 
   useEffect(() => {
     return () => setEditMode(false);

@@ -121,6 +121,14 @@ export function watchForEndedSession(): void {
 const SESSION_ENDED_TOAST = 'session-ended';
 let askedToSignIn = false;
 
+/**
+ * An open dialog or drawer turns every tap outside it off, or takes it as Close,
+ * which would drop the text the message is about. Its own taps never get that far.
+ */
+function keepTapFromOpenDialog(event: PointerEvent) {
+  if (event.target instanceof Element && event.target.closest(`.${SESSION_ENDED_TOAST}`)) event.stopPropagation();
+}
+
 function redirectToLogin() {
   // Already on a page for signed-out visitors (or mid-redirect) — don't loop.
   if (redirectingToLogin || /^\/(login|setup|invite)(\/|$)/.test(window.location.pathname)) return;
@@ -128,8 +136,11 @@ function redirectToLogin() {
   if (hasUnsavedInput()) {
     if (askedToSignIn) return;
     askedToSignIn = true;
+    window.addEventListener('pointerdown', keepTapFromOpenDialog, true);
     toast.warning('Your session has ended', {
       id: SESSION_ENDED_TOAST,
+      className: SESSION_ENDED_TOAST,
+      style: { pointerEvents: 'auto' },
       description: 'What you entered here cannot be saved. Copy what you need, then sign in again.',
       duration: Infinity,
       dismissible: false,
@@ -150,8 +161,11 @@ function redirectToLogin() {
 
 /** The app has left the screen without a page load (a link that led to Login): take the message above with it. */
 export function dismissSessionEndedMessage(): void {
+  // "Stay" on a page's "Leave site?" question kept this set.
+  redirectingToLogin = false;
   if (!askedToSignIn) return;
   askedToSignIn = false;
+  window.removeEventListener('pointerdown', keepTapFromOpenDialog, true);
   toast.dismiss(SESSION_ENDED_TOAST);
 }
 

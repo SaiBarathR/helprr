@@ -115,6 +115,35 @@ describe('something entered on the page', () => {
     expect(assign).toHaveBeenCalledOnce();
   });
 
+  it('keeps a tap on the message from the dialog the text is in', async () => {
+    await load();
+    const outside = vi.fn();
+    document.addEventListener('pointerdown', outside);
+    type('<input type="text">', 'My rule');
+    await fetch('/api/x');
+    const { className, style } = warning.mock.calls[0][1];
+    expect(style).toEqual({ pointerEvents: 'auto' });
+    document.body.insertAdjacentHTML('beforeend', `<ol><li class="${className}"><button>Sign in</button></li></ol>`);
+    const press = (selector: string) => document.querySelector(selector)!
+      .dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    press('li button');
+    expect(outside).not.toHaveBeenCalled();
+    press('ol');
+    expect(outside).toHaveBeenCalledOnce();
+    document.removeEventListener('pointerdown', outside);
+  });
+
+  it('works again for the next session when the person stayed on "Leave site?" and signed in another way', async () => {
+    const client = await load();
+    type('<input type="text">', 'My rule');
+    await fetch('/api/x');
+    warning.mock.calls[0][1].action.onClick({ preventDefault: vi.fn() });
+    client.dismissSessionEndedMessage();
+    document.body.innerHTML = '';
+    await fetch('/api/x');
+    expect(assign).toHaveBeenCalledTimes(2);
+  });
+
   it('takes the message away when the app leaves the screen', async () => {
     const client = await load();
     client.dismissSessionEndedMessage();

@@ -247,6 +247,15 @@ timeout (`src/lib/session-policy.ts`) is refused and revoked on that request.
 `lastSeenAt` is written at most once every five minutes per session, so normal
 requests do not each write to the database.
 
+A 401 that means "no valid session" is made by `sessionEndedResponse()` only, which
+marks it with the `x-helprr-session-ended` header. The signed-in shell wraps
+`window.fetch` once (`watchForEndedSession`), so any request that gets a marked 401
+opens Login with the current page as `next`; new code needs nothing for that. A 401
+without the mark (a wrong password, an API token) and an outage (5xx, no answer) end
+nothing. While a page is dirty or a field someone typed into is still on screen, a
+message with a Sign in button is shown instead. `ended-session-source.test.ts` lists
+every other 401 with its meaning.
+
 This database reload means role, status, and capability changes take effect on
 the next request without waiting for the 30-day JWT to expire. The proxy in
 `src/proxy.ts` (Next.js 16's renamed middleware, on the Node.js runtime)
