@@ -2,6 +2,7 @@ import { prisma } from '@/lib/db';
 import type { Prisma } from '@prisma/client';
 import {
   loadDownloadCleanerConfig,
+  lockSystemRule,
   saveDownloadCleanerConfig,
 } from '@/lib/cleanup/download-cleaner';
 import { restartDownloadCleaner } from '@/lib/cleanup/scheduler';
@@ -25,6 +26,7 @@ export async function disableGlobalIfRuleClaimsConfirmationTx(
   rule: Pick<SeedingRuleShape, 'enabled' | 'requireImportedConfirmation'>,
 ): Promise<boolean> {
   if (!rule.enabled || !rule.requireImportedConfirmation) return false;
+  await lockSystemRule(tx);
   const row = await tx.downloadCleanerConfig.findUnique({ where: { id: 'singleton' } });
   if (!row || !row.autoRemoveImportedEnabled) return false;
   await tx.downloadCleanerConfig.update({

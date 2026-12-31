@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/lib/db', () => ({ prisma: {
   downloadCleanerConfig: { findUnique: mocks.configFindUnique },
   seedingRule: { findFirst: mocks.ruleFindFirst, findMany: mocks.ruleFindMany, create: mocks.ruleCreate, update: mocks.ruleUpdate, delete: mocks.ruleDelete, deleteMany: mocks.ruleDeleteMany },
-  $transaction: async (run: (tx: unknown) => unknown) => run({ $executeRaw: vi.fn(), seedingRule: { deleteMany: mocks.ruleDeleteMany } }),
+  $transaction: async (run: (tx: unknown) => unknown) => run({ $executeRaw: vi.fn(), downloadCleanerConfig: { findUnique: mocks.configFindUnique }, seedingRule: { deleteMany: mocks.ruleDeleteMany } }),
   serviceConnection: { findMany: mocks.serviceFindMany }, cleanupHistory: { create: mocks.historyCreate, findFirst: mocks.historyFindFirst },
   cleanupStrike: { deleteMany: mocks.strikeDeleteMany }, fileOperationAudit: { create: mocks.auditCreate },
 } }));

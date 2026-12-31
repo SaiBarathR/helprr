@@ -29,7 +29,7 @@ function qbit(torrents: QBittorrentTorrent[] | Error) {
 vi.mock('@/lib/db', () => ({ prisma: {
   downloadCleanerConfig: { findUnique: mocks.configFindUnique },
   seedingRule: { findMany: mocks.ruleFindMany },
-  $transaction: async (run: (tx: unknown) => unknown) => run({ $executeRaw: vi.fn(), seedingRule: { deleteMany: vi.fn() } }),
+  $transaction: async (run: (tx: unknown) => unknown) => run({ $executeRaw: vi.fn(), downloadCleanerConfig: { findUnique: mocks.configFindUnique }, seedingRule: { deleteMany: vi.fn() } }),
   serviceConnection: { findMany: mocks.serviceFindMany },
   cleanupHistory: { create: mocks.historyCreate, findFirst: mocks.historyFindFirst },
   cleanupStrike: { deleteMany: mocks.strikeDeleteMany },
