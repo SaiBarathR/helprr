@@ -880,8 +880,8 @@ describe('torrents page (characterization)', () => {
   it('says the list is out of date while qBittorrent leaves a refresh unanswered, until it answers', async () => {
     const { client } = renderPage();
     await waitFor(() => expect(names()).toHaveLength(3));
-    let answer = () => {};
-    mocks.summary = () => new Promise((resolve) => { answer = () => resolve(full([ALPHA])); });
+    const answers: Array<() => void> = [];
+    mocks.summary = () => new Promise((resolve) => { answers.push(() => resolve(full([ALPHA]))); });
     vi.useFakeTimers();
     try {
       act(() => { void client.refetchQueries({ queryKey: ['torrents'] }); });
@@ -891,14 +891,14 @@ describe('torrents page (characterization)', () => {
       expect(screen.getByText(/Showing the last loaded list/)).toBeTruthy();
       expect(names()).toHaveLength(3);
       // Retry asks again at once instead of waiting for the request that hangs.
-      mocks.summary = () => new Promise((resolve) => { answer = () => resolve(full([ALPHA])); });
       const lists = () => mocks.asked.filter((path) => path.startsWith('/api/qbittorrent/summary')).length;
       const asked = lists();
       fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-      await act(() => vi.advanceTimersByTimeAsync(0));
+      // Read at once: a refresh an earlier test left pending may ask too, a moment later.
       expect(lists()).toBe(asked + 1);
+      await act(() => vi.advanceTimersByTimeAsync(0));
       expect(screen.getByText(/Showing the last loaded list/)).toBeTruthy();
-      answer();
+      answers.forEach((answer) => answer());
       await act(() => vi.advanceTimersByTimeAsync(100));
       expect(screen.queryByText(/Showing the last loaded list/)).toBeNull();
       expect(names()).toEqual(['Alpha.Movie']);
