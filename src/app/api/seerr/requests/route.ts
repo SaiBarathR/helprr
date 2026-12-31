@@ -10,6 +10,7 @@ import { logger } from '@/lib/logger';
 import { tmdbImageUrl } from '@/lib/discover';
 import { getLibraryLookups } from '@/lib/watchlist-library-lookup';
 import { CHOICES_UNCHECKED, findUnofferedChoices, getCachedSeerrMediaDetail } from '@/lib/seerr-helpers';
+import { ownSeerrRequest } from '@/lib/seerr-own-request';
 import { choiceNames, type SeerrChoices } from '@/lib/seerr-choices';
 import { parseInt32, parseSkipTake } from '@/lib/pagination';
 import type {
@@ -89,7 +90,8 @@ async function getHandler(request: NextRequest): Promise<NextResponse> {
     }).catch(() => null);
 
     const enriched = await Promise.all(
-      data.results.map(async (req): Promise<EnrichedSeerrRequest> => {
+      data.results.map(async (record): Promise<EnrichedSeerrRequest> => {
+        const req = auth.user.role === 'admin' ? record : ownSeerrRequest(record);
         const tmdbId = req.media?.tmdbId;
         const tvdbId = req.media?.tvdbId ?? null;
 
@@ -415,7 +417,7 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
       ...overrides,
     });
     await noteRequestForRecommendations(auth.user, requestedAsOther, mediaType, tmdbId);
-    return NextResponse.json({ request: created });
+    return NextResponse.json({ request: auth.user.role === 'admin' ? created : ownSeerrRequest(created) });
   } catch (error) {
     logger.error(
       'Seerr create request failed',
