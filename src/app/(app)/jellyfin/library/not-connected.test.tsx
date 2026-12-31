@@ -26,6 +26,7 @@ import BrowsePage from './browse/[kind]/page';
 import FavoritesPage from './favorites/page';
 import LiveTvPage from './live/page';
 import WatchMoviesPage from './movies/page';
+import NewPage from './new/page';
 import SearchPage from './search/page';
 
 const show = (Page: () => ReactNode, answer: object) => {
@@ -49,6 +50,7 @@ describe('a member with no Jellyfin account connected', () => {
     ['Live TV', LiveTvPage, ''],
     ['Search', SearchPage, ''],
     ['Movies', WatchMoviesPage, ''],
+    ['New & Popular', NewPage, ''],
     ['Libraries', BrowsePage, 'libraries'],
     ['Genres', BrowsePage, 'genres'],
   ])('is asked to connect on %s, not told the server has nothing', async (title, Page, kind) => {

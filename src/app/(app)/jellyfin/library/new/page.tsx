@@ -7,6 +7,7 @@ import { ErrorState } from '@/components/ui/error-state';
 import { PullToRefresh } from '@/components/ui/pull-to-refresh';
 import { useRefreshAction } from '@/lib/hooks/use-refresh-action';
 import { WatchTopBar } from '@/components/jellyfin-streaming/watch-top-bar';
+import { JellyfinLinkPage } from '@/components/jellyfin-streaming/jellyfin-link-prompt';
 import { CatalogRail } from '@/components/jellyfin-streaming/catalog-rail';
 import { UpcomingRails } from '@/components/jellyfin-streaming/upcoming-rails';
 import { NewAndHot } from '@/components/jellyfin-streaming/cinematic/new-and-hot';
@@ -31,6 +32,8 @@ export default function WatchNewPage() {
   if (query.isError) {
     return <ErrorState message="Couldn't load what's new." onRetry={() => void query.refetch()} />;
   }
+
+  if (query.data?.linked === false) return <JellyfinLinkPage title="New & Popular" />;
 
   const play = (item: JellyfinItem) => void playback.playItem(item);
   const latest = query.data?.latest ?? [];
