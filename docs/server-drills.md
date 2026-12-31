@@ -166,6 +166,7 @@ By hand, after `./scripts/backup.sh`:
 
 ```bash
 docker compose pull helprr
+docker compose run --rm --no-deps helprr-init
 docker compose up -d --no-build --no-deps --wait helprr
 docker compose ps helprr
 curl -fsS http://localhost:3050/api/health

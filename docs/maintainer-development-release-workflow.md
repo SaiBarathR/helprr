@@ -945,6 +945,7 @@ image belongs to the qualified multi-architecture digest.
 ### 5. Replace only the stable application
 
 ```bash
+docker compose run --rm --no-deps helprr-init
 docker compose up -d --no-build --no-deps helprr
 ```
 

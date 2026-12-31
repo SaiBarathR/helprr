@@ -114,11 +114,17 @@ the connection to the server dropped. Run `./scripts/update.sh` again.
 **Helprr restarts again and again, and `docker compose logs helprr` shows `P3009` or
 "failed migrations in the target database".** The database was being changed for the new
 release when the container was killed or the server lost power. Starting it again does not
-help. Put back the backup `update.sh` made just before, the newest one in
-`backups/stable/` from before the problem, with
+help. Put back the backup `update.sh` made just before the update: in `backups/stable/`,
+the one whose date and time (UTC, in its name) is that of the update, with
 [Restore over an existing install](/helprr/maintain/backup/#restore-over-an-existing-install).
 Leave `HELPRR_VERSION` at the new version to finish the update (Helprr makes the database
 changes again as it starts), or set it back to the old one to undo it.
+
+Restoring removes everything saved after that backup. If you updated another way (Portainer,
+Runtipi, `docker compose pull`) and your newest backup is older, first copy the database as
+it is now, with `./scripts/backup.sh` or your platform's own backup, and
+[ask for help](https://github.com/SaiBarathR/helprr/issues) with the last lines of
+`docker compose logs helprr`.
 
 ## Update notices and support bundles
 
@@ -176,6 +182,6 @@ data before sharing it.
 A database created by an older `prisma db push` workflow, with no migration history, must be baselined once before Docker can start it:
 
 ```bash
-docker compose run --rm helprr ./node_modules/.bin/prisma migrate resolve --applied 0001_init
+docker compose run --rm helprr sh -c 'DATABASE_URL="${DATABASE_URL:-postgresql://postgres:$POSTGRES_PASSWORD@helprr-db:5432/helprr}" ./node_modules/.bin/prisma migrate resolve --applied 0001_init'
 docker compose up -d
 ```

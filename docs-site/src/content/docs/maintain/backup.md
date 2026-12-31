@@ -236,8 +236,9 @@ restore, and set them again right after it, as in the example under
 Restore onto a fresh host, before Helprr has started there: with
 [the installer](/helprr/install/one-command/), add `--no-start`; with
 [Step by step](/helprr/install/manual/), stop before **Start**. If it has started
-already, and holds nothing you need, delete what it made with `docker compose down -v`
-first: restored under a running Helprr, the database misses the newer version's changes,
+already on this new machine, and holds nothing you need, delete what it made with
+`docker compose down -v` first (it deletes Helprr's database, its secrets and the backups
+made in Helprr; never run it on an install you want to keep): restored under a running Helprr, the database misses the newer version's changes,
 and the new install's own passwords no longer match the restored ones.
 
 ```bash
