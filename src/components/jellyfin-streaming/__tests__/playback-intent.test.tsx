@@ -128,4 +128,14 @@ describe('the expanded player across tracks', () => {
     expect(h.playback().stream?.item.Id).toBe(ITEM.Id);
     expect(h.playback().videoExpanded).toBe(true);
   });
+
+  it('opens the stage for a film that starts a music playlist', async () => {
+    h = await mountPlayback(); h.holdCatalog();
+    let picking!: Promise<void>;
+    await h.act(() => { picking = h!.playback().playItem({ ...ITEM, Id: 'list', Type: 'Playlist', IsFolder: true, MediaType: 'Audio' }); });
+    expect(h.playback().videoExpanded).toBe(false);
+    await h.act(async () => { h!.releaseCatalog([ITEM]); await picking; });
+    expect(h.playback().status).toBe('playing');
+    expect(h.playback().videoExpanded).toBe(true);
+  });
 });

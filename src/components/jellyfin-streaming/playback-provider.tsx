@@ -1986,6 +1986,11 @@ export function JellyfinPlaybackProvider({ children }: { children: ReactNode }) 
     const shouldShuffle = options?.shuffle === true;
     shuffledRef.current = shouldShuffle;
     setShuffled(shouldShuffle);
+    // A playlist kept as music can still open with a film.
+    const startFirst = (item: JellyfinItem) => {
+      if (items[wanted].MediaType === 'Audio' && item.MediaType !== 'Audio') setVideoExpanded(true);
+      return startItem(item, options, stillCurrent);
+    };
     let started: Promise<void> | undefined;
     try {
       const resolved: Playable[] = new Array(items.length);
@@ -2000,7 +2005,7 @@ export function JellyfinPlaybackProvider({ children }: { children: ReactNode }) 
         indexRef.current = selected.startIndex;
         setQueue(queueRef.current);
         setIndex(selected.startIndex);
-        started = startItem(selected.items[selected.startIndex], options, stillCurrent);
+        started = startFirst(selected.items[selected.startIndex]);
       }
       const pending = items.map((_, index) => index).filter((index) => index !== wanted || (concrete && picked.Type === 'Episode'));
       let cursor = 0;
@@ -2018,7 +2023,7 @@ export function JellyfinPlaybackProvider({ children }: { children: ReactNode }) 
       queueRef.current = nextQueue;
       setQueue(nextQueue);
       setIndex(indexRef.current);
-      if (shouldShuffle && nextQueue.length) await startItem(nextQueue[0], options, stillCurrent);
+      if (shouldShuffle && nextQueue.length) await startFirst(nextQueue[0]);
       else await started;
     } catch (cause) {
       if (!stillCurrent()) return;
