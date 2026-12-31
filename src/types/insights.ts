@@ -159,6 +159,8 @@ export interface MediaAnalysisFilesResponse {
   total: number;
   page: number;
   pageSize: number;
+  /** Which services answered; neither means the empty list is not a real answer. */
+  available: { movies: boolean; series: boolean };
   /** Distinct values across the (kind-filtered) dataset, for the filter selects. */
   options: {
     videoCodec: string[];

@@ -39,6 +39,10 @@ import { useRequestedMedia } from '@/components/seerr/requested-media-provider';
 const LOCAL_DEBOUNCE_MS = 280;
 const MIN_LOCAL_QUERY = 2;
 
+const couldNotSearch = (labels: string[]) => `Couldn't search all of ${new Intl.ListFormat('en').format(labels)}.`;
+// A library can be missing one of its apps; any other place answers or it doesn't.
+const couldNotSearchScope = ({ id, label }: SearchProviderUiDef) => (isSearchModuleProvider(id) ? couldNotSearch([label]) : `Couldn't search ${label}.`);
+
 function providerAvailable(me: ReturnType<typeof useMe>, def: SearchProviderUiDef): boolean {
   if (!me || !canUseSearchProvider(def, (cap) => hasCapability(me, cap), me.seerrConfigured)) return false;
   if (def.requiresTmdb && !me.tmdbConfigured) return false;
@@ -56,6 +60,8 @@ export function CommandPaletteDialog() {
   const [localResults, setLocalResults] = useState<SearchResult[]>([]);
   const [providerResults, setProviderResults] = useState<SearchProviderResult[]>([]);
   const [loading, setLoading] = useState(false);
+  // What to say about a place that could not be searched, so a missing title isn't read as "not there".
+  const [incomplete, setIncomplete] = useState<string | null>(null);
   const [rateLimited, setRateLimited] = useState<SearchProviderResponse['rateLimited']>(undefined);
   const [activeScope, setActiveScope] = useState<SearchProviderUiDef | null>(null);
 
@@ -108,6 +114,7 @@ export function CommandPaletteDialog() {
       setProviderResults([]);
       setLoading(false);
       setRateLimited(undefined);
+      setIncomplete(null);
       setActiveScope(null);
     }
   }, [open]);
@@ -122,6 +129,7 @@ export function CommandPaletteDialog() {
       if (!providerAvailable(me, activeScope) || q.length < activeScope.minQuery) {
         setProviderResults([]);
         setRateLimited(undefined);
+        setIncomplete(null);
         setLoading(false);
         return;
       }
@@ -138,11 +146,13 @@ export function CommandPaletteDialog() {
           if (!controller.signal.aborted) {
             setProviderResults(data.results ?? []);
             setRateLimited(data.rateLimited);
+            setIncomplete(data.degraded?.length && !data.rateLimited ? couldNotSearchScope(activeScope) : null);
           }
         } catch {
           if (!controller.signal.aborted) {
             setProviderResults([]);
             setRateLimited(undefined);
+            setIncomplete(couldNotSearchScope(activeScope));
           }
         } finally {
           if (!controller.signal.aborted) setLoading(false);
@@ -158,6 +168,7 @@ export function CommandPaletteDialog() {
     setRateLimited(undefined);
     if (q.length < MIN_LOCAL_QUERY) {
       setLocalResults([]);
+      setIncomplete(null);
       setLoading(false);
       return;
     }
@@ -168,9 +179,15 @@ export function CommandPaletteDialog() {
         const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`, { signal: controller.signal });
         if (!res.ok) throw new Error('search failed');
         const data = (await res.json()) as SearchResponse;
-        if (!controller.signal.aborted) setLocalResults(data.results ?? []);
+        if (!controller.signal.aborted) {
+          setLocalResults(data.results ?? []);
+          setIncomplete(data.degraded?.length ? couldNotSearch(data.degraded.map((module) => SEARCH_MODULE_DEF[module].label)) : null);
+        }
       } catch {
-        if (!controller.signal.aborted) setLocalResults([]);
+        if (!controller.signal.aborted) {
+          setLocalResults([]);
+          setIncomplete('Search failed.');
+        }
       } finally {
         if (!controller.signal.aborted) setLoading(false);
       }
@@ -356,7 +373,7 @@ export function CommandPaletteDialog() {
               {showEmptyLocal && (
                 <>
                   <div className="px-4 py-3 text-center text-sm text-muted-foreground">
-                    No library matches found for &ldquo;{trimmedQuery}&rdquo;.
+                    {incomplete ?? <>No library matches found for &ldquo;{trimmedQuery}&rdquo;.</>}
                   </div>
                   {fallbackProviders.length > 0 && (
                     <CommandGroup heading="Try searching in">
@@ -373,7 +390,7 @@ export function CommandPaletteDialog() {
                   )}
                 </>
               )}
-              {showEmptyScoped && <CommandEmpty>No matches in this scope.</CommandEmpty>}
+              {showEmptyScoped && <CommandEmpty>{incomplete ?? 'No matches in this scope.'}</CommandEmpty>}
 
               {hasLocalResults &&
                 grouped.map(({ module, list }) => {
@@ -390,6 +407,10 @@ export function CommandPaletteDialog() {
                     </CommandGroup>
                   );
                 })}
+
+              {incomplete && (hasLocalResults || hasProviderResults) && (
+                <div className="px-4 py-2 text-center text-xs text-muted-foreground">{incomplete}</div>
+              )}
 
               {hasLocalResults && remoteProviders.length > 0 && (
                 <CommandGroup heading="Not in your library?">

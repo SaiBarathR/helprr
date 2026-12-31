@@ -28,6 +28,7 @@ vi.mock('@/components/ui/dropdown-menu', () => ({
 }));
 
 import JellyfinPage from './page';
+import JellyfinLoading from './loading';
 
 const ALL = ['jellyfin.sessions', 'jellyfin.stats', 'jellyfin.control'];
 const routes: Record<string, () => unknown> = {
@@ -149,10 +150,20 @@ describe('Jellyfin page (characterization)', () => {
     mocks.caps = new Set();
     renderPage();
     expect(await screen.findByText('Continue Watching')).toBeTruthy();
-    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Overview']);
+    // One tab is nothing to choose from: no tab bar, and no panel named after a missing tab.
+    expect(screen.queryByRole('tablist')).toBeNull();
+    expect(screen.queryByRole('tabpanel')).toBeNull();
     expect(screen.queryByText('media-box')).toBeNull();
     expect(screen.queryByText('Streams')).toBeNull();
     expect(mocks.asked.some((path) => /\/api\/jellyfin\/(sessions|system|tasks|devices|activity)/.test(path))).toBe(false);
+  });
+
+  it('draws the tab bar placeholder only for someone whose page has tabs', () => {
+    const admin = render(<JellyfinLoading />);
+    expect(admin.container.querySelector('.w-64')).toBeTruthy();
+    mocks.caps = new Set();
+    const member = render(<JellyfinLoading />);
+    expect(member.container.querySelector('.w-64')).toBeNull();
   });
 
   it('says the server cannot be reached when every live slice fails', async () => {

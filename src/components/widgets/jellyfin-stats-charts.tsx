@@ -3,6 +3,7 @@
 import { useMemo } from 'react';
 import type { PlaybackBreakdownEntry, PlayActivityUser } from '@/types/jellyfin';
 import { formatDurationSeconds } from '@/lib/jellyfin-helpers';
+import { formatDate } from '@/lib/date-format';
 
 export type SortMode = 'plays' | 'duration';
 
@@ -363,8 +364,8 @@ export function PlayActivityChart({ data, width = 0 }: { data: PlayActivityUser[
               }
             >
               {isMonthly
-                ? new Date(label + '-15').toLocaleDateString(undefined, { month: 'short', year: '2-digit' })
-                : new Date(label + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+                ? formatDate(new Date(label + '-15'), { month: 'short', year: '2-digit' })
+                : formatDate(new Date(label + 'T12:00:00'), { month: 'short', day: 'numeric' })}
             </span>
           );
         })}

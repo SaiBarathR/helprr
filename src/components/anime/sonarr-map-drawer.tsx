@@ -179,7 +179,7 @@ export function SonarrMapDrawer({
         </DrawerHeader>
 
         <div className="px-4 pb-4 space-y-3 flex-1 min-h-0 flex flex-col">
-          <div className="flex items-center gap-2 rounded-lg border border-border/40 bg-muted/20 px-3 py-2">
+          <div className="flex items-center gap-2 rounded-lg border border-border/40 bg-muted/20 px-3 py-2 has-focus-key:border-ring">
             <Search className="h-4 w-4 text-muted-foreground shrink-0" />
             <SearchInput
               clearable

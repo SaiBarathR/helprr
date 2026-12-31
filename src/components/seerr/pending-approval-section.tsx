@@ -194,7 +194,7 @@ export function PendingApprovalSection({
               className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-border bg-card p-2"
               style={{ opacity: isBusy ? 0.5 : 1 }}
             >
-              <div className="flex h-14 w-10 shrink-0 items-center justify-center overflow-hidden rounded bg-muted text-muted-foreground">
+              <div className="relative flex h-14 w-10 shrink-0 items-center justify-center overflow-hidden rounded bg-muted text-muted-foreground">
                 {r.posterUrl ? (
                   <FadeInImage
                     src={r.posterUrl}

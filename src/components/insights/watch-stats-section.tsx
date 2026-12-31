@@ -2,11 +2,12 @@
 
 import * as React from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { fetchOrOffline } from '@/lib/network-error';
 import { ApiError } from '@/lib/query-fetch';
 import { AlertCircle } from 'lucide-react';
 import { Eyebrow, HPR } from '@/components/widgets/bento-primitives';
 import { RankedList, HourlyHeatmap, PlayActivityChart } from '@/components/widgets/jellyfin-stats-charts';
-import { PanelLoading } from './insights-shared';
+import { insightsFailure, PanelFailed, PanelLoading } from './insights-shared';
 import type { InsightsRange } from './insights-shared';
 import type { PlaybackBreakdownEntry, PlayActivityUser, PlaybackUserActivity } from '@/types/jellyfin';
 
@@ -28,16 +29,25 @@ export function WatchStatsSection({ range }: { range: InsightsRange }) {
     queryFn: async ({ signal }) => {
       const q = `days=${range.days}`;
       const [tvRes, movRes, actRes, hourRes, userRes] = await Promise.allSettled([
-        fetch(`/api/jellyfin/playback/tv-shows?${q}`, { signal }),
-        fetch(`/api/jellyfin/playback/movies?${q}`, { signal }),
-        fetch(`/api/jellyfin/playback/activity?${q}`, { signal }),
-        fetch(`/api/jellyfin/playback/hourly?${q}`, { signal }),
-        fetch(`/api/jellyfin/playback/users?${q}`, { signal }),
+        fetchOrOffline(`/api/jellyfin/playback/tv-shows?${q}`, { signal }),
+        fetchOrOffline(`/api/jellyfin/playback/movies?${q}`, { signal }),
+        fetchOrOffline(`/api/jellyfin/playback/activity?${q}`, { signal }),
+        fetchOrOffline(`/api/jellyfin/playback/hourly?${q}`, { signal }),
+        fetchOrOffline(`/api/jellyfin/playback/users?${q}`, { signal }),
       ]);
       for (const r of [tvRes, movRes, actRes, hourRes, userRes]) {
         if (r.status === 'fulfilled' && r.value.status === 401) {
           throw new ApiError(401, 'Session expired');
         }
+      }
+
+      // One of them down leaves its part out. When none answered, there is no
+      // "nothing was played" to report.
+      const all = [tvRes, movRes, actRes, hourRes, userRes];
+      if (!all.some((r) => r.status === 'fulfilled' && r.value.ok)) {
+        if (tvRes.status === 'rejected') throw tvRes.reason;
+        const body = await tvRes.value.json().catch(() => null) as { error?: unknown } | null;
+        throw new ApiError(tvRes.value.status, 'Request failed', typeof body?.error === 'string' ? body.error : undefined);
       }
 
       let plugin = true;
@@ -105,6 +115,18 @@ export function WatchStatsSection({ range }: { range: InsightsRange }) {
         {heading}
         <div className="rounded-xl bg-card border p-4">
           <PanelLoading height={160} />
+        </div>
+      </div>
+    );
+  }
+
+  const failure = insightsFailure(statsQuery);
+  if (failure) {
+    return (
+      <div className="space-y-3">
+        {heading}
+        <div className="rounded-xl bg-card border p-4">
+          <PanelFailed failure={failure} height={160} />
         </div>
       </div>
     );

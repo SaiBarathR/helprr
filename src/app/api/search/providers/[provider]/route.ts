@@ -91,7 +91,7 @@ async function getHandler(
   const body: SearchProviderResponse = {
     results: outcome.results,
     searched: outcome.rateLimited ? [] : [rawProvider],
-    degraded: outcome.rateLimited ? [rawProvider] : [],
+    degraded: outcome.rateLimited || outcome.incomplete ? [rawProvider] : [],
     rateLimited: outcome.rateLimited,
     meta: { scopeLabel: def.label, cost: def.cost, remote: def.cost === 'remote' },
   };

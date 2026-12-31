@@ -47,6 +47,7 @@ import {
 const QueuePanel = dynamic(() => import('@/components/jellyfin-streaming/queue-panel').then((module) => module.QueuePanel));
 import { LiveBadge } from '@/components/jellyfin-streaming/live-badge';
 import { usePlayerSheet } from '@/components/jellyfin-streaming/use-player-sheet';
+import { returnFocusFromRemoved } from '@/lib/focus-return';
 import { isOverlayPopState, useCloseOnBack } from '@/lib/overlay-history';
 import { isDocumentFullscreen, toggleFullscreen } from '@/lib/jellyfin-playback/browser';
 import { bitrateOptions } from '@/lib/jellyfin-playback/device-profile';
@@ -656,9 +657,12 @@ export function VideoStage({ mediaContainer }: { mediaContainer: HTMLDivElement 
       <Button variant="ghost" size="icon" className="text-white" onClick={() => setPanel(panel === 'quality' ? 'none' : 'quality')} aria-label="Quality">
         <Gauge />
       </Button>
-      <Button variant="ghost" size="sm" className="text-white" onClick={() => setPanel(panel === 'speed' ? 'none' : 'speed')}>
-        {playback.playbackRate}x
-      </Button>
+      {/* Faster than the broadcast only runs it dry. */}
+      {!live && (
+        <Button variant="ghost" size="sm" className="text-white" onClick={() => setPanel(panel === 'speed' ? 'none' : 'speed')}>
+          {playback.playbackRate}x
+        </Button>
+      )}
       <Button
         variant="ghost"
         size="icon"
@@ -979,7 +983,7 @@ export function VideoStage({ mediaContainer }: { mediaContainer: HTMLDivElement 
                     variant="ghost"
                     size="icon"
                     className="shrink-0 text-white"
-                    onClick={() => void playback.stop()}
+                    onClick={() => { void playback.stop(); returnFocusFromRemoved(); }}
                     aria-label="Close player"
                     title="Close player"
                   >
@@ -1288,7 +1292,7 @@ export function VideoStage({ mediaContainer }: { mediaContainer: HTMLDivElement 
                     <div className="h-full rounded bg-[var(--hpr-seek)]" style={{ width: `${progress * 100}%` }} />
                   </div>
                 )}
-                <Button aria-label="Stop playback" variant="ghost" size="icon-xs" className="text-white" onClick={(event) => { event.stopPropagation(); void playback.stop(); }}>
+                <Button aria-label="Stop playback" variant="ghost" size="icon-xs" className="text-white" onClick={(event) => { event.stopPropagation(); void playback.stop(); returnFocusFromRemoved(); }}>
                   <X />
                 </Button>
               </div>
@@ -1303,7 +1307,7 @@ export function VideoStage({ mediaContainer }: { mediaContainer: HTMLDivElement 
               <ChevronDown />
             </Button>
             <p className="text-sm text-muted-foreground">Now playing</p>
-            <Button variant="ghost" size="icon" onClick={() => void playback.stop()} aria-label="Stop">
+            <Button variant="ghost" size="icon" onClick={() => { void playback.stop(); returnFocusFromRemoved(); }} aria-label="Stop">
               <X />
             </Button>
           </div>
@@ -1377,9 +1381,16 @@ function AudioLyrics({ itemId, positionSeconds }: { itemId: string; positionSeco
   });
   const lines = useMemo(() => normalizeJellyfinLyrics(query.data?.lyrics), [query.data?.lyrics]);
   const active = activeLyricIndex(lines, positionSeconds);
+  const boxRef = useRef<HTMLDivElement>(null);
+  // The box shows about nine lines: keep the one being sung in its middle.
+  useEffect(() => {
+    const box = boxRef.current;
+    const line = box?.children[active] as HTMLElement | undefined;
+    if (box && line) box.scrollTop = line.offsetTop - (box.clientHeight - line.offsetHeight) / 2;
+  }, [active, lines]);
   if (lines.length === 0) return null;
   return (
-    <div className="max-h-48 w-full max-w-md overflow-y-auto text-center">
+    <div ref={boxRef} className="relative max-h-48 w-full max-w-md overflow-y-auto text-center">
       {lines.map((line, index) => (
         <p
           key={`${line.text}-${index}`}

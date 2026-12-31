@@ -6,6 +6,7 @@ import { useRouteViewState } from '@/lib/hooks/use-route-view-state';
 import { useParams } from 'next/navigation';
 import Link from '@/components/ui/app-link';
 import { sanitizeHtml } from '@/lib/sanitize-html';
+import { scrollBehavior } from '@/lib/reduced-motion';
 import { PageHeader } from '@/components/layout/page-header';
 import { AnimeHero } from '@/components/anime/anime-hero';
 import { AnilistStatusPanel } from '@/components/anime/anilist-status-panel';
@@ -107,7 +108,7 @@ export default function MangaDetailPage() {
     {
       id: 'organize',
       actions: [
-        ...(isAdmin ? [{ id: 'anilist-status', label: 'Update AniList status', icon: <ListChecks className="h-4 w-4" />, onSelect: () => document.getElementById('manga-anilist-status')?.scrollIntoView({ behavior: 'smooth', block: 'center' }) }] : []),
+        ...(isAdmin ? [{ id: 'anilist-status', label: 'Update AniList status', icon: <ListChecks className="h-4 w-4" />, onSelect: () => document.getElementById('manga-anilist-status')?.scrollIntoView({ behavior: scrollBehavior(), block: 'center' }) }] : []),
       ],
     },
     {

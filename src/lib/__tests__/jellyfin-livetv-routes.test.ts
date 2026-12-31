@@ -7,9 +7,9 @@ import { NextRequest } from 'next/server';
 const mocks = vi.hoisted(() => ({
   auth: vi.fn(), liveTv: vi.fn(), itemAccess: vi.fn(),
   channels: vi.fn(), programs: vi.fn(), recordings: vi.fn(), catalogItems: vi.fn(),
-  getItem: vi.fn(), playbackInfo: vi.fn(), streamInfo: vi.fn(), bind: vi.fn(), belongs: vi.fn(), bindSession: vi.fn(),
+  getItem: vi.fn(), playbackInfo: vi.fn(), streamInfo: vi.fn(), bind: vi.fn(), belongs: vi.fn(), bindSession: vi.fn(), opened: vi.fn(), closeLive: vi.fn(),
 }));
-vi.mock('@/lib/jellyfin-playback/live-stream-binding', () => ({ bindLiveStream: mocks.bind, liveStreamBelongsTo: mocks.belongs, bindPlaySession: mocks.bindSession }));
+vi.mock('@/lib/jellyfin-playback/live-stream-binding', () => ({ bindLiveStream: mocks.bind, liveStreamBelongsTo: mocks.belongs, bindPlaySession: mocks.bindSession, noteLiveStreamOpened: mocks.opened }));
 vi.mock('@/lib/auth', () => ({ requireUserCapability: mocks.auth }));
 vi.mock('@/lib/service-helpers', () => ({
   JellyfinNotLinkedError: class JellyfinNotLinkedError extends Error {},
@@ -24,7 +24,7 @@ vi.mock('@/lib/service-helpers', () => ({
     };
     return client;
   },
-  getJellyfinPlaybackContext: async () => ({ client: { getItem: mocks.getItem, getPlaybackInfo: mocks.playbackInfo } }),
+  getJellyfinPlaybackContext: async () => ({ client: { getItem: mocks.getItem, getPlaybackInfo: mocks.playbackInfo, closeLiveStream: mocks.closeLive } }),
 }));
 vi.mock('@/lib/jellyfin-playback/item-access', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/jellyfin-playback/item-access')>()),
@@ -175,9 +175,47 @@ describe('Playback negotiation', () => {
 
   it('binds a live stream it opens to the user and item', async () => {
     mocks.itemAccess.mockResolvedValue(true);
-    mocks.streamInfo.mockReturnValue({ ok: true, liveStreamId: 'ls-1' });
+    mocks.streamInfo.mockReturnValue({ ok: true, playSessionId: 'session-1', liveStreamId: 'ls-1' });
     expect((await negotiate()).status).toBe(200);
+    expect(mocks.opened).toHaveBeenCalledWith('member', 'session-1', 'ls-1');
+    expect(mocks.closeLive).not.toHaveBeenCalled();
     expect(mocks.bind).toHaveBeenCalledWith('member', 'ls-1', 'abcdef0123');
+  });
+
+  describe('hands a channel it opened back to Jellyfin', () => {
+    beforeEach(() => {
+      mocks.itemAccess.mockResolvedValue(true);
+      mocks.playbackInfo.mockResolvedValue({ MediaSources: [{ Id: 'source', LiveStreamId: 'ls-1' }] });
+    });
+    const expectClosed = () => {
+      expect(mocks.closeLive).toHaveBeenCalledExactlyOnceWith('ls-1', 'device-1', 'Helprr');
+      expect(mocks.opened).not.toHaveBeenCalled();
+    };
+
+    it('when the viewer left while it was opening', async () => {
+      const left = new AbortController();
+      mocks.playbackInfo.mockImplementation(async () => {
+        left.abort();
+        return { MediaSources: [{ Id: 'source', LiveStreamId: 'ls-1' }] };
+      });
+      await infoPost(new NextRequest('http://helprr.test/api/jellyfin/stream/info', {
+        method: 'POST', signal: left.signal,
+        body: JSON.stringify({ itemId: 'abcdef0123', deviceId: 'device-1', deviceProfile: profile }),
+      }));
+      expectClosed();
+    });
+
+    it('when the channel itself could not be read', async () => {
+      mocks.getItem.mockRejectedValue(new Error('jellyfin busy'));
+      expect((await negotiate()).status).toBe(500);
+      expectClosed();
+    });
+
+    it('when the device cannot play it', async () => {
+      mocks.streamInfo.mockReturnValue({ error: 'NoCompatibleStream' });
+      expect((await negotiate()).status).toBe(409);
+      expectClosed();
+    });
   });
 
   it('binds the play session it hands out to the user and item', async () => {

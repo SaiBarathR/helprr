@@ -81,6 +81,7 @@ async function getHandler(request: NextRequest): Promise<NextResponse> {
     page,
     pageSize,
     options,
+    available: dataset.available,
   };
   return NextResponse.json(response);
 }

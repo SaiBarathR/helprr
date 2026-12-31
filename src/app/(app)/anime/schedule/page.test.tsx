@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import { act, useState } from 'react';
+import { renderToString } from 'react-dom/server';
 import { createRoot, type Root } from 'react-dom/client';
 import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -93,4 +94,8 @@ describe('AnimeSchedulePage', () => {
 
     expect(document.querySelector('[data-episode="5"]')?.textContent).toBe('aired');
   });
+});
+
+it('renders no dates on the server, whose day and language can differ from the browser\'s', () => {
+  expect(renderToString(<QueryClientProvider client={new QueryClient()}><AnimeSchedulePage /></QueryClientProvider>)).toBe('<p>loading</p>');
 });

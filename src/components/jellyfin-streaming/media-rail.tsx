@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useWatchSkin } from '@/lib/hooks/use-watch-skin';
 import { cn } from '@/lib/utils';
+import { scrollBehavior } from '@/lib/reduced-motion';
 
 /** Matches gap-2 on the cinematic track; used to page by whole tiles. */
 const RAIL_GAP = 8;
@@ -261,7 +262,7 @@ export function MediaRail({
     const el = scrollerRef.current;
     if (!el) return;
     // Leave a sliver of the outgoing card visible so the row reads as continuous.
-    el.scrollBy({ left: direction * el.clientWidth * 0.9, behavior: 'smooth' });
+    el.scrollBy({ left: direction * el.clientWidth * 0.9, behavior: scrollBehavior() });
   };
 
   const scrollable = cinematic ? maxOffset > 1 : !(atStart && atEnd);

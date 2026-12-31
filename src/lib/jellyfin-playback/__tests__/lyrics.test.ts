@@ -22,5 +22,7 @@ describe('jellyfin lyrics', () => {
       { text: 'one', startSeconds: null },
       { text: 'two', startSeconds: null },
     ]);
+    // No times, so no line is the current one.
+    expect(activeLyricIndex(normalizeJellyfinLyrics('one\ntwo'), 30)).toBe(-1);
   });
 });

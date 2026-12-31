@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback, useRef, useSyncExternalStore } from '
 import { useQueryClient } from '@tanstack/react-query';
 import { useNotificationPermission } from '@/hooks/use-notification-permission';
 import { useIsStandalone } from '@/hooks/use-is-standalone';
-import { pushFetch, withPushLock } from '@/lib/push-lock';
+import { pushFetch, pushSubscribe, withPushLock } from '@/lib/push-lock';
 import {
   syncRegisteredNotificationDevice,
   syncRemovedNotificationDevices,
@@ -169,10 +169,7 @@ export function usePushNotifications() {
         setOldEndpoint(oldEndpoint);
         if (!await existing.unsubscribe()) throw new Error('Could not remove the old push subscription.');
       }
-      const sub = await registration.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: appServerKey.buffer as ArrayBuffer,
-      });
+      const sub = await pushSubscribe(registration.pushManager, appServerKey.buffer as ArrayBuffer);
       const saved = await registerWithServer(sub, oldEndpoint);
       if ('refused' in saved) throw new Error(saved.refused);
       return { sub, device: saved.device };

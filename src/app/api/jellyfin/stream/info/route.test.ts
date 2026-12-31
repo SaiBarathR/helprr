@@ -27,7 +27,7 @@ vi.mock('@/lib/service-helpers', () => ({
 }));
 vi.mock('@/lib/jellyfin-playback/item-access', () => ({ itemAccess: async () => true }));
 vi.mock('@/lib/jellyfin-playback/live-stream-binding', () => ({
-  bindLiveStream: vi.fn(), bindPlaySession: vi.fn(), liveStreamBelongsTo: vi.fn(),
+  bindLiveStream: vi.fn(), bindPlaySession: vi.fn(), liveStreamBelongsTo: vi.fn(), noteLiveStreamOpened: vi.fn(),
 }));
 vi.mock('@/lib/jellyfin-playback/stream-info', () => ({ buildHelprrStreamInfo: mocks.streamInfo }));
 

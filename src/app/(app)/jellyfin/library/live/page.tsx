@@ -77,7 +77,7 @@ export default function LiveTvPage() {
             : 'No Live TV tuners are configured on this Jellyfin server.'}
         </p>
       )}
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         {channels.map((channel) => {
           const guide = programsForChannel(programByChannel.get(channel.Id) ?? [], channel.Id);
           const now = guide[0];
