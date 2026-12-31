@@ -312,6 +312,10 @@ connection under another URL needs the secret typed again, and a URL change drop
 stored headers the request does not carry. Otherwise managing instances would be
 enough to read a key by pointing its connection at another address.
 
+Service addresses are for those who manage the connections (`settings.instances`).
+`GET /api/services/health` tells everyone else that a service is down, without the
+probe's error, which names its host and port.
+
 For the same reason the service clients do not follow a redirect to another
 host. The HTTP library drops `Authorization` and `Cookie` when a redirect leaves
 the host, but not `X-Api-Key`, custom headers, or the body of a 307 or 308,
