@@ -59,7 +59,9 @@ const CLEANUP_CONCURRENCY = 4;
 export async function loadDownloadCleanerConfig(): Promise<DownloadCleanerConfigShape> {
   let row = await prisma.downloadCleanerConfig.findUnique({ where: { id: 'singleton' } });
   if (!row) {
-    row = await prisma.downloadCleanerConfig.create({ data: { id: 'singleton' } });
+    // The page and the scheduler can both be first.
+    await prisma.downloadCleanerConfig.createMany({ data: [{ id: 'singleton' }], skipDuplicates: true });
+    row = await prisma.downloadCleanerConfig.findUniqueOrThrow({ where: { id: 'singleton' } });
   }
   return {
     enabled: row.enabled,
