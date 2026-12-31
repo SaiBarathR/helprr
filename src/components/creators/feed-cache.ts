@@ -1,0 +1,71 @@
+import type { InfiniteData, QueryClient, QueryKey } from '@tanstack/react-query';
+import type { FeedGroupPage } from './feed-groups';
+import type { CreatorPlatform } from './platform';
+import type { CreatorVideoItem, CreatorVideoPage } from './types';
+
+/**
+ * The New list stays as it was loaded: scrolling past a video makes it seen, and its row must
+ * not go while the user is on the page. So every later read, the next page included, asks for
+ * the list as it stood then. Kept with the list itself, so Back finds the same rows.
+ */
+interface HeldList {
+  /** When the first page was read, by the server's clock. */
+  asOf?: string;
+  /** Marked seen by hand, which does take a row out. */
+  without?: string[];
+}
+type FeedPageData = (CreatorVideoPage | FeedGroupPage) & HeldList;
+type FeedData = InfiniteData<FeedPageData>;
+
+/** What fits in an address. */
+const MAX_WITHOUT = 100;
+
+const feedKey = (platform: CreatorPlatform['id']) => [platform, 'feed'];
+const isFeed = (data: unknown): data is FeedData => Array.isArray((data as Partial<FeedData> | undefined)?.pages);
+
+export async function fetchFeedPage<T extends CreatorVideoPage | FeedGroupPage>(
+  queryClient: QueryClient, queryKey: QueryKey, url: string, page: number, signal: AbortSignal,
+): Promise<T & HeldList> {
+  const { asOf, without } = queryClient.getQueryData<FeedData>(queryKey)?.pages[0] ?? {};
+  const params = new URLSearchParams({ page: String(page), ...(asOf && { asOf }), ...(without && { without: without.join(',') }) });
+  const res = await fetch(`${url}&${params}`, { signal });
+  if (!res.ok) throw new Error('Failed to load');
+  const data = await res.json() as T & HeldList;
+  return { ...data, asOf: asOf ?? data.asOf, without };
+}
+
+/** Lets go of every list as it was held, so that the next read shows what is new now. */
+export function releaseFeed(queryClient: QueryClient, platform: CreatorPlatform['id']) {
+  queryClient.setQueriesData<FeedData>({ queryKey: feedKey(platform) }, (data) => (isFeed(data)
+    ? { ...data, pages: data.pages.map((page) => ({ ...page, asOf: undefined, without: undefined })) }
+    : data));
+}
+
+/** Marked seen by hand: gone from the New list at its next read, and not only when it is let go. */
+export function dropFromNew(queryClient: QueryClient, platform: CreatorPlatform['id'], videoIds: string[]) {
+  queryClient.setQueriesData<FeedData>({ queryKey: feedKey(platform) }, (data) => (isFeed(data)
+    ? { ...data, pages: data.pages.map((page, index) => (index === 0 ? { ...page, without: [...page.without ?? [], ...videoIds].slice(-MAX_WITHOUT) } : page)) }
+    : data));
+}
+
+/** Scrolled past: seen from now on, in the rows on screen and in each channel's "N new". */
+export function markScrolled(queryClient: QueryClient, platform: CreatorPlatform['id'], videoIds: string[]) {
+  const ids = new Set(videoIds);
+  const patch = (video: CreatorVideoItem): CreatorVideoItem => (
+    ids.has(video.id) ? { ...video, seen: true, isNew: false, unread: false } : video
+  );
+  queryClient.setQueriesData<FeedData>({ queryKey: feedKey(platform) }, (data) => (isFeed(data) ? {
+    ...data,
+    pages: data.pages.map((page) => ('groups' in page ? {
+      ...page,
+      groups: page.groups.map((group) => ({
+        ...group,
+        newCount: group.newCount - group.videos.filter((video) => ids.has(video.id) && video.isNew).length,
+        videos: group.videos.map(patch),
+      })),
+    } : { ...page, videos: page.videos.map(patch) })),
+  } : data));
+  queryClient.setQueriesData<Record<string, { seen: boolean }>>({ queryKey: [platform, 'video-states'] }, (states) => states && Object.fromEntries(
+    Object.entries(states).map(([id, state]) => [id, ids.has(id) ? { ...state, seen: true } : state]),
+  ));
+}

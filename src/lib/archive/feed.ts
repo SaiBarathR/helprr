@@ -145,7 +145,12 @@ export function feedWhere(scope: FeedScope, params: URLSearchParams, now = new D
     { availability: { not: 'UNAVAILABLE' } },
   ];
 
-  if (params.get('segment') === 'new') and.push(...newConditions(scope, now, parseAsOf(params.get('asOf'), now)));
+  if (params.get('segment') === 'new') {
+    and.push(...newConditions(scope, now, parseAsOf(params.get('asOf'), now)));
+    // Marked seen by hand since `asOf`: those rows do go.
+    const without = params.get('without');
+    if (without) and.push({ id: { notIn: without.split(',') } });
+  }
   if (type && TYPES[platform].has(type)) and.push({ type: type as CreatorVideoType });
   // Shorts would crowd out everything else, so they only appear when asked for.
   else if (platform === 'YOUTUBE') and.push({ type: { not: 'SHORT' } });

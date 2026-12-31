@@ -197,6 +197,7 @@ describe.skipIf(!url || !url.endsWith('/helprr_migration_test'))('which videos c
     await setState(second, new Date(asOf.getTime() + 1000));
     await save(third);
     expect(await newIds(ME, 'YOUTUBE', { asOf: asOf.toISOString() })).toEqual([second, third].sort());
+    expect(await newIds(ME, 'YOUTUBE', { asOf: asOf.toISOString(), without: third })).toEqual([second]);
     await expectNew([]);
     // Nothing but a moment that has passed is taken.
     for (const value of ['nonsense', new Date(Date.now() + DAY).toISOString()]) expect(await newIds(ME, 'YOUTUBE', { asOf: value })).toEqual([]);
