@@ -26,7 +26,7 @@ const mocks = vi.hoisted(() => {
       findUnique: vi.fn(),
       create: vi.fn(),
       update: vi.fn(),
-      delete: vi.fn(),
+      deleteMany: vi.fn(),
     },
     securityAuditEvent: { create: vi.fn(), upsert: vi.fn(), findMany: vi.fn(), count: vi.fn() },
     passwordLink: { deleteMany: vi.fn(async () => ({ count: 0 })) },
@@ -191,6 +191,7 @@ beforeEach(() => {
   mocks.db.user.count.mockResolvedValue(1);
   mocks.db.calendarFeedToken.deleteMany.mockResolvedValue({ count: 0 });
   mocks.db.apiToken.deleteMany.mockResolvedValue({ count: 0 });
+  mocks.db.serviceConnection.deleteMany.mockResolvedValue({ count: 1 });
   vi.spyOn(JellyfinClient, 'authenticateByName').mockImplementation(mocks.authenticateByName);
 });
 

@@ -35,10 +35,11 @@ vi.mock('@/lib/db', () => ({
         const id = `${create.targetKey}|${create.notifyAt.toISOString()}`;
         mocks.occurrences.set(id, { ...create, ...mocks.occurrences.get(id), id, status: update.status });
       },
-      updateMany: async ({ where, data }: { where: { id: { in: string[] } }; data: { status: string } }) => {
-        for (const id of where.id.in) mocks.occurrences.get(id)!.status = data.status;
+      // A refresh cancels a list of reminders; a due one is marked by its own id.
+      updateMany: async (args: { where: { id: string | { in: string[] } }; data: { status: string } }) => {
+        if (typeof args.where.id === 'string') return mocks.occUpdate(args);
+        for (const id of args.where.id.in) mocks.occurrences.get(id)!.status = args.data.status;
       },
-      update: mocks.occUpdate,
     },
   },
 }));

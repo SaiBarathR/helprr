@@ -144,7 +144,7 @@ async function publish(
   // Downloaded over a saved copy: what that one left beside it still belongs to the video.
   const saved = await prisma.archiveMediaFile.findUnique({ where, select: { sidecars: true } });
   const savedSidecars = Array.isArray(saved?.sidecars) ? saved.sidecars.filter((entry): entry is string => typeof entry === 'string') : [];
-  await prisma.archiveMediaFile.upsert({
+  const { id: mediaFileId } = await prisma.archiveMediaFile.upsert({
     where,
     update: {
       sidecars: [...new Set([...savedSidecars, ...sidecarPaths])],
@@ -180,12 +180,17 @@ async function publish(
   await prisma.archiveJob.update({ where: { id: job.id }, data: { needsJellyfinRefresh: true } });
   // The video is saved, so its older failures are over. Left in the Queue, their Retry would replace this file.
   await prisma.archiveJob.updateMany({ where: { videoId: video.id, kind: 'DOWNLOAD', state: 'FAILED' }, data: { state: 'CANCELLED' } });
+  // A delete that waited for this download was asked for the copy it replaced. The job stays
+  // in the Queue as cancelled, where Retry deletes this one.
+  await prisma.archiveJob.updateMany({
+    where: { mediaFileId, kind: 'DELETE_FILES', state: { in: ['QUEUED', 'BLOCKED', 'RETRY_WAIT'] } },
+    data: { state: 'CANCELLED', stage: 'cancelled', finishedAt: new Date() },
+  });
   await prisma.creatorVideo.update({ where: { id: video.id }, data: layout.videoUpdate });
 
   // Twitch sends H.264 only. YouTube can arrive as AV1 or VP9, and nobody asks for this by accident.
   const convertible = probed.videoCodec === 'h264' || (ctx.video.platform === 'YOUTUBE' && probed.videoCodec !== 'hevc');
   if (options.reencode && ctx.reencodeEnabled && convertible) {
-    const { id: mediaFileId } = await prisma.archiveMediaFile.findUniqueOrThrow({ where, select: { id: true } });
     await prisma.archiveJob.create({
       data: { platform: video.platform, kind: 'REENCODE', videoId: video.id, mediaFileId, source: job.source, requestedByUserId: job.requestedByUserId, requestedByUsername: job.requestedByUsername },
     });

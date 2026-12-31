@@ -92,6 +92,7 @@ beforeEach(() => {
   mocks.requireAdmin.mockResolvedValue({ ok: true, user: ADMIN, session: { id: 'admin-session' } });
   mocks.createSession.mockResolvedValue('session-token');
   mocks.hashPassword.mockResolvedValue('new-hash');
+  mocks.describePasswordLink.mockResolvedValue({ purpose: 'invite', username: 'newbie', displayName: 'New' });
   mocks.db.passwordLink.upsert.mockResolvedValue({});
 });
 
@@ -186,12 +187,15 @@ describe('POST /api/invite/accept', () => {
     }));
   });
 
-  it('answers an unusable link and a malformed one the same way, and counts both as failures', async () => {
+  it('answers an unknown link and one that was used a moment ago the same way, and counts both as failures', async () => {
     mocks.redeemPasswordLink.mockResolvedValue(null);
+    mocks.describePasswordLink.mockResolvedValueOnce(null);
     const unknown = await acceptInvite(post('/api/invite/accept', { token: TOKEN, password: PASSWORD }));
-    const malformed = await acceptInvite(post('/api/invite/accept', { token: 'nope', password: PASSWORD }));
+    // Refused before any scrypt work.
+    expect(mocks.hashPassword).not.toHaveBeenCalled();
+    const justUsed = await acceptInvite(post('/api/invite/accept', { token: TOKEN, password: PASSWORD }));
 
-    for (const response of [unknown, malformed]) {
+    for (const response of [unknown, justUsed]) {
       expect(response.status).toBe(404);
       await expect(response.json()).resolves.toEqual({ error: INVALID_LINK_MESSAGE });
       expect(response.cookies.get('helprr-session')).toBeUndefined();
@@ -201,8 +205,6 @@ describe('POST /api/invite/accept', () => {
     expect(mocks.recordFailedLinkAttempt).toHaveBeenCalledTimes(2);
     for (const [, ...rest] of mocks.recordFailedLinkAttempt.mock.calls) expect(rest).toEqual([]);
     for (const login of Object.values(mocks.login)) expect(login).not.toHaveBeenCalled();
-    // The malformed token is refused before any scrypt work.
-    expect(mocks.hashPassword).toHaveBeenCalledTimes(1);
     expect(mocks.createSession).not.toHaveBeenCalled();
     expect(mocks.recordSecurityEvent).not.toHaveBeenCalled();
   });

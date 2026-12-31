@@ -17,12 +17,16 @@ const RECORD = {
 const PAGE = { pageInfo: { pages: 1, pageSize: 20, results: 1, page: 1 }, results: [RECORD] };
 
 vi.mock('@/lib/auth', () => ({ requireUserCapability: async () => ({ ok: true, user: mocks.user }) }));
-vi.mock('@/lib/db', () => ({
-  prisma: { pendingRequest: {
+vi.mock('@/lib/db', () => {
+  const pendingRequest = {
     findUnique: async () => ({ id: 'p1', mediaType: 'movie', tmdbId: 9, is4k: false, title: 'Film', userId: null, seerrUserId: '22', serverId: null, profileId: null, rootFolder: null, languageProfileId: null, tags: null, seasons: null }),
     delete: async () => ({}),
-  } },
-}));
+  };
+  return { prisma: {
+    pendingRequest,
+    $transaction: async (run: (tx: unknown) => unknown) => run({ $queryRaw: async () => [{}], pendingRequest }),
+  } };
+});
 vi.mock('@/lib/notification-service', () => ({ notifyEvent: vi.fn() }));
 vi.mock('@/lib/recommendations/events', () => ({ recordRequestEvent: vi.fn() }));
 vi.mock('@/lib/watchlist-library-lookup', () => ({ getLibraryLookups: async () => null }));

@@ -38,9 +38,8 @@ async function deleteHandler(_req: NextRequest, ctx: { params: Promise<{ id: str
   const auth = await requireUserCapability('cleanup.manage');
   if (!auth.ok) return auth.response;
   const { id } = await ctx.params;
-  const existing = await prisma.slowRule.findUnique({ where: { id }, select: { id: true } });
-  if (!existing) return NextResponse.json({ error: 'not found' }, { status: 404 });
-  await prisma.slowRule.delete({ where: { id } });
+  const { count } = await prisma.slowRule.deleteMany({ where: { id } });
+  if (count === 0) return NextResponse.json({ error: 'not found' }, { status: 404 });
   await prisma.cleanupStrike.deleteMany({ where: { ruleId: id, strikeType: 'slow' } });
   return NextResponse.json({ ok: true });
 }

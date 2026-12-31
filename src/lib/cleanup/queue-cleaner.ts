@@ -91,12 +91,12 @@ const CLEANUP_CONCURRENCY = 4;
 export async function loadQueueCleanerConfig(): Promise<QueueCleanerConfigShape> {
   let row = await prisma.queueCleanerConfig.findUnique({ where: { id: 'singleton' } });
   if (!row) {
-    row = await prisma.queueCleanerConfig.create({
-      data: {
-        id: 'singleton',
-        failedImport: DEFAULT_FAILED_IMPORT as unknown as object,
-      },
+    // The page and the scheduler can both be first.
+    await prisma.queueCleanerConfig.createMany({
+      data: [{ id: 'singleton', failedImport: DEFAULT_FAILED_IMPORT as unknown as object }],
+      skipDuplicates: true,
     });
+    row = await prisma.queueCleanerConfig.findUniqueOrThrow({ where: { id: 'singleton' } });
   }
   const failedImportRaw = (row.failedImport as Record<string, unknown> | null) ?? {};
   const failedImport: FailedImportConfig = {
