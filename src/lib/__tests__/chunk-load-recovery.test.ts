@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { isChunkLoadError, reloadForChunkLoadError, reloadWhenServerAnswers } from '@/lib/chunk-load-recovery';
+import { isChunkLoadError, PAGE_SCRIPT_RECOVERY, reloadForChunkLoadError, reloadWhenServerAnswers } from '@/lib/chunk-load-recovery';
 
 function chunkError(message = 'Loading chunk 123 failed.\n(error: /_next/static/chunks/123.js)') {
   const error = new Error(message);
@@ -145,5 +145,88 @@ describe('chunk load recovery', () => {
     expect(reloadForChunkLoadError(chunkError())).toBe(false);
     expect(deleteCache).not.toHaveBeenCalled();
     await expect(reloadWhenServerAnswers(chunkError())).resolves.toBe(true);
+  });
+
+  describe('for a code file in the page itself', () => {
+    const fail = (attributes: Record<string, string>) => {
+      const script = document.createElement('script');
+      for (const [name, value] of Object.entries(attributes)) script.setAttribute(name, value);
+      // Not run or fetched: only its error event matters here.
+      script.type = 'text/plain';
+      document.head.append(script);
+      script.dispatchEvent(new Event('error'));
+      script.remove();
+    };
+    beforeEach(() => { vi.stubGlobal('performance', { getEntriesByType: () => [] }); });
+    const settle = () => vi.advanceTimersByTimeAsync(10);
+    const page = () => new Function(PAGE_SCRIPT_RECOVERY)();
+    // Takes the listener away again.
+    afterEach(() => { window.dispatchEvent(new Event('load')); });
+
+    it('reloads once, after the server answers, and not again within the window', async () => {
+      page();
+      fail({ src: '/_next/static/chunks/main-app-1.js' });
+      fail({ src: '/_next/static/chunks/2.js' });
+      await settle();
+      expect(fetchHealth).toHaveBeenCalledOnce();
+      expect(deleteCache).toHaveBeenCalledWith('pages');
+      expect(reload).toHaveBeenCalledOnce();
+
+      // The reloaded page, with the file still missing.
+      window.dispatchEvent(new Event('load'));
+      page();
+      fail({ src: '/_next/static/chunks/main-app-1.js' });
+      await settle();
+      expect(reload).toHaveBeenCalledOnce();
+      // The error boundary shares the limit.
+      expect(reloadForChunkLoadError(chunkError())).toBe(false);
+    });
+
+    it.each([
+      ['never arrived', { responseStatus: 0, decodedBodySize: 0 }, 1],
+      ['came back as an error', { responseStatus: 502, decodedBodySize: 150 }, 1],
+      ['loaded', { responseStatus: 200, decodedBodySize: 900 }, 0],
+      ['loaded, in a browser that does not say the status', { decodedBodySize: 900 }, 0],
+    ])('sees at the load event a file that %s before it was listening', async (_name, timing, reloads) => {
+      page();
+      const script = document.createElement('script');
+      script.type = 'text/plain';
+      script.src = '/_next/static/chunks/6.js';
+      document.head.append(script);
+      vi.stubGlobal('performance', { getEntriesByType: () => [{ name: script.src, ...timing }] });
+      window.dispatchEvent(new Event('load'));
+      script.remove();
+      await settle();
+      expect(reload).toHaveBeenCalledTimes(reloads);
+    });
+
+    it('leaves other scripts, the ones webpack asked for, and a loaded page alone', async () => {
+      page();
+      fail({ src: 'https://elsewhere.example/a.js' });
+      fail({ src: '/_next/static/chunks/3.js', 'data-webpack': '_N_E:3' });
+      window.dispatchEvent(new Event('load'));
+      fail({ src: '/_next/static/chunks/4.js' });
+      await settle();
+      expect(fetchHealth).not.toHaveBeenCalled();
+      expect(reload).not.toHaveBeenCalled();
+    });
+
+    it('keeps the page while offline or when the server does not answer', async () => {
+      const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+      page();
+      fail({ src: '/_next/static/chunks/5.js' });
+      await settle();
+      expect(fetchHealth).not.toHaveBeenCalled();
+
+      window.dispatchEvent(new Event('load'));
+      online.mockReturnValue(true);
+      fetchHealth.mockRejectedValue(new TypeError('Failed to fetch'));
+      page();
+      fail({ src: '/_next/static/chunks/5.js' });
+      await settle();
+      expect(fetchHealth).toHaveBeenCalledOnce();
+      expect(deleteCache).not.toHaveBeenCalled();
+      expect(reload).not.toHaveBeenCalled();
+    });
   });
 });

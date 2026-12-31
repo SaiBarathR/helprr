@@ -78,3 +78,56 @@ export async function reloadWhenServerAnswers(error: unknown): Promise<boolean> 
   clearPagesAndReload();
   return true;
 }
+
+/**
+ * Written to run on its own: THEME_BOOTSTRAP_SCRIPT carries its source, so it
+ * may use nothing from this module.
+ *
+ * A code file in the page's own markup that fails to load left the page stuck
+ * with nothing to press. A shared one: React never starts, so the page is only
+ * a picture. The page's own: webpack finds the failed <script>, and waits two
+ * minutes for its load or error event, which has already been. So this does
+ * what reloadForChunkLoadError does, in the time before the page's load event.
+ * Files that webpack itself asks for (data-webpack) report their own errors.
+ */
+function reloadForFailedPageScript(key: string, windowMs: number) {
+  let failed = false;
+  const recover = () => {
+    if (failed) return;
+    failed = true;
+    if (!navigator.onLine) return;
+    try {
+      const age = Date.now() - Number(sessionStorage.getItem(key));
+      if (age >= 0 && age < windowMs) return;
+      sessionStorage.setItem(key, String(Date.now()));
+    } catch {
+      return;
+    }
+    const reload = () => location.reload();
+    fetch('/api/health', { cache: 'no-store', signal: AbortSignal.timeout(5_000) }).then((response) => {
+      if (!response.ok) return;
+      if ('caches' in window) caches.delete('pages').then(reload, reload);
+      else reload();
+    }, () => undefined);
+  };
+  const isPageScript = (target: EventTarget | null): target is HTMLScriptElement =>
+    target instanceof HTMLScriptElement && target.src.includes('/_next/static/') && !target.hasAttribute('data-webpack');
+  const onError = (event: Event) => { if (isPageScript(event.target)) recover(); };
+  window.addEventListener('error', onError, true);
+  window.addEventListener('load', () => {
+    window.removeEventListener('error', onError, true);
+    // This script waits for the stylesheets, so a file may have failed before
+    // the listener was there. The browser's own record still has it.
+    const requests = performance.getEntriesByType('resource') as PerformanceResourceTiming[];
+    const didFail = (request: PerformanceResourceTiming) =>
+      request.responseStatus >= 400 || (request.responseStatus === 0 && request.decodedBodySize === 0);
+    for (const script of document.querySelectorAll('script[src]')) {
+      if (!isPageScript(script)) continue;
+      const own = requests.filter((request) => request.name === script.src);
+      if (own.length > 0 && own.every(didFail)) recover();
+    }
+  }, { once: true });
+}
+
+/** In THEME_BOOTSTRAP_SCRIPT, the first script to run. */
+export const PAGE_SCRIPT_RECOVERY = `(${reloadForFailedPageScript})(${JSON.stringify(AUTO_RELOAD_KEY)},${AUTO_RELOAD_WINDOW_MS});`;
