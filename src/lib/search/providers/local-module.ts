@@ -20,10 +20,10 @@ function toProviderResults(results: ReturnType<typeof mergeAndRank>, provider: S
 
 export function createLocalModuleHandler(module: SearchModule): ProviderHandler {
   return async ({ user, query, limit }) => {
-    const docs =
+    const { docs, complete } =
       module === 'watchlist' ? await getWatchlistDocs(user.id) : await getModuleIndex(module);
     const ranked = mergeAndRank({ [module]: docs }, query, limit);
-    return { results: toProviderResults(ranked, module) };
+    return { results: toProviderResults(ranked, module), incomplete: !complete };
   };
 }
 
