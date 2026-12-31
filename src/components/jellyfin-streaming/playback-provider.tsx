@@ -1423,6 +1423,9 @@ export function JellyfinPlaybackProvider({ children }: { children: ReactNode }) 
     el.setAttribute('webkit-playsinline', 'true');
     el.setAttribute('x-webkit-airplay', 'allow');
     el.crossOrigin = 'use-credentials';
+    // Loading a source puts the speed back to the default, so the default has
+    // to be the picked speed too.
+    el.defaultPlaybackRate = playbackRate;
     el.playbackRate = playbackRate;
     el.volume = volume;
     el.muted = muted;
@@ -2698,7 +2701,10 @@ export function JellyfinPlaybackProvider({ children }: { children: ReactNode }) 
 
   const setPlaybackRate = useCallback((rate: number) => {
     const el = mediaRef.current;
-    if (el) el.playbackRate = rate;
+    if (el) {
+      el.defaultPlaybackRate = rate;
+      el.playbackRate = rate;
+    }
     setPlaybackRateState(rate);
   }, []);
 
