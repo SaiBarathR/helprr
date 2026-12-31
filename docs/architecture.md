@@ -2082,7 +2082,9 @@ The section below describes the engine through Twitch. YouTube differs as follow
 Twitch's cleanup only runs when a person presses Run. YouTube's `sweepWatchedVideos` runs
 hourly, so its safety rules are strict. Change them only with care.
 
-- Only the watched rule runs automatically, so an unwatched video can never clear itself.
+- The watched rule is YouTube's only cleanup rule, so an unwatched video can never clear
+  itself. Keep the latest and Delete after are Twitch's: the YouTube rules pages don't offer
+  them, and values stored earlier stay but are ignored.
 - A watch from before the file was saved does not count (`watchedSinceSaved`, Twitch's cleanup
   too): Jellyfin gives a deleted video that is downloaded again its old item id and date.
   Downloading over a saved copy counts as saving it anew (`publish()` moves `createdAt`).

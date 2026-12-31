@@ -7,13 +7,14 @@ const mocks = vi.hoisted(() => ({
   getJellyfinClientForUser: vi.fn(),
 }));
 
-vi.mock('@/lib/db', () => ({ prisma: { archiveMediaFile: { findMany: mocks.findMany } } }));
+vi.mock('@/lib/db', () => ({ prisma: { archiveMediaFile: { findMany: mocks.findMany, count: async () => 5 } } }));
 vi.mock('@/lib/logger', () => ({ logger: { warn: vi.fn() } }));
 vi.mock('@/lib/service-helpers', () => ({ getJellyfinClientForUser: mocks.getJellyfinClientForUser }));
 vi.mock('@/lib/archive/policy-store', () => ({ decideForVideo: mocks.decideForVideo }));
+vi.mock('@/lib/youtube/policy', () => ({ decideForYoutubeVideo: mocks.decideForVideo }));
 
 import { BUILT_IN_POLICY } from '@/lib/archive/policy';
-import { findRetentionCandidates, retentionReason, signRetentionPreview, verifyRetentionPreview } from '@/lib/archive/retention';
+import { fileCleanupStatus, findRetentionCandidates, retentionReason, signRetentionPreview, verifyRetentionPreview } from '@/lib/archive/retention';
 
 const now = new Date('2026-10-30T12:00:00Z');
 const user = { role: 'admin', jellyfinUserId: 'jf' };
@@ -105,6 +106,20 @@ describe('findRetentionCandidates', () => {
 
     expect(await findRetentionCandidates(null, 'TWITCH', now)).toEqual([]);
     expect(mocks.getJellyfinClientForUser).not.toHaveBeenCalled();
+  });
+});
+
+describe('fileCleanupStatus', () => {
+  const file = {
+    createdAt: daysAgo(40), keepForever: false,
+    video: { title: 'V', type: 'ARCHIVE' as const, category: null, creatorId: 'c1', durationSeconds: 60, sourceCreatedAt: daysAgo(41) },
+  };
+
+  it('ignores Keep the latest and Delete after on YouTube, which never runs them', async () => {
+    mocks.decideForVideo.mockResolvedValue({ policy: { keepLatest: 1, deleteAfterDays: 7, deleteAfterWatchedDays: 3 } });
+    expect(await fileCleanupStatus(file, undefined, 'YOUTUBE', now)).toEqual({ keepLatest: null, deleteAfterDays: null, deleteAfterWatchedDays: 3, deleteAfter: null, reason: null });
+    expect(await fileCleanupStatus(file, daysAgo(10), 'YOUTUBE', now)).toMatchObject({ reason: 'watched more than 3 days ago' });
+    expect(await fileCleanupStatus(file, undefined, 'TWITCH', now)).toMatchObject({ keepLatest: 1, deleteAfterDays: 7, reason: 'older than the latest 1' });
   });
 });
 

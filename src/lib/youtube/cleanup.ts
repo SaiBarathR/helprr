@@ -69,8 +69,9 @@ async function pause(status: string, now: Date): Promise<void> {
 }
 
 /**
- * Clears watched videos. Only the watched rule ever runs here: keep latest and delete after N
- * days stay manual, so an unwatched video can never clear by itself. YouTube files only.
+ * Clears watched videos. Only the watched rule ever runs on YouTube: keep latest and delete
+ * after N days are not offered there, and stored ones are ignored, so an unwatched video can
+ * never clear by itself.
  */
 export async function sweepWatchedVideos(now = new Date()): Promise<void> {
   const settings = await getYoutubeSettings();

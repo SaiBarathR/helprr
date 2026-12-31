@@ -82,8 +82,12 @@ export async function fileCleanupStatus(
   platform: ArchivePlatform,
   now = new Date(),
 ) {
-  const { policy } = await (platform === 'YOUTUBE' ? decideForYoutubeVideo : decideForVideo)(file.video);
-  const { keepLatest, deleteAfterDays, deleteAfterWatchedDays } = policy;
+  const youtube = platform === 'YOUTUBE';
+  const { policy } = await (youtube ? decideForYoutubeVideo : decideForVideo)(file.video);
+  const { deleteAfterWatchedDays } = policy;
+  // YouTube's cleanup runs the watched rule only. Older rules can still hold the other two.
+  const keepLatest = youtube ? null : policy.keepLatest;
+  const deleteAfterDays = youtube ? null : policy.deleteAfterDays;
   const rank = await prisma.archiveMediaFile.count({
     where: {
       platform,
@@ -102,7 +106,7 @@ export async function fileCleanupStatus(
     deleteAfterDays,
     deleteAfterWatchedDays,
     deleteAfter: deleteAfterDays === null ? null : new Date(file.createdAt.getTime() + deleteAfterDays * DAY_MS),
-    reason: file.keepForever ? null : retentionReason(policy, { rank, savedAt: file.createdAt, watchedAt }, now),
+    reason: file.keepForever ? null : retentionReason({ keepLatest, deleteAfterDays, deleteAfterWatchedDays }, { rank, savedAt: file.createdAt, watchedAt }, now),
   };
 }
 
