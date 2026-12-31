@@ -300,8 +300,10 @@ those users). A scheduled alert on a Sonarr, Radarr or Lidarr title needs the
 same capability when it is refreshed and when it is due: without it the
 reminder is cancelled and the alert stays active. Later release reminders are
 planned again once the owner has it back; a custom-date reminder is checked only
-when due, so one cancelled then is not sent later. TMDB, TVDB and AniList alerts
-need none.
+when due, so one cancelled then is not sent later. Previewing, creating and
+editing such an alert answer with that library's titles and dates, so they are
+refused (403) without it too (`maySeeAlertLibrary` is the one rule for all of
+these). TMDB, TVDB and AniList alerts need none.
 
 Stored service API keys and custom header values never leave the server; the
 settings API returns a mask. A mask sent back means "keep the stored value", and

@@ -3,7 +3,7 @@ import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/db';
 import { requireUserCapability } from '@/lib/auth';
 import { withApiLogging } from '@/lib/api-logger';
-import { parseReleaseTypes, isAlertScope, isScheduleMode, musicAlertForbidden, scopeFitsMediaType } from '@/lib/scheduled-alerts/helpers';
+import { alertLibraryForbidden, parseReleaseTypes, isAlertScope, isScheduleMode, scopeFitsMediaType } from '@/lib/scheduled-alerts/helpers';
 import { resolveAlertOccurrencesResult } from '@/lib/scheduled-alerts/resolver';
 import { defaultReleaseTypes, releasedError } from '@/lib/scheduled-alerts/constants';
 import { announceNewAlbums, upsertOccurrencesForAlert } from '@/lib/scheduled-alerts/delivery';
@@ -24,7 +24,7 @@ async function patchHandler(
   const { id } = await params;
   const existing = await ownedAlert(auth.user.id, id);
   if (!existing) return NextResponse.json({ error: 'Not found' }, { status: 404 });
-  const forbidden = musicAlertForbidden(auth.user, existing.source);
+  const forbidden = alertLibraryForbidden(auth.user, existing);
   if (forbidden) return forbidden;
 
   let body: Record<string, unknown>;

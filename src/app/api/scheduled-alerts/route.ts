@@ -6,8 +6,8 @@ import { withApiLogging } from '@/lib/api-logger';
 import { parsePageParams } from '@/lib/pagination';
 import { getOrCreateAppSettings } from '@/lib/app-settings';
 import {
+  alertLibraryForbidden,
   getDefaultTimeZone,
-  musicAlertForbidden,
   parseCreateInput,
   pinMusicInstance,
   resolveHref,
@@ -142,7 +142,7 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
   if ('error' in parsed) return NextResponse.json({ error: parsed.error }, { status: 400 });
 
   const { scheduleMode, scope, releaseTypes, offsetMinutes, timeZone, absoluteNotifyAt } = parsed;
-  const forbidden = musicAlertForbidden(auth.user, parsed.draft.source);
+  const forbidden = alertLibraryForbidden(auth.user, parsed.draft);
   if (forbidden) return forbidden;
   const draft = await pinMusicInstance(parsed.draft);
   const metadata: ScheduledAlertMetadata = {};
