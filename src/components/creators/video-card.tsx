@@ -20,7 +20,8 @@ export interface VideoSelection {
   onToggle: () => void;
 }
 
-const IMAGE_CHIP = 'rounded bg-black/55 px-1 py-0.5 text-[10px] font-medium leading-none text-white';
+/** A label on a thumbnail: white on a dark ground of its own, so it reads on any picture in either theme. */
+export const IMAGE_CHIP = 'rounded bg-black/55 px-1 py-0.5 text-[10px] font-medium leading-none text-white';
 /** A tile can fill a phone's width; this stays sharp there without tripling a rail's bytes. */
 const TILE_IMAGE_WIDTH = 960;
 const VIEWS = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
