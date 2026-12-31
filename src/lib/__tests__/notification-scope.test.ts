@@ -12,4 +12,9 @@ describe('historyScope', () => {
   it('keeps them for an admin', () => {
     expect(JSON.stringify(historyScope({ id: 'a1', role: 'admin' }))).not.toContain('jellyfinPlaybackStart');
   });
+
+  // An admin gets the full digest; the ones built for members are the same day again, with less in it.
+  it('leaves the digests built for members out of an admin\'s list', () => {
+    expect(historyScope({ id: 'a1', role: 'admin' })).toMatchObject({ NOT: { eventType: 'activityDigest', dedupeKey: { contains: '-without-' } } });
+  });
 });

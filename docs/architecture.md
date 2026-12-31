@@ -298,7 +298,9 @@ them get a digest built without the hidden ones instead, one per combination
 (dedupe key such as `…-without-music` or `…-without-series-movies`, targeted at
 those users). Admin-only events in the window work the same way: the full digest
 is then marked `includesAdminEvents` and goes to admins only, and members get one
-without them (`…-without-admin-events`). A scheduled alert on a Sonarr, Radarr or Lidarr title needs the
+without them (`…-without-admin-events`). The full digest's row ends the window,
+so it waits until the others are recorded, and an admin's notification list
+(`historyScope`) shows only the full one. A scheduled alert on a Sonarr, Radarr or Lidarr title needs the
 same capability when it is refreshed and when it is due: without it the
 reminder is cancelled and the alert stays active. Later release reminders are
 planned again once the owner has it back; a custom-date reminder is checked only
@@ -1754,7 +1756,7 @@ an event of `ADMIN_ONLY_EVENT_TYPES`, whatever they were granted: the preference
 and channel APIs leave them out and refuse or drop them on save, and
 `historyScope` keeps them out of their list, badge and search, although a
 playback row is stamped with the person streaming. A choice a member saved
-earlier stays stored without effect.
+earlier has no effect. "Download my data" still holds the member's own rows.
 
 ## Persistence, Migrations, and Retention
 

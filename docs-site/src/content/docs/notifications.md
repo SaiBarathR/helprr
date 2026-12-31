@@ -111,7 +111,8 @@ Admins can also get these, by push or on a channel:
   Restore** (7 days by default, at most once a day; **Never** turns it off). An install
   with no backup recorded gets one reminder.
 - **Playback started**: someone started watching or listening in Jellyfin. You don't
-  get it for your own playback.
+  get it for your own playback once your Jellyfin account is linked in
+  **Settings → Account**.
 
 The update, security and playback ones are for admins only: members can't turn them on,
 and don't see them in their notification list or activity digest.

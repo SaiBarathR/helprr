@@ -129,7 +129,12 @@ export async function checkActivityDigest(context: CycleContext): Promise<void> 
   // rows they may not see. Admin-only events work the same (includesAdminEvents).
   const included = LIBRARIES.filter((library) => rows.some((row) => rowSource(row) === library.source));
   const hasAdminEvents = rows.some(isAdminOnly);
-  if (included.length > 0 || hasAdminEvents) await sendPartialDigests(period, windowStart, rows, included, hasAdminEvents, dedupeKey);
+  if (included.length > 0 || hasAdminEvents) {
+    const allSent = await sendPartialDigests(period, windowStart, rows, included, hasAdminEvents, dedupeKey);
+    // The full digest's row ends the window (the guard above), so it waits for
+    // the next poll to try again the one that could not be recorded.
+    if (!allSent) return;
+  }
 
   await notifyAndLog({
     eventType: 'activityDigest',
@@ -159,7 +164,8 @@ export async function checkActivityDigest(context: CycleContext): Promise<void> 
  * The digests for active users who may not see every library in the window, or
  * its admin-only events: one per set of hidden parts, targeted at the users it fits. Sent before the
  * full digest, whose row is the window's dedupe guard above, so each checks its
- * own key: a retry after the full digest failed sends it once.
+ * own key: a retry after the full digest failed sends it once. False when one
+ * could not be recorded.
  */
 async function sendPartialDigests(
   period: ActivityDigestPeriod,
@@ -168,7 +174,7 @@ async function sendPartialDigests(
   included: Library[],
   hasAdminEvents: boolean,
   fullDedupeKey: string,
-): Promise<void> {
+): Promise<boolean> {
   const users = await prisma.user.findMany({
     where: { status: 'active' },
     select: { id: true, role: true, template: true, permissions: true },
@@ -184,6 +190,7 @@ async function sendPartialDigests(
     groups.set(audience, group);
   }
 
+  let allSent = true;
   for (const [audience, { hidden, hideAdminEvents, userIds }] of groups) {
     const digest = buildActivityDigest({
       period,
@@ -198,7 +205,7 @@ async function sendPartialDigests(
     if (existing) continue;
 
     const shown = included.filter((library) => !hidden.includes(library));
-    await notifyAndLog({
+    const sent = await notifyAndLog({
       eventType: 'activityDigest',
       title: digest.title,
       body: digest.body,
@@ -221,5 +228,7 @@ async function sendPartialDigests(
       period,
       dedupeKey,
     });
+    if (sent === null) allSent = false;
   }
+  return allSent;
 }

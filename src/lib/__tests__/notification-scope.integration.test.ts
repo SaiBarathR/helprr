@@ -28,6 +28,9 @@ describe.skipIf(!url || !url.endsWith('/helprr_migration_test'))('whose notifica
     await db.notificationHistory.create({ data: { userId: MEMBER.id, eventType: 'requestApproved', title: 'scope member request', body: 'b' } });
     // The Jellyfin poller stamps a playback with the person streaming.
     await db.notificationHistory.create({ data: { userId: MEMBER.id, eventType: 'jellyfinPlaybackStart', title: 'scope playback', body: 'b' } });
+    for (const [title, dedupeKey] of [['scope digest', 'activity-digest-daily-1999-01-01'], ['scope digest for members', 'activity-digest-daily-1999-01-01-without-admin-events']]) {
+      await db.notificationHistory.create({ data: { userId: null, eventType: 'activityDigest', title, body: 'b', dedupeKey } });
+    }
     await db.notificationHistory.create({ data: { userId: null, eventType: 'youtubeDownloadFailed', title: 'scope worker issue', body: 'b' } });
   });
   afterAll(async () => {
@@ -42,6 +45,10 @@ describe.skipIf(!url || !url.endsWith('/helprr_migration_test'))('whose notifica
 
   it('still shows an admin a member\'s requests and the alerts nobody owns', async () => {
     expect(await titles(ADMIN)).toEqual(expect.arrayContaining(['scope member request', 'scope playback', 'scope worker issue']));
+  });
+
+  it('gives an admin the full digest, not also the ones built for members', async () => {
+    expect((await titles(ADMIN)).filter((title) => title.startsWith('scope digest'))).toEqual(['scope digest']);
   });
 
   it('shows a member only their own, without admin-only events', async () => {
