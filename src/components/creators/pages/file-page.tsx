@@ -339,7 +339,9 @@ export function CreatorFilePage({ params }: { params: Promise<{ id: string }> })
           </div>
 
           <div>
-            <GroupedSection title="Cleanup" footer="Rules only delete when you start a cleanup in Settings">
+            <GroupedSection title="Cleanup" footer={platform.id === 'youtube'
+              ? 'Only the watched rule deletes by itself, while Clear watched videos is on in Settings'
+              : 'Rules only delete when you start a cleanup in Settings'}>
               {actions.canManage ? (
                 <SwitchRow label="Keep forever" checked={file.keepForever} onCheckedChange={(keep) => actions.setKeepForever(file, keep)} />
               ) : (
