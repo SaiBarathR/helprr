@@ -11,6 +11,7 @@ import { DaysPill } from './widget-filter-controls';
 import { useWidgetFilter } from './use-widget-filter';
 import { InsightsWidgetFrame, INSIGHTS_DAYS_OPTIONS, daysToRange } from './insights-widget-frame';
 import { SuccessRing } from '@/components/insights/insights-shared';
+import { insightsRangeQuery } from '@/lib/insights';
 import { fetchOrOffline } from '@/lib/network-error';
 
 const DownloadSuccessChart = dynamic(
@@ -34,7 +35,7 @@ function Chip({ label, value, color }: { label: string; value: number; color: st
 
 async function fetchDownloads(days: number, signal?: AbortSignal): Promise<InsightsDownloadsResponse> {
   const { from, to } = daysToRange(days);
-  const res = await fetchOrOffline(`/api/insights/downloads?from=${from}&to=${to}`, { signal });
+  const res = await fetchOrOffline(`/api/insights/downloads?${insightsRangeQuery(from, to)}`, { signal });
   if (!res.ok) throw new ApiError(res.status, 'Request failed');
   return res.json();
 }

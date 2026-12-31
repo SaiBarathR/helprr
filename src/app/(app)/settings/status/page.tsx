@@ -5,6 +5,7 @@ import { useLayoutEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { ChevronLeft, ChevronRight, Download, ExternalLink, Loader2, RefreshCw } from 'lucide-react';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import { queryKeys } from '@/lib/query-keys';
 import { ApiError, ensureArray, jsonFetcher } from '@/lib/query-fetch';
 import { Button } from '@/components/ui/button';
@@ -14,6 +15,8 @@ import { PollingHealthSection } from '@/components/settings/polling-health-secti
 import { ArrHealthSheet, arrHealthQuery, healthSummary, visibleHealthChecks } from '@/components/settings/arr-health-sheet';
 import { arrSystemStatusQuery, versionSummary, type SystemService } from '@/components/settings/arr-system-panels';
 import { cn } from '@/lib/utils';
+import { localDateStamp } from '@/lib/date-format';
+import { saveFile } from '@/lib/save-file';
 import { ARR_VIEW_CAPABILITY } from '@/lib/arr-visibility';
 import { hasCapability, useMe, type MePayload } from '@/components/permission-provider';
 import { parseArrHealthLink, type HealthService } from '@/lib/arr-health-link';
@@ -142,6 +145,20 @@ export default function ServiceStatusPage() {
     : targetStatus && targetStatus.label && targetStatus.label !== targetStatus.name
       ? `${targetStatus.name} · ${targetStatus.label}`
       : SERVICE_NAME[sheetTarget.service];
+
+  const [bundling, setBundling] = useState(false);
+  async function downloadSupportBundle() {
+    setBundling(true);
+    try {
+      const res = await fetch('/api/admin/support-bundle', { cache: 'no-store' });
+      if (!res.ok) throw new ApiError(res.status, 'Failed to download the support bundle');
+      await saveFile(await res.blob(), `helprr-support-${localDateStamp()}.json`);
+    } catch {
+      toast.error('Failed to download the support bundle');
+    } finally {
+      setBundling(false);
+    }
+  }
 
   function handleRefresh() {
     void refetch();
@@ -419,10 +436,8 @@ export default function ServiceStatusPage() {
                   Download redacted diagnostics and recent logs for troubleshooting.
                 </div>
               </div>
-              <Button asChild variant="outline" size="sm" className="shrink-0">
-                <a href="/api/admin/support-bundle">
-                  <Download /> Download
-                </a>
+              <Button variant="outline" size="sm" className="shrink-0" disabled={bundling} onClick={() => void downloadSupportBundle()}>
+                {bundling ? <Loader2 className="animate-spin" /> : <Download />} Download
               </Button>
             </div>
           )}

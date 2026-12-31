@@ -3,7 +3,7 @@ import { spawn } from 'child_process';
 import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import path from 'path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 // docker/init-secrets.sh against a temporary folder standing in for the
 // helprr-secrets volume. Not root here, so ownership is left alone; the modes and
@@ -38,6 +38,25 @@ function init(dir: string, env: Record<string, string> = {}) {
   });
 }
 
+// One finished first run, copied for each test that only needs what comes after it: a
+// first run starts Node four times to make the secrets, which is slow on a busy machine.
+let finished: string;
+beforeAll(() => {
+  finished = mkdtempSync(path.join(tmpdir(), 'helprr-secrets-'));
+  mkdirSync(path.join(finished, 'volume'));
+  mkdirSync(path.join(finished, 'volume-db'));
+  mkdirSync(path.join(finished, 'volume-redis'));
+  expect(init(path.join(finished, 'volume')).status).toBe(0);
+}, 30_000);
+afterAll(() => rmSync(finished, { recursive: true, force: true }));
+
+function afterFirstRun(): string {
+  const dir = volume();
+  serviceVolumes(dir);
+  for (const part of ['', '-db', '-redis']) spawnSync('cp', ['-pR', `${finished}/volume${part}/.`, `${dir}${part}`]);
+  return dir;
+}
+
 const read = (dir: string, name: string) => readFileSync(path.join(dir, name), 'utf8');
 const mode = (file: string) => lstatSync(file).mode & 0o777;
 
@@ -65,8 +84,7 @@ describe('init-secrets.sh', () => {
   });
 
   it('never regenerates what exists, and refreshes the copies', () => {
-    const dir = volume();
-    init(dir);
+    const dir = afterFirstRun();
     const before = { jwt: read(dir, 'jwt_secret'), vapid: read(dir, 'vapid_keys'), at: read(dir, 'jwt_secret.created_at') };
     writeFileSync(path.join(dir, 'app', 'jwt_secret'), 'stale');
     const second = init(dir);
@@ -79,8 +97,7 @@ describe('init-secrets.sh', () => {
   });
 
   it('leaves everything to .env when it sets the values, and removes stale copies', () => {
-    const dir = volume();
-    init(dir);
+    const dir = afterFirstRun();
     const result = init(dir, { JWT_SECRET: 'x'.repeat(40), VAPID_PUBLIC_KEY: 'pub', VAPID_PRIVATE_KEY: 'priv' });
     expect(result.status).toBe(0);
     for (const file of ['app/jwt_secret', 'worker/jwt_secret', 'app/jwt_secret.created_at', 'app/vapid_public', 'app/vapid_private']) {
@@ -122,8 +139,7 @@ describe('init-secrets.sh', () => {
   });
 
   it('uses the passwords in .env as they are, and removes stale copies', () => {
-    const dir = volume();
-    init(dir);
+    const dir = afterFirstRun();
     const { HELPRR_DB_AUTH_DIR: db, HELPRR_REDIS_AUTH_DIR: redis } = serviceVolumes(dir);
     expect(init(dir, { POSTGRES_PASSWORD: 'p'.repeat(32), REDIS_PASSWORD: 'r'.repeat(32) }).status).toBe(0);
     for (const file of [path.join(dir, 'app/postgres_password'), path.join(dir, 'worker/postgres_password'), path.join(dir, 'app/redis_password'), path.join(db, 'postgres_password'), path.join(redis, 'redis_password')]) {
@@ -167,8 +183,7 @@ describe('init-secrets.sh', () => {
   // A reader with code execution could plant links in its folder under the first
   // layout, and init (root) followed them: the public push key landed on the master.
   it('replaces a planted link instead of writing through it', () => {
-    const dir = volume();
-    init(dir);
+    const dir = afterFirstRun();
     const master = read(dir, 'jwt_secret');
     rmSync(path.join(dir, 'app', 'vapid_public'));
     symlinkSync(path.join(dir, 'jwt_secret'), path.join(dir, 'app', 'vapid_public'));
@@ -227,9 +242,8 @@ describe('init-secrets.sh', () => {
   });
 
   it('replaces a folder or a link to a folder where a copy belongs, never writing into it', () => {
-    const dir = volume();
+    const dir = afterFirstRun();
     const elsewhere = volume();
-    init(dir);
     rmSync(path.join(dir, 'app', 'jwt_secret'));
     mkdirSync(path.join(dir, 'app', 'jwt_secret'));
     rmSync(path.join(dir, 'app', 'vapid_public'));
@@ -241,8 +255,7 @@ describe('init-secrets.sh', () => {
   });
 
   it('puts the masters back to 0600 after a restore that lost their modes', () => {
-    const dir = volume();
-    init(dir);
+    const dir = afterFirstRun();
     chmodSync(path.join(dir, 'vapid_keys'), 0o644);
     chmodSync(path.join(dir, 'jwt_secret'), 0o644);
     chmodSync(path.join(dir, 'postgres_password'), 0o644);
@@ -270,7 +283,7 @@ describe('init-secrets.sh', () => {
   });
 
   it('never fails over the backup folder, mounted or not, and leaves it alone when not root', () => {
-    const dir = volume();
+    const dir = afterFirstRun();
     const backups = mkdtempSync(path.join(tmpdir(), 'helprr-backups-'));
     temporary.push(backups);
     chmodSync(backups, 0o755);

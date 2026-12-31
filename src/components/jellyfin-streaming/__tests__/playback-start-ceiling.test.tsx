@@ -20,8 +20,14 @@ afterEach(() => {
 
 const PROBE = '/api/jellyfin/stream/bitrate-test';
 
+// The gaps between pieces pass on this clock, the only one the tests are timed by, not
+// in real waiting: every measurement took seconds, and a busy machine ran out of time.
+const realNow = performance.now.bind(performance);
+let skippedMs = 0;
+
 /** Serve each speed test as pieces of 125 kB, `gapMs` apart. */
 function serveProbe(gapMs: number) {
+  vi.spyOn(performance, 'now').mockImplementation(() => realNow() + skippedMs);
   const originalFetch = globalThis.fetch;
   const signals: (AbortSignal | undefined)[] = [];
   const fetchSpy = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
@@ -31,7 +37,10 @@ function serveProbe(gapMs: number) {
     const body = new ReadableStream<Uint8Array>({
       async pull(controller) {
         if (sent === chunks) { controller.close(); return; }
-        if (sent > 0) await new Promise((resolve) => setTimeout(resolve, gapMs));
+        if (sent > 0) {
+          await new Promise((resolve) => setTimeout(resolve, 1));
+          skippedMs += gapMs;
+        }
         sent += 1;
         controller.enqueue(new Uint8Array(125_000));
       },

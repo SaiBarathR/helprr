@@ -12,6 +12,7 @@ import {
 import { HPR, mix } from '@/components/widgets/bento-primitives';
 import { ChartTooltip } from '@/components/widgets/prowlarr-stats-shared';
 import { Panel, PanelLoading, PanelEmpty, PanelFailed, Stat, fmtWait, useInsightsResource, type InsightsRange } from './insights-shared';
+import { insightsRangeQuery } from '@/lib/insights';
 import type { InsightsPipelineResponse } from '@/types/insights';
 
 // The 24-bucket "activity by hour" bar chart, split out so the download-pipeline
@@ -46,7 +47,7 @@ export function PipelineHourChart({ data }: { data: InsightsPipelineResponse }) 
 
 export function DownloadPipelineCard({ range }: { range: InsightsRange }) {
   const { data, loading, failure } = useInsightsResource<InsightsPipelineResponse>(
-    `/api/insights/pipeline?from=${range.from}&to=${range.to}`
+    `/api/insights/pipeline?${insightsRangeQuery(range.from, range.to)}`
   );
 
   const hasData =

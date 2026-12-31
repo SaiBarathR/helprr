@@ -1,3 +1,5 @@
+import { getDeviceTimeZone } from '@/lib/timezone';
+
 // Shared helpers for the Insights & Stats API routes. Date keys are local
 // `YYYY-MM-DD` strings (zero-padded, so lexicographic compare == chronological
 // compare); they line up with getLocalDateKey() from the timezone module so a
@@ -5,6 +7,11 @@
 
 /** Hard cap on how many day-buckets a single range can produce (payload guard). */
 export const INSIGHTS_MAX_DAYS = 366;
+
+/** The date part of an insights request: this device's days, and the zone they are in. */
+export function insightsRangeQuery(from: string, to: string): string {
+  return `from=${from}&to=${to}&tz=${encodeURIComponent(getDeviceTimeZone())}`;
+}
 
 const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
 

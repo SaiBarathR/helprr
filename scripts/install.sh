@@ -76,6 +76,17 @@ main() {
     printf '%s' "$answer"
   }
 
+  # True only when this computer has its own list of timezones and NAME is not on it.
+  # Without the list (no tzdata, or a cut-down one) nothing can be said, so it is false.
+  unknown_timezone() {
+    zones=${TZDIR:-/usr/share/zoneinfo}
+    [ -f "$zones/Europe/Berlin" ] && [ -f "$zones/America/New_York" ] || return 1
+    [ ! -f "$zones/$1" ] || return 1
+    # Debian and Ubuntu keep names such as US/Pacific out of the folder, but list them here.
+    [ -f "$zones/US/Pacific" ] || [ -r "$zones/tzdata.zi" ] || return 1
+    ! grep -q -e "^L [^ ]* $1\$" -e "^Z $1 " "$zones/tzdata.zi" 2>/dev/null
+  }
+
   say 'Helprr installer'
   say ''
 
@@ -153,6 +164,7 @@ main() {
     case "$tz" in
       *[!A-Za-z0-9_+/-]*|/*|*/) fail "\"$tz\" is not a timezone name, such as Europe/Berlin." ;;
     esac
+    ! unknown_timezone "$tz" || fail "This computer knows no timezone \"$tz\". Check the spelling and capitals, as in Europe/Berlin. If it is right, leave out --tz and set TZ in .env afterwards."
   fi
 
   if [ -e "$dir/.env" ] || [ -e "$dir/docker-compose.yml" ]; then

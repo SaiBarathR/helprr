@@ -45,7 +45,7 @@ beforeEach(() => {
     String(url).startsWith('/api/prowlarr/tags') ? [{ id: 1, label: 'anime' }, { id: 2, label: 'private' }]
     : String(url).startsWith('/api/prowlarr/appprofile') ? [{ id: 1, name: 'Standard' }, { id: 2, name: 'Interactive' }]
     : String(url).startsWith('/api/prowlarr/stats')
-      ? { indexers: [{ indexerId: 7, indexerName: 'YTS', averageResponseTime: 412.4, numberOfQueries: 10, numberOfRssQueries: 5, numberOfAuthQueries: 0, numberOfGrabs: 3, numberOfFailedQueries: 1, numberOfFailedRssQueries: 1 }], userAgents: [], hosts: [] }
+      ? { indexers: [{ indexerId: 7, indexerName: 'YTS', averageResponseTime: 412.4, numberOfQueries: 10, numberOfRssQueries: 5, numberOfAuthQueries: 4, numberOfGrabs: 3, numberOfFailedQueries: 1, numberOfFailedRssQueries: 1, numberOfFailedAuthQueries: 4 }], userAgents: [], hosts: [] }
       : { records: [{ id: 1, indexerId: 7, eventType: 'indexerQuery', successful: false, date: '2026-10-30T00:00:00Z', data: { query: 'big buck bunny' } }] },
   ))));
 });
@@ -55,7 +55,9 @@ describe('IndexerSheet', () => {
     renderSheet();
 
     expect(await screen.findByText('412 ms')).toBeTruthy();
-    expect(screen.getByText('15')).toBeTruthy();
+    expect(screen.getByText('19')).toBeTruthy();
+    // Failed sign-ins count too, as they do under Queries.
+    expect(screen.getByText('6')).toBeTruthy();
     expect(await screen.findByText('big buck bunny')).toBeTruthy();
     expect(screen.getByText('Failed', { selector: 'span[data-slot="badge"], span' })).toBeTruthy();
     expect(screen.getByText('Categories (2)')).toBeTruthy();

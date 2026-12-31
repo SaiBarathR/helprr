@@ -14,6 +14,7 @@ import {
   recordGlobalLoginFailure,
 } from '@/lib/login-rate-limit';
 import { boundedBodyErrorResponse, readBoundedJson } from '@/lib/server/bounded-body';
+import { sessionEndedResponse } from '@/lib/server/session-ended-response';
 import { withApiLogging } from '@/lib/api-logger';
 import { recordFailedSignIn, recordSecurityEvent } from '@/lib/security-audit';
 
@@ -160,7 +161,7 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ revokedSessions: result.revoked });
   } catch (error) {
     if (error instanceof SessionEndedError) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      return sessionEndedResponse();
     }
     // Name and code only: a Prisma message can echo the arguments, which here include a hash.
     const code = (error as { code?: unknown } | null)?.code;

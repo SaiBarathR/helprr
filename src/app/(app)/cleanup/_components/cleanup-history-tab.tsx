@@ -107,7 +107,7 @@ function pickerDateToIsoEndExclusive(local: string | null): string | null {
 }
 
 const QUICK_RANGES: { label: string; days: number }[] = [
-  { label: '24h', days: 1 },
+  { label: 'Today', days: 1 },
   { label: '7d', days: 7 },
   { label: '30d', days: 30 },
   { label: '3m', days: 90 },
@@ -503,7 +503,7 @@ export function CleanupHistoryTab() {
           <p className="text-sm">
             {deleteMode === 'all'
               ? `This will delete all ${total} history record${total === 1 ? '' : 's'}. This cannot be undone.`
-              : 'This will delete history records matching the current filters. This cannot be undone.'}
+              : `This will delete the ${total} history record${total === 1 ? '' : 's'} matching the current filters. This cannot be undone.`}
           </p>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setDeleteMode(null)}>Cancel</Button>

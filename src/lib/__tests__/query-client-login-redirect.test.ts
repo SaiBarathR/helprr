@@ -5,7 +5,7 @@ const assign = vi.fn();
 beforeEach(() => {
   vi.resetModules();
   assign.mockReset();
-  vi.stubGlobal('window', { location: { pathname: '/settings/sessions', search: '', hash: '', assign } });
+  vi.stubGlobal('window', { addEventListener: vi.fn(), location: { pathname: '/settings/sessions', search: '', hash: '', assign } });
 });
 
 afterEach(() => vi.unstubAllGlobals());

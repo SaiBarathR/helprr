@@ -8,6 +8,8 @@ vi.mock('next/navigation', () => ({
   redirect: (to: string) => { throw new Error(`redirect ${to}`); },
 }));
 
+vi.mock('next/headers', () => ({ headers: async () => new Headers({ 'x-helprr-page-path': '/movies/5?tab=files' }) }));
+
 import { assertPageAdmin, assertPageAnyCapability, assertPageCapability } from '@/lib/page-guard';
 
 const guards = {
@@ -19,9 +21,9 @@ const guards = {
 beforeEach(() => vi.clearAllMocks());
 
 describe.each(Object.entries(guards))('page guard: %s', (_name, guard) => {
-  it('sends someone whose session has ended to sign in', async () => {
+  it('sends someone whose session has ended to sign in, and back here after it', async () => {
     mocks.user.mockResolvedValue(null);
-    await expect(guard()).rejects.toThrow('redirect /login');
+    await expect(guard()).rejects.toThrow('redirect /login?next=%2Fmovies%2F5%3Ftab%3Dfiles');
   });
 
   it('shows not found to someone signed in without access', async () => {

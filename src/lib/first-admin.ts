@@ -1,6 +1,6 @@
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/db';
-import { attachOwnerlessRowsToAdmin, BOOTSTRAP_ADMIN_ID } from '@/lib/bootstrap-admin';
+import { attachOwnerlessRowsToAdmin, BOOTSTRAP_ADMIN_ID, bootstrapAdminUsername } from '@/lib/bootstrap-admin';
 import { hashPassword } from '@/lib/password';
 import { localPasswordValidationError } from '@/lib/password-policy';
 import { localUsernameValidationError, normalizeLocalUsername } from '@/lib/username-policy';
@@ -27,6 +27,25 @@ export async function needsFirstAdmin(): Promise<boolean> {
     return false;
   }
   return true;
+}
+
+/**
+ * Why APP_PASSWORD made no admin at start (ensureBootstrapAdmin), for the sign-in
+ * page, which can otherwise never work and does not say why. Null as soon as any
+ * account can sign in, so a stranger learns nothing about an install in use.
+ */
+export async function firstAdminProblem(): Promise<string | null> {
+  const appPassword = process.env.APP_PASSWORD;
+  if (!appPassword || firstAdminDone) return null;
+  const usable = await prisma.user.count({ where: { OR: [{ passwordHash: { not: null } }, { jellyfinUserId: { not: null } }] } });
+  if (usable > 0) {
+    firstAdminDone = true;
+    return null;
+  }
+  const passwordError = localPasswordValidationError(appPassword);
+  if (passwordError) return `APP_PASSWORD ${passwordError.slice('Password '.length)}`;
+  const usernameError = localUsernameValidationError(bootstrapAdminUsername());
+  return usernameError ? `HELPRR_ADMIN_USERNAME ${usernameError.slice('Username '.length)}` : null;
 }
 
 /** For tests that empty the User table between cases. */

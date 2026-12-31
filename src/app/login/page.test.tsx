@@ -353,6 +353,15 @@ describe('Login page', () => {
       expect(mocks.replace).toHaveBeenCalledWith('/setup');
     });
 
+    it('says why APP_PASSWORD made no admin, in place of a form that cannot work', async () => {
+      answers(Promise.resolve(Response.json({ needsAdmin: false, problem: 'APP_PASSWORD must be at least 15 characters' })));
+      await openLogin();
+      expect(document.querySelector('[role="alert"]')?.textContent)
+        .toBe('Helprr could not create the admin: APP_PASSWORD must be at least 15 characters.');
+      expect(document.querySelector('input[type="password"]')).toBeNull();
+      expect(mocks.replace).not.toHaveBeenCalled();
+    });
+
     it('stays on the sign-in form once there is an admin', async () => {
       answers(Promise.resolve(Response.json({ needsAdmin: false })));
       await openLogin();

@@ -712,7 +712,8 @@ describe('choosing how user accounts are imported', () => {
       during();
       const atAnswer = assign.mock.calls.length;
       await act(async () => { respond(answer); });
-      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+      // Long enough for the open dialog's history entry to come off, which Login waits for.
+      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
       return { assign, atAnswer };
     } finally {
       vi.stubGlobal('window', realWindow);

@@ -10,6 +10,7 @@ import { EmptyChartState } from './prowlarr-stats-shared';
 import { DaysPill } from './widget-filter-controls';
 import { useWidgetFilter } from './use-widget-filter';
 import { InsightsWidgetFrame, INSIGHTS_DAYS_OPTIONS, daysToRange } from './insights-widget-frame';
+import { insightsRangeQuery } from '@/lib/insights';
 import { fetchOrOffline } from '@/lib/network-error';
 
 // Chart lives in the insights card module (imports recharts); load it lazily so
@@ -29,7 +30,7 @@ const SERIES = [
 
 async function fetchLibrary(days: number, signal?: AbortSignal): Promise<InsightsLibraryResponse> {
   const { from, to } = daysToRange(days);
-  const res = await fetchOrOffline(`/api/insights/library?from=${from}&to=${to}`, { signal });
+  const res = await fetchOrOffline(`/api/insights/library?${insightsRangeQuery(from, to)}`, { signal });
   if (!res.ok) throw new ApiError(res.status, 'Request failed');
   return res.json();
 }

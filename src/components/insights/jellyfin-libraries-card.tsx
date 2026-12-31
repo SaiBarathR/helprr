@@ -30,10 +30,10 @@ function avgEpisodesPerSeries(lib: JellyfinLibrarySummary): string | null {
 
 function LibraryRow({ lib, max, total }: { lib: JellyfinLibrarySummary; max: number; total: number }) {
   const { icon: Icon, color } = metaFor(lib.type);
-  const barPct = max > 0 ? (lib.itemCount / max) * 100 : 0;
-  const sharePct = total > 0 ? Math.round((lib.itemCount / total) * 100) : 0;
+  const barPct = max > 0 ? ((lib.itemCount ?? 0) / max) * 100 : 0;
+  const sharePct = total > 0 && lib.itemCount !== null ? Math.round((lib.itemCount / total) * 100) : null;
   const avg = avgEpisodesPerSeries(lib);
-  const breakdown = lib.metrics.map((m) => `${m.value.toLocaleString()} ${m.label.toLowerCase()}`).join(' · ');
+  const breakdown = lib.itemCount === null ? "Couldn't count this library" : lib.metrics.map((m) => `${m.value.toLocaleString()} ${m.label.toLowerCase()}`).join(' · ');
 
   return (
     <div className="relative flex items-center gap-3 px-2 py-2.5">
@@ -67,10 +67,10 @@ function LibraryRow({ lib, max, total }: { lib: JellyfinLibrarySummary; max: num
       </div>
       <div className="relative shrink-0 text-right">
         <div className="text-sm font-semibold tabular-nums" style={{ color: HPR.fg }}>
-          {lib.itemCount.toLocaleString()}
+          {lib.itemCount?.toLocaleString() ?? '—'}
         </div>
         <div className="text-[10px]" style={{ color: HPR.fgSubtle }}>
-          {total > 0 ? `${sharePct}% of items` : '—'}
+          {sharePct !== null ? `${sharePct}% of items` : '—'}
         </div>
       </div>
     </div>
@@ -80,8 +80,8 @@ function LibraryRow({ lib, max, total }: { lib: JellyfinLibrarySummary; max: num
 export function JellyfinLibrariesCard() {
   const { data, loading, failure } = useInsightsResource<JellyfinLibrariesResponse>('/api/insights/jellyfin-libraries');
   const libraries = data?.libraries ?? [];
-  const max = libraries.reduce((m, lib) => Math.max(m, lib.itemCount), 0);
-  const hasLibraryItems = libraries.length > 0 && (data?.totalItems ?? 0) > 0;
+  const max = libraries.reduce((m, lib) => Math.max(m, lib.itemCount ?? 0), 0);
+  const hasLibraryItems = libraries.some((lib) => lib.itemCount !== 0);
 
   return (
     <Panel

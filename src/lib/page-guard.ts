@@ -1,8 +1,16 @@
 import type { User } from '@prisma/client';
+import { headers } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
 import { getCurrentUser } from '@/lib/auth';
 import { can } from '@/lib/permissions';
 import type { Capability } from '@/lib/capabilities';
+import { PAGE_PATH_HEADER } from '@/lib/session-policy';
+
+/** To Login, and back to the page asked for after it. */
+export async function redirectToSignIn(): Promise<never> {
+  const path = (await headers()).get(PAGE_PATH_HEADER);
+  redirect(path ? `/login?next=${encodeURIComponent(path)}` : '/login');
+}
 
 /**
  * A tap on a link does not run the app layout's own check again, so a session
@@ -10,7 +18,7 @@ import type { Capability } from '@/lib/capabilities';
  * first: to sign in, not "Page not found".
  */
 async function pageUser(): Promise<User> {
-  return (await getCurrentUser()) ?? redirect('/login');
+  return (await getCurrentUser()) ?? await redirectToSignIn();
 }
 
 /**

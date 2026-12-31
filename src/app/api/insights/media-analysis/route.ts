@@ -50,6 +50,9 @@ async function getHandler(request: NextRequest): Promise<NextResponse> {
   const kind = request.nextUrl.searchParams.get('kind'); // 'movie' | 'episode' | null (all)
 
   const dataset = await getMediaAnalysisDataset(analysisInclude(user, kind));
+  if (dataset.unreachable) {
+    return NextResponse.json({ error: 'No app answered' }, { status: 502 });
+  }
   const rows = dataset.rows;
 
   let movies = 0;

@@ -1,4 +1,3 @@
-import { redirect } from 'next/navigation';
 import { Sidebar } from '@/components/layout/sidebar';
 import { AppShell } from '@/components/layout/app-shell';
 import { SkipLink } from '@/components/layout/skip-link';
@@ -17,6 +16,7 @@ import { JellyfinStreamingRoot } from '@/components/jellyfin-streaming/streaming
 import { ImageCacheGenerationInit } from '@/components/image-cache-generation-init';
 import { DateFormatInit } from '@/components/date-format-init';
 import { getCurrentUser } from '@/lib/auth';
+import { redirectToSignIn } from '@/lib/page-guard';
 import { effectiveCapabilities } from '@/lib/permissions';
 import { readJellyfinToken } from '@/lib/jellyfin-token';
 import { getAppShellServiceFlags } from '@/lib/app-shell-services';
@@ -51,14 +51,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // effect for SSR navs, and so the permission provider is seeded server-side.
   // Independent of each other, so resolve in parallel to keep one DB round-trip
   // off the critical path of every authenticated navigation.
-  const [{ user, dateTimePrefs }, serviceFlags, imageCacheGeneration] = await Promise.all([
+  const [{ user: signedIn, dateTimePrefs }, serviceFlags, imageCacheGeneration] = await Promise.all([
     getCurrentUser().then(async (u) => ({ user: u, dateTimePrefs: u ? await readDateTimePrefs(u.id) : null })),
     getAppShellServiceFlags(),
     getCacheGeneration(),
   ]);
-  if (!user) {
-    redirect('/login');
-  }
+  const user = signedIn ?? await redirectToSignIn();
 
   // Seed the server bundle's token so SSR-rendered image URLs (in this and
   // descendant server/client components) carry ?v=<generation>.

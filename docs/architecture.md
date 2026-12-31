@@ -247,6 +247,18 @@ timeout (`src/lib/session-policy.ts`) is refused and revoked on that request.
 `lastSeenAt` is written at most once every five minutes per session, so normal
 requests do not each write to the database.
 
+A 401 that means "no valid session" is made by `sessionEndedResponse()` only, which
+marks it with the `x-helprr-session-ended` header. The signed-in shell wraps
+`window.fetch` once (`watchForEndedSession`), so any request that gets a marked 401
+opens Login with the current page as `next`; new code needs nothing for that. A 401
+without the mark (a wrong password, an API token) and an outage (5xx, no answer) end
+nothing. Overlay entries leave the browser's history first (`afterOverlayHistory`): a
+dialog closing on the refused request steps back, which would stop the page load. Pages
+opened with a dead session go through `redirectToSignIn`, which reads the path the proxy
+puts on the request. While a page is dirty or a field someone typed into is still on screen, a
+message with a Sign in button is shown instead. `ended-session-source.test.ts` lists
+every other 401 with its meaning.
+
 This database reload means role, status, and capability changes take effect on
 the next request without waiting for the 30-day JWT to expire. The proxy in
 `src/proxy.ts` (Next.js 16's renamed middleware, on the Node.js runtime)
@@ -366,7 +378,8 @@ Playback Credentials" below.
 login checks `User.passwordHash`. Without `APP_PASSWORD`, the first admin is
 created in the browser at `/setup` (`src/lib/first-admin.ts`). That screen and its
 routes (`GET /api/setup/state`, `POST /api/setup/admin`) are open only while the
-`User` table is empty and `APP_PASSWORD` is unset; the answer is latched per
+`User` table is empty and `APP_PASSWORD` is unset (while no account has a way to sign in,
+`GET` also gives the reason `APP_PASSWORD` was refused, for `/login`); the answer is latched per
 process once a user exists, and no app path empties the table again. The claim
 creates the row with the fixed `BOOTSTRAP_ADMIN_ID` in a transaction that re-checks
 the table, so the primary key decides a race. It requires same-origin JSON: with

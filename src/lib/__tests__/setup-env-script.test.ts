@@ -261,6 +261,19 @@ describe('setup-env.sh friendlier defaults', () => {
     expect(result.stdout).toContain('Timezone: Etc/UTC, from the default; this computer did not say.');
   });
 
+  it('says so when there is no such timezone, and leaves UTC', () => {
+    const zones = createFixture();
+    for (const zone of ['Europe/Berlin', 'America/New_York', 'US/Pacific']) {
+      mkdirSync(path.dirname(path.join(zones, zone)), { recursive: true });
+      writeFileSync(path.join(zones, zone), 'TZif');
+    }
+    const root = createFixture();
+    const result = runSetup(root, [], env({ HELPRR_SETUP_TZ: 'Europe/Berln', TZDIR: zones }));
+    expect(result.status).toBe(0);
+    expect(parseEnv(readFileSync(path.join(root, '.env'), 'utf8')).TZ).toBe('Etc/UTC');
+    expect(result.stdout).toContain('Timezone: Etc/UTC, from the default; this computer knows no timezone "Europe/Berln".');
+  });
+
   it('makes the library folder the worker can write to, readable by Jellyfin', () => {
     const root = createFixture();
     runSetup(root, [], env());
