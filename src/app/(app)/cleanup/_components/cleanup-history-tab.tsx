@@ -39,6 +39,7 @@ import { useUIStore } from '@/lib/store';
 import type { CleanupHistoryFiltersState } from '@/lib/store';
 import { jsonOk } from '@/lib/http';
 import { resolveCleanupHistoryOutcomeStatus } from '@/lib/cleanup/history-status';
+import { useCan } from '@/components/permission-provider';
 import { QuickContextMenu } from '@/components/ui/quick-context-menu';
 import { formatDate, formatDateTime } from '@/lib/date-format';
 
@@ -155,6 +156,7 @@ function buildSearchParams(f: CleanupHistoryFiltersState, page: number) {
 }
 
 export function CleanupHistoryTab() {
+  const canManage = useCan('cleanup.manage');
   const filtersRaw = useUIStore((s) => s.cleanupHistoryFilters);
   const setFilters = useUIStore((s) => s.setCleanupHistoryFilters);
   const resetFilters = useUIStore((s) => s.resetCleanupHistoryFilters);
@@ -309,16 +311,18 @@ export function CleanupHistoryTab() {
           <Button size="sm" variant="ghost" onClick={() => historyQuery.refetch()} disabled={loading} aria-label="Refresh">
             <RotateCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
           </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => setDeleteMode(hasFilter ? 'filtered' : 'all')}
-            disabled={total === 0}
-          >
-            <Trash2 className="w-4 h-4 mr-1" />
-            <span className="hidden sm:inline">Delete {hasFilter ? 'filtered' : 'all'}</span>
-            <span className="sm:hidden">Delete</span>
-          </Button>
+          {canManage && (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => setDeleteMode(hasFilter ? 'filtered' : 'all')}
+              disabled={total === 0}
+            >
+              <Trash2 className="w-4 h-4 mr-1" />
+              <span className="hidden sm:inline">Delete {hasFilter ? 'filtered' : 'all'}</span>
+              <span className="sm:hidden">Delete</span>
+            </Button>
+          )}
         </div>
       </div>
 
