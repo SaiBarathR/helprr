@@ -39,6 +39,7 @@ export function queueCandidateBinding(decision: QueueDecision): QueueCandidateBi
     ruleId: decision.ruleId,
     strikeCount: decision.strikeCount,
     maxStrikes: decision.maxStrikes,
+    filesShared: Boolean(decision.sharedWith),
     options: { ...decision.options },
     links,
   };
@@ -52,6 +53,7 @@ export function downloadCandidateBinding(decision: DownloadDecision): DownloadCa
     ruleId: decision.rule.id,
     removalKind: decision.removalKind,
     deleteSourceFiles: decision.rule.deleteSourceFiles,
+    filesShared: Boolean(decision.sharedWith),
   };
 }
 

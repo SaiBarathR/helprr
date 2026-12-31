@@ -19,6 +19,7 @@ function serializeResult(r: Awaited<ReturnType<typeof runQueueCleanerCycle>>) {
     outcomes: r.outcomes,
     decisions: r.decisions.map((d) => ({
       hash: d.torrent.hash,
+      filesShared: Boolean(d.sharedWith),
       torrentName: d.torrent.name,
       strikeType: d.strikeType,
       ruleId: d.ruleId,

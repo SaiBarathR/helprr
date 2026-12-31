@@ -424,4 +424,59 @@ describe('cleanup result reconciliation', () => {
       consoleError.mockRestore();
     });
   });
+
+  describe('a stalled torrent whose files another torrent uses', () => {
+    const shared = (links: LinkedArr[]): QueueDecision => ({
+      torrent: torrent(), strikeType: 'stall', ruleId: 'stall-1', ruleName: 'Stalled', strikeCount: 3, maxStrikes: 3,
+      reason: 'Stalled for three cycles', linked: links[0] ?? null, linkedAll: links, sharedWith: 'Other torrent',
+      options: { changeCategory: false, deletePrivate: false, reSearch: false },
+    });
+    function setQbit() {
+      let present = true;
+      const deleteTorrent = vi.fn(async () => { present = false; });
+      mocks.getQBittorrentClient.mockResolvedValue({ deleteTorrent, getTorrents: vi.fn(async () => (present ? [torrent()] : [])) });
+      return deleteTorrent;
+    }
+
+    it('is removed without its files', async () => {
+      const deleteTorrent = setQbit();
+      const outcome = await executeQueueCleanerRemoval(shared([]), manual('preview-1'));
+      expect(deleteTorrent).toHaveBeenCalledWith('ABC123', false);
+      expect(outcome).toMatchObject({ status: 'succeeded', action: 'removedFromClient', filesDeleted: false, message: expect.stringContaining('the files stay') });
+      expect(auditRows()).toMatchObject([{ operation: 'DELETE_TORRENT', filesDeleted: false, details: { deleteFiles: false, filesSharedWith: 'Other torrent' } }]);
+    });
+
+    it('never goes through an Arr\'s "remove from client", which deletes the files', async () => {
+      const deleteTorrent = setQbit();
+      const deleteQueueItem = vi.fn().mockResolvedValue(undefined);
+      mocks.getSonarrClient.mockResolvedValue({ deleteQueueItem, getQueue: vi.fn().mockResolvedValue({ records: [], totalRecords: 0 }) });
+      const outcome = await executeQueueCleanerRemoval(shared([queueLink('sonarr-1', 101)]), manual('preview-1'));
+      expect(deleteQueueItem).toHaveBeenCalledWith(101, { removeFromClient: false, blocklist: false, changeCategory: false });
+      expect(deleteTorrent).toHaveBeenCalledWith('ABC123', false);
+      expect(outcome).toMatchObject({ status: 'succeeded', action: 'removedFromClient', filesDeleted: false });
+      expect(auditRows().map((row) => [row.operation, row.filesDeleted])).toEqual([['DELETE_TORRENT', false], ['REMOVE_QUEUE', false]]);
+      expect(deleteTorrent.mock.invocationCallOrder[0]).toBeLessThan(deleteQueueItem.mock.invocationCallOrder[0]);
+    });
+
+    it('leaves the Arr alone while the torrent is still there, or its "Remove Failed" could take the files', async () => {
+      const deleteQueueItem = vi.fn();
+      mocks.getQBittorrentClient.mockResolvedValue({
+        deleteTorrent: vi.fn().mockRejectedValue(new Error('refused')),
+        getTorrents: vi.fn(async () => [torrent()]),
+      });
+      mocks.getSonarrClient.mockResolvedValue({ deleteQueueItem, getQueue: vi.fn().mockResolvedValue({ records: [{ id: 101 }], totalRecords: 1 }) });
+      const outcome = await executeQueueCleanerRemoval(shared([queueLink('sonarr-1', 101)]), manual('preview-1'));
+      expect(deleteQueueItem).not.toHaveBeenCalled();
+      expect(outcome).toMatchObject({ kind: 'failure', status: 'failed', action: 'failed', filesDeleted: false });
+    });
+
+    it('is removed for a season pack, where the first episode\'s delete takes the others out of the queue', async () => {
+      const deleteTorrent = setQbit();
+      const deleteQueueItem = vi.fn().mockResolvedValueOnce(undefined).mockRejectedValue(new Error('404'));
+      mocks.getSonarrClient.mockResolvedValue({ deleteQueueItem, getQueue: vi.fn().mockResolvedValue({ records: [], totalRecords: 0 }) });
+      const outcome = await executeQueueCleanerRemoval(shared([queueLink('sonarr-1', 101), queueLink('sonarr-1', 102)]), manual('preview-1'));
+      expect(deleteTorrent).toHaveBeenCalledExactlyOnceWith('ABC123', false);
+      expect(outcome).toMatchObject({ status: 'succeeded', action: 'removedFromClient', filesDeleted: false });
+    });
+  });
 });

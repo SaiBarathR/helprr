@@ -1023,6 +1023,15 @@ never read, so they cannot abort a cycle, and its torrents are evaluated as
 unlinked (qBittorrent-side rules only; no blocklist, re-search or failed-import
 strikes for that app).
 
+Neither cleaner deletes files that another torrent of the same qBittorrent uses (a
+cross-seed): `src/lib/cleanup/shared-files.ts` compares content paths, then file lists,
+at preview and again right before removal. The torrent goes and its files stay, and the
+reason names the other torrent; when all of them are due, the last one takes the files,
+unless one's rule keeps files: then they stay for all. An Arr deletes the files whenever it
+removes a torrent, also for a blocklisted item with its client's Remove Failed on, so
+Helprr removes the torrent first and asks the Arr only once it is gone. A torrent whose
+files can't be compared is skipped with a warning.
+
 Cleanup evaluation fails closed on missing upstream data: a torrent whose
 tracker lookup failed is skipped whenever the ignore list or a tracker-scoped
 rule is configured; a torrent whose `private` flag is absent (qBittorrent < 5)

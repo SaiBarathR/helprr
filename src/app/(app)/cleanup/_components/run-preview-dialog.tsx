@@ -6,6 +6,8 @@ import { Badge } from '@/components/ui/badge';
 import { AlertTriangle, Loader2 } from 'lucide-react';
 
 export interface QueueDryRunDecision {
+  /** Another torrent uses the same files, so a run leaves them on disk. */
+  filesShared?: boolean;
   hash: string;
   torrentName: string;
   strikeType: string;
@@ -70,7 +72,7 @@ export function RunPreviewDialog(props: Props) {
   const hasDeletePrivate = cleaner === 'queue'
     && (decisions as QueueDryRunDecision[]).some((d) => d.private && d.options.deletePrivate);
   const hasQueueDataDeletes = cleaner === 'queue'
-    && (decisions as QueueDryRunDecision[]).some((d) => !d.options.changeCategory && (!d.private || d.options.deletePrivate));
+    && (decisions as QueueDryRunDecision[]).some((d) => !d.filesShared && !d.options.changeCategory && (!d.private || d.options.deletePrivate));
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -178,7 +180,7 @@ export function RunPreviewDialog(props: Props) {
                             {cleaner === 'download' && (d as DownloadDryRunDecision).deleteSourceFiles && (
                               <Badge variant="destructive" className="text-[10px]">files</Badge>
                             )}
-                            {willDeleteData && (
+                            {willDeleteData && !(d as QueueDryRunDecision).filesShared && (
                               <Badge variant="destructive" className="text-[10px]">files</Badge>
                             )}
                             <Badge variant="destructive" className="shrink-0">remove</Badge>

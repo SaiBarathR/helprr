@@ -27,6 +27,7 @@ async function postHandler() {
         pendingStrikes: result.pendingStrikes,
         decisions: result.decisions.map((decision) => ({
           hash: decision.torrent.hash,
+          filesShared: Boolean(decision.sharedWith),
           torrentName: decision.torrent.name,
           strikeType: decision.strikeType,
           ruleId: decision.ruleId,
