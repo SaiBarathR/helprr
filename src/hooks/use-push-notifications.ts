@@ -175,7 +175,9 @@ export function usePushNotifications() {
       });
       const saved = await registerWithServer(sub, oldEndpoint);
       if ('refused' in saved) throw new Error(saved.refused);
-      await syncRegisteredNotificationDevice(queryClient, saved.device);
+      return { sub, device: saved.device };
+    }).then(async ({ sub, device }) => {
+      await syncRegisteredNotificationDevice(queryClient, device);
       return sub;
     }).finally(() => pendingRegistrations.delete(registration));
     pendingRegistrations.set(registration, task);
