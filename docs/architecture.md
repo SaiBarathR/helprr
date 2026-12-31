@@ -727,6 +727,8 @@ requests parked for approval:
   stored choice, and a value that repeats the stored choice is checked like it; other
   values are the admin's and go to Seerr unchecked. If Seerr cannot list its options,
   both routes answer 503 and store or send nothing. A request without choices needs no check.
+  A member with `requests.autoApprove` passes the same check before the request goes to
+  Seerr; only an admin's own choices go unchecked.
 
 `GET` and `PUT /api/settings` are readable by every user, so they leave out the fields
 that have their own closed route: database backups, low-space alerts (which name mount

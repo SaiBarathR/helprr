@@ -10,7 +10,7 @@ import { logger } from '@/lib/logger';
 import { tmdbImageUrl } from '@/lib/discover';
 import { getLibraryLookups } from '@/lib/watchlist-library-lookup';
 import { CHOICES_UNCHECKED, findUnofferedChoices, getCachedSeerrMediaDetail } from '@/lib/seerr-helpers';
-import { choiceNames } from '@/lib/seerr-choices';
+import { choiceNames, type SeerrChoices } from '@/lib/seerr-choices';
 import { parseInt32, parseSkipTake } from '@/lib/pagination';
 import type {
   EnrichedSeerrRequest,
@@ -246,6 +246,18 @@ async function noteRequestForRecommendations(
   }
 }
 
+/** The answer to a member's request with an option Seerr does not offer, or cannot confirm; null when all are fine. */
+async function refuseUnoffered(mediaType: 'movie' | 'tv', is4k: boolean, choices: SeerrChoices): Promise<NextResponse | null> {
+  const refused = await findUnofferedChoices(mediaType, is4k, choices);
+  if (!refused) return NextResponse.json({ error: CHOICES_UNCHECKED }, { status: 503 });
+  const refusedNames = choiceNames(refused);
+  if (!refusedNames) return null;
+  return NextResponse.json(
+    { error: `Seerr does not offer the chosen ${refusedNames}. Choose again.` },
+    { status: 400 }
+  );
+}
+
 async function postHandler(request: NextRequest): Promise<NextResponse> {
   const auth = await requireUserCapability('requests.create');
   if (!auth.ok) return auth.response;
@@ -323,16 +335,9 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
     const wantedSeasons = Array.isArray(seasons) ? seasons : null;
     const [title, refused] = await Promise.all([
       requestedTitle(mediaType, tmdbId),
-      findUnofferedChoices(mediaType, is4k, overrides),
+      refuseUnoffered(mediaType, is4k, overrides),
     ]);
-    if (!refused) return NextResponse.json({ error: CHOICES_UNCHECKED }, { status: 503 });
-    const refusedNames = choiceNames(refused);
-    if (refusedNames) {
-      return NextResponse.json(
-        { error: `Seerr does not offer the chosen ${refusedNames}. Choose again.` },
-        { status: 400 }
-      );
-    }
+    if (refused) return refused;
 
     const parked = await prisma.$transaction(async (tx) => {
       // One at a time per member, so a double tap cannot pass the checks twice.
@@ -391,6 +396,12 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
 
     await noteRequestForRecommendations(auth.user, requestedAsOther, mediaType, tmdbId);
     return NextResponse.json({ pending: true, id: parked.id });
+  }
+
+  // A member who may skip the approval still chooses only among what Seerr offers.
+  if (auth.user.role !== 'admin') {
+    const refused = await refuseUnoffered(mediaType, is4k, overrides);
+    if (refused) return refused;
   }
 
   try {

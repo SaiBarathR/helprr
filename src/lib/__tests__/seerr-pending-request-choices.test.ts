@@ -184,6 +184,45 @@ describe('parking a request', () => {
   });
 });
 
+describe('a request that needs no approval', () => {
+  const postAs = async (user: Record<string, unknown>, choices: Record<string, unknown>) => {
+    const before = mocks.user;
+    mocks.user = { ...before, ...user };
+    try {
+      return await post(choices);
+    } finally {
+      mocks.user = before;
+    }
+  };
+  const trusted = { permissions: { 'requests.autoApprove': true } };
+
+  it.each([
+    ['folder', { rootFolder: '/etc/made-up' }, 'root folder'],
+    ['server', { serverId: 9, profileId: 4 }, 'server'],
+    ['tag', { tags: [99] }, 'tag'],
+  ])("refuses a member's %s Seerr does not offer", async (_what, choices, named) => {
+    const res = await postAs(trusted, choices);
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe(`Seerr does not offer the chosen ${named}. Choose again.`);
+    expect(created).toEqual([]);
+  });
+
+  it('sends what Seerr offers, and nothing it cannot confirm', async () => {
+    expect((await postAs(trusted, { serverId: 0, profileId: 6, rootFolder: '/movies-kids' })).status).toBe(200);
+    expect(created).toEqual([expect.objectContaining({ serverId: 0, profileId: 6, rootFolder: '/movies-kids', userId: 7 })]);
+    seerr = {};
+    expect((await postAs(trusted, { rootFolder: '/movies' })).status).toBe(503);
+    expect(created).toHaveLength(1);
+    expect((await postAs(trusted, {})).status).toBe(200);
+  });
+
+  it("leaves an admin's own choices to Seerr", async () => {
+    expect((await postAs({ role: 'admin' }, { serverId: 9, rootFolder: '/admin' })).status).toBe(200);
+    expect(created).toEqual([expect.objectContaining({ serverId: 9, rootFolder: '/admin' })]);
+    expect(asked).toEqual([]);
+  });
+});
+
 describe('approving a waiting request', () => {
   it('sends a stored choice Seerr offers, from the notification button too', async () => {
     waiting({ serverId: 0, profileId: 6, rootFolder: '/movies-kids', tags: [2] });
