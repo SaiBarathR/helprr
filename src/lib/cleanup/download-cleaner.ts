@@ -56,10 +56,12 @@ const SYSTEM_RULE_NAME = 'Auto-remove imported (system)';
 // Max parallel removals per cycle. Mirrors queue-cleaner's setting.
 const CLEANUP_CONCURRENCY = 4;
 
-export async function loadDownloadCleanerConfig(): Promise<DownloadCleanerConfigShape> {
-  let row = await prisma.downloadCleanerConfig.findUnique({ where: { id: 'singleton' } });
+export async function loadDownloadCleanerConfig(db: Prisma.TransactionClient = prisma): Promise<DownloadCleanerConfigShape> {
+  let row = await db.downloadCleanerConfig.findUnique({ where: { id: 'singleton' } });
   if (!row) {
-    row = await prisma.downloadCleanerConfig.create({ data: { id: 'singleton' } });
+    // The page and the scheduler can both be first.
+    await db.downloadCleanerConfig.createMany({ data: [{ id: 'singleton' }], skipDuplicates: true });
+    row = await db.downloadCleanerConfig.findUniqueOrThrow({ where: { id: 'singleton' } });
   }
   return {
     enabled: row.enabled,
@@ -80,36 +82,44 @@ export async function loadDownloadCleanerConfig(): Promise<DownloadCleanerConfig
 }
 
 export async function saveDownloadCleanerConfig(input: DownloadCleanerConfigShape): Promise<void> {
-  await prisma.downloadCleanerConfig.upsert({
-    where: { id: 'singleton' },
-    create: {
-      id: 'singleton',
-      enabled: input.enabled,
-      intervalMinutes: input.intervalMinutes,
-      ignoredDownloads: input.ignoredDownloads,
-      autoRemoveImportedEnabled: input.autoRemoveImportedEnabled,
-      autoRemoveImportedCategories: input.autoRemoveImportedCategories,
-      autoRemoveImportedDeleteFiles: input.autoRemoveImportedDeleteFiles,
-      autoRemoveImportedPrivacyType: input.autoRemoveImportedPrivacyType,
-      autoRunMode: input.autoRunMode,
-    },
-    update: {
-      enabled: input.enabled,
-      intervalMinutes: input.intervalMinutes,
-      ignoredDownloads: input.ignoredDownloads,
-      autoRemoveImportedEnabled: input.autoRemoveImportedEnabled,
-      autoRemoveImportedCategories: input.autoRemoveImportedCategories,
-      autoRemoveImportedDeleteFiles: input.autoRemoveImportedDeleteFiles,
-      autoRemoveImportedPrivacyType: input.autoRemoveImportedPrivacyType,
-      autoRunMode: input.autoRunMode,
-    },
-  });
+  await prisma.$transaction(async (tx) => {
+    await lockSystemRule(tx);
+    await tx.downloadCleanerConfig.upsert({
+      where: { id: 'singleton' },
+      create: {
+        id: 'singleton',
+        enabled: input.enabled,
+        intervalMinutes: input.intervalMinutes,
+        ignoredDownloads: input.ignoredDownloads,
+        autoRemoveImportedEnabled: input.autoRemoveImportedEnabled,
+        autoRemoveImportedCategories: input.autoRemoveImportedCategories,
+        autoRemoveImportedDeleteFiles: input.autoRemoveImportedDeleteFiles,
+        autoRemoveImportedPrivacyType: input.autoRemoveImportedPrivacyType,
+        autoRunMode: input.autoRunMode,
+      },
+      update: {
+        enabled: input.enabled,
+        intervalMinutes: input.intervalMinutes,
+        ignoredDownloads: input.ignoredDownloads,
+        autoRemoveImportedEnabled: input.autoRemoveImportedEnabled,
+        autoRemoveImportedCategories: input.autoRemoveImportedCategories,
+        autoRemoveImportedDeleteFiles: input.autoRemoveImportedDeleteFiles,
+        autoRemoveImportedPrivacyType: input.autoRemoveImportedPrivacyType,
+        autoRunMode: input.autoRunMode,
+      },
+    });
 
-  await syncSystemSeedingRule(input);
+    await syncSystemSeedingRule(tx, input);
+  });
 }
 
-async function syncSystemSeedingRule(cfg: DownloadCleanerConfigShape): Promise<void> {
-  const existing = await prisma.seedingRule.findFirst({ where: { isSystem: true } });
+/** Two saves, or a save and a run, would otherwise both find no system rule and add one each. */
+export async function lockSystemRule(tx: Prisma.TransactionClient): Promise<void> {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('download-cleaner-system-rule'))`;
+}
+
+/** Call with lockSystemRule held. Leaves one system rule, or none when the setting is off. */
+async function syncSystemSeedingRule(tx: Prisma.TransactionClient, cfg: DownloadCleanerConfigShape): Promise<void> {
   if (cfg.autoRemoveImportedEnabled) {
     // The system row is just a regular rule with requireImportedConfirmation
     // pre-set. maxRatio:0 + minSeedTimeHours:0 means the ratio/seedtime
@@ -131,13 +141,15 @@ async function syncSystemSeedingRule(cfg: DownloadCleanerConfigShape): Promise<v
       requireImportedConfirmation: true,
       isSystem: true,
     };
+    const existing = await tx.seedingRule.findFirst({ where: { isSystem: true } });
     if (existing) {
-      await prisma.seedingRule.update({ where: { id: existing.id }, data });
+      await tx.seedingRule.update({ where: { id: existing.id }, data });
+      await tx.seedingRule.deleteMany({ where: { isSystem: true, id: { not: existing.id } } });
     } else {
-      await prisma.seedingRule.create({ data });
+      await tx.seedingRule.create({ data });
     }
-  } else if (existing) {
-    await prisma.seedingRule.delete({ where: { id: existing.id } });
+  } else {
+    await tx.seedingRule.deleteMany({ where: { isSystem: true } });
   }
 }
 
@@ -200,21 +212,27 @@ export interface RunOptions extends CleanupRunContext {
 
 export async function runDownloadCleanerCycle(opts: RunOptions): Promise<DownloadEvaluationResult> {
   const t0 = Date.now();
-  const [cfg, scopeFingerprint] = await Promise.all([
+  const [stored, scopeFingerprint] = await Promise.all([
     loadDownloadCleanerConfig(),
     cleanupScopeFingerprint(),
   ]);
   // Honor the master enabled flag for both auto and manual runs; the UI keeps
   // the "Run now" button disabled while cfg.enabled is false, but a stale
   // client or curl call could still hit this path.
-  if (!cfg.enabled) {
+  if (!stored.enabled) {
     const rules = await loadSeedingRules();
-    const binding = buildExecutionBinding('download', downloadConfigFingerprint(cfg, rules), scopeFingerprint, []);
+    const binding = buildExecutionBinding('download', downloadConfigFingerprint(stored, rules), scopeFingerprint, []);
     if (opts.expectedBinding) assertExecutionBinding(opts.expectedBinding, binding);
     return { triggeredBy: opts.triggeredBy, dryRun: opts.dryRun, decisions: [], durationMs: 0, succeeded: 0, failed: 0, outcomes: [], binding, warnings: ['Download Cleaner is disabled'] };
   }
 
-  await syncSystemSeedingRule(cfg);
+  // Read again with the lock held: a save that just finished must not have its rule put back.
+  const cfg = await prisma.$transaction(async (tx) => {
+    await lockSystemRule(tx);
+    const current = await loadDownloadCleanerConfig(tx);
+    await syncSystemSeedingRule(tx, current);
+    return current;
+  });
   const rules = (await loadSeedingRules()).filter((r) => r.enabled);
   const configFingerprint = downloadConfigFingerprint(cfg, rules);
   const noCandidatesBinding = buildExecutionBinding('download', configFingerprint, scopeFingerprint, []);

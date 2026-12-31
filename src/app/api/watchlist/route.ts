@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/db';
 import { requireUserCapability } from '@/lib/auth';
 import { can } from '@/lib/permissions';
@@ -183,7 +184,7 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
 
   const existing = await prisma.watchlistItem.findUnique({ where: uniqueWhere });
 
-  const item = await prisma.watchlistItem.upsert({
+  const save = () => prisma.watchlistItem.upsert({
     where: uniqueWhere,
     create: {
       userId,
@@ -206,6 +207,12 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
       ...(tagIds ? { tags: { set: tagIds.map((id) => ({ id })) } } : {}),
     },
     include: { tags: true },
+  });
+  // The tags make Prisma read first and then write, so of two adds at the same
+  // moment one finds the other's row in its way. A second try updates that row.
+  const item = await save().catch((error: unknown) => {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') return save();
+    throw error;
   });
 
   return NextResponse.json({ item: serialize(item), created: !existing });

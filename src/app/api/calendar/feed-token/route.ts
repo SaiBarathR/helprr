@@ -61,22 +61,26 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
   if (!filters) return NextResponse.json({ error: 'Invalid filters' }, { status: 400 });
 
   try {
-    // A soft cap: two requests at the same moment can each pass it once.
-    if (await prisma.calendarFeedToken.count({ where: { userId: auth.user.id } }) >= MAX_FEED_LINKS) {
+    const token = generateFeedToken();
+    // Counted and made one at a time, so a burst cannot pass the limit together.
+    const row = await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`calendar-links:${auth.user.id}`}))`;
+      if (await tx.calendarFeedToken.count({ where: { userId: auth.user.id } }) >= MAX_FEED_LINKS) return null;
+      return tx.calendarFeedToken.create({
+        data: {
+          userId: auth.user.id,
+          name,
+          type: filters.type,
+          instanceId: filters.instanceId,
+          monitoredOnly: filters.monitoredOnly,
+          tokenHash: hashFeedToken(token),
+        },
+        select: { id: true, createdAt: true },
+      });
+    });
+    if (!row) {
       return NextResponse.json({ error: `You can have up to ${MAX_FEED_LINKS} calendar links; turn one off first` }, { status: 409 });
     }
-    const token = generateFeedToken();
-    const row = await prisma.calendarFeedToken.create({
-      data: {
-        userId: auth.user.id,
-        name,
-        type: filters.type,
-        instanceId: filters.instanceId,
-        monitoredOnly: filters.monitoredOnly,
-        tokenHash: hashFeedToken(token),
-      },
-      select: { id: true, createdAt: true },
-    });
     await recordSecurityEvent(request, {
       actor: auth.user,
       action: 'CALENDAR_FEED_CREATED',

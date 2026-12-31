@@ -17,7 +17,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/lib/auth', () => ({ requireUserCapability: mocks.auth }));
 vi.mock('@/lib/api-logger', () => ({ withApiLogging: (fn: unknown) => fn }));
 vi.mock('@/lib/db', () => ({
-  prisma: { serviceConnection: { findUnique: mocks.findUnique, update: mocks.update, delete: mocks.remove } },
+  prisma: { serviceConnection: { findUnique: mocks.findUnique, update: mocks.update, deleteMany: mocks.remove } },
 }));
 vi.mock('@/lib/security-audit', () => ({
   recordSecurityEvent: mocks.recordSecurityEvent,
@@ -49,6 +49,7 @@ const setExternalUrl = (id: string, externalUrl: string) =>
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.remove.mockResolvedValue({ count: 1 });
   mocks.update.mockImplementation(async ({ where, data }) => ({ ...(where.id === sonarr.id ? sonarr : jellyfin), ...data }));
 });
 

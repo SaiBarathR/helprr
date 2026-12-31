@@ -26,7 +26,14 @@ async function deleteHandler(
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   }
 
-  await prisma.pendingRequest.delete({ where: { id } });
+  // Skips the row while an approval holds it, so the member never hears both answers.
+  const count = await prisma.$executeRaw`
+    DELETE FROM "PendingRequest" WHERE "id" IN (
+      SELECT "id" FROM "PendingRequest" WHERE "id" = ${id} FOR UPDATE SKIP LOCKED
+    )`;
+  if (count === 0) {
+    return NextResponse.json({ error: 'This request is being handled right now. Reload to see it.' }, { status: 409 });
+  }
 
   // An admin declining someone else's request tells the requester.
   if (isApprover && !isOwner && row.userId) {

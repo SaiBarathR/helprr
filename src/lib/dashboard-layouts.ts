@@ -236,14 +236,25 @@ export async function listLayouts(scope: LayoutScope): Promise<LayoutListRespons
   return { layouts: rows.map(rowToRecord), defaultDesktopLayoutId, defaultMobileLayoutId };
 }
 
+/** Counts and adds one at a time per owner, so a burst cannot pass the limit together. */
+function lockLayouts(tx: Prisma.TransactionClient, scope: LayoutScope) {
+  return tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`dashboard-layouts:${scope ?? 'shared'}`}))`;
+}
+
+function addLayout(scope: LayoutScope, name: string, widgets: Prisma.InputJsonValue) {
+  return prisma.$transaction(async (tx) => {
+    await lockLayouts(tx, scope);
+    if (await tx.dashboardLayout.count({ where: { userId: scope } }) >= MAX_LAYOUTS) {
+      throw new ServiceError(`Maximum of ${MAX_LAYOUTS} layouts reached`, 400);
+    }
+    return tx.dashboardLayout.create({ data: { userId: scope, name, widgets } });
+  });
+}
+
 export async function createLayout(
   input: { name: unknown; widgets: unknown },
   scope: LayoutScope,
 ): Promise<DashboardLayoutRecord> {
-  const count = await prisma.dashboardLayout.count({ where: { userId: scope } });
-  if (count >= MAX_LAYOUTS) {
-    throw new ServiceError(`Maximum of ${MAX_LAYOUTS} layouts reached`, 400);
-  }
   const name = validateName(input.name);
   const widgets = validateWidgets(input.widgets);
   const discoverLayout = await getDiscoverLayout();
@@ -251,13 +262,7 @@ export async function createLayout(
 
   let row;
   try {
-    row = await prisma.dashboardLayout.create({
-      data: {
-        userId: scope,
-        name,
-        widgets: sanitized as unknown as Prisma.InputJsonValue,
-      },
-    });
+    row = await addLayout(scope, name, sanitized as unknown as Prisma.InputJsonValue);
   } catch (error) {
     if (isUniqueViolation(error)) {
       throw new ServiceError('A layout with that name already exists', 409);
@@ -305,11 +310,6 @@ export async function copyLayout(id: string, scope: LayoutScope): Promise<Dashbo
   const source = await prisma.dashboardLayout.findFirst({ where: { id, userId: scope } });
   if (!source) throw new ServiceError('Layout not found', 404);
 
-  const count = await prisma.dashboardLayout.count({ where: { userId: scope } });
-  if (count >= MAX_LAYOUTS) {
-    throw new ServiceError(`Maximum of ${MAX_LAYOUTS} layouts reached`, 400);
-  }
-
   const existingNames = new Set(
     (await prisma.dashboardLayout.findMany({ where: { userId: scope }, select: { name: true } })).map((r) => r.name),
   );
@@ -331,13 +331,7 @@ export async function copyLayout(id: string, scope: LayoutScope): Promise<Dashbo
 
   let row;
   try {
-    row = await prisma.dashboardLayout.create({
-      data: {
-        userId: scope,
-        name: candidate,
-        widgets: source.widgets as Prisma.InputJsonValue,
-      },
-    });
+    row = await addLayout(scope, candidate, source.widgets as Prisma.InputJsonValue);
   } catch (error) {
     if (isUniqueViolation(error)) {
       // A concurrent copy raced us to the same generated name. Surface a clean
@@ -374,7 +368,8 @@ export async function deleteLayout(id: string, scope: LayoutScope): Promise<void
     );
   }
 
-  await prisma.dashboardLayout.delete({ where: { id } });
+  const { count } = await prisma.dashboardLayout.deleteMany({ where: { id } });
+  if (count === 0) throw new ServiceError('Layout not found', 404);
   await invalidateLayoutCache();
 }
 
@@ -440,8 +435,8 @@ export async function setDefaultForDevice(
 /**
  * Seed a member their own starter layouts (Desktop + Mobile) from the member
  * default, and point their UserSettings at them. Idempotent: no-op once they
- * have any layout of their own. Concurrent first-loads are deduped by the
- * unique [userId, name] constraint (the loser's create is swallowed).
+ * have any layout of their own. A concurrent first load waits for the one that
+ * seeds, so it never reads one layout of the two, or no defaults.
  */
 export async function ensureMemberLayouts(userId: string): Promise<void> {
   const count = await prisma.dashboardLayout.count({ where: { userId } });
@@ -458,19 +453,23 @@ export async function ensureMemberLayouts(userId: string): Promise<void> {
   ) as unknown as Prisma.InputJsonValue;
 
   try {
-    const desktopRow = await prisma.dashboardLayout.create({
-      data: { userId, name: 'Desktop', widgets: desktopWidgets, isBuiltIn: false },
-    });
-    const mobileRow = await prisma.dashboardLayout.create({
-      data: { userId, name: 'Mobile', widgets: mobileWidgets, isBuiltIn: false },
-    });
-    await prisma.userSettings.upsert({
-      where: { userId },
-      update: { defaultDesktopLayoutId: desktopRow.id, defaultMobileLayoutId: mobileRow.id },
-      create: { userId, defaultDesktopLayoutId: desktopRow.id, defaultMobileLayoutId: mobileRow.id },
+    await prisma.$transaction(async (tx) => {
+      await lockLayouts(tx, userId);
+      if (await tx.dashboardLayout.count({ where: { userId } }) > 0) return;
+      const desktopRow = await tx.dashboardLayout.create({
+        data: { userId, name: 'Desktop', widgets: desktopWidgets, isBuiltIn: false },
+      });
+      const mobileRow = await tx.dashboardLayout.create({
+        data: { userId, name: 'Mobile', widgets: mobileWidgets, isBuiltIn: false },
+      });
+      await tx.userSettings.upsert({
+        where: { userId },
+        update: { defaultDesktopLayoutId: desktopRow.id, defaultMobileLayoutId: mobileRow.id },
+        create: { userId, defaultDesktopLayoutId: desktopRow.id, defaultMobileLayoutId: mobileRow.id },
+      });
     });
   } catch (error) {
-    // Another concurrent first-load already seeded them — fine.
+    // A settings import added a layout with this name meanwhile — fine.
     if (!isUniqueViolation(error)) throw error;
   }
 }

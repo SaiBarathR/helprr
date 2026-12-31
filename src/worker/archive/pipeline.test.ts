@@ -85,7 +85,7 @@ function fakePrisma() {
     $transaction: vi.fn(async (work: (client: typeof tx) => unknown) => work(tx)),
     tx,
     archiveJob: { update: vi.fn().mockResolvedValue({}), updateMany: vi.fn().mockResolvedValue({}), create: vi.fn().mockResolvedValue({}) },
-    archiveMediaFile: { upsert: vi.fn().mockResolvedValue({}), findUnique: vi.fn().mockResolvedValue(null), findUniqueOrThrow: vi.fn().mockResolvedValue({ id: 'f1' }) },
+    archiveMediaFile: { upsert: vi.fn().mockResolvedValue({ id: 'f1' }), findUnique: vi.fn().mockResolvedValue(null) },
     creatorVideo: { update: vi.fn().mockResolvedValue({}) },
   };
 }
@@ -139,6 +139,14 @@ describe('runDownload', () => {
     expect(prisma.archiveJob.updateMany).toHaveBeenCalledWith({
       where: { videoId: 'v1', kind: 'DOWNLOAD', state: 'FAILED' },
       data: { state: 'CANCELLED' },
+    });
+  });
+
+  it('ends a delete that waited for it, so the new copy stays', async () => {
+    await runDownload(context());
+    expect(prisma.archiveJob.updateMany).toHaveBeenCalledWith({
+      where: { mediaFileId: 'f1', kind: 'DELETE_FILES', state: { in: ['QUEUED', 'BLOCKED', 'RETRY_WAIT'] } },
+      data: { state: 'CANCELLED', stage: 'cancelled', finishedAt: expect.any(Date) },
     });
   });
 

@@ -63,21 +63,24 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
   if (!input.ok) return NextResponse.json({ error: input.error }, { status: 400 });
 
   try {
-    const count = await prisma.notificationChannel.count({ where: { userId: user.id } });
-    if (count >= MAX_CHANNELS_PER_USER) {
+    const data = {
+      userId: user.id,
+      type: body.type,
+      name,
+      enabled: body.enabled !== false,
+      events,
+      config: input.config,
+      secrets: encryptSecrets(input.secrets),
+    };
+    // Counted and made one at a time, so a burst cannot pass the limit together.
+    const row = await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`notification-channels:${user.id}`}))`;
+      if (await tx.notificationChannel.count({ where: { userId: user.id } }) >= MAX_CHANNELS_PER_USER) return null;
+      return tx.notificationChannel.create({ data });
+    });
+    if (!row) {
       return NextResponse.json({ error: `You can have up to ${MAX_CHANNELS_PER_USER} channels` }, { status: 400 });
     }
-    const row = await prisma.notificationChannel.create({
-      data: {
-        userId: user.id,
-        type: body.type,
-        name,
-        enabled: body.enabled !== false,
-        events,
-        config: input.config,
-        secrets: encryptSecrets(input.secrets),
-      },
-    });
     return NextResponse.json(serializeOwnChannel(user, row), { status: 201 });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
