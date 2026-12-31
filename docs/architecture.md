@@ -860,7 +860,8 @@ be one of that instance's root folders), moving one title's files from its Edit 
 the details; a member needs the service's `changePath` capability to ask for a move at all,
 even with the path unchanged, and the new path must be a folder directly in one of that
 instance's root folders, as it must for a member's path change. A path change without a move
-is not audited there),
+is not audited there. Adding takes a root folder only: a member who sends a `path` is refused,
+because the *arrs check it against no root folder),
 removing several queue items from Activity's Select mode (`REMOVE_QUEUE`: one
 row per request and instance, the queue ids and removal options in its details;
 the client sends at most 1000 ids per request, one request at a time per
