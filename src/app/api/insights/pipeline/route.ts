@@ -102,7 +102,7 @@ async function collectEvents(
         hour,
         indexer: rec.data?.indexer || undefined,
         releaseGroup: rec.data?.releaseGroup || undefined,
-        downloadId: rec.data?.downloadId || undefined,
+        downloadId: rec.downloadId || undefined,
       });
     }
 
