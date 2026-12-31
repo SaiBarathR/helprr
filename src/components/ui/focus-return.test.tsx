@@ -232,6 +232,10 @@ describe('a text field', () => {
     // Typing in it does not bring the ring up.
     await user.keyboard('a');
     expect(field.hasAttribute('data-pointer-focus')).toBe(true);
+    // Nor does coming back from another tab or app.
+    window.dispatchEvent(new Event('blur'));
+    field.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    expect(field.hasAttribute('data-pointer-focus')).toBe(true);
     await user.tab({ shift: true });
     await user.tab();
     expect(document.activeElement).toBe(field);

@@ -21,6 +21,8 @@ const KEPT = 16;
 /** Latest first. */
 let recent: HTMLElement[] = [];
 let lastInput: 'key' | 'mouse' | 'touch' = 'key';
+/** What had the focus when the window lost it. */
+let heldWhileAway: Element | null = null;
 
 function remember(event: Event) {
   const control = event.target instanceof Element ? event.target.closest<HTMLElement>(CONTROL) : null;
@@ -32,8 +34,12 @@ if (typeof document !== 'undefined') {
   // A text field matches :focus-visible after a tap or click too, so mark that
   // focus as the tabs do: `focus-key:` is then for the keyboard alone.
   document.addEventListener('focusin', ({ target }) => {
-    if (isTextField(target)) target.toggleAttribute('data-pointer-focus', lastInput !== 'key');
+    // Back from another tab or app, the field only gets its own focus again.
+    const returned = target === heldWhileAway;
+    heldWhileAway = null;
+    if (isTextField(target) && !returned) target.toggleAttribute('data-pointer-focus', lastInput !== 'key');
   }, true);
+  window.addEventListener('blur', () => { heldWhileAway = document.activeElement; });
   document.addEventListener('click', remember, true);
   document.addEventListener('keydown', () => { lastInput = 'key'; }, true);
   // Android's TalkBack presses as a mouse without pressure; it needs focus back.

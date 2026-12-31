@@ -980,7 +980,7 @@ export function VideoStage({ mediaContainer }: { mediaContainer: HTMLDivElement 
                     variant="ghost"
                     size="icon"
                     className="shrink-0 text-white"
-                    onClick={() => void playback.stop()}
+                    onClick={() => { void playback.stop(); returnFocusFromRemoved(); }}
                     aria-label="Close player"
                     title="Close player"
                   >
