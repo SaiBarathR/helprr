@@ -141,8 +141,9 @@ export function ManualDownloadForm({ release, suggestedName, prefill, onChooseFi
   );
   if (instanceId === undefined && instances.length > 0) setInstanceId(resolveAddPageInstance(instances, prefill?.instanceId));
 
-  const { data: profiles = [] } = useQualityProfiles(path, instanceId);
-  const { data: rootFolders = [] } = useRootFolders(path, instanceId);
+  // Without an instance there is no app to ask.
+  const { data: profiles = [] } = useQualityProfiles(path, instanceId, instanceId !== undefined);
+  const { data: rootFolders = [] } = useRootFolders(path, instanceId, instanceId !== undefined);
   if (profiles.length > 0 && !profiles.some((profile) => String(profile.id) === profileId)) setProfileId(String(profiles[0].id));
   if (rootFolders.length > 0 && !rootFolders.some((folder) => folder.path === rootFolder)) setRootFolder(rootFolders[0].path);
 
