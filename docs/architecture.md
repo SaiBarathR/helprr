@@ -1045,6 +1045,15 @@ never read, so they cannot abort a cycle, and its torrents are evaluated as
 unlinked (qBittorrent-side rules only; no blocklist, re-search or failed-import
 strikes for that app).
 
+Neither cleaner deletes files that another torrent of the same qBittorrent uses (a
+cross-seed): `src/lib/cleanup/shared-files.ts` compares content paths, then file lists,
+at preview and again right before removal. The torrent goes and its files stay, and the
+reason names the other torrent; when all of them are due, the last one takes the files,
+unless one's rule keeps files: then they stay for all. An Arr deletes the files whenever it
+removes a torrent, also for a blocklisted item with its client's Remove Failed on, so
+Helprr removes the torrent first and asks the Arr only once it is gone. A torrent whose
+files can't be compared is skipped with a warning.
+
 Cleanup evaluation fails closed on missing upstream data: a torrent whose
 tracker lookup failed is skipped whenever the ignore list or a tracker-scoped
 rule is configured; a torrent whose `private` flag is absent (qBittorrent < 5)
@@ -2042,13 +2051,18 @@ The section below describes the engine through Twitch. YouTube differs as follow
 
 - **Tools:** YouTube has its own yt-dlp (`ytdlpYoutube`), so updating it cannot move Twitch's
   tested version. `extractorFailures` and `toolsPausedAt` are per platform, and `claimJob`
-  takes the platforms it may claim. A failed YouTube install or smoke test turns YouTube off
-  and never stops Twitch. `main.ts` cannot be unit tested, because it starts on import.
+  takes the platforms it may claim. A failed YouTube install or smoke test never stops Twitch:
+  YouTube keeps the version it has, is off only without one, and the worker tries again every
+  30 minutes. The heartbeat's `tools.ytdlpYoutubeFailed` names the version it could not install,
+  which the YouTube settings show. `main.ts` cannot be unit tested, because it starts on import.
   `KNOWN_GOOD` in `tools.ts` is the least a tool may be: a start installs it over an older
   version, which also ends a pause, and keeps a newer one that an update or a repair installed.
-  So a restart no longer undoes a bad update. A pin wins, up or down, but exists only for
-  `ytdlp` and `td`, not for YouTube's yt-dlp. Clearing a pin keeps a newer version and moves an
-  older one forward to the known good one.
+  So a restart no longer undoes a bad update. A pin wins, up or down, and stops updates
+  and repairs of that tool. Clearing a pin keeps a newer version and moves an older one forward
+  to the known good one. All pins share the JSON column `ArchiveSettings.pinnedTools`, but the
+  Twitch settings hold only `ytdlp` and `td` and the YouTube settings only `ytdlpYoutube`.
+  `tool-pins.ts` writes each side in one statement that keeps the other's, and the worker
+  applies them apart, so a bad pin on one platform cannot hold up the other.
 - **Library:** Compose mounts `/dev/null` at `/media/youtube` when no folder is chosen, so
   nothing is created and nothing can be written. YouTube joins `PLATFORMS` only after
   `isMountedFolder` confirms a mounted directory.
@@ -2076,6 +2090,9 @@ Twitch's cleanup only runs when a person presses Run. YouTube's `sweepWatchedVid
 hourly, so its safety rules are strict. Change them only with care.
 
 - Only the watched rule runs automatically, so an unwatched video can never clear itself.
+- A watch from before the file was saved does not count (`watchedSinceSaved`, Twitch's cleanup
+  too): Jellyfin gives a deleted video that is downloaded again its old item id and date.
+  Downloading over a saved copy counts as saving it anew (`publish()` moves `createdAt`).
 - It reads as the stored viewer on the stored connection, and checks the connection's
   fingerprint, because editing a connection keeps its id. There is no fallback to another user.
 - Any failed read stops the sweep. It does not use `loadPlayedDates`, which returns nothing on
@@ -2105,6 +2122,33 @@ which the cleanup rules go by. `/api/{twitch,youtube}/videos/state` reads and ma
   and unmarking a part-watched one would lose its place.
 - `?cleanup=1` adds the days after which cleanup may delete a video once this user has watched
   it. The bulk mark asks for it and warns first.
+
+### What counts as new
+
+`feedWhere` in `src/lib/archive/feed.ts` holds the rules. The badge (`countNewVideos`), the New
+filter, "N new" per channel and the flags on each row all come from it, so they cannot differ.
+
+- A video counts when it arrived through a source whose bell is on, `sourceCreatedAt` is at most
+  90 days old, and it is not seen. A date in `CreatorVideoState.seenAt` is seen. Without a row, a
+  saved file (`UserSettings.downloadedCountsAsSeen`) or an `ArchiveDeletedFile` of kind `FILE` is
+  seen too. Those two are read, never written, so they hold for every user and follow the setting.
+- A row without a date is "Mark unseen" and wins over both. Showing a hidden video again
+  therefore deletes a row that only hiding made.
+- Prisma leaves an empty `OR` out beside other conditions, which would match everything.
+  `arrived` returns an impossible condition instead when no source is left.
+- All playlists go into one subquery. One each made PostgreSQL compile the badge query (JIT).
+- `POST /feed/seen` covers more than New: muted sources, Shorts and saved videos as well, so a
+  bell or setting switched back later does not bring back what was dealt with.
+- **Scrolling** (`scroll-tracker.ts`, `use-seen-on-scroll.tsx`): a card counts after a second at
+  60% on screen, once it leaves through the top. Nothing counts before the first scroll gesture,
+  as the page may still be restoring its position, nor during a selection. Batches go to
+  `/videos/state` with `scrolled`, which only adds rows and so cannot undo "Mark unseen".
+- **The New list is held still** (`feed-cache.ts`): the first page's server time goes back as
+  `asOf` with every later read, and what was seen, saved or deleted after it stays listed. So the
+  offset paging skips nothing. A refresh, other filters or a new visit let go of it; Back does not.
+- **Jellyfin** (`jellyfin-watched.ts`): the poller asks once per linked user every three minutes,
+  at most 200 items at a time in turn, only about unseen saved videos. An error marks nothing.
+  "Mark unseen" holds unless `LastPlayedDate` is later than the mark.
 
 ## Twitch archiver
 

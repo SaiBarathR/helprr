@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   context: vi.fn(),
   played: vi.fn(),
   hidden: vi.fn(),
+  seen: vi.fn(),
   updateFiles: vi.fn(),
   decide: vi.fn(),
   youtubeSettings: vi.fn(),
@@ -35,6 +36,7 @@ vi.mock('@/lib/cache/jellyfin-watch-status-cache', () => ({ invalidateWatchStatu
 vi.mock('@/lib/logger', () => ({ logger: { warn: vi.fn(), error: vi.fn() } }));
 vi.mock('@/lib/youtube/policy', () => ({ decideForYoutubeVideo: mocks.decide, POLICY_VIDEO: { id: true } }));
 vi.mock('@/lib/youtube/settings', () => ({ getYoutubeSettings: mocks.youtubeSettings }));
+vi.mock('./feed', () => ({ loadSeenVideos: mocks.seen }));
 vi.mock('./policy-store', () => ({ decideForVideo: mocks.decide }));
 vi.mock('./library-access', () => ({ libraryHiddenFrom: mocks.hidden }));
 vi.mock('./retention', () => ({ loadPlayedDates: mocks.played }));
@@ -46,8 +48,8 @@ const NOW = new Date('2026-12-31T12:00:00.000Z');
 
 /** Videos named in the request, each with one Jellyfin item called `item-<id>` unless listed as `outside`. */
 const inLibrary = (ids: string[], outside: string[] = []) => mocks.findVideos.mockResolvedValue([
-  ...ids.map((id) => ({ id, mediaFiles: [{ jellyfinItemId: `item-${id}`, keepForever: false }], userStates: [] })),
-  ...outside.map((id) => ({ id, mediaFiles: [], userStates: [] })),
+  ...ids.map((id) => ({ id, mediaFiles: [{ jellyfinItemId: `item-${id}`, keepForever: false }] })),
+  ...outside.map((id) => ({ id, mediaFiles: [] })),
 ]);
 const inJellyfin = (items: Record<string, { Played: boolean; LastPlayedDate?: string; PlaybackPositionTicks?: number }>) => (
   mocks.client.queryItems.mockResolvedValue({ Items: Object.entries(items).map(([Id, UserData]) => ({ Id, UserData })) })
@@ -68,6 +70,7 @@ beforeEach(() => {
   mocks.context.mockResolvedValue({ client: mocks.client, connectionFingerprint: 'f', jellyfinUserId: 'viewer' });
   mocks.played.mockResolvedValue(new Map());
   mocks.hidden.mockResolvedValue(false);
+  mocks.seen.mockResolvedValue(new Set());
   mocks.decide.mockResolvedValue({ policy: { deleteAfterWatchedDays: 2 } });
 });
 
@@ -193,7 +196,8 @@ describe('marking seen', () => {
     inLibrary([], ['a']);
     await mark({ value: false, seen: ['a'] });
     expect(mocks.updateStates).toHaveBeenCalledWith({ where: { userId: 'u', videoId: { in: ['a'] } }, data: { seenAt: null } });
-    expect(mocks.createStates).not.toHaveBeenCalled();
+    // Its own row, or a saved file would make it seen again.
+    expect(mocks.createStates).toHaveBeenCalledWith({ data: [{ userId: 'u', videoId: 'a', seenAt: null }], skipDuplicates: true });
   });
 
   it('looks for the videos on this platform only, and reports one it cannot find', async () => {
@@ -216,18 +220,19 @@ it.each([
 describe('reading states', () => {
   it('keeps seen and watched apart', async () => {
     mocks.findVideos.mockResolvedValue([
-      { id: 'a', mediaFiles: [{ jellyfinItemId: 'item-a', keepForever: false }], userStates: [] },
-      { id: 'b', mediaFiles: [], userStates: [{ seenAt: NOW }] },
+      { id: 'a', mediaFiles: [{ jellyfinItemId: 'item-a', keepForever: false }] },
+      { id: 'b', mediaFiles: [] },
     ]);
     mocks.played.mockResolvedValue(new Map([['item-a', NOW]]));
+    mocks.seen.mockResolvedValue(new Set(['b']));
     expect(await read('ids=a,b')).toEqual({ states: { a: { seen: false, watched: true }, b: { seen: true, watched: false } } });
     expect(mocks.decide).not.toHaveBeenCalled();
   });
 
   it('says when cleanup could delete a video once it is watched, but not one kept forever', async () => {
     mocks.findVideos.mockResolvedValue([
-      { id: 'a', mediaFiles: [{ jellyfinItemId: 'item-a', keepForever: false }], userStates: [] },
-      { id: 'b', mediaFiles: [{ jellyfinItemId: 'item-b', keepForever: true }], userStates: [] },
+      { id: 'a', mediaFiles: [{ jellyfinItemId: 'item-a', keepForever: false }] },
+      { id: 'b', mediaFiles: [{ jellyfinItemId: 'item-b', keepForever: true }] },
     ]);
     expect(await read('cleanup=1&ids=a,b')).toEqual({
       states: { a: { seen: false, watched: false, clearsAfterDays: 2 }, b: { seen: false, watched: false } },
@@ -242,7 +247,7 @@ describe('reading states', () => {
 
   it('works a rule out once for each channel and type, not for every video', async () => {
     mocks.findVideos.mockResolvedValue([['a', 'one'], ['b', 'one'], ['c', 'two']].map(([id, creatorId]) => (
-      { id, creatorId, type: 'UPLOAD', mediaFiles: [{ jellyfinItemId: `item-${id}`, keepForever: false }], userStates: [] }
+      { id, creatorId, type: 'UPLOAD', mediaFiles: [{ jellyfinItemId: `item-${id}`, keepForever: false }] }
     )));
     const { states } = await read('cleanup=1&ids=a,b,c');
     expect(Object.values(states)).toHaveLength(3);

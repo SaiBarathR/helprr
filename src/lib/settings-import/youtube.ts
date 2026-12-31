@@ -6,6 +6,7 @@
 import type { Prisma } from '@prisma/client';
 import type { ExportedYoutube } from '@/lib/settings-export';
 import { layerMap, sanitizeLayer } from '@/lib/archive/policy';
+import { isToolVersion, saveYoutubePin } from '@/lib/archive/tool-pins';
 import { channelFolderBase } from '@/lib/youtube/channels';
 import { invalidateQueuedCleanupInTxn } from '@/lib/youtube/cleanup';
 import { isChannelId, isPlaylistId } from '@/lib/youtube/ids';
@@ -67,6 +68,11 @@ export async function applyYoutubeInTxn(
       update: { ...settings, ...libraryItem },
       create: { id: 'singleton', ...settings },
     });
+    // A file from before this pin existed says nothing about it. The pin is on the worker's row.
+    if (s.pinnedYtdlp === null || isToolVersion(s.pinnedYtdlp)) {
+      await tx.archiveSettings.upsert({ where: { id: 'singleton' }, update: {}, create: { id: 'singleton' } });
+      await saveYoutubePin(tx, s.pinnedYtdlp);
+    }
   }
 
   let subscriptions = 0;

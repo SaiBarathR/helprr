@@ -15,6 +15,7 @@ const JOB_LABELS: Record<string, string> = {
   pollLidarr: 'Lidarr',
   pollQBittorrent: 'qBittorrent',
   pollJellyfin: 'Jellyfin',
+  checkWatchedVideos: 'Watched Twitch and YouTube videos',
   pollSeerr: 'Seerr',
   pollProwlarr: 'Prowlarr',
   pollManualDownloads: 'Manual downloads',

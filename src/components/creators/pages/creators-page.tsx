@@ -19,6 +19,7 @@ import { PlaylistsSection } from '@/components/youtube/playlists-section';
 import { CreatorAvatar } from '@/components/creators/creator-avatar';
 import { useCreatorPlatform } from '@/components/creators/platform';
 import { ToolbarButton, CreatorToolbar } from '@/components/creators/toolbar';
+import { bellLabel } from '@/components/creators/bell';
 import { showUnfollowNotice, turnOffAutoDownload, type UnfollowResult } from '@/components/creators/unfollow-notice';
 import { useRouteViewState } from '@/lib/hooks/use-route-view-state';
 import { PageTitle } from '@/components/layout/page-title';
@@ -51,7 +52,7 @@ function StreamerRow({ subscription, canManage, onToggleNotify, onUnsubscribe }:
   const { notifyNewVods, creator: streamer } = subscription;
   const name = streamer.displayName;
   const NotifyIcon = notifyNewVods ? BellOff : Bell;
-  const notifyLabel = notifyNewVods ? 'Turn off notifications' : 'Turn on notifications';
+  const notifyLabel = bellLabel(notifyNewVods);
   const groups: ContextActionGroup[] = [
     {
       id: 'open',
@@ -152,7 +153,7 @@ export function CreatorsPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ notifyNewVods }),
       });
-      if (!res.ok) throw new Error('Could not change notifications');
+      if (!res.ok) throw new Error('Could not change the bell');
     },
     // The bell answers the tap; a failure puts it back.
     onMutate: ({ id, notifyNewVods }) => {

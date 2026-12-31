@@ -196,7 +196,7 @@ export default function SeasonDetailPage() {
         // Shared series key → reflects on the series-detail + episode views.
         queryClient.setQueryData(queryKeys.detail('sonarr', seriesId, instance), updated);
         toast.success(isSeasonMonitored ? 'Season unmonitored' : 'Season monitored');
-      }
+      } else toast.error('Failed to update season');
     } catch (e) {
       handleAuthError(e);
       toast.error('Failed to update season');
@@ -216,7 +216,7 @@ export default function SeasonDetailPage() {
         patchEpisodesInCache(queryClient, seriesId, instance, [
           { episodeId, updater: (episode) => ({ ...episode, monitored }) },
         ]);
-      }
+      } else toast.error('Failed to update');
     } catch (e) {
       handleAuthError(e);
       toast.error('Failed to update');
@@ -261,24 +261,13 @@ export default function SeasonDetailPage() {
           updater: (existing) => ({ ...existing, monitored: false }),
         })),
       );
-      if (updateSeasonRes.ok) {
-        const updated: SonarrSeries = await updateSeasonRes.json();
-        queryClient.setQueryData(queryKeys.detail('sonarr', seriesId, instance), updated);
-      } else {
-        // PUT failed — still reflect the season's optimistic unmonitor locally.
-        queryClient.setQueryData<SonarrSeries | null>(
-          queryKeys.detail('sonarr', seriesId, instance),
-          (prev) =>
-            prev
-              ? {
-                  ...prev,
-                  seasons: prev.seasons.map((s) =>
-                    s.seasonNumber === seasonNumber ? { ...s, monitored: false } : s,
-                  ),
-                }
-              : prev,
-        );
+      if (!updateSeasonRes.ok) {
+        // Sonarr still monitors the season, so new episodes would be monitored too.
+        toast.error('Its episodes are unmonitored, but the season still is not. Try again.');
+        return;
       }
+      const updated: SonarrSeries = await updateSeasonRes.json();
+      queryClient.setQueryData(queryKeys.detail('sonarr', seriesId, instance), updated);
       toast.success('Season unmonitored');
       setShowDeleteDrawer(false);
       router.back();

@@ -1,17 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { findMany, lists } = vi.hoisted(() => ({ findMany: vi.fn(), lists: vi.fn() }));
-vi.mock('@/lib/db', () => ({ prisma: { creatorSubscription: { findMany }, creatorPlaylistSubscription: { findMany: lists } } }));
+vi.mock('@/lib/db', () => ({ prisma: { creatorSubscription: { findMany }, creatorPlaylistSubscription: { findMany: lists }, userSettings: { findUnique: async () => null } } }));
 
 import { buildFeedWhere } from './feed';
 
 const now = new Date('2026-10-30T12:00:00Z');
 const subscribed = new Date('2026-10-01T00:00:00Z');
 const baselined = new Date('2026-10-01T00:00:02Z');
+const recent = { gte: new Date('2026-08-01T12:00:00Z') };
 
 beforeEach(() => {
   lists.mockResolvedValue([]);
-  findMany.mockResolvedValue([{ creatorId: 's1', createdAt: subscribed, creator: { baselinedAt: baselined } }]);
+  findMany.mockResolvedValue([{ creatorId: 's1', createdAt: subscribed, notifyNewVods: true, creator: { baselinedAt: baselined } }]);
 });
 
 const conditions = async (query: string) =>
@@ -28,13 +29,13 @@ describe('buildFeedWhere', () => {
   });
 
   it('counts as new what was announced after the baseline, whatever the stream date', async () => {
-    expect(await conditions('segment=new')).toContainEqual({ OR: [{ creatorId: 's1', notifiedAt: { gt: baselined } }] });
+    expect(await conditions('segment=new')).toContainEqual({ sourceCreatedAt: recent, OR: [{ creatorId: 's1', notifiedAt: { gt: baselined } }] });
   });
 
   it('uses the later subscription for someone joining an established streamer', async () => {
     const later = new Date('2026-10-20T00:00:00Z');
-    findMany.mockResolvedValue([{ creatorId: 's1', createdAt: later, creator: { baselinedAt: baselined } }]);
-    expect(await conditions('segment=new')).toContainEqual({ OR: [{ creatorId: 's1', notifiedAt: { gt: later } }] });
+    findMany.mockResolvedValue([{ creatorId: 's1', createdAt: later, notifyNewVods: true, creator: { baselinedAt: baselined } }]);
+    expect(await conditions('segment=new')).toContainEqual({ sourceCreatedAt: recent, OR: [{ creatorId: 's1', notifiedAt: { gt: later } }] });
   });
 
   it('filters to what is saved', async () => {
@@ -69,18 +70,19 @@ describe('buildFeedWhere', () => {
     });
 
     it('includes a followed list, whose videos may come from channels nobody follows', async () => {
-      lists.mockResolvedValue([{ playlistId: 'p1', createdAt: subscribed, playlist: { baselinedAt: baselined } }]);
+      lists.mockResolvedValue([{ playlistId: 'p1', createdAt: subscribed, notifyNewVideos: true, playlist: { baselinedAt: baselined } }]);
       expect(await youtube('')).toContainEqual({
         OR: [{ creatorId: { in: ['s1'] } }, { playlists: { some: { playlistId: { in: ['p1'] } } } }],
       });
     });
 
     it('counts a list video as new only once it joined after the baseline', async () => {
-      lists.mockResolvedValue([{ playlistId: 'p1', createdAt: subscribed, playlist: { baselinedAt: baselined } }]);
+      lists.mockResolvedValue([{ playlistId: 'p1', createdAt: subscribed, notifyNewVideos: true, playlist: { baselinedAt: baselined } }]);
       expect(await youtube('segment=new')).toContainEqual({
+        sourceCreatedAt: recent,
         OR: [
           { creatorId: 's1', notifiedAt: { gt: baselined } },
-          { playlists: { some: { playlistId: 'p1', createdAt: { gt: baselined } } } },
+          { playlists: { some: { OR: [{ playlistId: 'p1', createdAt: { gt: baselined } }] } } },
         ],
       });
     });

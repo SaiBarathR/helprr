@@ -15,6 +15,8 @@ history for 90 days:
 - **Cleanup** (queue, download, and seeding rules) — can remove downloads from
   qBittorrent *including their files* when a rule says so. Disabled by
   default; supports dry-run previews, and automatic mode is opt-in per cleaner.
+  Files that another torrent in the same qBittorrent also uses (a cross-seed)
+  stay on disk: only the torrent goes, and the preview and history say so.
 - **Library cleanup** (Cleanup → Library, admins only) — deletes whole movies
   and series *with their files*, never on its own. An admin previews what a
   rule matches (not watched by anyone on Jellyfin in N days, added more than M

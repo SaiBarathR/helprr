@@ -56,8 +56,8 @@ function countText(total: number): string {
  * then what the count is ("Notifications, 44 unread"), instead of the bare
  * "Notifications44" its text reads as. Undefined without a count, so the
  * item keeps its plain label. Activity counts the Arr download queue; the
- * other areas (downloading torrents, pending requests, new videos) and a
- * plain count say "items". 'more' is More's roll-up of mixed areas, "new";
+ * other areas (downloading torrents, pending requests) and a plain count say
+ * "items"; Twitch and YouTube count new videos. 'more' is More's roll-up of mixed areas, "new";
  * a roll-up of only notifications passes 'notifications'.
  */
 export function navBadgeName(label: string, slice: BadgeSlice | undefined, area: BadgeArea | 'more' | undefined): string | undefined {
@@ -65,6 +65,7 @@ export function navBadgeName(label: string, slice: BadgeSlice | undefined, area:
   const what = area === 'notifications' ? 'unread'
     : area === 'more' ? 'new'
     : area === 'activity' ? 'in queue'
+    : area === 'twitch' || area === 'youtube' ? (slice.total === 1 ? 'new video' : 'new videos')
     : slice.total === 1 ? 'item' : 'items';
   return `${label}, ${countText(slice.total)} ${what}`;
 }

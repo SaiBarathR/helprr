@@ -18,6 +18,9 @@ export interface CreatorVideoItem {
   estimatedExpiresAt: string | null;
   creator: { id: string; login: string; displayName: string; profileImageUrl: string | null; isLive: boolean };
   seen: boolean;
+  /** Only in the feed: counted as new, and something to record when it is scrolled past. */
+  isNew?: boolean;
+  unread?: boolean;
   downloaded: boolean;
   fileId: string | null;
   jellyfinItemId: string | null;

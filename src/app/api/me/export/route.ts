@@ -63,6 +63,8 @@ async function getHandler(): Promise<NextResponse> {
           setupStepsDone: true,
           lastSeenVersion: true,
           watchingEpisodeDays: true,
+          showNewVideoCounts: true,
+          downloadedCountsAsSeen: true,
           createdAt: true,
           updatedAt: true,
         },

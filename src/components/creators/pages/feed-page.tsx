@@ -1,9 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useRef } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCheck, ChevronRight, Filter, ListChecks, Plus, RefreshCw } from 'lucide-react';
-import { toast } from 'sonner';
 import Link from '@/components/ui/app-link';
 import { useMe, hasCapability } from '@/components/permission-provider';
 import { FadeInImage } from '@/components/media/fade-in-image';
@@ -21,12 +20,16 @@ import { CreatorVideoCard } from '@/components/creators/video-card';
 import { CreatorVideoList, CreatorVideoSkeleton } from '@/components/creators/video-list';
 import { useCreatorPlatform } from '@/components/creators/platform';
 import { whileDownloading, type CreatorVideoPage } from '@/components/creators/types';
+import { fetchFeedPage, releaseFeed } from '@/components/creators/feed-cache';
 import { useFeedView } from '@/components/creators/use-feed-view';
+import { useMarkAllSeen } from '@/components/creators/use-mark-all-seen';
+import { ScrolledVideo, useSeenOnScroll } from '@/components/creators/use-seen-on-scroll';
 import { useVideoActions } from '@/components/creators/use-video-actions';
 import { useVideoSelection } from '@/components/creators/use-video-selection';
 import { useRestorableInfiniteQuery } from '@/lib/hooks/use-restorable-infinite-query';
 import { useRouteViewState } from '@/lib/hooks/use-route-view-state';
 import { toCachedImageSrc } from '@/lib/image';
+import { isFreshArrival } from '@/lib/route-scroll-state';
 import { PageTitle } from '@/components/layout/page-title';
 
 const PAGE_SIZE = 30;
@@ -122,7 +125,7 @@ export function CreatorFeedPage() {
   const grouped = view === 'grouped';
   const feed = useRestorableInfiniteQuery({
     queryKey: [platform.id, 'feed', filters],
-    queryFn: ({ pageParam, signal }) => getJson<CreatorVideoPage>(`${platform.api}/feed?${filters}&page=${pageParam}`, signal),
+    queryFn: ({ queryKey, pageParam, signal }) => fetchFeedPage<CreatorVideoPage>(queryClient, queryKey, `${platform.api}/feed?${filters}`, pageParam, signal),
     initialPageParam: 1,
     getNextPageParam: (last: CreatorVideoPage) => (last.page * last.pageSize < last.total ? last.page + 1 : undefined),
     refetchInterval: whileDownloading,
@@ -132,7 +135,7 @@ export function CreatorFeedPage() {
   // Under 'feed' too, so marking seen and hiding reach it the same way.
   const groupsQuery = useRestorableInfiniteQuery({
     queryKey: [platform.id, 'feed', 'groups', filters],
-    queryFn: ({ pageParam, signal }) => getJson<FeedGroupPage>(`${platform.api}/feed/groups?${filters}&page=${pageParam}`, signal),
+    queryFn: ({ queryKey, pageParam, signal }) => fetchFeedPage<FeedGroupPage>(queryClient, queryKey, `${platform.api}/feed/groups?${filters}`, pageParam, signal),
     initialPageParam: 1,
     getNextPageParam: (last: FeedGroupPage) => (last.page * last.pageSize < last.total ? last.page + 1 : undefined),
     refetchInterval: whileGroupsDownloading,
@@ -193,15 +196,20 @@ export function CreatorFeedPage() {
     return () => observer.disconnect();
   }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
 
-  const markSeen = useMutation({
-    mutationFn: async () => {
-      const res = await fetch(`${platform.api}/feed/seen`, { method: 'POST' });
-      if (!res.ok) throw new Error('Could not mark the feed as seen');
-    },
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: [platform.id] }),
-    onError: (error) => toast.error(error.message),
-  });
-  const refresh = () => queryClient.invalidateQueries({ queryKey: [platform.id] });
+  const markAll = useMarkAllSeen();
+  const tracker = useSeenOnScroll(selection.active);
+  const refresh = () => {
+    releaseFeed(queryClient, platform.id);
+    return queryClient.invalidateQueries({ queryKey: [platform.id] });
+  };
+
+  // The New list is held still while it is read (feed-cache). A new visit or other filters start it over; Back does not.
+  const shownFilters = useRef<string | null>(null);
+  useEffect(() => {
+    const starts = shownFilters.current === null ? isFreshArrival() : shownFilters.current !== filters;
+    shownFilters.current = filters;
+    if (starts && releaseFeed(queryClient, platform.id)) void queryClient.invalidateQueries({ queryKey: [platform.id, 'feed'] });
+  }, [filters, queryClient, platform.id]);
 
   return (
     <div className="space-y-3 animate-content-in">
@@ -255,11 +263,9 @@ export function CreatorFeedPage() {
         )}
         trailing={(
           <>
-            {show === 'new' && (
-              <ToolbarButton label="Mark all seen" disabled={markSeen.isPending} onClick={() => markSeen.mutate()}>
-                <CheckCheck className="h-5 w-5" />
-              </ToolbarButton>
-            )}
+            <ToolbarButton label="Mark all as seen" onClick={markAll.ask}>
+              <CheckCheck className="h-5 w-5" />
+            </ToolbarButton>
             <ToolbarButton
               label={selection.active ? 'Exit selection' : 'Select videos'}
               pressed={selection.active}
@@ -349,7 +355,7 @@ export function CreatorFeedPage() {
       ) : grouped ? (
         <section aria-label="Videos by channel">
           {filtered && <p className="mb-2 px-1 text-xs text-muted-foreground">{total} {total === 1 ? 'video' : 'videos'}</p>}
-          <FeedGroups groups={groups} actions={actions} selection={selection} />
+          <FeedGroups groups={groups} actions={actions} selection={selection} tracker={tracker} />
         </section>
       ) : (
         <section aria-label="Videos">
@@ -361,13 +367,15 @@ export function CreatorFeedPage() {
             videos={videos}
             layout={view === 'list' ? 'list' : 'grid'}
             renderVideo={(video) => (
-              <CreatorVideoCard
-                video={video}
-                layout={view === 'list' ? 'list' : 'grid'}
-                actions={actions}
-                selection={selection.selectionFor(video)}
-                onSelect={selection.startWith(video)}
-              />
+              <ScrolledVideo video={video} tracker={tracker}>
+                <CreatorVideoCard
+                  video={video}
+                  layout={view === 'list' ? 'list' : 'grid'}
+                  actions={actions}
+                  selection={selection.selectionFor(video)}
+                  onSelect={selection.startWith(video)}
+                />
+              </ScrolledVideo>
             )}
           />
         </section>
@@ -376,6 +384,7 @@ export function CreatorFeedPage() {
       <div ref={loadMoreRef} aria-hidden className="h-1" />
       {active.isFetchingNextPage && <p className="py-2 text-center text-sm text-muted-foreground">Loading…</p>}
       {actions.sheet}
+      {markAll.dialog}
       {selection.bar}
     </div>
   );

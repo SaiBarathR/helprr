@@ -4,7 +4,7 @@ import { can } from '@/lib/permissions';
 import { visibleArrSources } from '@/lib/arr-visibility';
 import { prisma } from '@/lib/db';
 import { readServiceBadgeCounts } from '@/lib/cache/badge-counts';
-import { buildFeedWhere } from '@/lib/archive/feed';
+import { countNewVideos } from '@/lib/archive/feed';
 import { TWITCH } from '@/lib/twitch/platform';
 import { YOUTUBE } from '@/lib/youtube/platform';
 import { historyScope } from '@/lib/notification-scope';
@@ -34,12 +34,8 @@ async function getHandler(): Promise<NextResponse> {
           },
         })
       : Promise.resolve(0),
-    can(user, 'twitch.view')
-      ? buildFeedWhere(TWITCH, user.id, new URLSearchParams({ segment: 'new' })).then((where) => prisma.creatorVideo.count({ where }))
-      : Promise.resolve(0),
-    can(user, 'youtube.view')
-      ? buildFeedWhere(YOUTUBE, user.id, new URLSearchParams({ segment: 'new' })).then((where) => prisma.creatorVideo.count({ where }))
-      : Promise.resolve(0),
+    can(user, 'twitch.view') ? countNewVideos(TWITCH, user.id) : 0,
+    can(user, 'youtube.view') ? countNewVideos(YOUTUBE, user.id) : 0,
   ]);
 
   const counts: BadgeCounts = {

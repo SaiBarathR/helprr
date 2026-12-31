@@ -16,7 +16,7 @@ vi.mock('@/components/ui/app-link', () => ({
 }));
 vi.mock('@/components/layout/navigation-provider', () => ({ usePendingHref: () => null }));
 vi.mock('@/components/permission-provider', () => ({
-  useMe: () => ({ role: 'admin', capabilities: {} }),
+  useMe: () => ({ role: 'admin', capabilities: {}, twitchConfigured: true, youtubeConfigured: true }),
   hasCapability: () => true,
 }));
 vi.mock('@/components/layout/badge-provider', () => ({ useBadgeCounts: () => mocks.counts }));
@@ -133,6 +133,33 @@ describe('BottomNav', () => {
     mocks.counts = { ...EMPTY_BADGE_COUNTS, notifications: { total: 59, attention: 59 }, requests: { total: 1, attention: 1 }, downloads: { total: 2, attention: 0 } };
     render(<BottomNav />);
     expect(within(screen.getByRole('navigation')).getByRole('button', { name: 'More, 62 new' })).toBeTruthy();
+  });
+
+  it('leaves new Twitch and YouTube videos out of More: its number, colour and name', async () => {
+    mocks.counts = { ...EMPTY_BADGE_COUNTS, notifications: { total: 1, attention: 1 }, twitch: { total: 90, attention: 0 }, youtube: { total: 35, attention: 0 } };
+    const { rerender } = render(<BottomNav />);
+    const more = () => within(screen.getByRole('navigation')).getByRole('button', { name: /^More/ });
+    expect(more().getAttribute('aria-label')).toBe('More, 1 unread');
+    expect(more().textContent).toBe('1More');
+
+    // Nothing but videos: no badge at all.
+    mocks.counts = { ...mocks.counts, notifications: { total: 0, attention: 0 } };
+    rerender(<BottomNav />);
+    expect(more().getAttribute('aria-label')).toBeNull();
+    expect(more().textContent).toBe('More');
+
+    // The counts stay on their own rows.
+    await userEvent.click(more());
+    const sheet = within(await screen.findByRole('dialog', { name: 'More' }));
+    expect(sheet.getByRole('link', { name: 'Twitch, 90 new videos' })).toBeTruthy();
+    expect(sheet.getByRole('link', { name: 'YouTube, 35 new videos' })).toBeTruthy();
+  });
+
+  it('keeps the count on a tab the user made of Twitch', () => {
+    useUIStore.setState({ navOrder: ['dashboard', 'twitch', 'movies', 'series'] });
+    mocks.counts = { ...EMPTY_BADGE_COUNTS, twitch: { total: 4, attention: 0 } };
+    render(<BottomNav />);
+    expect(within(screen.getByRole('navigation')).getByRole('link', { name: 'Twitch, 4 new videos' })).toBeTruthy();
   });
 
   it('caps the spoken count the way the badge shows it', () => {

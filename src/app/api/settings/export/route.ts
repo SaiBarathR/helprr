@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import type { ScheduledAlert, ScheduledAlertOccurrence, ServiceType, WatchlistItem, WatchlistTag } from '@prisma/client';
 import { prisma } from '@/lib/db';
+import { twitchPins, youtubePin } from '@/lib/archive/tool-pins';
 import { requireUserCapability } from '@/lib/auth';
 import { getOrCreateAppSettings } from '@/lib/app-settings';
 import { parseDiskThresholds } from '@/lib/disk-space';
@@ -337,7 +338,7 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
               pollLiveSecs: settings.pollLiveSecs,
               pollVideosSecs: settings.pollVideosSecs,
               reencodePreset: settings.reencodePreset,
-              pinnedTools: settings.pinnedTools,
+              pinnedTools: twitchPins(settings.pinnedTools),
             }
           : {},
         browserAuthToken: includeSecrets ? settings?.browserAuthToken ?? null : null,
@@ -354,8 +355,9 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
     }
 
     if (wantYoutube) {
-      const [settings, subscriptions, playlists] = await Promise.all([
+      const [settings, worker, subscriptions, playlists] = await Promise.all([
         prisma.youtubeSettings.findUnique({ where: { id: 'singleton' } }),
+        prisma.archiveSettings.findUnique({ where: { id: 'singleton' }, select: { pinnedTools: true } }),
         prisma.creatorSubscription.findMany({
           where: { userId: exporter.id, creator: { platform: YOUTUBE } },
           select: { notifyNewVods: true, creator: { include: { policy: true } } },
@@ -374,6 +376,7 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
               typePolicies: settings.typePolicies,
               jellyfinLibraryPath: settings.jellyfinLibraryPath,
               pollVideosSecs: settings.pollVideosSecs,
+              pinnedYtdlp: youtubePin(worker?.pinnedTools),
             }
           : undefined,
         subscriptions: subscriptions.map(({ notifyNewVods, creator: channel }) => ({
@@ -561,6 +564,8 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
               dateFormat: u.settings.dateFormat ?? null,
               watchingEpisodeDays: u.settings.watchingEpisodeDays,
               calendarMonitoredOnly: u.settings.calendarMonitoredOnly,
+              showNewVideoCounts: u.settings.showNewVideoCounts,
+              downloadedCountsAsSeen: u.settings.downloadedCountsAsSeen,
               defaultDesktopLayoutName: u.settings.defaultDesktopLayoutId
                 ? layoutNameById.get(u.settings.defaultDesktopLayoutId) ?? null
                 : null,
