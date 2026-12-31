@@ -2,6 +2,9 @@ import { Prisma, type PrismaClient, type ArchiveJob, type ArchiveJobKind, type A
 
 export const LEASE_MS = 60_000;
 
+// The columns hold UTC without a zone, and a database can run in another zone.
+const UTC_NOW = Prisma.sql`(NOW() AT TIME ZONE 'UTC')`;
+
 /** One atomic claim: SKIP LOCKED keeps two workers off one job, and an expired lease is taken over. */
 export async function claimJob(
   prisma: PrismaClient,
@@ -21,10 +24,10 @@ export async function claimJob(
     UPDATE "TwitchJob" SET
       "state" = 'RUNNING',
       "leaseOwner" = ${workerId},
-      "leaseUntil" = NOW() + (${LEASE_MS} * INTERVAL '1 millisecond'),
+      "leaseUntil" = ${UTC_NOW} + (${LEASE_MS} * INTERVAL '1 millisecond'),
       "attempts" = "attempts" + 1,
-      "startedAt" = COALESCE("startedAt", NOW()),
-      "updatedAt" = NOW()
+      "startedAt" = COALESCE("startedAt", ${UTC_NOW}),
+      "updatedAt" = ${UTC_NOW}
     WHERE "id" = (
       SELECT "id" FROM "TwitchJob"
       WHERE "platform"::text IN (${Prisma.join(platforms)})
@@ -32,8 +35,8 @@ export async function claimJob(
         AND "cancelRequested" = false
         ${minPriority === undefined ? Prisma.empty : Prisma.sql`AND "priority" >= ${minPriority}`}
         AND (
-          ("state" IN ('QUEUED', 'RETRY_WAIT', 'BLOCKED') AND "runAfter" <= NOW())
-          OR ("state" = 'RUNNING' AND "leaseUntil" < NOW())
+          ("state" IN ('QUEUED', 'RETRY_WAIT', 'BLOCKED') AND "runAfter" <= ${UTC_NOW})
+          OR ("state" = 'RUNNING' AND "leaseUntil" < ${UTC_NOW})
         )
       ORDER BY "priority" DESC, "runAfter" ASC, "createdAt" ASC
       LIMIT 1

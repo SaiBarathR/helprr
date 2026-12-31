@@ -8,7 +8,7 @@ vi.mock('@/lib/db', () => ({ get prisma() { return prisma; } }));
 
 import { enqueueDownload, DEFAULT_DOWNLOAD_OPTIONS, DEFAULT_YOUTUBE_OPTIONS, retryJob } from '@/lib/archive/jobs';
 import { REENCODE_NOW_PRIORITY } from '@/lib/archive/reencode-window';
-import { claimJob } from './claim';
+import { claimJob, LEASE_MS } from './claim';
 
 // Needs a migrated, disposable PostgreSQL; skipped without one.
 describe.skipIf(!url || !url.endsWith('/helprr_migration_test'))('Twitch queue against PostgreSQL', () => {
@@ -42,6 +42,25 @@ describe.skipIf(!url || !url.endsWith('/helprr_migration_test'))('Twitch queue a
     expect((await claimJob(db, 'worker', ['DOWNLOAD'], ['TWITCH']))?.id).toBe(jobId);
     expect(await claimJob(db, 'worker', ['DOWNLOAD'], ['TWITCH'])).toBeNull();
     expect((await claimJob(db, 'worker', ['DOWNLOAD'], ['TWITCH', 'YOUTUBE']))?.id).toBe(youtube.id);
+  });
+
+  it.each(['Asia/Kolkata', 'America/New_York'])('keeps to the clock when the database runs in %s', async (zone) => {
+    const zoned = new PrismaClient({ datasources: { db: { url: `${url}?options=-c%20TimeZone%3D${zone}` } } });
+    try {
+      const { jobId } = await enqueueDownload(request());
+      const job = await claimJob(zoned, 'worker', ['DOWNLOAD'], ['TWITCH']);
+      expect(job?.id).toBe(jobId);
+      expect(Math.abs(job!.leaseUntil!.getTime() - Date.now() - LEASE_MS)).toBeLessThan(10_000);
+
+      // Renewed by its worker, so no other may take it.
+      await db.archiveJob.update({ where: { id: jobId }, data: { leaseUntil: new Date(Date.now() + LEASE_MS) } });
+      expect(await claimJob(zoned, 'other', ['DOWNLOAD'], ['TWITCH'])).toBeNull();
+
+      await db.archiveJob.update({ where: { id: jobId }, data: { state: 'RETRY_WAIT', runAfter: new Date(Date.now() + 3_600_000) } });
+      expect(await claimJob(zoned, 'worker', ['DOWNLOAD'], ['TWITCH'])).toBeNull();
+    } finally {
+      await zoned.$disconnect();
+    }
   });
 
   it('claims nothing when no platform is ready', async () => {
