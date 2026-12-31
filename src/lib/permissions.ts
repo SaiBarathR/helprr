@@ -50,7 +50,6 @@ const MEMBER_ALLOWED: readonly Capability[] = [
   // Notifications — own history + the non-admin event channels.
   'notifications.view',
   'notify.media',
-  'notify.jellyfin',
   'notify.watchlist',
   'notify.scheduled',
   'notify.requests',

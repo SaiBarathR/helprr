@@ -44,6 +44,14 @@ interface RetentionLimits {
   deleteAfterWatchedDays: number | null;
 }
 
+/**
+ * When this copy was watched, if it was. Jellyfin gives a deleted video that comes back its old
+ * watched date, so a date from before the file was saved is about an earlier copy.
+ */
+export function watchedSinceSaved(savedAt: Date, watchedAt: Date | undefined): Date | undefined {
+  return watchedAt && watchedAt > savedAt ? watchedAt : undefined;
+}
+
 /** Why the rules would delete a file, or null. `rank` is its place among its streamer's videos of that type, newest first. */
 export function retentionReason(
   policy: RetentionLimits,
@@ -56,7 +64,8 @@ export function retentionReason(
   if (policy.deleteAfterDays !== null && now.getTime() - file.savedAt.getTime() > policy.deleteAfterDays * DAY_MS) {
     return `saved more than ${policy.deleteAfterDays} days ago`;
   }
-  if (policy.deleteAfterWatchedDays !== null && file.watchedAt && now.getTime() - file.watchedAt.getTime() > policy.deleteAfterWatchedDays * DAY_MS) {
+  const watchedAt = watchedSinceSaved(file.savedAt, file.watchedAt);
+  if (policy.deleteAfterWatchedDays !== null && watchedAt && now.getTime() - watchedAt.getTime() > policy.deleteAfterWatchedDays * DAY_MS) {
     return `watched more than ${policy.deleteAfterWatchedDays} days ago`;
   }
   return null;

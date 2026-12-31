@@ -9,7 +9,7 @@ import {
   torrentStateBadge,
   type TorrentFacetFilters,
 } from './torrent-list';
-import { torrentCounters } from '@/lib/qbittorrent-summary';
+import { projectTorrentsForSummary, torrentCounters } from '@/lib/qbittorrent-summary';
 import type { QBittorrentTorrent } from '@/types';
 import type { TorrentsFilterPreference } from '@/lib/store';
 
@@ -94,10 +94,28 @@ describe('qBittorrent status filters', () => {
     expect(matching('inactive', 1)).not.toContain('stalledDL');
   });
 
+  // 5.2 changed TorrentImpl::isActive to "transferring now", whatever the state;
+  // its rows are the ones with a share_limit_action.
+  it('counts only transferring torrents as active on qBittorrent 5.2 and newer', () => {
+    for (const state of ALL_STATES) {
+      const active = (dlspeed: number, upspeed: number) =>
+        matchesTorrentFilter({ ...torrent(state, upspeed), dlspeed, share_limit_action: 'Default' }, 'active');
+      expect([state, active(0, 0), active(1, 0), active(0, 1)]).toEqual([state, false, true, true]);
+    }
+  });
+
+  it('keeps the version marker on the rows a browser and the server filter get', () => {
+    const [newer, older] = projectTorrentsForSummary([
+      { ...torrent('metaDL'), share_limit_action: 'Default' } as QBittorrentTorrent,
+      torrent('metaDL'),
+    ]);
+    expect([matchesTorrentFilter(newer, 'active'), matchesTorrentFilter(older, 'active')]).toEqual([false, true]);
+  });
+
   it('splits every torrent between Active and Inactive, and between Running and Paused', () => {
-    for (const upspeed of [0, 1]) {
+    for (const [upspeed, share_limit_action] of [[0], [1], [0, 'Default'], [1, 'Default']] as [number, string?][]) {
       for (const state of ALL_STATES) {
-        const t = torrent(state, upspeed);
+        const t = { ...torrent(state, upspeed), share_limit_action };
         expect([state, matchesTorrentFilter(t, 'active')]).toEqual([state, !matchesTorrentFilter(t, 'inactive')]);
         expect([state, matchesTorrentFilter(t, 'running')]).toEqual([state, !matchesTorrentFilter(t, 'paused')]);
       }

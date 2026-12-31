@@ -33,7 +33,7 @@ async function postHandler() {
           ratio: decision.torrent.ratio,
           progress: decision.torrent.progress,
           private: Boolean(decision.torrent.private),
-          deleteSourceFiles: decision.rule.deleteSourceFiles,
+          deleteSourceFiles: decision.rule.deleteSourceFiles && !decision.sharedWith,
         })),
       };
     });

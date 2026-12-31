@@ -11,8 +11,9 @@ vi.mock('@/components/ui/app-link', () => ({
   default: ({ children, href }: { children: ReactNode; href: string }) => <a href={href}>{children}</a>,
 }));
 vi.mock('@/components/layout/navigation-provider', () => ({ useAppRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
+const me = vi.hoisted(() => ({ role: 'member' }));
 vi.mock('@/components/permission-provider', () => ({
-  useMe: () => ({ id: 'u1', role: 'member', capabilities: {} }),
+  useMe: () => ({ id: 'u1', role: me.role, capabilities: {} }),
   hasCapability: () => true,
 }));
 vi.mock('@/components/layout/badge-provider', () => ({
@@ -78,5 +79,21 @@ describe('Notifications list that could not load', () => {
     serveList(() => Promise.resolve(page([])));
     renderPage();
     expect(await screen.findByText('No notifications yet')).toBeTruthy();
+  });
+});
+
+describe('Event type filter', () => {
+  afterEach(() => { me.role = 'member'; });
+
+  it.each([['member', false], ['admin', true]])('for a %s offers admin-only events: %s', async (role, offered) => {
+    me.role = role;
+    serveList(() => Promise.resolve(page([])));
+    renderPage();
+    await userEvent.setup().click(await screen.findByRole('button', { name: /filter/i }));
+
+    expect(await screen.findByRole('button', { name: 'Now in Your Library' })).toBeTruthy();
+    for (const label of ['Playback Started', 'Security Alert']) {
+      expect(Boolean(screen.queryByRole('button', { name: label }))).toBe(offered);
+    }
   });
 });

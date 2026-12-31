@@ -1,5 +1,7 @@
+import type { NotificationChannel } from '@prisma/client';
 import { ADMIN_ONLY_EVENT_TYPES, EVENT_TYPE_TO_CAPABILITY } from '@/lib/capabilities';
 import { EVENT_TYPES, type NotificationEventType } from '@/lib/notification-events';
+import { serializeChannel } from '@/lib/notification-channels/config';
 import { can } from '@/lib/permissions';
 
 // Request parsing shared by the channel routes and the settings import.
@@ -10,6 +12,13 @@ type ChannelOwner = Parameters<typeof can>[0] & { role: string };
 export function receivableEventTypes(user: ChannelOwner): NotificationEventType[] {
   return EVENT_TYPES.filter((type) =>
     (!ADMIN_ONLY_EVENT_TYPES.has(type) || user.role === 'admin') && can(user, EVENT_TYPE_TO_CAPABILITY[type]));
+}
+
+/** The channel as its owner sees it, without events saved earlier that they no longer receive. */
+export function serializeOwnChannel(user: ChannelOwner, row: NotificationChannel) {
+  const receivable = new Set<string>(receivableEventTypes(user));
+  const channel = serializeChannel(row);
+  return { ...channel, events: channel.events.filter((type) => receivable.has(type)) };
 }
 
 /** The requested events the user may receive, deduplicated; null when the value is not a list. */

@@ -43,6 +43,7 @@ import {
 } from './strikes';
 import { resetFailureNotify, shouldNotifyFailure } from './notify-throttle';
 import { processWithLimit } from './concurrency';
+import { createSharedFilesCheck, keepFilesFor, markSharedFiles, sharedFilesUnknownWarning } from './shared-files';
 import { fetchFullQueue, QUEUE_PAGE_SIZE, MAX_QUEUE_PAGES } from './queue-pagination';
 import {
   assertExecutionBinding,
@@ -317,7 +318,7 @@ export async function runQueueCleanerCycle(opts: RunOptions): Promise<QueueEvalu
     const hash = strike.hash.toLowerCase();
     journal.clear({ hash, torrentName: listedNames.get(hash) ?? '', strikeType: strike.strikeType, ruleId: strike.ruleId });
   }
-  const decisions: QueueDecision[] = [];
+  let decisions: QueueDecision[] = [];
   const pendingStrikes: PendingStrike[] = [];
   const warnings: string[] = [];
   const duplicates = duplicateHashWarning(source.duplicateNames);
@@ -564,6 +565,9 @@ export async function runQueueCleanerCycle(opts: RunOptions): Promise<QueueEvalu
   for (const d of decisions) {
     d.linkedAll = correlation.byHash.get(d.torrent.hash.toLowerCase()) ?? (d.linked ? [d.linked] : []);
   }
+  const marked = await markSharedFiles(decisions, deletesFiles, source.clients, source.listed);
+  decisions = marked.decisions;
+  if (marked.unknown > 0) warnings.push(sharedFilesUnknownWarning(marked.unknown));
   const binding = buildExecutionBinding(
     'queue',
     configFingerprint,
@@ -644,7 +648,8 @@ export async function runQueueCleanerCycle(opts: RunOptions): Promise<QueueEvalu
 
     await writeStrikeAddedHistory(pendingStrikes, opts);
 
-    await processWithLimit(decisions, CLEANUP_CONCURRENCY, async (d) => {
+    // One at a time when files are shared: each removal looks at what the last one left.
+    await processWithLimit(decisions, decisions.some((d) => d.sharedWith) ? 1 : CLEANUP_CONCURRENCY, async (d) => {
       try {
         const revalidation = await revalidateQueueDecision(d, configFingerprint, scopeFingerprint);
         const outcome = revalidation.ok
@@ -867,7 +872,8 @@ async function revalidateQueueDecision(
     }
 
     // The qBittorrent the preview found it in, never another one.
-    const qbit = await getQBittorrentClient(expected.torrent.qbitInstanceId);
+    const { qbitInstanceId } = expected.torrent;
+    const qbit = await getQBittorrentClient(qbitInstanceId);
     const torrents = await qbit.getTorrents(undefined, undefined, undefined, undefined, expected.torrent.hash);
     if (torrents.length !== 1) {
       return { ok: false, status: 'stale', message: 'Torrent is no longer present', errorMessage: 'Torrent disappeared after preview' };
@@ -1012,8 +1018,15 @@ async function revalidateQueueDecision(
     if (!current) {
       return { ok: false, status: 'stale', message: 'Torrent no longer meets the reviewed cleanup condition', errorMessage: 'Cleanup condition changed after preview' };
     }
+    if (expected.sharedWith) current = keepFilesFor(current, expected.sharedWith);
     if (candidateFingerprint([queueCandidateBinding(current)]) !== candidateFingerprint([queueCandidateBinding(expected)])) {
       return { ok: false, status: 'stale', message: 'Cleanup action or linked queue scope changed after preview', errorMessage: 'Candidate binding changed after preview' };
+    }
+    // A torrent using the same files may have turned up since: they stay then too.
+    if (!current.sharedWith && deletesFiles(current)) {
+      const listed = (await qbit.getTorrents()).map((other) => ({ ...other, qbitInstanceId }));
+      const sharedWith = await createSharedFilesCheck(new Map([[qbitInstanceId, qbit]]), listed)(torrent);
+      if (sharedWith) current = keepFilesFor(current, sharedWith);
     }
     return { ok: true, decision: current };
   } catch (error) {
@@ -1271,6 +1284,11 @@ async function triggerQueueResearch(d: QueueDecision): Promise<{ reSearched: boo
   }
 }
 
+/** Whether a run deletes the torrent, and its files with it, by the rules of executeQueueCleanerRemoval. */
+function deletesFiles({ torrent, options }: QueueDecision): boolean {
+  return !options.changeCategory && (isTorrentPrivate(torrent) === false || options.deletePrivate);
+}
+
 export async function executeQueueCleanerRemoval(
   d: QueueDecision,
   run: CleanupRunContext,
@@ -1280,6 +1298,10 @@ export async function executeQueueCleanerRemoval(
   // Fail closed on unknown privacy (older qBittorrent omits the field):
   // only a confirmed-public torrent may be deleted without deletePrivate.
   const shouldDeleteFromClient = isTorrentPrivate(d.torrent) === false || d.options.deletePrivate;
+  // An Arr deletes the files with the torrent, even for a blocklisted item it was told to
+  // leave in the client ("Remove Failed"). When another torrent uses them, the torrent goes
+  // first, on its own, and the Arr is only asked once it is gone.
+  const keepFiles = Boolean(d.sharedWith) && deletesFiles(d);
   const targets: CleanupItemOutcome['targets'] = [];
 
   if (links.length === 0 && !shouldDeleteFromClient) {
@@ -1327,9 +1349,54 @@ export async function executeQueueCleanerRemoval(
   };
 
   let removedFromClientObserved = false;
-  if (links.length > 0) {
+  let torrentStays = false;
+  if (links.length === 0 || keepFiles) {
+    let callError: string | undefined;
+    const startedAt = new Date();
+    try {
+      const qbit = await getQBittorrentClient(d.torrent.qbitInstanceId);
+      await qbit.deleteTorrent(d.torrent.hash, !keepFiles);
+    } catch (error) {
+      callError = formatError(error);
+    }
+    const after = await inspectQbit(d.torrent);
+    torrentStays = after.state !== 'absent';
+    const errorMessage = [callError, after.errorMessage].filter(Boolean).join('; ');
+    targets.push({
+      target: 'qbittorrent',
+      instanceId: d.torrent.qbitInstanceId,
+      attempted: true,
+      before: 'present',
+      after: after.state,
+      ...(errorMessage ? { errorMessage } : {}),
+    });
+    await recordOperationAudit({
+      user: run.actor,
+      service: 'QBITTORRENT',
+      instanceId: d.torrent.qbitInstanceId,
+      operation: 'DELETE_TORRENT',
+      targetType: 'torrent',
+      targetTitle: d.torrent.name,
+      itemCount: 1,
+      filesDeleted: !keepFiles,
+      details: {
+        ...auditDetails,
+        deleteFiles: !keepFiles,
+        ...(keepFiles && { filesSharedWith: d.sharedWith }),
+        before: 'present',
+        after: after.state,
+        callError: callError ?? null,
+      },
+      startedAt,
+      success: after.state === 'absent',
+      errorMessage: after.state === 'absent'
+        ? null
+        : errorMessage || 'qBittorrent still reports the torrent after deletion',
+    });
+  }
+  if (links.length > 0 && !torrentStays) {
     for (const link of links) {
-      const removeFromClient = !d.options.changeCategory && shouldDeleteFromClient && !removedFromClientObserved;
+      const removeFromClient = !d.options.changeCategory && shouldDeleteFromClient && !keepFiles && !removedFromClientObserved;
       const options = {
         removeFromClient,
         blocklist: !d.options.changeCategory && d.options.reSearch,
@@ -1386,47 +1453,6 @@ export async function executeQueueCleanerRemoval(
             : 'qBittorrent still reports the torrent after removal'),
       });
     }
-  } else {
-    let callError: string | undefined;
-    const startedAt = new Date();
-    try {
-      const qbit = await getQBittorrentClient(d.torrent.qbitInstanceId);
-      await qbit.deleteTorrent(d.torrent.hash, true);
-    } catch (error) {
-      callError = formatError(error);
-    }
-    const after = await inspectQbit(d.torrent);
-    const errorMessage = [callError, after.errorMessage].filter(Boolean).join('; ');
-    targets.push({
-      target: 'qbittorrent',
-      instanceId: d.torrent.qbitInstanceId,
-      attempted: true,
-      before: 'present',
-      after: after.state,
-      ...(errorMessage ? { errorMessage } : {}),
-    });
-    await recordOperationAudit({
-      user: run.actor,
-      service: 'QBITTORRENT',
-      instanceId: d.torrent.qbitInstanceId,
-      operation: 'DELETE_TORRENT',
-      targetType: 'torrent',
-      targetTitle: d.torrent.name,
-      itemCount: 1,
-      filesDeleted: true,
-      details: {
-        ...auditDetails,
-        deleteFiles: true,
-        before: 'present',
-        after: after.state,
-        callError: callError ?? null,
-      },
-      startedAt,
-      success: after.state === 'absent',
-      errorMessage: after.state === 'absent'
-        ? null
-        : errorMessage || 'qBittorrent still reports the torrent after deletion',
-    });
   }
 
   const qbitAfter = await inspectQbit(d.torrent);
@@ -1482,7 +1508,7 @@ export async function executeQueueCleanerRemoval(
       logger.warn('Could not clear strikes after a removal', { hash: hashLc, err: String(err) }, { scope: LOG });
     }
   }
-  const filesDeleted = action === 'removedFromClient' && qbitAfter.state === 'absent' && shouldDeleteFromClient;
+  const filesDeleted = action === 'removedFromClient' && qbitAfter.state === 'absent' && shouldDeleteFromClient && !keepFiles;
   const errorMessage = status === 'succeeded'
     ? null
     : targetErrors.join('; ') || 'Cleanup targets did not reach the intended state';
@@ -1493,7 +1519,7 @@ export async function executeQueueCleanerRemoval(
         action: action as 'removedFromClient' | 'removedFromQueue' | 'categoryChanged',
         filesDeleted,
         reSearched,
-        message: 'Cleanup action reconciled successfully',
+        message: `Cleanup action reconciled successfully${keepFiles ? `; the files stay, "${d.sharedWith}" uses them` : ''}`,
         errorMessage: null,
         targets,
       }

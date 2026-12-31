@@ -11,6 +11,7 @@ import {
   matchesTorrentFilter,
   mergeTorrents,
   torrentActionMessage,
+  torrentBulkWords,
 } from '../torrent-list';
 
 const torrent = (extra: Partial<QBittorrentTorrent> = {}) => ({
@@ -22,10 +23,10 @@ const torrent = (extra: Partial<QBittorrentTorrent> = {}) => ({
 
 describe('torrent list formatting', () => {
   it('names each action for one torrent and for a selection', () => {
-    expect(torrentActionMessage('forceStart', 'single')).toBe('Force started');
-    expect(torrentActionMessage('setCategory', 'bulk')).toBe('set category for');
-    expect(torrentActionMessage('unknown', 'single')).toBe('Action successful');
-    expect(torrentActionMessage('unknown', 'bulk')).toBe('Updated');
+    expect(torrentActionMessage('forceStart')).toBe('Force started');
+    expect(torrentActionMessage('unknown')).toBe('Action successful');
+    expect(torrentBulkWords('forceStart')).toEqual({ done: 'Force started', verb: 'force start' });
+    expect(torrentBulkWords('unknown')).toEqual({ done: 'Updated', verb: 'update' });
   });
 
   it('formats sizes, speeds, ETAs and seeding time', () => {

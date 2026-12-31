@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   sentKeys: new Set<string>(),
   sent: [] as Array<{ title: string; body: string; dedupeKey?: string; userIds?: string[]; metadata?: Record<string, unknown> }>,
   findUsers: vi.fn(),
+  failKey: '',
 }));
 
 vi.mock('@/lib/db', () => ({
@@ -23,7 +24,12 @@ vi.mock('@/lib/db', () => ({
   },
 }));
 vi.mock('./shared', () => ({
-  notifyAndLog: vi.fn(async (event: (typeof mocks.sent)[number]) => { mocks.sent.push(event); return 1; }),
+  notifyAndLog: vi.fn(async (event: (typeof mocks.sent)[number]) => {
+    if (event.dedupeKey === mocks.failKey) return null; // as notifyAndLog when the row could not be written
+    mocks.sent.push(event);
+    mocks.sentKeys.add(event.dedupeKey!);
+    return 1;
+  }),
 }));
 vi.mock('@/lib/logger', () => ({ logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 
@@ -46,6 +52,7 @@ const LIDARR_ROWS = [
 beforeEach(() => {
   mocks.sent = [];
   mocks.sentKeys = new Set();
+  mocks.failKey = '';
   mocks.findUsers.mockReset().mockImplementation(async () => mocks.users);
   mocks.users = [
     { id: 'admin', role: 'admin', template: 'admin', permissions: {} },
@@ -92,6 +99,7 @@ describe('activity digest and the music library', () => {
     expect(mocks.sent.map((e) => e.dedupeKey)).toEqual(['activity-digest-daily-2026-11-13']);
 
     mocks.sent = [];
+    mocks.sentKeys.clear();
     mocks.users = [{ id: 'no-music', role: 'member', template: 'member', permissions: { 'music.view': false } }];
     mocks.rows = LIDARR_ROWS;
     await checkActivityDigest(context);
@@ -125,6 +133,45 @@ describe('activity digest and the music library', () => {
       [`${key}-without-series-movies-music`, ['none'], { qbittorrent: 1 }],
       [key, undefined, { sonarr: 1, radarr: 1, lidarr: 4, qbittorrent: 1 }],
     ]);
+  });
+
+  it('leaves admin-only events, such as someone else watching, out of the digest members get', async () => {
+    const playback = row('jellyfinPlaybackStart', 'Ann is watching Dune', 'jellyfin');
+    mocks.rows = [...LIDARR_ROWS, playback, row('torrentCompleted', 'C', 'qbittorrent')];
+    await checkActivityDigest(context);
+
+    const key = 'activity-digest-daily-2026-11-13';
+    expect(mocks.sent.map((e) => [e.dedupeKey, e.userIds, e.metadata?.sourceCounts])).toEqual([
+      [`${key}-without-admin-events`, ['member'], { lidarr: 4, qbittorrent: 1 }],
+      [`${key}-without-music-admin-events`, ['no-music'], { qbittorrent: 1 }],
+      [key, undefined, { lidarr: 4, jellyfin: 1, qbittorrent: 1 }],
+    ]);
+    for (const partial of mocks.sent.slice(0, 2)) {
+      expect(partial.body).not.toMatch(/Jellyfin|Ann|Dune/);
+      expect(partial.metadata).not.toHaveProperty('includesAdminEvents');
+    }
+    expect(mocks.sent[2].body).toContain('1 Jellyfin');
+    expect(mocks.sent[2].metadata).toMatchObject({ includesAdminEvents: true });
+  });
+
+  it('sends members no digest when only admin-only events happened', async () => {
+    mocks.rows = [row('jellyfinPlaybackStart', 'Ann is watching Dune', 'jellyfin')];
+    await checkActivityDigest(context);
+    expect(mocks.sent.map((e) => [e.dedupeKey, e.metadata?.includesAdminEvents])).toEqual([['activity-digest-daily-2026-11-13', true]]);
+  });
+
+  it('tries a digest that could not be sent again, and sends each only once', async () => {
+    const key = 'activity-digest-daily-2026-11-13';
+    mocks.rows = [...LIDARR_ROWS, row('jellyfinPlaybackStart', 'Ann is watching Dune', 'jellyfin'), row('torrentCompleted', 'C', 'qbittorrent')];
+    // The full digest's row ends the window, so it waits for the members' one.
+    mocks.failKey = `${key}-without-admin-events`;
+    await checkActivityDigest(context);
+    expect(mocks.sent.map((e) => e.dedupeKey)).toEqual([`${key}-without-music-admin-events`]);
+
+    mocks.failKey = '';
+    await checkActivityDigest(context);
+    await checkActivityDigest(context);
+    expect(mocks.sent.map((e) => e.dedupeKey)).toEqual([`${key}-without-music-admin-events`, `${key}-without-admin-events`, key]);
   });
 
   it('does not build a separate digest for a library nothing happened in', async () => {

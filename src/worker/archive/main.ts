@@ -19,7 +19,7 @@ import { DiskGuardError, runDownload, WaitForRecordingError } from './pipeline';
 import { deleteExpiredOriginals, probeGpu, runReencode } from './reencode';
 import { assertSeparateRoots, isMountedFolder } from './library-paths';
 import { DeferJobError, JobCancelledError, LeaseLostError } from './process';
-import { noteAccount, readAccountFailure } from './youtube-account';
+import { classifyYoutubeError, noteAccount, readAccountFailure } from './youtube-account';
 import { activeVersion, ensureTools, latestVersion, setSmokeVideo, TWITCH_TOOLS, updateTools, YOUTUBE_TOOLS, type ToolName } from './tools';
 import { TWITCH } from '@/lib/twitch/platform';
 import { withoutSignedLinks } from '@/lib/archive/redact-links';
@@ -241,7 +241,7 @@ async function runJob(job: ArchiveJob): Promise<void> {
       });
     } else {
       const message = error instanceof Error ? error.message : String(error);
-      let errorClass = classifyJobError(message, job.platform);
+      let errorClass = job.platform === 'YOUTUBE' ? classifyYoutubeError(error) : classifyJobError(message, job.platform);
       let toolsFailed = errorClass === 'extractor';
       if (job.platform === 'YOUTUBE' && session?.cookiesFile) {
         ({ errorClass, toolsFailed } = readAccountFailure(error));
@@ -434,7 +434,8 @@ async function ensureYoutubeTool(pins: Partial<Record<ToolName, string>>): Promi
   if (!youtubeMounted) return;
   youtubeToolTriedAt = Date.now();
   try {
-    await ensureTools(pins, YOUTUBE_TOOLS);
+    // A pause ends on new tools, also when a start or a new image brought them.
+    if (await ensureTools(pins, YOUTUBE_TOOLS)) await pauseStores.YOUTUBE.clear();
     if (!PLATFORMS.includes('YOUTUBE')) PLATFORMS.push('YOUTUBE');
   } catch (error) {
     PLATFORMS.splice(0, PLATFORMS.length, ...PLATFORMS.filter((platform) => platform !== 'YOUTUBE'));
@@ -607,7 +608,7 @@ async function main(): Promise<void> {
   const settings = await prisma.archiveSettings.findUnique({ where: { id: 'singleton' } });
   appliedPins = JSON.stringify(settings?.pinnedTools ?? {});
   const pins = (settings?.pinnedTools ?? {}) as Partial<Record<ToolName, string>>;
-  await ensureTools(pins, TWITCH_TOOLS);
+  if (await ensureTools(pins, TWITCH_TOOLS)) await pauseStores.TWITCH.clear();
   await ensureYoutubeTool(pins);
 
   gpuAvailable = await probeGpu();

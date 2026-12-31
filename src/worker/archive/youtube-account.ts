@@ -8,17 +8,32 @@ const SIGN_IN_ERROR = /^ERROR: .*confirm your age/im;
 const ERROR_LINES = /^ERROR: .*$/gm;
 const CHALLENGE_FAILED = /(?:challenge|signature) solving failed/i;
 
+const outputOf = (error: unknown) => {
+  const message = error instanceof Error ? error.message : String(error);
+  return { message, output: error instanceof ProcessFailedError ? error.output : message };
+};
+
+/**
+ * From what yt-dlp called an error, because its passing remarks name the age limit and its own
+ * options. A block or a rate limit counts from a remark too: the error after it can be vaguer.
+ */
+export function classifyYoutubeError(error: unknown): TwitchErrorClass {
+  const { message, output } = outputOf(error);
+  const errorClass = classifyJobError(output.match(ERROR_LINES)?.join('\n') ?? message, 'YOUTUBE');
+  if (errorClass !== 'transient' && errorClass !== 'extractor') return errorClass;
+  const remarked = classifyJobError(message, 'YOUTUBE');
+  return remarked === 'blocked' || remarked === 'rateLimited' ? remarked : errorClass;
+}
+
 /**
  * Why a job that used the spare account failed. Only a request to sign in, or yt-dlp saying the
  * cookies stopped working, is about the account. The rest looks alike but is not:
  * - Without a solved challenge yt-dlp drops the formats YouTube did give, then prints whatever
  *   reason another player gave, often the age limit.
  * - "Sorry, this content is age-restricted" is what a signed-in account gets.
- * - Its passing remarks name the age limit and its own options, so only its errors are read.
  */
 export function readAccountFailure(error: unknown): { errorClass: TwitchErrorClass; toolsFailed: boolean } {
-  const message = error instanceof Error ? error.message : String(error);
-  const output = error instanceof ProcessFailedError ? error.output : message;
+  const { output } = outputOf(error);
   if (ROTATED.test(output)) return { errorClass: 'cookiesExpired', toolsFailed: false };
 
   if (AGE_ERROR.test(output)) {
@@ -27,7 +42,7 @@ export function readAccountFailure(error: unknown): { errorClass: TwitchErrorCla
     // Without a failed challenge it is this video alone, which must not pause every download.
     return { errorClass: 'extractor', toolsFailed: challengeFailed };
   }
-  const errorClass = classifyJobError(output.match(ERROR_LINES)?.join('\n') ?? message, 'YOUTUBE');
+  const errorClass = classifyYoutubeError(error);
   return { errorClass, toolsFailed: errorClass === 'extractor' };
 }
 

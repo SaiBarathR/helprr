@@ -1,6 +1,8 @@
 export interface SpeedLimitTarget {
   hash: string;
   name: string;
+  category?: string;
+  share_limit_action?: string;
   dl_limit: number;
   up_limit: number;
   // The torrent's own share limits (-2 uses the global one); missing on a

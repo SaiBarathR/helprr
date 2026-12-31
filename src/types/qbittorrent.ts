@@ -44,6 +44,8 @@ export interface QBittorrentTorrent {
   seeding_time_limit?: number;
   inactive_seeding_time_limit?: number;
   private?: boolean;
+  /** What the torrent does at its share limits ("Default", "Stop", "Remove", …); only qBittorrent 5.2 and newer send it. */
+  share_limit_action?: string;
   /** The current tracker's host name only ('' without one); never its URL, which can hold a passkey. */
   tracker_host?: string;
 }
@@ -57,10 +59,12 @@ export interface QBittorrentTorrent {
  */
 export interface QBittorrentTorrentInfo extends QBittorrentTorrent {
   magnet_uri: string;
+  /** Where its data is: the file, its folder, or the save folder when it has no folder of its own. */
+  content_path?: string;
+  /** Where an unfinished torrent is kept, when that is not the save folder. */
+  download_path?: string;
   /** Current working tracker URL (empty when qBittorrent has none active). */
   tracker?: string;
-  /** What the torrent does at its share limits ("Default", "Stop", "Remove", …); qBittorrent 5.2 and newer. */
-  share_limit_action?: string;
   /** How its share limits combine ("Default", "MatchAny", "MatchAll"); qBittorrent 5.3 and newer. */
   share_limits_mode?: string;
 }

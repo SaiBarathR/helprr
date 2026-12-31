@@ -13,6 +13,8 @@ import { useCan } from '@/components/permission-provider';
 import type { QBittorrentTorrent } from '@/types';
 import { SpeedLimitInput } from '../../_components/speed-limit-input';
 import { ShareLimitsSection, type ShareLimitValues } from '../../_components/share-limits-section';
+import { mayHaveCategoryLimits, shareLimitSource } from '../../_components/category-share-limits';
+import { useLimitCategories } from '../../_components/use-categories';
 import { TorrentLocationSection, TorrentQueueSection, TorrentTagsSection } from '../../_components/torrent-organize-sections';
 import { parseTorrentTags } from '../../_components/torrent-tags';
 import { torrentQueryKey, useTorrent, useTorrentAction } from '../../_components/use-torrent';
@@ -43,6 +45,7 @@ export default function TorrentSettingsPage() {
 
   const torrentQuery = useTorrent(hash);
   const torrent = torrentQuery.data;
+  const limitCategories = useLimitCategories(!!torrent && mayHaveCategoryLimits(torrent));
   const runAction = useTorrentAction();
 
   const setTorrentField = <K extends keyof QBittorrentTorrent>(field: K, value: QBittorrentTorrent[K]) => {
@@ -145,6 +148,11 @@ export default function TorrentSettingsPage() {
             ratio_limit: torrent.max_ratio,
             seeding_time_limit: torrent.max_seeding_time,
             inactive_seeding_time_limit: torrent.max_inactive_seeding_time,
+          }}
+          sources={{
+            ratio_limit: shareLimitSource(torrent, 'ratio_limit', limitCategories),
+            seeding_time_limit: shareLimitSource(torrent, 'seeding_time_limit', limitCategories),
+            inactive_seeding_time_limit: shareLimitSource(torrent, 'inactive_seeding_time_limit', limitCategories),
           }}
           readOnly={!canBandwidth}
           onSave={saveShareLimits}
