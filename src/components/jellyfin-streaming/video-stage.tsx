@@ -770,9 +770,9 @@ export function VideoStage({ mediaContainer }: { mediaContainer: HTMLDivElement 
                 Skip {intro.Type}
               </Button>
             )}
-            {credits && expanded && !locked && panel === 'none' && (
+            {credits && nextItem && expanded && !locked && panel === 'none' && (
               <Button variant="secondary" className="absolute right-[max(1rem,env(safe-area-inset-right))] bottom-36 z-10" onClick={() => void playback.next()}>
-                Next episode
+                {nextItem.Type === 'Episode' ? 'Next episode' : 'Next'}
               </Button>
             )}
 
