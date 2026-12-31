@@ -193,6 +193,18 @@ describe('RateControl', () => {
     expect(byLabel('Rated The Matrix: I like this')).not.toBeNull();
   });
 
+  it('shows the saved rating again when the connection is gone, with nothing to read it from', async () => {
+    stored = 'up';
+    render();
+    await flush();
+    fetchMock.mockImplementation(async () => { throw new TypeError('Load failed'); });
+    act(() => byLabel('Rated The Matrix: I like this')!.click());
+    await flush();
+    act(() => byLabel('Love this!')!.click());
+    await flush();
+    expect(byLabel('Rated The Matrix: I like this')).not.toBeNull();
+  });
+
   it('reads nothing until a lazy control is opened', async () => {
     render(true);
     await flush();

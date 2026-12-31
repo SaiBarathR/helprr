@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fetchOrOffline, isOfflineError, isQueryOffline, OfflineError } from './network-error';
+import { fetchOrOffline, isOfflineError, isQueryOffline, loadFailure, OfflineError } from './network-error';
 
 describe('fetchOrOffline', () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -62,5 +62,20 @@ describe('isQueryOffline', () => {
 
   it('is not offline for an empty result that loaded', () => {
     expect(isQueryOffline(query({ data: [] }))).toBe(false);
+  });
+});
+
+describe('loadFailure', () => {
+  const query = (over: Partial<Parameters<typeof loadFailure>[0]>) => ({ isError: false, error: null, fetchStatus: 'idle' as const, data: undefined, ...over });
+
+  it('says offline when nothing could load, and the page\'s own message for a server error', () => {
+    expect(loadFailure(query({ fetchStatus: 'paused' }), 'Broken')).toBe("You're offline");
+    expect(loadFailure(query({ isError: true, error: new Error('502') }), 'Broken')).toBe('Broken');
+  });
+
+  it('leaves alone what loaded, or is still loading', () => {
+    expect(loadFailure(query({ fetchStatus: 'fetching' }), 'Broken')).toBeNull();
+    expect(loadFailure(query({ data: [] }), 'Broken')).toBeNull();
+    expect(loadFailure(query({ isError: true, error: new Error('502'), data: [1] }), 'Broken')).toBeNull();
   });
 });

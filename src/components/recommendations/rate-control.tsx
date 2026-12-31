@@ -115,18 +115,21 @@ export function RateControl({
     onMutate: async (rating) => {
       const key = ratingKey(itemKey!);
       await queryClient.cancelQueries({ queryKey: key });
+      const before = queryClient.getQueryData<Rating | null>(key);
       queryClient.setQueryData(key, rating);
+      return before;
     },
-    onError: () => {
+    onError: (_error, _rating, before) => {
+      // Not over a newer choice that is still waiting its turn.
+      if (queryClient.isMutating({ mutationKey }) <= 1) queryClient.setQueryData(ratingKey(itemKey!), before ?? null);
       toast.error("Couldn't save your rating.");
     },
     // Only once the title's last queued choice has settled: an earlier one's
-    // refetch would show the server's older rating over the newer choice. The
-    // refetch also puts back the saved rating after a failure.
+    // refetch would show the server's older rating over the newer choice.
     onSettled: () => {
       if (queryClient.isMutating({ mutationKey }) > 1) return;
       // Read the saved rating even where the query is idle (a closed tile menu
-      // is lazy), so a failed save never leaves its optimistic choice showing.
+      // is lazy).
       void queryClient.fetchQuery({ queryKey: ratingKey(itemKey!), queryFn: () => fetchRating(itemKey!), staleTime: 0 }).catch(() => undefined);
       void queryClient.invalidateQueries({ predicate: isRecommendationQuery });
       for (const queryKey of AFFECTED_QUERIES) void queryClient.invalidateQueries({ queryKey });
