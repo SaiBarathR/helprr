@@ -45,6 +45,19 @@ describe('Jellyfin 12 media authorization', () => {
     expect(options.headers.get('Range')).toBe('bytes=0-99');
     expect(options.headers.get('X-Proxy-Auth')).toBe('proxy');
   });
+  it('answers 502 when Jellyfin drops the connection, before its answer or in the middle of a playlist', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    mocks.fetch.mockRejectedValueOnce(new TypeError('fetch failed'));
+    expect((await GET(request(), context)).status).toBe(502);
+    const cut = new ReadableStream({ start: (controller) => controller.error(new TypeError('terminated')) });
+    mocks.fetch.mockResolvedValueOnce(new Response(cut, { status: 200, headers: { 'Content-Type': 'application/x-mpegURL' } }));
+    expect((await GET(request(), context)).status).toBe(502);
+  });
+  it('answers nothing for a viewer who left', async () => {
+    const left = new AbortController();
+    mocks.fetch.mockImplementationOnce(async () => { left.abort(); throw new DOMException('aborted', 'AbortError'); });
+    await expect(GET(new NextRequest(request(), { signal: left.signal }), context)).rejects.toThrow('aborted');
+  });
   it('does not substitute the API key for a disconnected member', async () => {
     mocks.token.mockReturnValue(null);
     expect((await GET(request(), context)).status).toBe(409);
