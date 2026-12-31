@@ -16,6 +16,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { CatalogRail } from '@/components/jellyfin-streaming/catalog-rail';
+import { JellyfinLinkPage } from '@/components/jellyfin-streaming/jellyfin-link-prompt';
 import { WatchHero } from '@/components/jellyfin-streaming/watch-hero';
 import { UpcomingRails } from '@/components/jellyfin-streaming/upcoming-rails';
 import { RecommendationRails } from '@/components/jellyfin-streaming/recommendation-rails';
@@ -181,6 +182,7 @@ export function CollectionHub({
   if (home.isError) {
     return <ErrorState message={`Couldn't load ${title}.`} onRetry={() => void home.refetch()} />;
   }
+  if (home.data?.linked === false) return <JellyfinLinkPage title={title} />;
   if (!library) {
     return <p className="py-8 text-sm text-muted-foreground">No {title} library on this Jellyfin server.</p>;
   }

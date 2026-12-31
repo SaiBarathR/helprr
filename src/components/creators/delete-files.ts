@@ -32,6 +32,9 @@ export async function deleteFiles(platform: CreatorPlatform, fileIds: string[]):
   return outcome;
 }
 
+/** Whether every file is still there, so there is something to try again. */
+export const nothingDeleted = ({ queued }: DeleteOutcome) => queued === 0;
+
 export function deleteMessage({ queued, busy, failed }: DeleteOutcome): { ok: boolean; text: string } {
   if (busy === 0 && failed === 0) return { ok: true, text: queued === 1 ? 'Deleting the video' : `Deleting ${queued} videos` };
   return {

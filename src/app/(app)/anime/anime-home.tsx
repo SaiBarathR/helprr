@@ -3,6 +3,8 @@
 import { fetchAnilistViewer } from '@/lib/anilist-viewer';
 import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { ErrorState } from '@/components/ui/error-state';
+import { loadFailure } from '@/lib/network-error';
 import { ApiError, jsonFetcher } from '@/lib/query-fetch';
 import { HeroImage } from '@/components/media/hero-image';
 import Link from '@/components/ui/app-link';
@@ -181,7 +183,7 @@ export default function AnimeHomePage() {
   });
   const data = homeQuery.data ?? null;
   const loading = homeQuery.isLoading;
-  const error = homeQuery.isError ? 'Failed to load anime' : null;
+  const error = loadFailure(homeQuery, 'Failed to load anime');
 
   const viewerQuery = useQuery({
     queryKey: ['anilist', 'viewer'],
@@ -366,9 +368,7 @@ export default function AnimeHomePage() {
       {loading ? (
         <PageSpinner />
       ) : error ? (
-        <div className="py-12 text-center text-muted-foreground">
-          {error}
-        </div>
+        <ErrorState message={error} onRetry={() => void homeQuery.refetch()} retrying={homeQuery.isFetching} />
       ) : data ? (
         <div className="-mx-2 md:-mx-6">
           {/* Hero Banner */}
