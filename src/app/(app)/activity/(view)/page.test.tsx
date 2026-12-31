@@ -734,5 +734,7 @@ describe('Activity toolbar', () => {
     await user.click(await menuItem('Refresh'));
     await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([url, init]) =>
       String(url).startsWith('/api/sonarr/command') && String(init?.body).includes('RefreshMonitoredDownloads'))).toBe(true));
+    // The last test: a spinner still running when the file ends fails the whole run.
+    await waitFor(() => expect((button('Refresh') as HTMLButtonElement).disabled).toBe(false));
   });
 });
