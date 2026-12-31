@@ -42,7 +42,7 @@ vi.mock('@/lib/logger', () => ({
 }));
 
 import { Prisma } from '@prisma/client';
-import { notifyEvent, sendPushNotification, usersWhoCouldReceive } from '@/lib/notification-service';
+import { buildTag, notifyEvent, sendPushNotification, usersWhoCouldReceive } from '@/lib/notification-service';
 import { PollNotificationCollector } from '@/lib/notification-grouping';
 import { jobReports, type JobReport } from '@/lib/polling-job-report';
 
@@ -101,6 +101,25 @@ describe('push urgency', () => {
       const options = await optionsForTag(tag);
       expect(options.urgency).toBe('high');
     }
+  });
+});
+
+// A device shows one notification per tag: a push with the tag of one still on
+// screen takes its place without a sound.
+describe('push tag', () => {
+  it.each([
+    ['a health warning from another app', 'healthWarning', { source: 'sonarr', instanceId: 'a' }, { source: 'radarr', instanceId: 'b' }],
+    ['the same episode id on another Sonarr', 'grabbed', { source: 'sonarr', instanceId: 'a', episodeId: 7 }, { source: 'sonarr', instanceId: 'b', episodeId: 7 }],
+    ['a group from another app', 'imported', { source: 'sonarr', instanceId: 'a', grouped: true, items: [{ body: 'x' }] }, { source: 'radarr', instanceId: 'b', grouped: true, items: [{ body: 'y' }] }],
+    ['a later group from the same app', 'imported', { source: 'sonarr', instanceId: 'a', grouped: true, items: [{ body: 'x' }] }, { source: 'sonarr', instanceId: 'a', grouped: true, items: [{ body: 'y' }] }],
+  ])('keeps the first one on screen next to %s', (_what, type, first, second) => {
+    expect(buildTag(type, first)).not.toBe(buildTag(type, second));
+  });
+
+  it('still replaces the older push about the same thing', () => {
+    const metadata = { source: 'sonarr', instanceId: 'a', episodeId: 7, state: 'x' };
+    expect(buildTag('grabbed', metadata)).toBe(buildTag('grabbed', { ...metadata, state: 'y' }));
+    expect(buildTag('grabbed', metadata).split('-')[0]).toBe('grabbed');
   });
 });
 

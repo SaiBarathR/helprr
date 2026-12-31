@@ -111,10 +111,17 @@ function shouldDeferPush(sub: {
   return Date.now() - sub.lastFailedAt.getTime() < pushBackoffMs(sub.consecutiveFailures);
 }
 
+// A device shows one notification per tag, so the tag says which app and instance
+// the event is from and what it is about: a later push about the same thing replaces
+// it, one about something else does not. A group is about the items it lists.
 export function buildTag(eventType: string, metadata: Record<string, unknown> | undefined): string {
   const m = metadata ?? {};
-  const id = m.episodeId ?? m.movieId ?? m.hash ?? m.sessionId ?? m.id;
-  return id !== undefined && id !== null ? `${eventType}-${String(id)}` : eventType;
+  const id = m.grouped
+    ? createHash('sha256').update(JSON.stringify(m.items ?? null)).digest('hex').slice(0, 16)
+    : m.episodeId ?? m.movieId ?? m.hash ?? m.sessionId ?? m.id;
+  return [eventType, m.source, m.instanceId, id]
+    .filter((part) => part !== undefined && part !== null)
+    .join('-');
 }
 
 // Action buttons + the data the service worker needs to act on them without
