@@ -714,6 +714,21 @@ export function applyCueLine(track: TextTrack, line: number, obstruction = 0, vi
   return lift;
 }
 
+/** The delay each text track's cues carry now, so a new one moves them by the difference. */
+const cueDelays = new WeakMap<TextTrack, number>();
+
+/** Show a text track's cues this many seconds later (earlier when negative). */
+export function delayCues(track: TextTrack, seconds: number) {
+  const cues = Array.from(track.cues ?? []);
+  const move = seconds - (cueDelays.get(track) ?? 0);
+  if (cues.length === 0 || move === 0) return;
+  for (const cue of cues) {
+    cue.startTime += move;
+    cue.endTime += move;
+  }
+  cueDelays.set(track, seconds);
+}
+
 /**
  * Raise the element's cue container, for the engine that cannot anchor a cue
  * by its bottom edge. The rule that reads this is in globals.css.
@@ -1212,7 +1227,8 @@ export function JellyfinPlaybackProvider({ children }: { children: ReactNode }) 
         legacyWorkerUrl: '/libass/subtitles-octopus-worker-legacy.js',
         fallbackFont: '/libass/default.woff2',
         fonts: fontUrls(next),
-        timeOffset: ticksToSeconds(next.transcodingOffsetTicks) + subtitleOffsetRef.current,
+        // Added to the video's time, so a delay is taken off it.
+        timeOffset: ticksToSeconds(next.transcodingOffsetTicks) - subtitleOffsetRef.current,
         // libass disposes itself on its own error path, so this only has to
         // note that it cannot run here and re-request the stream: with ass/ssa
         // gone from the profile, Jellyfin burns the track into the picture and
@@ -1287,6 +1303,7 @@ export function JellyfinPlaybackProvider({ children }: { children: ReactNode }) 
       const textTrack = el.textTracks[0];
       if (!textTrack) return;
       textTrack.mode = 'showing';
+      delayCues(textTrack, subtitleOffsetRef.current);
       // ::cue cannot move a cue box, so the vertical-position setting has to be
       // written onto the cues themselves — the same lever jellyfin-web uses.
       liftCueContainer(el, applyCueLine(textTrack, cueLineRef.current, obstructionRef.current, el.getBoundingClientRect().height));
@@ -2421,7 +2438,9 @@ export function JellyfinPlaybackProvider({ children }: { children: ReactNode }) 
     subtitleOffsetRef.current = next;
     setSubtitleOffsetSeconds(next);
     const octopus = assRef.current as { timeOffset?: number } | null;
-    if (octopus) octopus.timeOffset = ticksToSeconds(streamRef.current?.transcodingOffsetTicks) + next;
+    if (octopus) octopus.timeOffset = ticksToSeconds(streamRef.current?.transcodingOffsetTicks) - next;
+    const textTrack = mediaRef.current?.textTracks?.[0];
+    if (textTrack) delayCues(textTrack, next);
   }, []);
 
   const setRepeatMode = useCallback((mode: RepeatMode) => {
