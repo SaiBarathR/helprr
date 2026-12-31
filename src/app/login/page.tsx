@@ -108,12 +108,15 @@ export default function LoginPage() {
     if (saved) setMfaToken(saved);
   }, []);
 
-  // A brand-new install with no APP_PASSWORD has nobody to sign in as yet.
+  // A brand-new install with no APP_PASSWORD has nobody to sign in as yet, and one
+  // with an APP_PASSWORD Helprr cannot use never will until that is fixed.
+  const [setupProblem, setSetupProblem] = useState<string | null>(null);
   useEffect(() => {
     void fetch('/api/setup/state', { cache: 'no-store' })
       .then((res) => (res.ok ? res.json() : null))
-      .then((state: { needsAdmin?: boolean } | null) => {
+      .then((state: { needsAdmin?: boolean; problem?: unknown } | null) => {
         if (state?.needsAdmin) router.replace('/setup');
+        else if (typeof state?.problem === 'string') setSetupProblem(state.problem);
       })
       .catch(() => undefined);
   }, [router]);
@@ -322,11 +325,30 @@ export default function LoginPage() {
               ? 'Two-step sign-in'
               : pending === 'trusted'
                 ? 'Signing you in…'
-                : accountDeleted ? 'Your account was deleted' : signedOut ? 'Signed out' : 'Sign in to continue'}
+                : setupProblem ? 'No account to sign in to yet' : accountDeleted ? 'Your account was deleted' : signedOut ? 'Signed out' : 'Sign in to continue'}
           </p>
         </CardHeader>
         <CardContent>
-          {mfaToken ? (
+          {setupProblem ? (
+            <div className="space-y-3 text-sm">
+              <p role="alert" className="text-destructive">
+                Helprr could not create the admin: {setupProblem}.
+              </p>
+              <p className="text-muted-foreground">
+                Correct it in Helprr&apos;s .env file or settings, then recreate the container (a restart
+                does not read .env again) and reload this page. See{' '}
+                <a
+                  href={SIGN_IN_HELP_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline underline-offset-2 hover:text-foreground"
+                >
+                  Signing in
+                </a>
+                .
+              </p>
+            </div>
+          ) : mfaToken ? (
             <form onSubmit={handleCodeSubmit} className="space-y-4">
               <p className="text-sm text-muted-foreground text-center">
                 {useRecoveryCode

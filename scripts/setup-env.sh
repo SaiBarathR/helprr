@@ -88,6 +88,17 @@ random_hex() {
   printf '%s' "$value"
 }
 
+# True only when this computer has its own list of timezones and NAME is not on it.
+# Without the list (no tzdata, or a cut-down one) nothing can be said, so it is false.
+unknown_timezone() {
+  zones=${TZDIR:-/usr/share/zoneinfo}
+  [ -f "$zones/Europe/Berlin" ] && [ -f "$zones/America/New_York" ] || return 1
+  [ ! -f "$zones/$1" ] || return 1
+  # Debian and Ubuntu keep names such as US/Pacific out of the folder, but list them here.
+  [ -f "$zones/US/Pacific" ] || [ -r "$zones/tzdata.zi" ] || return 1
+  ! grep -q -e "^L [^ ]* $1\$" -e "^Z $1 " "$zones/tzdata.zi" 2>/dev/null
+}
+
 # This computer's IANA timezone, or Etc/UTC, and where it came from.
 # HELPRR_SETUP_TZ overrides it (the installer's --tz uses this).
 timezone=${HELPRR_SETUP_TZ:-}
@@ -110,6 +121,10 @@ case "$timezone" in
     timezone_source='the default; this computer did not say'
     ;;
 esac
+if [ -n "${HELPRR_SETUP_TZ:-}" ] && unknown_timezone "$timezone"; then
+  timezone_source="the default; this computer knows no timezone \"$timezone\""
+  timezone=Etc/UTC
+fi
 
 # The worker writes the Twitch and YouTube libraries as this user, so the files
 # belong to whoever set Helprr up. Run as root (or sudo), it keeps the default 1000.

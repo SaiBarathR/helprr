@@ -366,7 +366,8 @@ Playback Credentials" below.
 login checks `User.passwordHash`. Without `APP_PASSWORD`, the first admin is
 created in the browser at `/setup` (`src/lib/first-admin.ts`). That screen and its
 routes (`GET /api/setup/state`, `POST /api/setup/admin`) are open only while the
-`User` table is empty and `APP_PASSWORD` is unset; the answer is latched per
+`User` table is empty and `APP_PASSWORD` is unset (while no account has a way to sign in,
+`GET` also gives the reason `APP_PASSWORD` was refused, for `/login`); the answer is latched per
 process once a user exists, and no app path empties the table again. The claim
 creates the row with the fixed `BOOTSTRAP_ADMIN_ID` in a transaction that re-checks
 the table, so the primary key decides a race. It requires same-origin JSON: with
