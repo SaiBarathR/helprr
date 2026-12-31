@@ -176,15 +176,21 @@ printf 'Created and validated PostgreSQL backup: %s\n' "$backup_file"
 
 # The secrets helprr-init made (when .env does not set them) live on the
 # helprr-secrets volume. Without them stored tokens cannot be read and every
-# session ends, so they are saved beside the dump, read through helprr-init,
-# which runs as root and has the volume mounted.
+# session ends, so they are saved beside the dump. They are read as root in the
+# running app, which has the volume mounted. Only when it is not running does
+# helprr-init read them: update.sh runs this once HELPRR_VERSION names the new
+# release, so that would first download the new image.
 secrets_file=${backup_file%.dump}.secrets.tar
 if compose config --services 2>/dev/null | grep -qx helprr-init; then
   secrets_temporary=$(mktemp "$output_dir/.helprr-secrets.XXXXXX") || fail 'Could not create a temporary secrets file.'
-  if ! compose run --rm --no-deps -T --entrypoint tar helprr-init -C /secrets -cf - . > "$secrets_temporary" 2>/dev/null \
-    || ! tar -tf "$secrets_temporary" > /dev/null 2>&1; then
-    rm -f "$secrets_temporary"
-    fail "The database backup is in $backup_file, but the generated secrets could not be saved."
+  # Reads to the end, and holds something.
+  secrets_valid() { secrets_list=$(tar -tf "$secrets_temporary" 2>/dev/null) && [ -n "$secrets_list" ]; }
+  if ! compose exec -T -u 0 helprr tar -C /app/secrets -cf - . > "$secrets_temporary" 2>/dev/null || ! secrets_valid; then
+    if ! compose run --rm --no-deps -T --entrypoint tar helprr-init -C /secrets -cf - . > "$secrets_temporary" \
+      || ! secrets_valid; then
+      rm -f "$secrets_temporary"
+      fail "The database backup is in $backup_file, but the generated secrets could not be saved (see the message above)."
+    fi
   fi
   chmod 600 "$secrets_temporary"
   if ! ln "$secrets_temporary" "$secrets_file" 2>/dev/null; then

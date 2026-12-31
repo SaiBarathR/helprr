@@ -1,6 +1,6 @@
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { describe, expect, it, vi } from 'vitest';
-import { refreshAfterReconnect } from './reconnect-queries';
+import { refreshAfterReconnect, refreshAfterRestart } from './reconnect-queries';
 describe('reconnect scheduling', () => {
   it('starts foreground reads first and bounds the burst', async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -39,6 +39,25 @@ describe('reconnect scheduling', () => {
     });
     await client.invalidateQueries({ refetchType: 'none' });
     await refreshAfterReconnect(client, '/movies', new AbortController().signal);
+    expect(started).toEqual(['radarr']);
+    unsubscribers.forEach((unsubscribe) => unsubscribe());
+    client.clear();
+  });
+
+  it('asks again for fresh-looking data after a restart, but not for data kept for good', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const started: string[] = [];
+    const unsubscribers = ([['release-search', 60_000, false], ['radarr', 60_000], ['layouts', Infinity]] as const).map(([name, staleTime, refetchOnReconnect]) => {
+      client.setQueryData([name], []);
+      const observer = new QueryObserver(client, {
+        queryKey: [name],
+        queryFn: async () => { started.push(name); return []; },
+        staleTime,
+        meta: refetchOnReconnect === false ? { refetchOnReconnect: false } : undefined,
+      });
+      return observer.subscribe(() => {});
+    });
+    await refreshAfterRestart(client, '/movies');
     expect(started).toEqual(['radarr']);
     unsubscribers.forEach((unsubscribe) => unsubscribe());
     client.clear();

@@ -7,7 +7,9 @@ import { useUIStore } from '@/lib/store';
 import { usePendingHref } from '@/components/layout/navigation-provider';
 import { NavigationLoading } from '@/components/layout/navigation-loading';
 import { BrowseFreshnessNotice } from '@/components/browse-freshness-notice';
+import { reloadBrowsePages } from '@/lib/browse-freshness';
 import { getQueryClient } from '@/lib/query-client';
+import { refreshAfterRestart } from '@/lib/reconnect-queries';
 import { RouteScrollRestoration } from '@/components/layout/route-scroll-restoration';
 import { DemoBanner } from '@/components/layout/demo-banner';
 import { followPageKeyboard } from '@/lib/keyboard-fit';
@@ -75,7 +77,10 @@ export function AppShell({ children, demo = false }: { children: React.ReactNode
         // Clear the bottom tab bar and the home indicator (--footer-height).
         className="app-main flex-1 [overflow-x:clip] pb-[calc(var(--footer-height)+1rem+var(--browse-notice-clearance,0px))] outline-none"
       >
-        <BrowseFreshnessNotice onRetry={() => void getQueryClient().invalidateQueries({ refetchType: 'active' })} />
+        <BrowseFreshnessNotice
+          onRetry={() => { void getQueryClient().invalidateQueries({ refetchType: 'active' }); reloadBrowsePages(); }}
+          onRecovered={() => { void refreshAfterRestart(getQueryClient(), window.location.pathname); reloadBrowsePages(); }}
+        />
         {demo && <DemoBanner />}
         <PushReenableBanner />
         {pendingHref !== null && (
