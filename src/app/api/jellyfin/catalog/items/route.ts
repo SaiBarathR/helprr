@@ -77,6 +77,7 @@ async function getHandler(request: NextRequest): Promise<NextResponse> {
       SortOrder: sortOrder,
       EnableUserData: true,
       ...(parentId ? { ParentId: parentId } : {}),
+      ...(searchParams.get('collapseBoxSetItems') === 'false' ? { CollapseBoxSetItems: false } : {}),
       ...(includeItemTypes ? { IncludeItemTypes: includeItemTypes } : {}),
       ...(filters ? { Filters: filters } : {}),
       ...(searchTerm ? { SearchTerm: searchTerm } : {}),

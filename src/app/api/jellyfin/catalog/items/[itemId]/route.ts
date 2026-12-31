@@ -106,7 +106,7 @@ async function getHandler(
         // Jellyfin loses when asked recursively, and an album by disc and track.
         ...(item.Type === 'MusicAlbum'
           ? { Recursive: true, IncludeItemTypes: 'Audio', SortBy: 'ParentIndexNumber,IndexNumber' }
-          : { Recursive: false, SortBy: item.Type === 'Playlist' ? 'Default' : 'SortName' }),
+          : { Recursive: false, SortBy: item.Type === 'Playlist' ? 'Default' : 'SortName', CollapseBoxSetItems: false }),
       }).then(async (data) => { payload.children = await withoutLiveTvItems(auth.user, data.Items ?? []); }).catch(() => {
         (payload.failedExpansions ??= []).push('children');
         payload.children = [];

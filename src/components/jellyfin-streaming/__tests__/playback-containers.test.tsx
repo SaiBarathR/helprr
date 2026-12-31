@@ -42,6 +42,15 @@ describe('Play on a show longer than the queue holds', () => {
     expect(h.playback().queue.map((item) => item.Id)).toEqual(['s9e1', 's9e2', 's9e3']);
   });
 
+  it('shuffles and queues as much of the show as it can, not one season', async () => {
+    await mountWith(catalog);
+    await h.act(() => h.playback().playItem(container('show', 'Series'), { shuffle: true }));
+    expect(h.playback().queue.map((item) => item.Id).sort()).toEqual(['s1e1', 's1e2', 's1e3', 's1e4']);
+    await h.act(() => h.playback().stop());
+    await h.act(() => h.playback().addToQueue([container('show', 'Series')]));
+    expect(h.playback().queue.map((item) => item.Id)).toEqual(['s1e1', 's1e2', 's1e3', 's1e4']);
+  });
+
   it('starts a season past the end of the list inside that season', async () => {
     await mountWith(catalog);
     await h.act(() => h.playback().playItem({ ...container('season-8', 'Season'), SeriesId: 'show', IndexNumber: 8 }));
@@ -66,6 +75,8 @@ describe('Play on a list', () => {
     expect(query.get('sortBy')).toBe('Default');
     // Jellyfin sorts a playlist's titles by name when it is asked recursively.
     expect(query.get('recursive')).toBe('false');
+    // Or a film comes back as the collection it is in, which cannot play.
+    expect(query.get('collapseBoxSetItems')).toBe('false');
   });
 
   it('plays an album of two discs one disc after the other', async () => {

@@ -82,9 +82,9 @@ describe('GET /api/jellyfin/catalog/items/[itemId]', () => {
   });
 
   it.each([
-    ['Playlist', { Recursive: false, SortBy: 'Default' }],
+    ['Playlist', { Recursive: false, SortBy: 'Default', CollapseBoxSetItems: false }],
     ['MusicAlbum', { Recursive: true, IncludeItemTypes: 'Audio', SortBy: 'ParentIndexNumber,IndexNumber' }],
-    ['BoxSet', { Recursive: false, SortBy: 'SortName' }],
+    ['BoxSet', { Recursive: false, SortBy: 'SortName', CollapseBoxSetItems: false }],
   ])('lists what a %s holds in the order it plays', async (Type, order) => {
     mocked.client.getItem.mockResolvedValue({ ...located('list'), Type });
     mocked.client.getCatalogItems.mockResolvedValue({ Items: [] });

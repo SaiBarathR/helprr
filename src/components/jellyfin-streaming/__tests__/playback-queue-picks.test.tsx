@@ -20,6 +20,16 @@ describe('the speed picked in the player', () => {
     expect(el.playbackRate).toBe(1.5);
     expect(h.playback().playbackRate).toBe(1.5);
   });
+
+  it('is not the speed of music, which has no control to undo it', async () => {
+    h = await mountPlayback({ audioIds: ['song'] });
+    await h.act(() => h.playback().playItem(MOVIE('film')));
+    await h.act(() => h.playback().setPlaybackRate(1.5));
+    await h.act(() => h.playback().playItem(MOVIE('song', { Type: 'Audio', MediaType: 'Audio' })));
+    expect([h.element().playbackRate, h.element().defaultPlaybackRate]).toEqual([1, 1]);
+    await h.act(() => h.playback().playItem(MOVIE('film')));
+    expect(h.element().playbackRate).toBe(1.5);
+  });
 });
 
 describe('Play after a shuffled album', () => {
@@ -66,6 +76,28 @@ describe('picking a title in the queue', () => {
     await h.act(() => h.playback().playQueueIndex(0));
 
     expect(h.requests.at(-1)).toMatchObject({ itemId: 'one', startTimeTicks: 0 });
+  });
+
+  it('goes back to the place when another title was picked but never started', async () => {
+    h = await mountPlayback();
+    await h.act(() => h.playback().playItems([MOVIE('one'), MOVIE('two')], 0));
+    h.element().currentTime = 300;
+    h.holdStreamInfo();
+    await h.act(() => { void h.playback().playQueueIndex(1); });
+    await h.act(() => { void h.playback().playQueueIndex(0); });
+    await h.act(() => h.releaseStreamInfo());
+    expect(h.requests.at(-1)).toMatchObject({ itemId: 'one', startTimeTicks: minutes(5) });
+  });
+
+  it('goes back to the place when the other title failed', async () => {
+    h = await mountPlayback();
+    await h.act(() => h.playback().playItems([MOVIE('one'), MOVIE('two')], 0));
+    h.element().currentTime = 300;
+    h.failStreamInfoFor('two');
+    await h.act(() => h.playback().playQueueIndex(1));
+    expect(h.playback().status).toBe('error');
+    await h.act(() => h.playback().playQueueIndex(0));
+    expect(h.requests.at(-1)).toMatchObject({ itemId: 'one', startTimeTicks: minutes(5) });
   });
 
   it('leaves the title alone that is already playing', async () => {

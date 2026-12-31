@@ -27,7 +27,9 @@ describe('GET /api/jellyfin/catalog/items', () => {
   });
 
   it('passes on the own order of a playlist', async () => {
-    await list('parentId=abc&recursive=false&sortBy=Default');
-    expect(mocks.getCatalogItems.mock.calls[0][0]).toMatchObject({ SortBy: 'Default', Recursive: false });
+    await list('parentId=abc&recursive=false&sortBy=Default&collapseBoxSetItems=false');
+    expect(mocks.getCatalogItems.mock.calls[0][0]).toMatchObject({ SortBy: 'Default', Recursive: false, CollapseBoxSetItems: false });
+    await list('parentId=abc');
+    expect(mocks.getCatalogItems.mock.calls[1][0]).not.toHaveProperty('CollapseBoxSetItems');
   });
 });
