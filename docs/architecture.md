@@ -165,7 +165,9 @@ keeps `PollingState.lastHealthHash`: a changed, non-empty list sends
 `healthWarning`; an empty list after one with issues sends `healthRestored`
 once it has stayed empty for two minutes (in memory, like the reachability
 wait). Until then the stored hash keeps the list with issues, so a check that
-clears and returns inside the wait sends nothing. The Sonarr, Radarr and Lidarr
+clears and returns inside the wait sends nothing. Issues found at an instance's
+first poll are recorded without a warning (`unwarned:` before the hash), so
+their all-clear is silent too. The Sonarr, Radarr and Lidarr
 pushes open that instance's health sheet on Settings → Service status
 (`/settings/status?health=<service>&instance=<id>`), read through
 `/api/{sonarr,radarr,lidarr}/health` (admins and `notify.health`; Lidarr also
@@ -279,15 +281,27 @@ dashboard's Recently added does; queue, history, blocklist and manual-import
 actions on a Lidarr item answer 403 without it (`activitySourceForbidden`), and
 the `/api/lidarr` release, rename, command and download-client routes those
 screens use need it beside `activity.manage`; the status API counts and lists
-Lidarr downloads and upcoming albums only while the token's owner holds it; and
-a push or channel event whose metadata `source` is `lidarr` (album download
-started, failed or imported, manual import required, upcoming album), or that
-is marked `includesLidarr`, reaches only recipients who hold it, on top of the
-event's `notify.*` capability. The activity digest is one such: when its window
-has Lidarr rows, the full digest is marked and active users without
-`music.view` get a second digest built without them (dedupe key
-`…-without-music`, targeted at those users). A queue without Lidarr is cached
-under its own key, since its totals differ from the full one.
+Lidarr downloads and upcoming albums only while the token's owner holds it. A
+queue without Lidarr is cached under its own key, since its totals differ from
+the full one.
+
+Notifications follow the same rule for all three libraries. A push or channel
+event whose metadata `source` is `sonarr`, `radarr` or `lidarr` (download
+started, failed or imported, manual import required, upcoming, that app's
+health) reaches only recipients who hold `series.view`, `movies.view` or
+`music.view`, on top of the event's `notify.*` capability
+(`sourceCapabilities` in `src/lib/notification-service.ts`). An event that
+covers several apps lists them in `includesSources` and needs all of their
+capabilities. The activity digest is one such: the full digest lists the
+libraries its window has rows from, and active users who may not see all of
+them get a digest built without the hidden ones instead, one per combination
+(dedupe key such as `…-without-music` or `…-without-series-movies`, targeted at
+those users). A scheduled alert on a Sonarr, Radarr or Lidarr title needs the
+same capability when it is refreshed and when it is due: without it the
+reminder is cancelled and the alert stays active. Later release reminders are
+planned again once the owner has it back; a custom-date reminder is checked only
+when due, so one cancelled then is not sent later. TMDB, TVDB and AniList alerts
+need none.
 
 Stored service API keys and custom header values never leave the server; the
 settings API returns a mask. A mask sent back means "keep the stored value", and

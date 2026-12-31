@@ -99,6 +99,13 @@ describe('channel fan-out', () => {
     expect(dispatchedIds()).toEqual(['a', 'm', 'n']);
   });
 
+  it('sends a film event only to those who may see the movie library', async () => {
+    const noMovies = { ...member, id: 'no-movies', permissions: { 'movies.view': false } };
+    mocks.findChannels.mockResolvedValue([channel('a', admin), channel('m', member), channel('n', noMovies)]);
+    await notifyEvent({ eventType: 'imported', title: 'Movie Imported', body: 'B', metadata: { source: 'radarr' } });
+    expect(dispatchedIds()).toEqual(['a', 'm']);
+  });
+
   it('sends admin-only events to admins, whatever a member was granted', async () => {
     mocks.findChannels.mockResolvedValue([channel('a', admin), channel('h', healthMember)]);
     await notifyEvent({ eventType: 'securityAlert', title: 'T', body: 'B' });

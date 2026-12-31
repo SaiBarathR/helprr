@@ -369,7 +369,7 @@ describe('Lidarr-sourced pushes', () => {
 
   it('sends a digest that names Lidarr albums only to those with music.view, and the other one only where targeted', async () => {
     mocks.findMany.mockResolvedValueOnce(devices());
-    await notifyEvent({ eventType: 'activityDigest', title: 'Yesterday on Helprr', body: 'Album', metadata: { source: 'digest', includesLidarr: true } });
+    await notifyEvent({ eventType: 'activityDigest', title: 'Yesterday on Helprr', body: 'Album', metadata: { source: 'digest', includesSources: ['lidarr'] } });
     expect(sentTo()).toEqual(['admin', 'member']);
 
     mocks.sendNotification.mockClear();
@@ -398,6 +398,52 @@ describe('Lidarr-sourced pushes', () => {
     mocks.findMany.mockResolvedValueOnce(devices());
     await notifyEvent({ eventType: 'grabbed', title: 'Download Started', body: 'Show', metadata: { source: 'sonarr', instanceId: 'son-1' } });
     expect(sentTo()).toEqual(['admin', 'member', 'no-music']);
+  });
+});
+
+// The same rule for shows and films as for albums above.
+describe('Sonarr- and Radarr-sourced pushes', () => {
+  const device = (name: string, user: Record<string, unknown>) => ({
+    ...subscription,
+    id: name,
+    endpoint: `${subscription.endpoint}-${name}`,
+    consecutiveFailures: 0,
+    lastFailedAt: null,
+    lastSucceededAt: null,
+    preferences: [],
+    user: { id: `user-${name}`, status: 'active', role: 'member', template: 'member', permissions: {}, settings: null, ...user },
+  });
+  const devices = () => [
+    device('admin', { role: 'admin', template: 'admin' }),
+    device('member', {}),
+    device('no-series', { permissions: { 'series.view': false } }),
+    device('no-movies', { permissions: { 'movies.view': false } }),
+  ];
+  const sentTo = () => mocks.sendNotification.mock.calls
+    .map(([target]) => (target as { endpoint: string }).endpoint.replace(`${subscription.endpoint}-`, ''));
+
+  it.each([
+    ['grabbed'], ['imported'], ['upgraded'], ['downloadFailed'], ['importFailed'], ['upcomingPremiere'],
+  ])('sends %s only to those who may see that library', async (eventType) => {
+    mocks.findMany.mockResolvedValueOnce(devices());
+    await notifyEvent({ eventType, title: 'T', body: 'Show', metadata: { source: 'sonarr', instanceId: 'son-1' } });
+    expect(sentTo()).toEqual(['admin', 'member', 'no-movies']);
+
+    mocks.sendNotification.mockClear();
+    mocks.findMany.mockResolvedValueOnce(devices());
+    await notifyEvent({ eventType, title: 'T', body: 'Film', metadata: { source: 'radarr', instanceId: 'rad-1' } });
+    expect(sentTo()).toEqual(['admin', 'member', 'no-series']);
+  });
+
+  it('sends a digest that names several libraries only to those who may see all of them', async () => {
+    mocks.findMany.mockResolvedValueOnce(devices());
+    await notifyEvent({ eventType: 'activityDigest', title: 'T', body: 'B', metadata: { source: 'digest', includesSources: ['sonarr', 'radarr'] } });
+    expect(sentTo()).toEqual(['admin', 'member']);
+
+    mocks.sendNotification.mockClear();
+    mocks.findMany.mockResolvedValueOnce(devices());
+    await notifyEvent({ eventType: 'activityDigest', title: 'T', body: 'B', metadata: { source: 'digest' } });
+    expect(sentTo()).toEqual(['admin', 'member', 'no-series', 'no-movies']);
   });
 });
 
@@ -472,6 +518,12 @@ describe('usersWhoCouldReceive', () => {
         { notificationChannels: { some: { enabled: true, events: { has: 'upcomingPremiere' } } } },
       ],
     } }));
+  });
+
+  it('needs movies.view for a film and series.view for an episode', async () => {
+    mocks.findUsers.mockResolvedValue([user('member'), user('no-movies', { permissions: { 'movies.view': false } })]);
+    expect((await usersWhoCouldReceive('upcomingPremiere', { source: 'radarr' })).map((u) => u.id)).toEqual(['member']);
+    expect((await usersWhoCouldReceive('upcomingPremiere', { source: 'sonarr' })).map((u) => u.id)).toEqual(['member', 'no-movies']);
   });
 
   it('needs music.view for an album', async () => {

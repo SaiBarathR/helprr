@@ -12,6 +12,7 @@ import { eventEnabledByDefault, eventGoesWith, isKnownEventType } from '@/lib/no
 import { configuredAppOrigin } from '@/lib/request-utils';
 import { dispatchToChannels, shouldDeferChannel } from '@/lib/notification-channels/dispatch';
 import type { ChannelMessage } from '@/lib/notification-channels/transports';
+import { SERVICE_VIEW_CAPABILITY } from '@/lib/server/service-capabilities';
 import { isPushServiceEndpoint } from '@/lib/push-endpoint';
 import { getAppTimeZone, toZonedDate } from '@/lib/timezone';
 import { noteJobFailure } from '@/lib/polling-job-report';
@@ -285,17 +286,25 @@ function matchesFilters(
 
 type RecipientUser = Parameters<typeof can>[0] & { role: string; status: string };
 
-// An event about a Lidarr album (download started, import required, imported,
-// upcoming album), or an activity digest that names some (includesLidarr),
-// tells what is in the music library, so its recipients must also be allowed
-// to see that library, as on /music and in Activity.
-function sourceCapability(metadata: Record<string, unknown>): Capability | undefined {
-  return metadata.source === 'lidarr' || metadata.includesLidarr === true ? 'music.view' : undefined;
+const LIBRARY_VIEW_CAPABILITY = new Map<unknown, Capability>([
+  ['sonarr', SERVICE_VIEW_CAPABILITY.SONARR],
+  ['radarr', SERVICE_VIEW_CAPABILITY.RADARR],
+  ['lidarr', SERVICE_VIEW_CAPABILITY.LIDARR],
+]);
+
+// An event about a show, film or album (download started, import required,
+// imported, upcoming, a health message that can name one), or an activity
+// digest that names some (includesSources), tells what is in that library, so
+// its recipients must also be allowed to see it, as on /series, /movies and
+// /music.
+function sourceCapabilities(metadata: Record<string, unknown>): Capability[] {
+  const included = Array.isArray(metadata.includesSources) ? metadata.includesSources : [];
+  return [metadata.source, ...included].flatMap((source) => LIBRARY_VIEW_CAPABILITY.get(source) ?? []);
 }
 
 // Whether this user may receive the event at all, before their own per-device
 // or per-channel choice: the capability mapped to the event (a Member never
-// receives cleanup or health alerts) and the one its source needs, admins only
+// receives cleanup or health alerts) and those its sources need, admins only
 // for admin-only events, and unmapped event types (a test) for admins only
 // unless the caller targeted users explicitly. Shared by push and the outbound channels.
 function recipientAllowed(
@@ -303,12 +312,12 @@ function recipientAllowed(
   eventType: string,
   requiredCap: Capability | undefined,
   targeted: boolean,
-  sourceCap: Capability | undefined,
+  sourceCaps: Capability[],
 ): boolean {
   // A disabled or pending account gets nothing, on any device or channel. Its
   // devices stay subscribed, so re-enabling it brings its pushes back.
   if (!user || user.status !== 'active') return false;
-  if (sourceCap && !can(user, sourceCap)) return false;
+  if (sourceCaps.some((cap) => !can(user, cap))) return false;
   if (requiredCap) {
     if (ADMIN_ONLY_EVENT_TYPES.has(eventType as never) && user.role !== 'admin') return false;
     return can(user, requiredCap);
@@ -329,7 +338,7 @@ export async function usersWhoCouldReceive(
   metadata: Record<string, unknown>,
 ): Promise<Array<{ id: string; timeZone: string | null }>> {
   const requiredCap = isKnownEventType(eventType) ? EVENT_TYPE_TO_CAPABILITY[eventType] : undefined;
-  const sourceCap = sourceCapability(metadata);
+  const sourceCaps = sourceCapabilities(metadata);
   const users = await prisma.user.findMany({
     where: {
       status: 'active',
@@ -345,7 +354,7 @@ export async function usersWhoCouldReceive(
     },
   });
   return users
-    .filter((user) => recipientAllowed(user, eventType, requiredCap, false, sourceCap))
+    .filter((user) => recipientAllowed(user, eventType, requiredCap, false, sourceCaps))
     .filter((user) => user.notificationChannels.length > 0 || user.pushSubscriptions.some((sub) => {
       const pref = sub.preferences[0];
       return pref ? pref.enabled : eventEnabledByDefault(eventType);
@@ -368,7 +377,7 @@ async function queueChannelSends(event: {
   title: string;
   body: string;
   userIds?: string[];
-}, requiredCap: Capability | undefined, sourceCap: Capability | undefined, metadata: Record<string, unknown>, targetUrl: string | undefined, now: Date): Promise<number> {
+}, requiredCap: Capability | undefined, sourceCaps: Capability[], metadata: Record<string, unknown>, targetUrl: string | undefined, now: Date): Promise<number> {
   const goesWith = eventGoesWith(event.eventType);
   const channels = await prisma.notificationChannel.findMany({
     where: {
@@ -381,7 +390,7 @@ async function queueChannelSends(event: {
   });
   const bypassesQuietHours = QUIET_HOURS_BYPASS_EVENTS.has(event.eventType);
   const eligible = channels.filter((channel) =>
-    recipientAllowed(channel.user, event.eventType, requiredCap, Boolean(event.userIds), sourceCap)
+    recipientAllowed(channel.user, event.eventType, requiredCap, Boolean(event.userIds), sourceCaps)
     && (bypassesQuietHours || !isWithinQuietHours(channel.user, now))
     && !shouldDeferChannel(channel, now.getTime()));
   if (eligible.length === 0) return 0;
@@ -631,7 +640,7 @@ export async function notifyEvent(event: {
   const requiredCap = isKnownEventType(event.eventType)
     ? EVENT_TYPE_TO_CAPABILITY[event.eventType]
     : undefined;
-  const sourceCap = sourceCapability(metadata);
+  const sourceCaps = sourceCapabilities(metadata);
 
   if (!metadataRedirect && targetUrl) {
     metadata.redirect = targetUrl;
@@ -677,7 +686,7 @@ export async function notifyEvent(event: {
   // Outbound channels (ntfy, webhook, …) after the dedupe row is claimed, like push.
   let channelsQueued = 0;
   try {
-    channelsQueued = await queueChannelSends(event, requiredCap, sourceCap, metadata, targetUrl, now);
+    channelsQueued = await queueChannelSends(event, requiredCap, sourceCaps, metadata, targetUrl, now);
   } catch (err) {
     logger.warn('Notification channel lookup failed', {
       eventType: event.eventType,
@@ -688,7 +697,7 @@ export async function notifyEvent(event: {
   type SendOutcome = { kind: 'sent' } | { kind: 'failed' } | { kind: 'skipped' };
   const results = await mapSettled(subscriptions, PUSH_FANOUT_CONCURRENCY, async (sub): Promise<SendOutcome> => {
       if (shouldDeferPush(sub)) return { kind: 'skipped' };
-      if (!recipientAllowed(sub.user, event.eventType, requiredCap, Boolean(event.userIds), sourceCap)) return { kind: 'skipped' };
+      if (!recipientAllowed(sub.user, event.eventType, requiredCap, Boolean(event.userIds), sourceCaps)) return { kind: 'skipped' };
       const pref = sub.preferences.find((p) => p.eventType === event.eventType);
       if (!(pref ? pref.enabled : eventEnabledByDefault(event.eventType))) return { kind: 'skipped' };
       const goesWith = eventGoesWith(event.eventType);
