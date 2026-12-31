@@ -9,6 +9,8 @@ import { Button } from '@/components/ui/button';
 import { ErrorState } from '@/components/ui/error-state';
 import { FloatingActionBar } from '@/components/ui/floating-action-bar';
 import { useUnsavedChangesGuard } from '@/lib/hooks/use-unsaved-changes-guard';
+import { ApiError } from '@/lib/query-fetch';
+import { toastSaveError } from '@/lib/toast-save-error';
 import type { PolicyLayer, TwitchPolicy } from '@/lib/archive/policy';
 import { applyPreset, PRESETS, presetOf } from '@/lib/youtube/presets';
 import { RuleLayers, type RuleLayerValue } from '@/components/creators/policy-editor';
@@ -58,12 +60,20 @@ export function CreatorRules({ platform, creatorId, draft, setDraft }: {
     },
   });
   const saved = stored.data?.[storedField];
-  const value: RuleLayerValue = draft ?? { base: saved?.policy ?? {}, types: saved?.typePolicies ?? {} };
+  const value: RuleLayerValue = draft ?? {
+    base: saved?.policy ?? {},
+    types: saved?.typePolicies ?? {},
+    loaded: { policy: saved?.policy ?? {}, typePolicies: saved?.typePolicies ?? {} },
+  };
+  const discard = () => {
+    setDraft(null);
+    setRevision((current) => current + 1);
+  };
 
   const post = async (url: string, method: string, body: unknown) => {
     const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     const data = await res.json().catch(() => null);
-    if (!res.ok) throw new Error(data?.error || 'Request failed');
+    if (!res.ok) throw new ApiError(res.status, data?.error || 'Request failed');
     return data;
   };
 
@@ -72,7 +82,7 @@ export function CreatorRules({ platform, creatorId, draft, setDraft }: {
     onError: (error) => toast.error(error.message),
   });
   const save = useMutation({
-    mutationFn: (saved: RuleLayerValue) => post(api, 'PUT', { [idField]: creatorId, policy: saved.base, typePolicies: saved.types }),
+    mutationFn: (saved: RuleLayerValue) => post(api, 'PUT', { [idField]: creatorId, policy: saved.base, typePolicies: saved.types, loaded: saved.loaded }),
     onSuccess: (_data, saved) => {
       toast.success('Rules saved');
       queryClient.setQueryData<PoliciesResponse>([platform, 'policies', creatorId], (data) => data && {
@@ -80,10 +90,16 @@ export function CreatorRules({ platform, creatorId, draft, setDraft }: {
         [storedField]: { policy: saved.base, typePolicies: saved.types },
       });
       // An edit made while this was saving is still unsaved.
-      setDraft((current) => (current === saved ? null : current));
+      setDraft((current) => (current === saved || !current
+        ? null
+        : { ...current, loaded: { policy: saved.base, typePolicies: saved.types } }));
       void queryClient.invalidateQueries({ queryKey: [platform, 'policies'] });
     },
-    onError: (error) => toast.error(error.message),
+    onError: (error) => toastSaveError(
+      error instanceof ApiError ? error.status : 0,
+      error.message,
+      () => void stored.refetch().then(({ isSuccess }) => { if (isSuccess) discard(); }),
+    ),
   });
 
   if (stored.isError) return <ErrorState message="Couldn't load the rules" onRetry={() => void stored.refetch()} />;
@@ -103,7 +119,7 @@ export function CreatorRules({ platform, creatorId, draft, setDraft }: {
               type="button"
               aria-pressed={preset === item.id}
               onClick={() => {
-                setDraft(applyPreset(value, item.id));
+                setDraft({ ...applyPreset(value, item.id), loaded: value.loaded });
                 setRevision((current) => current + 1);
               }}
               className="grouped-row w-full gap-3 text-left active:bg-foreground/5"
@@ -156,10 +172,7 @@ export function CreatorRules({ platform, creatorId, draft, setDraft }: {
             variant="ghost"
             size="sm"
             disabled={save.isPending}
-            onClick={() => {
-              setDraft(null);
-              setRevision((current) => current + 1);
-            }}
+            onClick={discard}
           >
             Discard
           </Button>

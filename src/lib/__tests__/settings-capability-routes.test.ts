@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   user: null as unknown as TestUser,
   findUnique: vi.fn(),
   upsert: vi.fn(),
+  updateSchedule: vi.fn(),
   purge: vi.fn(),
   audit: vi.fn(),
 }));
@@ -25,11 +26,19 @@ vi.mock('@/lib/auth', () => ({
   requireUserAnyCapability: vi.fn(async (caps: Capability[]) =>
     caps.some((cap) => can(mocks.user as never, cap)) ? { ok: true, user: mocks.user } : forbidden()),
 }));
-vi.mock('@/lib/db', () => ({
-  prisma: {
-    appSettings: { findUnique: mocks.findUnique, upsert: mocks.upsert },
-  },
-}));
+vi.mock('@/lib/db', () => {
+  const prisma = {
+    appSettings: {
+      findUnique: mocks.findUnique,
+      upsert: mocks.upsert,
+      update: mocks.updateSchedule,
+      findUniqueOrThrow: async () => ({ qbtBandwidthSchedule: { rules: [] } }),
+    },
+    $executeRaw: vi.fn(),
+    $transaction: (run: (tx: unknown) => unknown) => run(prisma),
+  };
+  return { prisma };
+});
 vi.mock('@/lib/polling-service', () => ({ pollingService: { restart: vi.fn() } }));
 vi.mock('@/lib/cache/admin', () => ({ disableCachingAndPurgeCaches: mocks.purge }));
 vi.mock('@/lib/cache/state', () => ({ setCachedAnilistTtlSettings: vi.fn(), setCachedCacheImagesEnabled: vi.fn() }));
@@ -200,14 +209,14 @@ describe('the bandwidth schedule for Settings → Downloads', () => {
     const res = await save([{ ...rule, target: 'active' }, { ...rule, id: 'r2' }]);
     expect(res.status).toBe(200);
     expect((await res.json()).schedule.rules.map((r: { target: string }) => r.target)).toEqual(['active', 'global']);
-    expect(mocks.upsert.mock.calls[0][0].update.qbtBandwidthSchedule.rules.map((r: { target: string }) => r.target))
+    expect(mocks.updateSchedule.mock.calls[0][0].data.qbtBandwidthSchedule.rules.map((r: { target: string }) => r.target))
       .toEqual(['active', 'global']);
   });
 
   it.each(['alternative', '', null, 1])('refuses a rule that sets %j', async (target) => {
     mocks.user = member('settings.downloads');
     expect((await save([{ ...rule, target }])).status).toBe(400);
-    expect(mocks.upsert).not.toHaveBeenCalled();
+    expect(mocks.updateSchedule).not.toHaveBeenCalled();
   });
 
   it('refuses without it, and for a neighbouring settings page', async () => {
@@ -216,6 +225,6 @@ describe('the bandwidth schedule for Settings → Downloads', () => {
       expect((await getSchedule()).status).toBe(403);
       expect((await putSchedule(schedule())).status).toBe(403);
     }
-    expect(mocks.upsert).not.toHaveBeenCalled();
+    expect(mocks.updateSchedule).not.toHaveBeenCalled();
   });
 });

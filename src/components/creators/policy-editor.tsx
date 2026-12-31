@@ -198,6 +198,12 @@ function WordsRow({ label, value, inherited, onChange }: {
 }) {
   // Kept as typed: splitting on every key would swallow the comma just entered.
   const [text, setText] = useState(value?.join(', ') ?? '');
+  // Other words than the ones typed here: someone else's, just loaded.
+  const [seen, setSeen] = useState(value);
+  if (value !== seen) {
+    setSeen(value);
+    if (splitWords(text).join('\n') !== (value ?? []).join('\n')) setText(value?.join(', ') ?? '');
+  }
   return (
     <TextRow
       label={label}
@@ -227,6 +233,8 @@ const YOUTUBE_TABS = [
 export interface RuleLayerValue {
   base: PolicyLayer;
   types: Partial<Record<VideoTypeKey, PolicyLayer>>;
+  /** What was stored when the edit began, sent back with the save. A refetch meanwhile does not change it. */
+  loaded?: { policy: PolicyLayer; typePolicies: RuleLayerValue['types'] };
 }
 
 /** A layer, and the per-video-type layers that override it. */

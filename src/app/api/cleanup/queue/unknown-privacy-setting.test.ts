@@ -7,14 +7,16 @@ vi.mock('@/lib/api-logger', () => ({ withApiLogging: (handler: unknown) => handl
 vi.mock('@/lib/cleanup/scheduler', () => ({ restartQueueCleaner: async () => {} }));
 vi.mock('@/lib/notification-service', () => ({ notifyEvent: vi.fn() }));
 vi.mock('@/lib/service-helpers', () => ({}));
-vi.mock('@/lib/db', () => ({
-  prisma: {
+vi.mock('@/lib/db', () => {
+  const prisma = {
     queueCleanerConfig: { findUnique: async () => mocks.stored, upsert: mocks.upsert },
     stallRule: { findMany: async () => [] },
     slowRule: { findMany: async () => [] },
-    $transaction: async (fn: (tx: unknown) => Promise<unknown>) => fn({}),
-  },
-}));
+    $executeRaw: async () => 0,
+    $transaction: async (fn: (tx: unknown) => Promise<unknown>) => fn(prisma),
+  };
+  return { prisma };
+});
 
 import { PUT } from './config/route';
 import * as saveAll from './save-all/route';
