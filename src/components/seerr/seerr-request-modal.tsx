@@ -172,7 +172,7 @@ export function SeerrRequestModal({
   const profileOpen = unoffered.profileId != null && !replaced.has('profile');
   const folderOpen = !!unoffered.rootFolder && !replaced.has('folder');
   const languageOpen = unoffered.languageProfileId != null && !replaced.has('language');
-  const openTags = (unoffered.tags ?? []).filter((id) => !replaced.has(`tag-${id}`));
+  const openTags = (unoffered.tags ?? []).filter((id) => tags.includes(id) && !replaced.has(`tag-${id}`));
   const markReplaced = (choice: string) => setReplaced((prev) => new Set(prev).add(choice));
   const seasonsInfo = useMemo(() => seasonsQuery.data?.seasons ?? [], [seasonsQuery.data]);
   const users: SeerrUserOption[] = useMemo(
@@ -194,30 +194,60 @@ export function SeerrRequestModal({
     }
   }, [serviceQuery.isError, seasonsQuery.isError, usersQuery.isError]);
 
-  // Seed defaults that weren't pre-filled by an existing request, once the
-  // service data resolves. Guard on the CURRENT value (via functional updaters)
-  // rather than the initial prop, so a background refetch can't overwrite a
-  // selection the user has already made. A new request starts from the last
-  // profile/folder requested on this Seerr server while it still offers them,
-  // then Seerr's own default.
+  // Fit the form to what Seerr offers, whenever that arrives or changes while the
+  // sheet is open. A choice still offered is kept, so a background refetch does
+  // not undo it; one no longer offered, or made for another server, goes back to
+  // the request's own (marked below when Seerr does not offer it either) or to
+  // the default. A new request starts from the last profile/folder requested on
+  // this Seerr server while it still offers them, then Seerr's own default.
   const isNewRequest = initialTags == null;
-  useEffect(() => {
-    if (!open) return;
-    const svc = serviceQuery.data;
-    if (!svc) return;
+  const [fittedTo, setFittedTo] = useState<SeerrServiceData | null>(null);
+  if (!open && fittedTo) setFittedTo(null);
+  if (open && serviceData && fittedTo !== serviceData) {
+    const first = fittedTo === null;
+    // The requests already in Seerr keep what they have there.
+    const fits = mode === 'create' || mode === 'approve-pending';
+    const moved = fits && !first && fittedTo.serverId !== serviceData.serverId;
+    const gone = fits ? unofferedChoices(serviceData, { profileId, rootFolder, languageProfileId, tags }) : {};
     const remembered = mode === 'create'
-      ? readAddDefaults(rememberScope, svc.serverId != null ? String(svc.serverId) : null)
+      ? readAddDefaults(rememberScope, serviceData.serverId != null ? String(serviceData.serverId) : null)
       : {};
-    const defaultProfileId = svc.profiles.find((p) => String(p.id) === remembered.profileId)?.id ?? svc.defaultProfileId;
-    const defaultRootFolder = svc.rootFolders.find((r) => r.path === remembered.rootFolder)?.path ?? svc.defaultRootFolder;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- seed unresolved service defaults while preserving the current user selections
-    if (defaultProfileId != null && initialProfileId == null) setProfileId((prev) => (prev == null ? defaultProfileId : prev));
-    if (defaultRootFolder != null && !initialRootFolder) setRootFolder((prev) => (prev == null ? defaultRootFolder : prev));
+    const stillReplaced = new Set(moved ? [] : replaced);
+    setFittedTo(serviceData);
+
+    let profile = profileId;
+    if (moved || gone.profileId != null) {
+      profile = initialProfileId ?? null;
+      stillReplaced.delete('profile');
+    }
+    if (profile == null && initialProfileId == null) {
+      profile = serviceData.profiles.find((p) => String(p.id) === remembered.profileId)?.id ?? serviceData.defaultProfileId;
+    }
+    setProfileId(profile);
+
+    let folder = rootFolder;
+    if (moved || gone.rootFolder) {
+      folder = initialRootFolder ?? null;
+      stillReplaced.delete('folder');
+    }
+    if (folder == null && !initialRootFolder) {
+      folder = serviceData.rootFolders.find((r) => r.path === remembered.rootFolder)?.path ?? serviceData.defaultRootFolder;
+    }
+    setRootFolder(folder);
+
+    if (moved || gone.languageProfileId != null) {
+      setLanguageProfileId(initialLanguageProfileId ?? null);
+      stillReplaced.delete('language');
+    }
+
     // Only auto-fill default tags for a NEW request (initialTags nullish). An
-    // existing request opened with an explicit [] tags must stay tagless — don't
-    // inject defaults onto it (prev.length===0 alone can't tell the two apart).
-    if (isNewRequest && svc.defaultTags?.length) setTags((prev) => (prev.length === 0 ? svc.defaultTags! : prev));
-  }, [open, serviceQuery.data, isNewRequest, mode, rememberScope, initialProfileId, initialRootFolder]);
+    // existing request opened with an explicit [] tags must stay tagless.
+    const kept = moved
+      ? initialTags ?? []
+      : tags.filter((id) => !gone.tags?.includes(id) || initialTags?.includes(id));
+    setTags(isNewRequest && (first || moved) && kept.length === 0 ? serviceData.defaultTags : kept);
+    setReplaced(stillReplaced);
+  }
 
   // Request as the user's own Seerr account by default, also when their
   // identity arrives after the service data. Its own effect, so that arrival
@@ -316,8 +346,10 @@ export function SeerrRequestModal({
       if (!res.ok) {
         const data = (await res.json().catch(() => ({}))) as { error?: string };
         toast.error(data.error ?? 'Request failed');
-        // Seerr may have stopped offering a choice since this sheet opened: show which.
-        if (mode === 'approve-pending' && res.status === 409) void serviceQuery.refetch();
+        // Seerr may have stopped offering a choice since this sheet opened: load what it offers now.
+        if ((mode === 'approve-pending' && res.status === 409) || (mode === 'create' && res.status === 400)) {
+          void serviceQuery.refetch();
+        }
         return;
       }
       // A member's create can be held for approval (gate) → distinct toast.

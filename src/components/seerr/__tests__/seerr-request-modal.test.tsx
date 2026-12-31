@@ -261,4 +261,62 @@ describe("approving a member's waiting request", () => {
     await vi.waitFor(() => expect(noteOf('Root Folder')).toContain('Requested with /movies-kids'));
     expect(approveButton().disabled).toBe(true);
   });
+
+  it("starts over from the new server's options when the member's server is dropped meanwhile", async () => {
+    mocks.service = { ...servers, serverId: 2, defaultRootFolder: '/kids', rootFolders: [{ id: 1, path: '/kids' }], defaultTags: [9], tags: [{ id: 9, label: 'kids' }] };
+    await show({ initialServerId: 2, initialProfileId: 6 });
+    expect(approveButton().disabled).toBe(false);
+    mocks.service = { ...servers, serverId: 1 };
+    mocks.refuse = { status: 409, error: 'Seerr does not offer the server chosen for this request.' };
+    await approveAndRead();
+    await vi.waitFor(() => expect(document.body.textContent).toContain('Requested on a server Seerr does not offer'));
+    expect(approveButton().disabled).toBe(true);
+
+    mocks.refuse = null;
+    mocks.posts = [];
+    await pick('Quality Profile', 'HD');
+    expect((await approveAndRead()).body).toMatchObject({ serverId: 1, profileId: 6, rootFolder: '/movies', tags: [] });
+  });
+
+  it("asks again when Seerr drops the admin's own pick too, and not for a tag the admin removed", async () => {
+    mocks.service = { ...servers, tags: [{ id: 5, label: 'anime' }] };
+    await show({ initialRootFolder: '/etc/made-up', initialTags: [5] });
+    await pick('Root Folder', '/movies-kids');
+    await act(async () => [...document.querySelectorAll('button')].find((b) => b.textContent === 'anime')!.click());
+    mocks.service = { ...servers, rootFolders: [{ id: 1, path: '/movies' }] };
+    await act(async () => { await queryClient.refetchQueries({ queryKey: ['seerr', 'service'] }); });
+    await settle();
+    expect(noteOf('Root Folder')).toContain('Choose again.');
+    expect(document.querySelector('[aria-label^="Remove tag"]')).toBeNull();
+    await pick('Root Folder', '/movies');
+    expect(approveButton().disabled).toBe(false);
+  });
+
+  it('keeps what the admin picked through a refetch that changes nothing of it', async () => {
+    mocks.service = { ...servers, defaultTags: [5], tags: [{ id: 5, label: 'anime' }] };
+    await show({ initialProfileId: 4 });
+    await pick('Quality Profile', 'HD');
+    await act(async () => [...document.querySelectorAll('button')].find((b) => b.textContent === 'anime')!.click());
+    mocks.service = { ...mocks.service, rootFolders: [{ id: 1, path: '/movies', freeSpace: 7 }, { id: 2, path: '/movies-kids' }] };
+    await act(async () => { await queryClient.refetchQueries({ queryKey: ['seerr', 'service'] }); });
+    await settle();
+    expect((await approveAndRead()).body).toMatchObject({ profileId: 6, tags: [] });
+  });
+});
+
+it('drops what Seerr stopped offering when a new request is refused for it, so the next try can pass', async () => {
+  mocks.me = { role: 'member', seerrUserId: null };
+  mocks.service = { ...servers, tags: [{ id: 5, label: 'anime' }], defaultTags: [5] };
+  localStorage.setItem('helprr-add-defaults:seerr-radarr:1', JSON.stringify({ profileId: '6', rootFolder: '/movies-kids' }));
+  await render();
+  mocks.refuse = { status: 400, error: 'Seerr does not offer the chosen root folder and tag. Choose again.' };
+  await vi.waitFor(() => expect(submitButton()?.disabled).toBe(false));
+  // One folder left: its select is hidden, so the member could not change it.
+  mocks.service = { ...servers, rootFolders: [{ id: 1, path: '/movies' }], tags: [], defaultTags: [] };
+  expect((await submitAndRead()).body).toMatchObject({ rootFolder: '/movies-kids', tags: [5] });
+  await settle();
+
+  mocks.refuse = null;
+  mocks.posts = [];
+  expect((await submitAndRead()).body).toMatchObject({ profileId: 6, rootFolder: '/movies', tags: [] });
 });

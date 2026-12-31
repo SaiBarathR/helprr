@@ -13,7 +13,10 @@ const mocks = vi.hoisted(() => ({
 }));
 const rows = mocks.rows as Row[];
 
-vi.mock('@/lib/auth', () => ({ requireUserCapability: async () => ({ ok: true, user: mocks.user }) }));
+vi.mock('@/lib/auth', () => ({
+  requireUserCapability: async () => ({ ok: true, user: mocks.user }),
+  requireUser: async () => ({ ok: true, user: mocks.user }),
+}));
 vi.mock('@/lib/api-logger', () => ({ withApiLogging: (handler: unknown) => handler }));
 vi.mock('@/lib/logger', () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() } }));
 vi.mock('@/lib/notification-service', () => ({ notifyEvent: mocks.notify }));
@@ -47,6 +50,7 @@ vi.mock('@/lib/db', () => {
 
 import { POST as park } from '@/app/api/seerr/requests/route';
 import { POST as approve } from '@/app/api/seerr/pending-requests/[id]/approve/route';
+import { GET as serviceOptions } from '@/app/api/seerr/service/[service]/route';
 
 // A Seerr with an HD and a 4K Radarr, a second HD one, and one Sonarr.
 const hd = { id: 0, name: 'HD', is4k: false, isDefault: true, activeProfileId: 4, activeDirectory: '/movies', activeTags: [1] };
@@ -169,7 +173,7 @@ describe('parking a request', () => {
     delete seerr['/service/radarr/0'];
     const res = await post({ serverId: 0, profileId: 4 });
     expect(res.status).toBe(503);
-    expect((await res.json()).error).toContain('Seerr did not answer');
+    expect((await res.json()).error).toContain('could not be checked');
     expect(rows).toHaveLength(0);
   });
 
@@ -228,6 +232,21 @@ describe('approving a waiting request', () => {
     expect((await approveRow({ serverId: 2, rootFolder: '/kids' })).status).toBe(200);
   });
 
+  it("names only the member's choice when the admin's own server does not offer it", async () => {
+    waiting({ serverId: 0, profileId: 6 });
+    const res = await approveRow({ serverId: 2 });
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toContain('the quality profile chosen');
+  });
+
+  it("takes null tags as Seerr's default and an empty list as none, not as the stored ones", async () => {
+    waiting({ tags: [99] });
+    expect((await approveRow({ tags: null })).status).toBe(200);
+    waiting({ tags: [99] });
+    expect((await approveRow({ tags: [] })).status).toBe(200);
+    expect(created.map((request) => request.tags)).toEqual([undefined, []]);
+  });
+
   it("leaves the admin's own values to Seerr, without asking for its options", async () => {
     waiting({ profileId: 6 });
     expect((await approveRow({ serverId: 5, profileId: 77, rootFolder: '/admin', tags: [55] })).status).toBe(200);
@@ -248,5 +267,26 @@ describe('approving a waiting request', () => {
     seerr = {};
     expect((await approveRow()).status).toBe(200);
     expect(created).toHaveLength(1);
+  });
+});
+
+describe("GET /api/seerr/service, the sheets' options", () => {
+  const load = async (permissions: Record<string, boolean>, query = '') => {
+    const before = mocks.user;
+    mocks.user = { ...before, permissions };
+    try {
+      const res = await serviceOptions(new NextRequest(`http://localhost/api/seerr/service/radarr${query}`), { params: Promise.resolve({ service: 'radarr' }) });
+      return { status: res.status, serverId: (await res.json()).serverId };
+    } finally {
+      mocks.user = before;
+    }
+  };
+
+  it('opens to who may request or approve, and another server to approvers only', async () => {
+    expect(await load({}, '?serverId=2')).toEqual({ status: 200, serverId: 0 });
+    expect(await load({ 'requests.create': false }, '?serverId=2')).toMatchObject({ status: 403 });
+    expect(await load({ 'requests.create': false, 'requests.approve': true }, '?serverId=2')).toEqual({ status: 200, serverId: 2 });
+    expect(await load({ 'requests.approve': true }, '?serverId=1')).toEqual({ status: 200, serverId: 0 });
+    expect(await load({ 'requests.approve': true }, '?serverId=1&is4k=true')).toEqual({ status: 200, serverId: 1 });
   });
 });

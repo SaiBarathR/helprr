@@ -54,7 +54,7 @@ async function postHandler(
   const storedSeasons = Array.isArray(pending.seasons) ? (pending.seasons as number[]) : undefined;
   const seasons = parseSeasons(body.seasons) ?? storedSeasons;
   const storedTags = Array.isArray(pending.tags) ? (pending.tags as number[]) : undefined;
-  const tags = parseTags(body.tags) ?? storedTags;
+  const tags = body.tags === null ? undefined : parseTags(body.tags) ?? storedTags;
 
   // Attribution: admin "Request As" override, else the member's snapshot id.
   const attributeUserId =
@@ -86,7 +86,8 @@ async function postHandler(
   if (anyFromMember) {
     const refused = await findUnofferedChoices(mediaType, pending.is4k, { serverId, ...fromMember });
     if (!refused) return NextResponse.json({ error: CHOICES_UNCHECKED }, { status: 503 });
-    const refusedNames = choiceNames(refused);
+    // A server the admin chose is not the member's, only what goes with it is.
+    const refusedNames = choiceNames(serverId === pending.serverId ? refused : { ...refused, serverId: null });
     if (refusedNames) {
       return NextResponse.json(
         { error: `Seerr does not offer the ${refusedNames} chosen for this request. Choose again to approve it.` },

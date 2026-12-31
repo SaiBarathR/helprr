@@ -705,8 +705,8 @@ requests parked for approval:
   the admin then has to open the sheet, which marks each such choice and waits for
   another. In the approval body `null` means Seerr's default, a missing field the
   stored choice, and a value that repeats the stored choice is checked like it; other
-  values are the admin's and go to Seerr unchecked. If Seerr does not answer, both
-  routes answer 503 and store or send nothing. A request without choices needs no check.
+  values are the admin's and go to Seerr unchecked. If Seerr cannot list its options,
+  both routes answer 503 and store or send nothing. A request without choices needs no check.
 
 `GET` and `PUT /api/settings` are readable by every user, so they leave out the fields
 that have their own closed route: database backups, low-space alerts (which name mount

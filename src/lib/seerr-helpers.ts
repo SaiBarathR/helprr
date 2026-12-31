@@ -8,7 +8,7 @@ import { getSeerrClient } from '@/lib/service-helpers';
 const CHOICES_TIMEOUT_MS = 8_000;
 
 export const CHOICES_UNCHECKED =
-  'Seerr did not answer, so the options chosen for this request could not be checked. Try again in a moment.';
+  'Seerr could not list its options just now, so the ones chosen for this request could not be checked. Try again in a moment.';
 
 /**
  * Asks Seerr which of a member's choices it does not offer for this kind of

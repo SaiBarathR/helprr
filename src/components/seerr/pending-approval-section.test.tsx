@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -18,7 +18,12 @@ vi.mock('@/components/permission-provider', async (importOriginal) => ({
 }));
 vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams() }));
 vi.mock('@/components/seerr/seerr-request-modal', () => ({
-  SeerrRequestModal: (props: Record<string, unknown>) => { mocks.sheet = props; return null; },
+  SeerrRequestModal: (props: Record<string, unknown>) => {
+    // Like the real one, it takes its starting values from the first render.
+    const [start] = useState(props);
+    mocks.sheet = start;
+    return null;
+  },
 }));
 vi.mock('@/components/media/fade-in-image', () => ({ FadeInImage: () => null }));
 // The long-press menu renders its actions inline, or nothing when the real
@@ -131,5 +136,15 @@ describe('PendingApprovalSection approve sheet', () => {
     expect(mocks.sheet).toMatchObject({
       is4k: true, initialServerId: 2, initialProfileId: 6, initialRootFolder: '/kids', initialLanguageProfileId: 3, initialTags: [1],
     });
+  });
+
+  it("starts from the other request's choices when that one is opened over it, as a second notification tap does", async () => {
+    mocks.me = { role: 'admin', tmdbConfigured: true, capabilities: {} };
+    renderSection();
+    const [first, second] = await screen.findAllByRole('button', { name: /Approve/ });
+    fireEvent.click(first);
+    expect(mocks.sheet).toMatchObject({ pendingId: 'p1' });
+    fireEvent.click(second);
+    expect(mocks.sheet).toMatchObject({ pendingId: 'p2' });
   });
 });
