@@ -407,10 +407,10 @@ location / {
 Cloudflare Access sends no username header Helprr can trust on its own, so it is not one
 of the proxies this works with yet.
 
-*Tested 2027-01-01 with the Caddy example (Caddy 2.11.9) and the nginx example (nginx
-1.27.5), with a small stand-in for Authelia: signing in and out, and an account Helprr does
-not know. The Traefik example, and a real Authelia or Authentik, follow their
-documentation as of 2026-11-07 and were not part of the test.*
+*Tested 2027-01-01 with Authelia 4.39.28 and all three examples (Caddy 2.11.9, Traefik
+3.8.3, nginx 1.27.5): signing in and out, a sign-in that ends at the proxy, disabled and
+unknown accounts, and the calendar and API token rule. Authentik follows its documentation
+as of 2026-11-07 and was not part of the test.*
 
 ## Keep it private
 
