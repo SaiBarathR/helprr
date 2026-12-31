@@ -8,7 +8,7 @@ import type { QBittorrentTorrent } from '@/types';
  * its torrents stops the whole cycle.
  */
 const mocks = vi.hoisted(() => ({
-  configFindUnique: vi.fn(), ruleFindFirst: vi.fn(), ruleFindMany: vi.fn(), serviceFindMany: vi.fn(),
+  configFindUnique: vi.fn(), ruleFindMany: vi.fn(), serviceFindMany: vi.fn(),
   historyCreate: vi.fn(), historyFindFirst: vi.fn(), strikeDeleteMany: vi.fn(), auditCreate: vi.fn(),
   clients: {} as Record<string, ReturnType<typeof qbit>>,
   getQBittorrentClient: vi.fn(),
@@ -28,7 +28,8 @@ function qbit(torrents: QBittorrentTorrent[] | Error) {
 
 vi.mock('@/lib/db', () => ({ prisma: {
   downloadCleanerConfig: { findUnique: mocks.configFindUnique },
-  seedingRule: { findFirst: mocks.ruleFindFirst, findMany: mocks.ruleFindMany },
+  seedingRule: { findMany: mocks.ruleFindMany },
+  $transaction: async (run: (tx: unknown) => unknown) => run({ $executeRaw: vi.fn(), seedingRule: { deleteMany: vi.fn() } }),
   serviceConnection: { findMany: mocks.serviceFindMany },
   cleanupHistory: { create: mocks.historyCreate, findFirst: mocks.historyFindFirst },
   cleanupStrike: { deleteMany: mocks.strikeDeleteMany },
@@ -54,7 +55,6 @@ const torrent = (hash: string): QBittorrentTorrent => ({ hash, name: hash.toUppe
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.configFindUnique.mockResolvedValue(config);
-  mocks.ruleFindFirst.mockResolvedValue(null);
   mocks.ruleFindMany.mockResolvedValue([seedRule]);
   mocks.serviceFindMany.mockResolvedValue([]);
   mocks.historyCreate.mockResolvedValue({});
