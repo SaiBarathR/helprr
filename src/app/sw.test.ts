@@ -262,6 +262,33 @@ describe('worker updates', () => {
   });
 });
 
+describe('notification buttons', () => {
+  const press = async (action: string, data: Record<string, unknown>, ok: boolean) => {
+    const showNotification = vi.fn();
+    vi.stubGlobal('self', { registration: { showNotification } });
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: ok ? 200 : 502 })));
+    const pending: Promise<unknown>[] = [];
+    recorded.listeners.get('notificationclick')!({
+      action,
+      notification: { data, close: () => {} },
+      waitUntil: (promise: Promise<unknown>) => { pending.push(promise); },
+    });
+    await Promise.all(pending);
+    return showNotification.mock.calls[0][1] as { body: string; data?: { url: string } };
+  };
+
+  it.each([
+    ['approve', { pendingId: 'p1', url: '/requests?focus=p1' }],
+    ['retry', { source: 'radarr', movieId: 5, url: '/activity?tab=failed' }],
+    ['removeWatchlist', { watchlistItemId: 'w1', url: '/watchlist?focus=w1' }],
+  ])('says a failed %s with a link to where it can be done', async (action, data) => {
+    const failed = await press(action, data, false);
+    expect(failed.body).toContain('open the app');
+    expect(failed.data).toEqual({ url: data.url });
+    expect((await press(action, data, true)).data).toBeUndefined();
+  });
+});
+
 describe('static chunk cache', () => {
   it('keeps enough hashed chunks for every route a user visits', () => {
     const handler = recorded.options!.runtimeCaching.map((entry) => entry.handler)

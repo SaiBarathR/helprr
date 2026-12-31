@@ -503,7 +503,9 @@ self.addEventListener('pushsubscriptionchange', (event) => {
   e.waitUntil(rotateSubscription(e));
 });
 
-async function confirm(body: string, tag: string): Promise<void> {
+// `url` is the page behind the button that failed: "open the app" on Android
+// opened the Dashboard, not the request to try again.
+async function confirm(body: string, tag: string, url?: unknown): Promise<void> {
   await self.registration.showNotification('Helprr', {
     body,
     icon: '/icons/icon-192.png',
@@ -511,12 +513,13 @@ async function confirm(body: string, tag: string): Promise<void> {
     // opaque app icon became a white square in the status bar.
     badge: '/icons/badge-96.png',
     tag,
+    ...(typeof url === 'string' ? { data: { url } } : {}),
   });
 }
 
 // Acts on a pending Seerr request straight from the notification (no app open).
 // Same-origin fetch carries the helprr-session cookie automatically.
-async function handleRequestAction(action: string, pendingId: string): Promise<void> {
+async function handleRequestAction(action: string, pendingId: string, url: unknown): Promise<void> {
   try {
     const res = action === 'approve'
       ? await fetch(`/api/seerr/pending-requests/${pendingId}/approve`, { method: 'POST', credentials: 'include' })
@@ -526,9 +529,10 @@ async function handleRequestAction(action: string, pendingId: string): Promise<v
         ? action === 'approve' ? 'Request approved' : 'Request declined'
         : 'Could not complete — open the app',
       `request-action-${pendingId}`,
+      res.ok ? undefined : url,
     );
   } catch {
-    await confirm('Could not complete — open the app', `request-action-${pendingId}`);
+    await confirm('Could not complete — open the app', `request-action-${pendingId}`, url);
   }
 }
 
@@ -556,22 +560,22 @@ async function handleRetryAction(data: Record<string, unknown>): Promise<void> {
       });
       ok = res.ok;
     }
-    await confirm(ok ? 'Retry triggered — searching again' : 'Could not retry — open the app', 'retry-action');
+    await confirm(ok ? 'Retry triggered — searching again' : 'Could not retry — open the app', 'retry-action', ok ? undefined : data.url);
   } catch {
-    await confirm('Could not retry — open the app', 'retry-action');
+    await confirm('Could not retry — open the app', 'retry-action', data.url);
   }
 }
 
 // Takes a title that just arrived in the library off the watchlist, from the
 // "Now in your library" notification. iOS shows no buttons; its tap opens
 // /watchlist?focus=<id>, which offers the same Remove.
-async function handleRemoveWatchlistAction(watchlistItemId: string): Promise<void> {
+async function handleRemoveWatchlistAction(watchlistItemId: string, url: unknown): Promise<void> {
   const tag = `watchlist-remove-${watchlistItemId}`;
   try {
     const res = await fetch(`/api/watchlist/${encodeURIComponent(watchlistItemId)}`, { method: 'DELETE', credentials: 'include' });
-    await confirm(res.ok ? 'Removed from watchlist' : 'Could not remove — open the app', tag);
+    await confirm(res.ok ? 'Removed from watchlist' : 'Could not remove — open the app', tag, res.ok ? undefined : url);
   } catch {
-    await confirm('Could not remove — open the app', tag);
+    await confirm('Could not remove — open the app', tag, url);
   }
 }
 
@@ -603,7 +607,7 @@ self.addEventListener('notificationclick', (event) => {
   event.notification.close();
 
   if ((action === 'approve' || action === 'decline') && typeof data.pendingId === 'string') {
-    event.waitUntil(handleRequestAction(action, data.pendingId));
+    event.waitUntil(handleRequestAction(action, data.pendingId, data.url));
     return;
   }
   if (action === 'retry') {
@@ -611,7 +615,7 @@ self.addEventListener('notificationclick', (event) => {
     return;
   }
   if (action === 'removeWatchlist' && typeof data.watchlistItemId === 'string') {
-    event.waitUntil(handleRemoveWatchlistAction(data.watchlistItemId));
+    event.waitUntil(handleRemoveWatchlistAction(data.watchlistItemId, data.url));
     return;
   }
 
