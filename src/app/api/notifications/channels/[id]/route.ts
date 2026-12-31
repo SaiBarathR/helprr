@@ -11,7 +11,7 @@ import {
   toFieldMap,
   validateChannelInput,
 } from '@/lib/notification-channels/config';
-import { parseChannelEvents, parseChannelName, serializeOwnChannel } from '@/lib/notification-channels/requests';
+import { parseChannelEvents, parseChannelName, receivableEventTypes, serializeOwnChannel } from '@/lib/notification-channels/requests';
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -42,7 +42,9 @@ async function patchHandler(request: NextRequest, { params }: RouteContext): Pro
     if (body.events !== undefined) {
       const events = parseChannelEvents(user, body.events);
       if (!events) return NextResponse.json({ error: 'events must be a list' }, { status: 400 });
-      data.events = events;
+      // Stored events this user cannot receive now are not in the form. They stay, for when the access comes back.
+      const receivable = new Set<string>(receivableEventTypes(user));
+      data.events = [...events, ...existing.events.filter((type) => !receivable.has(type))];
     }
     if (body.config !== undefined || body.secrets !== undefined) {
       const stored = decryptSecrets(existing.secrets);

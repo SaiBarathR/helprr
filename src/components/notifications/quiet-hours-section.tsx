@@ -142,7 +142,7 @@ export function QuietHoursSection() {
               </Select>
             </div>
             {start === end && (
-              <div role="status" className="px-4 py-3 text-sm text-amber-400">
+              <div role="status" className="px-4 py-3 text-sm text-amber-400 light:text-amber-700">
                 From and Until are the same hour, so nothing is muted.
               </div>
             )}

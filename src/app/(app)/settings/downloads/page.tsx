@@ -212,7 +212,7 @@ export default function DownloadsSettingsPage() {
 
       {activeRule && (
         <div className="mx-4 mb-6 rounded-lg border border-amber-500/30 bg-amber-500/[0.06] px-4 py-3 projector-glow">
-          <div className="flex items-center gap-2 tracked-caps text-[10px] text-amber-400">
+          <div className="flex items-center gap-2 tracked-caps text-[10px] text-amber-400 light:text-amber-700">
             <Zap className="h-3 w-3" />
             Active now
           </div>

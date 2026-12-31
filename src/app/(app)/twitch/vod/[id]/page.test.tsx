@@ -53,3 +53,14 @@ it('keeps the phone order and puts facts and actions beside the thumbnail on wid
   expect(title.closest('.\\@4xl\\:col-start-2')).toBeTruthy();
   expect(chapters.className).toContain('@4xl:col-span-2');
 });
+
+it('says a missing video was not found, with no Retry', async () => {
+  vi.mocked(fetch).mockImplementation(async () => Response.json({ error: 'Not found' }, { status: 404 }));
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <TwitchVodPage params={params} />
+    </QueryClientProvider>,
+  );
+  expect(await screen.findByText('Video not found')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+});

@@ -282,7 +282,7 @@ export function CreatorFeedPage() {
             <ToolbarButton label="Refresh" disabled={active.isRefetching} onClick={() => void refresh()}>
               <RefreshCw className={`h-5 w-5 ${active.isRefetching ? 'animate-spin' : ''}`} />
             </ToolbarButton>
-            <ToolbarButton label={`Add ${platform.creatorLabel.toLowerCase()}`} href={`${platform.creatorsPath}/add`} filled>
+            <ToolbarButton label={`Add ${platform.creatorLabel.toLowerCase()}`} href={`${platform.creatorsPath}/add`} filled pinned>
               <Plus className="h-5 w-5" />
             </ToolbarButton>
           </>

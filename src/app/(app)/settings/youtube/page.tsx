@@ -108,9 +108,10 @@ export default function YoutubeSettingsPage() {
     onError: (error) => toast.error(error.message),
   });
 
-  const savePin = (value: string) => {
+  const savePin = async (value: string) => {
     const pinnedYtdlp = value.trim() || null;
-    if (pinnedYtdlp !== (settings.data?.pinnedYtdlp ?? null)) save.mutate({ pinnedYtdlp });
+    if (pinnedYtdlp === (settings.data?.pinnedYtdlp ?? null)) return true;
+    return save.mutateAsync({ pinnedYtdlp }).then(() => true, () => false);
   };
   const pin = settings.data ? pinStatus(settings.data.pinnedYtdlp, worker.data, data?.library.mounted ?? true) : null;
 
@@ -170,7 +171,7 @@ export default function YoutubeSettingsPage() {
           footer="Empty follows the tested version and updates. A pin stays until you clear it. Until then the Update button and automatic updates do not change YouTube's yt-dlp"
         >
           <VersionRow label="yt-dlp" defaultValue={settings.data.pinnedYtdlp ?? undefined} onCommit={savePin} />
-          {pin && <p role="status" className={cn('px-4 py-3 text-sm', pin.failed ? 'text-amber-400' : 'text-muted-foreground')}>{pin.text}</p>}
+          {pin && <p role="status" className={cn('px-4 py-3 text-sm', pin.failed ? 'text-amber-400 light:text-amber-700' : 'text-muted-foreground')}>{pin.text}</p>}
         </GroupedSection>
       )}
     </div>

@@ -50,6 +50,16 @@ afterEach(() => {
 // lands, so an episode that aired while the request was in flight is not shown
 // as upcoming until the next minute tick.
 describe('AnimeSchedulePage', () => {
+  it("gives today's heading a colour that reads on a light page too", async () => {
+    airingAt = Math.floor(Date.now() / 1000);
+    act(() => root.render(<QueryClientProvider client={new QueryClient()}><AnimeSchedulePage /></QueryClientProvider>));
+    await act(async () => {
+      release?.();
+      for (let i = 0; i < 5; i += 1) await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(document.querySelector('[data-schedule-today] h2, [data-schedule-today] h3')?.className).toContain('light:text-amber-700');
+  });
+
   it('says offline instead of leaving the old week under the new one', async () => {
     airingAt = Math.floor(Date.now() / 1000);
     act(() => root.render(<QueryClientProvider client={new QueryClient()}><AnimeSchedulePage /></QueryClientProvider>));
