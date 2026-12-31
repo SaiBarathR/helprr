@@ -9,7 +9,8 @@ import { withApiLogging } from '@/lib/api-logger';
 import { logger } from '@/lib/logger';
 import { tmdbImageUrl } from '@/lib/discover';
 import { getLibraryLookups } from '@/lib/watchlist-library-lookup';
-import { getCachedSeerrMediaDetail } from '@/lib/seerr-helpers';
+import { CHOICES_UNCHECKED, findUnofferedChoices, getCachedSeerrMediaDetail } from '@/lib/seerr-helpers';
+import { choiceNames } from '@/lib/seerr-choices';
 import { parseInt32, parseSkipTake } from '@/lib/pagination';
 import type {
   EnrichedSeerrRequest,
@@ -320,7 +321,18 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
       return NextResponse.json({ error: 'Too many requests in the last hour. Try again later.' }, { status: 429 });
     }
     const wantedSeasons = Array.isArray(seasons) ? seasons : null;
-    const title = await requestedTitle(mediaType, tmdbId);
+    const [title, refused] = await Promise.all([
+      requestedTitle(mediaType, tmdbId),
+      findUnofferedChoices(mediaType, is4k, overrides),
+    ]);
+    if (!refused) return NextResponse.json({ error: CHOICES_UNCHECKED }, { status: 503 });
+    const refusedNames = choiceNames(refused);
+    if (refusedNames) {
+      return NextResponse.json(
+        { error: `Seerr does not offer the chosen ${refusedNames}. Choose again.` },
+        { status: 400 }
+      );
+    }
 
     const parked = await prisma.$transaction(async (tx) => {
       // One at a time per member, so a double tap cannot pass the checks twice.
