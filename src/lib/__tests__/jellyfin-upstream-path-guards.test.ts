@@ -11,6 +11,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   auth: vi.fn(),
   client: {
+    queryItems: vi.fn(),
     markPlayed: vi.fn(),
     markUnplayed: vi.fn(),
     getPlaybackHistory: vi.fn(),
@@ -61,13 +62,16 @@ describe('POST /api/jellyfin/watch-status', () => {
     for (const played of [true, false]) {
       expect((await post({ jellyfinItemId, played })).status).toBe(400);
     }
+    expect(mocks.client.queryItems).not.toHaveBeenCalled();
     expect(mocks.client.markPlayed).not.toHaveBeenCalled();
     expect(mocks.client.markUnplayed).not.toHaveBeenCalled();
   });
 
   it('marks a real item id', async () => {
+    const movie = (Played: boolean) => ({ Items: [{ Id: ITEM_ID, Type: 'Movie', UserData: { Played } }] });
+    mocks.client.queryItems.mockResolvedValueOnce(movie(false)).mockResolvedValueOnce(movie(true));
     expect((await post({ jellyfinItemId: ITEM_ID, played: true })).status).toBe(200);
-    expect(mocks.client.markPlayed).toHaveBeenCalledWith(ITEM_ID);
+    expect(mocks.client.markPlayed).toHaveBeenCalledWith(ITEM_ID, expect.any(Date));
     expect((await post({ jellyfinItemId: ITEM_ID, played: false })).status).toBe(200);
     expect(mocks.client.markUnplayed).toHaveBeenCalledWith(ITEM_ID);
   });
