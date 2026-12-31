@@ -7,6 +7,7 @@ import { GroupedSection } from '@/components/settings/grouped-section';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import type { QueueMove } from '@/lib/qbittorrent-client';
+import { scrollBehavior } from '@/lib/reduced-motion';
 import { FolderPickerButton } from './folder-picker';
 import { newTagProblem } from './torrent-tags';
 import { useTorrentAction, useTorrentOptions } from './use-torrent';
@@ -35,7 +36,7 @@ export function TorrentLocationSection({
     setValue(path);
     // The sheet covered the page while picking: bring Move back into view,
     // above the floating bottom nav (the row's scroll margin), once it closes.
-    setTimeout(() => actionsRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 350);
+    setTimeout(() => actionsRef.current?.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() }), 350);
   };
 
   const save = async (event: FormEvent) => {

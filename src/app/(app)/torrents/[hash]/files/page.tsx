@@ -29,6 +29,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { formatBytes } from '@/lib/format';
+import { scrollBehavior } from '@/lib/reduced-motion';
 import { getRefreshIntervalMs } from '@/lib/client-refresh-settings';
 import { useCan } from '@/components/permission-provider';
 import type { TorrentFile } from '@/lib/qbittorrent-client';
@@ -740,7 +741,7 @@ function RenameForm({
   // It opens in the row's place, which can be low on the screen: bring the
   // buttons above the floating bottom nav and player bar (the row's scroll margin).
   useEffect(() => {
-    const frame = requestAnimationFrame(() => actionsRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
+    const frame = requestAnimationFrame(() => actionsRef.current?.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() }));
     return () => cancelAnimationFrame(frame);
   }, []);
 

@@ -48,7 +48,7 @@ function ActionButton({ label, onClick, active, pop, children }: {
       onClick={onClick}
       className={`flex h-11 w-11 items-center justify-center rounded-full bg-black/40 backdrop-blur-md transition-colors ${
         active ? 'text-red-400' : 'text-white/90 hover:text-white'
-      } ${pop ? 'animate-[like-pop_0.35s_ease-out]' : ''}`}
+      } ${pop ? 'motion-safe:animate-[like-pop_0.35s_ease-out]' : ''}`}
     >
       {children}
     </button>

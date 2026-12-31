@@ -2381,6 +2381,20 @@ html[data-glass][data-scheme='light'] .hpr-on-dark {
   --hpr-pink: #FF375F !important;
 }
 
+/* The skin is dark, so Liquid Glass light brings its dark material here (at the
+   default intensity, as buildGlassThemeStyle('dark') writes it): the now-playing
+   bar, sheets, menus and toasts were pale under the skin's white text. The
+   surfaces are what they fall back to with reduced transparency. */
+html[data-glass][data-scheme='light'][data-watch-skin='cinematic'][data-mark-watch] {
+  --hpr-glass-bg: rgba(28, 28, 30, 0.88) !important;
+  --hpr-glass-bg-strong: rgba(28, 28, 30, 0.97) !important;
+  --hpr-glass-fill: rgba(28, 28, 30, 0.75) !important;
+  --hpr-glass-border: rgba(255, 255, 255, 0.12) !important;
+  --hpr-glass-highlight: rgba(255, 255, 255, 0.088) !important;
+  --hpr-surface: #1c1c1e !important;
+  --hpr-surfaceHi: #2c2c2e !important;
+}
+
 /* Matches the xl: step where the tile and its type scale up. */
 @media (min-width: 1280px) {
   html[data-watch-skin='cinematic'][data-mark-watch] {
