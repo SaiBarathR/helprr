@@ -79,6 +79,12 @@ describe('qBittorrent location, tag and queue calls', () => {
     expect(shareRequests()).toEqual([{ hashes: 'aaa|bbb', ...LIMITS }]);
   });
 
+  it('sets every torrent for "all", which torrents/info does not know', async () => {
+    await client.setShareLimits('all', 1.5, 120, -2);
+    expect(requests[0].path).toBe('/api/v2/torrents/info');
+    expect(shareRequests()).toEqual([{ hashes: 'aaa|bbb', ...LIMITS }]);
+  });
+
   it("sends each torrent's own limit action and mode back, which newer versions require", async () => {
     torrents = [
       { hash: 'aaa', share_limit_action: 'Remove', share_limits_mode: 'MatchAll' },

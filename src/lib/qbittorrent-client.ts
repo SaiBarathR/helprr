@@ -633,7 +633,9 @@ export class QBittorrentClient {
    */
   async setShareLimits(hashes: string, ratioLimit: number, seedingTimeLimit: number, inactiveSeedingTimeLimit: number): Promise<void> {
     const groups = new Map<string, { hashes: string[]; action?: string; mode?: string }>();
-    for (const torrent of await this.getTorrents(undefined, undefined, undefined, undefined, hashes)) {
+    // torrents/info has no "all", which the other calls take for every torrent.
+    const only = hashes === 'all' ? undefined : hashes;
+    for (const torrent of await this.getTorrents(undefined, undefined, undefined, undefined, only)) {
       const { share_limit_action: action, share_limits_mode: mode } = torrent;
       const key = `${action}|${mode}`;
       const group = groups.get(key) ?? { hashes: [], action, mode };

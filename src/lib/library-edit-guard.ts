@@ -220,7 +220,6 @@ export function memberLibraryEdit<T extends object>(current: T, submittedBody: u
   if (typeof body.monitored === 'boolean') edit.monitored = body.monitored;
   if (Array.isArray(body.tags)) edit.tags = body.tags;
   if (typeof body.path === 'string') edit.path = body.path;
-  if (typeof body.rootFolderPath === 'string') edit.rootFolderPath = body.rootFolderPath;
 
   if (Array.isArray(edit.seasons) && Array.isArray(body.seasons)) {
     const monitoredByNumber = new Map(body.seasons.map(asRecord).map((s) => [s.seasonNumber, s.monitored]));

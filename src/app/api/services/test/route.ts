@@ -296,10 +296,11 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
       return NextResponse.json({ success: false, error: notServiceApiMessage(attemptedType), help: 'it-answered-but-not-as-that-app' satisfies TroubleshootingSection });
     }
 
-    // qBittorrent answers a wrong Web UI password with "Fails.": the same as a refused key.
+    // qBittorrent answers a wrong Web UI password with "Fails." or a 401, and a Host header
+    // whose port is not its own (a remapped Docker port) with a 401 too.
     if (attemptedType === 'QBITTORRENT' && error instanceof QBittorrentLoginError) {
       return NextResponse.json(
-        { success: false, error: 'qBittorrent turned down the username or password.', help: 'the-key-was-refused' satisfies TroubleshootingSection },
+        { success: false, error: 'qBittorrent refused the sign-in. Check the username and password, and that the port in the address is the Web UI port set in qBittorrent.', help: 'the-key-was-refused' satisfies TroubleshootingSection },
         { status: 400 },
       );
     }

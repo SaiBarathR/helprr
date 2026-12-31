@@ -1,6 +1,8 @@
 import http from 'node:http';
-import type { AddressInfo } from 'node:net';
+import net, { type AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it, vi, onTestFinished } from 'vitest';
+import { keepAliveHttpsAgent } from '@/lib/http-agents';
+import { QBittorrentClient } from '@/lib/qbittorrent-client';
 import { isRefusedRedirect, refuseRedirectToAnotherHost } from '@/lib/redirect-guard';
 import { SonarrClient } from '@/lib/sonarr-client';
 import { JellyfinClient } from '@/lib/jellyfin-client';
@@ -118,6 +120,36 @@ describe('a service client that is redirected', () => {
 
     expect(seenByService.map((seen) => seen.path)).toEqual(['/api/v3/system/status', '/moved/api/v3/system/status']);
     expect(seenByService[1]).toMatchObject({ apiKey: 'the-real-api-key', custom: 'proxy-secret' });
+  });
+
+  // axios drops Cookie and Authorization on an upgrade to https, which these two sign in with.
+  it('keeps its session or token when the same host upgrades to https', async () => {
+    // The https side is the same server without TLS: only the headers sent matter here.
+    vi.spyOn(keepAliveHttpsAgent, 'createConnection').mockImplementation(
+      () => net.connect(Number(new URL(serviceUrl).port), '127.0.0.1'),
+    );
+    onTestFinished(() => { vi.restoreAllMocks(); });
+    const seen: Array<{ path?: string; cookie?: string; authorization?: string }> = [];
+    service.removeAllListeners('request').on('request', (req: http.IncomingMessage, res: http.ServerResponse) => {
+      req.resume();
+      if (req.url === '/api/v2/auth/login') {
+        res.writeHead(204, { 'set-cookie': 'QBT_SID_8080=abc; path=/' });
+      } else if (req.url!.startsWith('/moved')) {
+        seen.push({ path: req.url, cookie: req.headers.cookie, authorization: req.headers.authorization });
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+      } else {
+        res.writeHead(308, { Location: `${serviceUrl.replace('http:', 'https:')}/moved` });
+      }
+      res.end(req.url!.startsWith('/moved') ? '{}' : undefined);
+    });
+
+    await new QBittorrentClient(serviceUrl, 'pw', 'admin').getVersion();
+    await new JellyfinClient(serviceUrl, 'the-token', 'user-1').getSystemInfo();
+
+    expect(seen).toEqual([
+      { path: '/moved', cookie: 'QBT_SID_8080=abc', authorization: undefined },
+      { path: '/moved', cookie: undefined, authorization: expect.stringContaining('the-token') },
+    ]);
   });
 
   // A 307 resends the request body, and a sign-in's body is the password.
