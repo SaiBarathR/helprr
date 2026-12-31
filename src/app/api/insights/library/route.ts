@@ -8,13 +8,15 @@ import { clampWindowStart, eachDayKey, normalizeDateKey, shiftDayKey } from '@/l
 import { withApiLogging } from '@/lib/api-logger';
 
 // Collect the local day-key of every item's `added` timestamp across instances.
-// One unreachable instance is swallowed so it can't blank the whole curve.
+// One unreachable instance is swallowed so it can't blank the whole curve; null
+// when none of the configured ones answered, so it isn't drawn as an empty library.
 async function collectAddedKeys<T>(
   instances: Array<{ client: T }>,
   getItems: (client: T) => Promise<Array<{ added?: string }>>,
   tz: string
-): Promise<string[]> {
+): Promise<string[] | null> {
   const keys: string[] = [];
+  let failed = 0;
   for (const { client } of instances) {
     try {
       const items = await getItems(client);
@@ -24,9 +26,11 @@ async function collectAddedKeys<T>(
           if (key) keys.push(key);
         }
       }
-    } catch {}
+    } catch {
+      failed += 1;
+    }
   }
-  return keys;
+  return failed > 0 && failed === instances.length ? null : keys;
 }
 
 // Cumulative library size per day: everything added before the window is the
@@ -77,6 +81,14 @@ async function getHandler(request: NextRequest) {
       ? collectAddedKeys(await getLidarrClients().catch(() => []), (c) => c.getArtists(), tz)
       : null,
   ]);
+
+  // An app that failed and nothing else to draw: a failure, not a library of 0.
+  const failed = (can(user, 'movies.view') && !movieKeys)
+    || (can(user, 'series.view') && !seriesKeys)
+    || (can(user, 'music.view') && !musicKeys);
+  if (failed && ![movieKeys, seriesKeys, musicKeys].some((keys) => keys?.length)) {
+    return NextResponse.json({ error: 'No app answered' }, { status: 502 });
+  }
 
   const movies = movieKeys ? cumulativeSeries(movieKeys, days, from) : null;
   const series = seriesKeys ? cumulativeSeries(seriesKeys, days, from) : null;

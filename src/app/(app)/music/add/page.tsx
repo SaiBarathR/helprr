@@ -12,6 +12,7 @@ import { PageHeader } from '@/components/layout/page-header';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { SearchInput } from '@/components/media/search-input';
+import { ErrorState } from '@/components/ui/error-state';
 import { Label } from '@/components/ui/label';
 import {
   Select,
@@ -440,6 +441,8 @@ function AddArtistPageContent() {
           <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2.5">
             {searching ? (
               <div className="col-span-full flex justify-center"><PageSpinner /></div>
+            ) : lookupQuery.isError && !lookupQuery.data ? (
+              <ErrorState className="col-span-full" message="Couldn't search. Lidarr may be unreachable." onRetry={() => void lookupQuery.refetch()} />
             ) : results.length === 0 ? (
                   <div className="col-span-full flex flex-col items-center gap-2 py-16 text-center text-muted-foreground">
                     <Search className="h-6 w-6 opacity-50" />

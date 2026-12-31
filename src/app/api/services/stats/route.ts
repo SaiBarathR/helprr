@@ -11,7 +11,7 @@ function mapDiskSpace(disks: Array<DiskSpace | null | undefined>): DiskSpace[] {
   return disks.filter((disk): disk is DiskSpace => Boolean(disk));
 }
 
-type ArrAgg = { total: number; downloads: number; hasDownload: boolean; disks: DiskSpace[] };
+type ArrAgg = { total: number | null; downloads: number; hasDownload: boolean; disks: DiskSpace[] };
 
 type StatClient = {
   getQueue(page: number, pageSize: number): Promise<{ totalRecords: number }>;
@@ -77,7 +77,7 @@ async function loadArrSlice<C extends StatClient>(
         complete = false;
       }
       return {
-        count: countRes.status === 'fulfilled' ? countRes.value : 0,
+        count: countRes.status === 'fulfilled' ? countRes.value : null,
         downloads: queueRes.status === 'fulfilled' ? queueRes.value.totalRecords ?? 0 : 0,
         hasDownload: queueRes.status === 'fulfilled',
         disks:
@@ -90,7 +90,8 @@ async function loadArrSlice<C extends StatClient>(
 
   return {
     agg: {
-      total: per.reduce((sum, p) => sum + p.count, 0),
+      // Null when no instance could be counted: that isn't a library of 0.
+      total: per.some((p) => p.count !== null) ? per.reduce((sum, p) => sum + (p.count ?? 0), 0) : null,
       downloads: per.reduce((sum, p) => sum + p.downloads, 0),
       hasDownload: per.some((p) => p.hasDownload),
       disks: per.flatMap((p) => p.disks),
@@ -191,19 +192,19 @@ async function getHandler() {
   const allDisks: DiskSpace[] = [];
 
   if (radarr) {
-    stats.totalMovies = radarr.total;
+    stats.totalMovies = radarr.total ?? undefined;
     activeDownloads += radarr.downloads;
     if (radarr.hasDownload) hasDownloadCount = true;
     allDisks.push(...radarr.disks);
   }
   if (sonarr) {
-    stats.totalSeries = sonarr.total;
+    stats.totalSeries = sonarr.total ?? undefined;
     activeDownloads += sonarr.downloads;
     if (sonarr.hasDownload) hasDownloadCount = true;
     allDisks.push(...sonarr.disks);
   }
   if (lidarr) {
-    stats.totalArtists = lidarr.total;
+    stats.totalArtists = lidarr.total ?? undefined;
     activeDownloads += lidarr.downloads;
     if (lidarr.hasDownload) hasDownloadCount = true;
     allDisks.push(...lidarr.disks);

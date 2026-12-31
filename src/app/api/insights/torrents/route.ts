@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getQBittorrentClient, getQBittorrentClients } from '@/lib/service-helpers';
 import { requireUserCapability } from '@/lib/auth';
+import { ConfigurationError } from '@/lib/config-error';
 import { can } from '@/lib/permissions';
 import type { InsightsTorrentsResponse } from '@/types/insights';
 import { withApiLogging } from '@/lib/api-logger';
@@ -51,7 +52,11 @@ async function getHandler(): Promise<NextResponse> {
       topUploaded,
     };
     return NextResponse.json(response);
-  } catch {
+  } catch (error) {
+    // Said as it is, so the card can tell "not set up" from "not answering".
+    if (error instanceof ConfigurationError) {
+      return NextResponse.json({ error: error.message }, { status: 502 });
+    }
     return NextResponse.json({ error: 'qBittorrent unavailable' }, { status: 502 });
   }
 }

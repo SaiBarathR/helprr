@@ -8,7 +8,8 @@ import type { DateRange } from 'react-day-picker';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { ActiveFilterBar, multiSelectFilters, type ActiveFilter } from '@/components/ui/active-filter-bar';
-import { Input } from '@/components/ui/input';
+import { ErrorState } from '@/components/ui/error-state';
+import { NumberInput } from '@/components/ui/number-input';
 import { Label } from '@/components/ui/label';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -38,6 +39,7 @@ import { useUIStore } from '@/lib/store';
 import type { CleanupHistoryFiltersState } from '@/lib/store';
 import { jsonOk } from '@/lib/http';
 import { resolveCleanupHistoryOutcomeStatus } from '@/lib/cleanup/history-status';
+import { useCan } from '@/components/permission-provider';
 import { QuickContextMenu } from '@/components/ui/quick-context-menu';
 import { formatDate, formatDateTime } from '@/lib/date-format';
 
@@ -154,6 +156,7 @@ function buildSearchParams(f: CleanupHistoryFiltersState, page: number) {
 }
 
 export function CleanupHistoryTab() {
+  const canManage = useCan('cleanup.manage');
   const filtersRaw = useUIStore((s) => s.cleanupHistoryFilters);
   const setFilters = useUIStore((s) => s.setCleanupHistoryFilters);
   const resetFilters = useUIStore((s) => s.resetCleanupHistoryFilters);
@@ -182,6 +185,9 @@ export function CleanupHistoryTab() {
       const r = await fetch(`/api/cleanup/history?${sp.toString()}`, { signal });
       return jsonOk<{ records?: HistoryRow[]; total?: number }>(r);
     },
+    // Keep the last page while the next one loads: with no total, "25" typed
+    // into the page box was limited to page 1 halfway.
+    placeholderData: (previous, previousQuery) => (previousQuery?.queryKey[2] === filterKey ? previous : undefined),
   });
   const rows = historyQuery.data?.records ?? [];
   const total = historyQuery.data?.total ?? 0;
@@ -308,16 +314,18 @@ export function CleanupHistoryTab() {
           <Button size="sm" variant="ghost" onClick={() => historyQuery.refetch()} disabled={loading} aria-label="Refresh">
             <RotateCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
           </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => setDeleteMode(hasFilter ? 'filtered' : 'all')}
-            disabled={total === 0}
-          >
-            <Trash2 className="w-4 h-4 mr-1" />
-            <span className="hidden sm:inline">Delete {hasFilter ? 'filtered' : 'all'}</span>
-            <span className="sm:hidden">Delete</span>
-          </Button>
+          {canManage && (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => setDeleteMode(hasFilter ? 'filtered' : 'all')}
+              disabled={total === 0}
+            >
+              <Trash2 className="w-4 h-4 mr-1" />
+              <span className="hidden sm:inline">Delete {hasFilter ? 'filtered' : 'all'}</span>
+              <span className="sm:hidden">Delete</span>
+            </Button>
+          )}
         </div>
       </div>
 
@@ -326,12 +334,14 @@ export function CleanupHistoryTab() {
       {/* Records */}
       <section className="grouped-section">
         <div className="grouped-section-title flex items-center justify-between">
-          <span>Records ({total})</span>
+          <span>Records{historyQuery.data ? ` (${total})` : ''}</span>
           <span className="text-xs text-muted-foreground">page {page} / {totalPages}</span>
         </div>
         <div className="grouped-section-content">
           {loading ? (
             <div className="grouped-row text-muted-foreground"><Loader2 className="w-4 h-4 animate-spin mr-2" /> Loading…</div>
+          ) : !historyQuery.data ? (
+            <ErrorState compact message="Couldn't load the history." onRetry={() => void historyQuery.refetch()} retrying={historyQuery.isFetching} />
           ) : rows.length === 0 ? (
             <div className="grouped-row text-sm text-muted-foreground">
               {hasFilter ? 'No records match the current filters.' : 'No history records yet. Once cleaners run, removals and previews will show up here.'}
@@ -351,16 +361,12 @@ export function CleanupHistoryTab() {
         </Button>
         <div className="flex items-center gap-2">
           <Label className="text-xs text-muted-foreground">Page</Label>
-          <Input
+          <NumberInput
             aria-label="Page"
-            type="number"
             min={1}
             max={totalPages}
             value={page}
-            onChange={(e) => {
-              const next = Math.max(1, Math.min(totalPages, Number(e.target.value) || 1));
-              setPage(next);
-            }}
+            onChange={setPage}
             className="w-16 h-8"
           />
           <span className="text-xs text-muted-foreground">/ {totalPages}</span>

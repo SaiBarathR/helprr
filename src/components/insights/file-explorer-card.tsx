@@ -13,7 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { PageControls } from '@/components/ui/page-controls';
 import { QuickContextMenu, type ContextAction } from '@/components/ui/quick-context-menu';
-import { Panel, PanelLoading, PanelEmpty, useInsightsResource } from './insights-shared';
+import { Panel, PanelLoading, PanelEmpty, PanelFailed, useInsightsResource } from './insights-shared';
 import { type MediaAnalysisKindFilter } from './technical-breakdown-card';
 import { ScoreBadge } from './quality-score-card';
 import type { MediaAnalysisFile, MediaAnalysisFilesResponse } from '@/types/insights';
@@ -255,7 +255,7 @@ export function FileExplorerCard({ kind }: { kind: MediaAnalysisKindFilter }) {
   params.set('page', String(page));
   params.set('pageSize', String(PAGE_SIZE));
 
-  const { data, loading } = useInsightsResource<MediaAnalysisFilesResponse>(
+  const { data, loading, failure } = useInsightsResource<MediaAnalysisFilesResponse>(
     `/api/insights/media-analysis/files?${params.toString()}`
   );
 
@@ -332,8 +332,10 @@ export function FileExplorerCard({ kind }: { kind: MediaAnalysisKindFilter }) {
 
         {loading && !data ? (
           <PanelLoading height={240} />
+        ) : failure ? (
+          <PanelFailed failure={failure} height={240} />
         ) : !data || data.rows.length === 0 ? (
-          <PanelEmpty message="No files match these filters." height={240} />
+          <PanelEmpty message={data && !data.available.movies && !data.available.series ? 'No library data available.' : 'No files match these filters.'} height={240} />
         ) : (
           <>
             <div className="divide-y" style={{ borderColor: 'var(--hpr-hairline)' }}>

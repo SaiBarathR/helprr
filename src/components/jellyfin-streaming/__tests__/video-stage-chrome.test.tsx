@@ -91,6 +91,16 @@ describe('player chrome in every theme', () => {
     expect(spinner()).toBeNull();
   });
 
+  it('offers a speed for a film and none for a broadcast, which only runs dry', async () => {
+    state.video = document.createElement('video');
+    const speed = () => [...document.querySelectorAll('button')].find((entry) => entry.textContent === '1x');
+    await render(true);
+    await act(async () => (document.querySelector('button[aria-label="Player settings"]') as HTMLButtonElement).click());
+    expect(speed()).toBeDefined();
+    await render(true, { item: { Id: 'tv', Name: 'News', Type: 'TvChannel', MediaType: 'Video' } });
+    expect(speed()).toBeUndefined();
+  });
+
   it('covers the controls with the connect form, leaving Close reachable above it', async () => {
     coarsePointer = true;
     state.video = document.createElement('video');
@@ -103,6 +113,28 @@ describe('player chrome in every theme', () => {
     expect(gate.className).toContain('[--foreground:#ffffff]');
     const topBar = (document.querySelector('button[aria-label="Close player"]') as HTMLElement).parentElement as HTMLElement;
     expect(topBar.className).toContain('z-30');
+  });
+});
+
+describe('synced lyrics', () => {
+  it('keeps the line being sung in view', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => (url.includes('/catalog/lyrics')
+      ? Response.json({ lyrics: { Lyrics: Array.from({ length: 40 }, (_, i) => ({ Text: `Line ${i}`, Start: i * 10_000_000 })) } })
+      : new Response(null, { status: 404 }))));
+    // jsdom has no layout: 20 px lines in a 200 px box.
+    const offsetTop = vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function top(this: HTMLElement) {
+      return [...(this.parentElement?.children ?? [])].indexOf(this) * 20;
+    });
+    const song = { item: { Id: 'song', Name: 'Song', Type: 'Audio', MediaType: 'Audio' }, durationSeconds: 40 };
+    await render(true, { ...song, positionSeconds: 1.5 });
+    await vi.waitFor(async () => {
+      await act(async () => {});
+      expect(document.body.textContent).toContain('Line 39');
+    });
+    const box = [...document.querySelectorAll('p')].find((line) => line.textContent === 'Line 0')!.parentElement!;
+    await render(true, { ...song, positionSeconds: 30.5 });
+    expect(box.scrollTop).toBe(600);
+    offsetTop.mockRestore();
   });
 });
 
