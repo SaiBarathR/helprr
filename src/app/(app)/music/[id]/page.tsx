@@ -149,7 +149,8 @@ export default function ArtistDetailPage() {
   const [actionLoading, setActionLoading] = useState('');
   const [overviewExpanded, setOverviewExpanded] = useRouteViewState('overview-expanded', false);
   const [showRenamePreview, setShowRenamePreview] = useState(false);
-  const [albumMonitorPending, setAlbumMonitorPending] = useState<number | null>(null);
+  // Several albums can be on their way at once.
+  const [albumMonitorPending, setAlbumMonitorPending] = useState<ReadonlySet<number>>(new Set());
   const lidarrExternalUrl = useExternalUrlResolver()('LIDARR', instance);
 
   const canEditMonitoring = useCan('music.editMonitoring');
@@ -242,7 +243,7 @@ export default function ArtistDetailPage() {
   }
 
   async function handleToggleAlbumMonitored(album: LidarrAlbum) {
-    setAlbumMonitorPending(album.id);
+    setAlbumMonitorPending((pending) => new Set(pending).add(album.id));
     const nextMonitored = !album.monitored;
     try {
       const res = await arrMutationFetch(instance, '/api/lidarr/album/monitor', {
@@ -251,13 +252,13 @@ export default function ArtistDetailPage() {
         body: JSON.stringify({ albumIds: [album.id], monitored: nextMonitored }),
       });
       if (res.ok) {
-        const nextAlbums = albums.map((a) => (a.id === album.id ? { ...a, monitored: nextMonitored } : a));
-        queryClient.setQueryData(albumsKey, nextAlbums);
+        // On the list as it is now: another album's change may have landed meanwhile.
+        queryClient.setQueryData<LidarrAlbum[]>(albumsKey, (current) => current?.map((a) => (a.id === album.id ? { ...a, monitored: nextMonitored } : a)));
       } else {
         toast.error('Failed to update album');
       }
     } catch (e) { handleAuthError(e); toast.error('Failed to update album'); }
-    finally { setAlbumMonitorPending(null); }
+    finally { setAlbumMonitorPending((pending) => new Set([...pending].filter((id) => id !== album.id))); }
   }
 
   async function handleDelete() {
@@ -686,7 +687,7 @@ export default function ArtistDetailPage() {
                     const albumHref = `/music/album/${album.id}${instance ? `?instance=${instance}` : ''}`;
                     const albumActions = [
                       { id: 'open', label: 'Open album', href: albumHref },
-                      ...(canEditMonitoring ? [{ id: 'monitor', label: album.monitored ? 'Unmonitor album' : 'Monitor album', icon: album.monitored ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />, onSelect: () => { void handleToggleAlbumMonitored(album); }, disabled: albumMonitorPending === album.id }] : []),
+                      ...(canEditMonitoring ? [{ id: 'monitor', label: album.monitored ? 'Unmonitor album' : 'Monitor album', icon: album.monitored ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />, onSelect: () => { void handleToggleAlbumMonitored(album); }, disabled: albumMonitorPending.has(album.id) }] : []),
                       ...(canManageActivity ? [{
                         id: 'interactive',
                         label: 'Interactive search…',
@@ -725,11 +726,11 @@ export default function ArtistDetailPage() {
                         {canEditMonitoring && (
                           <button
                             onClick={() => handleToggleAlbumMonitored(album)}
-                            disabled={albumMonitorPending === album.id}
+                            disabled={albumMonitorPending.has(album.id)}
                             className="relative touch-target shrink-0 self-center min-w-[36px] min-h-[36px] flex items-center justify-center text-muted-foreground hover:text-foreground"
                             aria-label={album.monitored ? 'Unmonitor album' : 'Monitor album'}
                           >
-                            {albumMonitorPending === album.id ? (
+                            {albumMonitorPending.has(album.id) ? (
                               <Loader2 className="h-4 w-4 animate-spin" />
                             ) : album.monitored ? (
                               <Eye className="h-4 w-4 text-primary" />
