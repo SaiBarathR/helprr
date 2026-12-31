@@ -107,7 +107,7 @@ function pickerDateToIsoEndExclusive(local: string | null): string | null {
 }
 
 const QUICK_RANGES: { label: string; days: number }[] = [
-  { label: '24h', days: 1 },
+  { label: 'Today', days: 1 },
   { label: '7d', days: 7 },
   { label: '30d', days: 30 },
   { label: '3m', days: 90 },
