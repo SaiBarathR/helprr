@@ -62,7 +62,7 @@ import dynamic from 'next/dynamic';
 import { fmtNum } from '@/components/widgets/prowlarr-stats-shared';
 import { Skeleton } from '@/components/ui/skeleton';
 import { QuickContextMenu } from '@/components/ui/quick-context-menu';
-import { HistoryEventIcon, historyEventLabel } from './history-events';
+import { HistoryEventIcon, historyEventLabel, historyRows } from './history-events';
 import { HISTORY_FILTERS, HistoryFilterBar, historyActiveFilters, type HistoryFilterValue, type HistorySort } from './history-filters';
 import { useCan } from '@/components/permission-provider';
 import { useAppRouter } from '@/components/layout/navigation-provider';
@@ -1177,7 +1177,7 @@ function HistoryTab({ indexerId, onIndexerChange }: {
   });
 
   const records = useMemo(
-    () => historyQuery.data?.pages.flatMap((pg) => pg.records ?? []) ?? [],
+    () => historyRows(historyQuery.data?.pages ?? []),
     [historyQuery.data],
   );
   const totalRecords = historyQuery.data?.pages.at(-1)?.totalRecords ?? 0;
@@ -1317,7 +1317,7 @@ function HistoryTab({ indexerId, onIndexerChange }: {
             })}
           </div>
 
-          {records.length < totalRecords && (
+          {historyQuery.hasNextPage && (
             <Button
               variant="outline"
               className="w-full"
@@ -1330,7 +1330,7 @@ function HistoryTab({ indexerId, onIndexerChange }: {
                   Loading...
                 </>
               ) : (
-                `Load More (${totalRecords - records.length} remaining)`
+                `Load More (${totalRecords - historyQuery.data!.pages.length * PAGE_SIZE} remaining)`
               )}
             </Button>
           )}
