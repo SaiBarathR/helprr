@@ -82,6 +82,13 @@ describe('/setup', () => {
     expect(mocks.replace).toHaveBeenCalledWith('/login');
   });
 
+  it('says Helprr could not be reached, not what the browser calls it', async () => {
+    claim = () => Promise.reject(new TypeError('Failed to fetch'));
+    await open();
+    await submit(PASSWORD);
+    expect(screen.getByRole('alert').textContent).toContain("Couldn't reach Helprr.");
+  });
+
   it('keeps a phone keyboard from capitalising the username, which is case-sensitive', async () => {
     await open();
     expect(screen.getByLabelText('Username').getAttribute('autocapitalize')).toBe('none');

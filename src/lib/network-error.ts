@@ -26,6 +26,15 @@ export async function fetchOrOffline(input: RequestInfo | URL, init?: RequestIni
   }
 }
 
+/**
+ * What a sign-in screen shows when its request throws. fetch() rejects with a
+ * TypeError whose text is the browser's own ("Failed to fetch", "Load failed").
+ */
+export function requestFailureMessage(error: unknown): string {
+  if (error instanceof TypeError) return "Couldn't reach Helprr. It may be restarting: wait a moment, then try again.";
+  return error instanceof Error ? error.message : 'Something went wrong';
+}
+
 /** Whether a failed request means "offline" rather than a server or config error. */
 export function isOfflineError(error: unknown): boolean {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return true;

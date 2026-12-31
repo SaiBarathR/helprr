@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { completeBrowserSignIn, setDeviceCookieFromMatchMedia } from '@/lib/client-sign-in';
+import { requestFailureMessage } from '@/lib/network-error';
 import { countPasswordCodePoints, LOCAL_PASSWORD_MIN_LENGTH } from '@/lib/password-policy';
 
 /**
@@ -94,7 +95,7 @@ export default function SetupPage() {
       }
       setError(message);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Something went wrong');
+      setError(requestFailureMessage(err));
     } finally {
       setPending(false);
     }

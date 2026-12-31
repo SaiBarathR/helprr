@@ -13,6 +13,7 @@ import {
   userScopedCachesMayRemain,
 } from '@/lib/client-cache';
 import { completeBrowserSignIn, setDeviceCookieFromMatchMedia } from '@/lib/client-sign-in';
+import { requestFailureMessage } from '@/lib/network-error';
 import { SIGN_IN_HELP_URL } from '@/lib/docs-links';
 
 // Where to land after a successful login. The share-target fallback sends
@@ -172,7 +173,7 @@ export default function LoginPage() {
         if (isActive() && typeof data.error === 'string') setError(data.error);
       }
     } catch (error) {
-      if (isActive()) setError(error instanceof Error ? error.message : 'Something went wrong');
+      if (isActive()) setError(requestFailureMessage(error));
     } finally {
       // Stays pending once signed in, so the button cannot sign in twice while the app loads.
       if (isActive() && !signedIn) setPending((current) => (current === 'trusted' ? null : current));
@@ -272,7 +273,7 @@ export default function LoginPage() {
       if (mfaExpired) leaveCodeStep();
       setError(message);
     } catch (error) {
-      setError(error instanceof Error ? error.message : 'Something went wrong');
+      setError(requestFailureMessage(error));
     } finally {
       setPending(null);
     }
