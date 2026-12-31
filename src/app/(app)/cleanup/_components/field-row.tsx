@@ -16,8 +16,8 @@ interface FieldRowProps {
 
 /**
  * Wraps a single rule field with active/inactive styling. When `active` is true
- * (the field has a meaningfully-set value), the label and hint are rendered at
- * full contrast so the user can pick out configured fields without parsing the
+ * (the field has a meaningfully-set value), the label is rendered at full
+ * contrast so the user can pick out configured fields without parsing the
  * helper text.
  */
 export function FieldRow({ label, hint, active, children }: FieldRowProps) {
@@ -44,11 +44,7 @@ export function FieldRow({ label, hint, active, children }: FieldRowProps) {
         {control && !control.props.id ? cloneElement(control, { id: controlId }) : children}
       </div>
       {hint && (
-        <p
-          className={`text-[11px] leading-tight ${active ? 'text-muted-foreground' : 'text-muted-foreground'}`}
-        >
-          {hint}
-        </p>
+        <p className="text-[11px] leading-tight text-muted-foreground">{hint}</p>
       )}
     </div>
   );
