@@ -26,6 +26,7 @@ vi.mock('@/lib/db', () => ({
 }));
 vi.mock('@/lib/logger', () => ({ logger: { warn: vi.fn() } }));
 vi.mock('@/lib/polling/shared', () => ({ errorMessage: String, notifyAndLog: mocks.notify }));
+vi.mock('@/lib/archive/managers', () => ({ platformManagerIds: async (cap: string) => [`can ${cap}`] }));
 vi.mock('@/lib/service-connection-secrets', () => ({ getConnectionHeaders: () => undefined }));
 vi.mock('@/lib/youtube/settings', () => ({ getYoutubeSettings: mocks.settings }));
 vi.mock('@/lib/youtube/policy', () => ({ POLICY_VIDEO: { id: true }, decideForYoutubeVideo: mocks.decide }));
@@ -168,7 +169,7 @@ describe('automatic cleanup', () => {
 
     expect(mocks.enqueue).toHaveBeenCalledTimes(20);
     expect(mocks.claim.mock.calls.at(-1)?.[0].data).toMatchObject({ autoCleanupEnabled: false });
-    expect(mocks.notify.mock.calls[0][0]).toMatchObject({ eventType: 'youtubeCleanupPaused' });
+    expect(mocks.notify.mock.calls[0][0]).toMatchObject({ eventType: 'youtubeCleanupPaused', userIds: ['can youtube.manage'] });
   });
 
   it('counts the whole day across sweeps', async () => {

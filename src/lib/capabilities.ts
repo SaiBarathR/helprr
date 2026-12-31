@@ -317,6 +317,9 @@ const EVENT_TYPE_ALSO_NEEDS_ANY: Partial<Record<NotificationEventType, readonly 
   watchingNewEpisode: ['series.view'],
   leavingSoon: NEEDS_SERIES_OR_MOVIES,
   tonightPickInvite: NEEDS_SERIES_OR_MOVIES,
+  // Sent only to people who can change those settings.
+  youtubeCookiesExpired: ['youtube.manage'],
+  youtubeCleanupPaused: ['youtube.manage'],
 };
 
 /**
