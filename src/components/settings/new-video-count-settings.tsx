@@ -18,7 +18,7 @@ interface CountSettings {
 
 const ROWS: Array<{ key: keyof CountSettings; label: string; help: string }> = [
   { key: 'showNewVideoCounts', label: 'Show new video counts', help: 'The numbers on Twitch and YouTube in the navigation' },
-  { key: 'downloadedCountsAsSeen', label: 'Count downloaded videos as seen', help: 'When off, a saved video stays new until you see it' },
+  { key: 'downloadedCountsAsSeen', label: 'Count downloaded videos as seen', help: 'When off, they stay new until you see them' },
 ];
 
 /** How new Twitch and YouTube videos are counted for you, saved to your account. */
