@@ -108,6 +108,17 @@ describe('Add Torrent: where it goes', () => {
     renderPage();
     expect(await screen.findByLabelText('Save at')).toBeTruthy();
     expect(screen.queryByText('Arr form')).toBeNull();
+    await userEvent.click(screen.getByRole('radio', { name: /Send to Sonarr or Radarr/ }));
+    expect(screen.getByText("You can't add to the app that is connected.")).toBeTruthy();
+    expect(screen.queryByText(/Neither Sonarr/)).toBeNull();
+  });
+
+  it('says it is loading while the connected apps are not known yet', async () => {
+    mocks.caps = new Set(LINKER);
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})));
+    renderPage();
+    expect(await screen.findByText('Loading Sonarr and Radarr…')).toBeTruthy();
+    expect(screen.queryByText('Arr form')).toBeNull();
   });
 
   it('still offers the form when the connected apps could not be read', async () => {

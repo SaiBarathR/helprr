@@ -2,7 +2,7 @@
 // Characterization tests for the torrents page: what it lists and what it sends,
 // with real queries over a stubbed fetch. Written before the page is split into
 // smaller modules (Workstream 15).
-import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -890,12 +890,32 @@ describe('torrents page (characterization)', () => {
       await act(() => vi.advanceTimersByTimeAsync(2_000));
       expect(screen.getByText(/Showing the last loaded list/)).toBeTruthy();
       expect(names()).toHaveLength(3);
+      // Retry asks again at once instead of waiting for the request that hangs.
+      mocks.summary = () => new Promise((resolve) => { answer = () => resolve(full([ALPHA])); });
+      const asked = mocks.asked.length;
+      fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+      await act(() => vi.advanceTimersByTimeAsync(0));
+      expect(mocks.asked.length).toBe(asked + 1);
+      expect(screen.getByText(/Showing the last loaded list/)).toBeTruthy();
       answer();
       await act(() => vi.advanceTimersByTimeAsync(100));
       expect(screen.queryByText(/Showing the last loaded list/)).toBeNull();
       expect(names()).toEqual(['Alpha.Movie']);
     } finally {
       vi.useRealTimers();
+    }
+  });
+
+  it('says the device is offline over the last list when a filter picked offline cannot load', async () => {
+    renderPage();
+    await waitFor(() => expect(names()).toHaveLength(3));
+    onlineManager.setOnline(false);
+    try {
+      act(() => useUIStore.getState().setTorrentsFilter(['downloading']));
+      expect(await screen.findByText("You're offline")).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    } finally {
+      onlineManager.setOnline(true);
     }
   });
 

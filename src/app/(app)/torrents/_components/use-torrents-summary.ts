@@ -187,9 +187,8 @@ export function useTorrentsSummary(filter: FilterType[], hasHydrated: boolean, i
     refreshing,
     refresh,
     error,
-    /** The list shown is older than it should be: the last refresh failed, or one is taking too long. */
-    outOfDate: summaryQuery.isError || slowRefresh,
-    fetching: isFetching,
+    /** The list shown is older than it should be: the last refresh failed, waits for a connection, or is taking too long. */
+    outOfDate: offline || summaryQuery.isError || slowRefresh,
     offline,
   };
 }

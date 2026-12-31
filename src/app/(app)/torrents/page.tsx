@@ -180,7 +180,6 @@ function TorrentsView({ qbit }: { qbit: ReturnType<typeof useQbitInstance> }) {
     refresh,
     error,
     outOfDate,
-    fetching,
     offline,
   } = useTorrentsSummary(filter, hasHydrated, chosenInstanceId);
   // Actions go to the qBittorrent the list was read from: with none chosen,
@@ -661,7 +660,6 @@ function TorrentsView({ qbit }: { qbit: ReturnType<typeof useQbitInstance> }) {
               size="sm"
               className="h-auto p-0 text-xs text-red-400 light:text-red-800"
               onClick={() => void refetchSummary()}
-              disabled={fetching}
             >
               Retry
             </Button>

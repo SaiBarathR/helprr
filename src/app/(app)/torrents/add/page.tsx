@@ -35,6 +35,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { formatBytes } from '@/lib/format';
+import { isQueryOffline } from '@/lib/network-error';
 import { useCan } from '@/components/permission-provider';
 import type { AddTorrentOptions, ContentLayout, TorrentFile } from '@/lib/qbittorrent-client';
 import { FolderPickerButton } from '../_components/folder-picker';
@@ -228,6 +229,7 @@ function AddTorrentPageContent() {
     enabled: canLink,
   });
   const connected = Array.isArray(arrInstances.data) ? arrInstances.data : null;
+  const arrConnected = connected?.some(({ type }) => type === 'RADARR' || type === 'SONARR');
   const arrServices = connected
     ? (['RADARR', 'SONARR'] as const).filter((service) => (
         (service === 'RADARR' ? canAddMovies : canAddSeries) && connected.some(({ type }) => type === service)
@@ -617,7 +619,14 @@ function AddTorrentPageContent() {
 
         {/* Kept mounted while hidden: a look at the other option keeps the title, the check and a sent request's id. */}
         {canLink && destination === 'arr' && arrServices?.length === 0 && (
-          <p className="text-sm text-muted-foreground">Neither Sonarr nor Radarr is connected.</p>
+          <p className="text-sm text-muted-foreground">
+            {arrConnected ? "You can't add to the app that is connected." : 'Neither Sonarr nor Radarr is connected.'}
+          </p>
+        )}
+        {canLink && destination === 'arr' && arrInstances.isPending && (
+          <p className="text-sm text-muted-foreground" role="status">
+            {isQueryOffline(arrInstances) ? "You're offline" : 'Loading Sonarr and Radarr…'}
+          </p>
         )}
         {canLink && !arrInstances.isPending && arrServices?.length !== 0 && (
           <div hidden={destination !== 'arr'}>

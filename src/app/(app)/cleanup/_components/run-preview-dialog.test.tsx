@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { RunPreviewDialog, type QueueDryRunDecision } from './run-preview-dialog';
+import { queueConfirmation, RunPreviewDialog, type QueueDryRunDecision } from './run-preview-dialog';
 
 const decision = (torrentName: string, extra: Partial<QueueDryRunDecision>): QueueDryRunDecision => ({
   hash: torrentName, torrentName, strikeType: 'downloadingMetadata', ruleName: null, reason: 'Stuck downloading metadata',
@@ -35,9 +35,36 @@ describe('RunPreviewDialog (queue)', () => {
 
   it('says a linked torrent of unknown privacy only leaves the app queue', () => {
     show(decision('Linked', { private: null, action: 'removeFromQueue', linkedArrSource: 'sonarr', linkedArrTitle: 'Show' }));
-    expect(row('Linked').getByText('remove')).toBeTruthy();
+    expect(row('Linked').getByText('leaves queue')).toBeTruthy();
+    expect(row('Linked').queryByText('remove')).toBeNull();
     expect(row('Linked').queryByText('files')).toBeNull();
     expect(row('Linked').getByText("Leaves the app's queue only. The torrent and its files stay: qBittorrent hasn't said whether it is private, so it is treated as private.")).toBeTruthy();
+  });
+
+  it('says a recategorized torrent stays in qBittorrent', () => {
+    show(decision('Moved', { action: 'changeCategory', linkedArrSource: 'sonarr', linkedArrTitle: 'Show', options: { reSearch: false, deletePrivate: false, changeCategory: true } }));
+    expect(row('Moved').getByText('change category')).toBeTruthy();
+    expect(row('Moved').queryByText('remove')).toBeNull();
+    expect(row('Moved').queryByText('files')).toBeNull();
+    expect(row('Moved').getByText("Leaves the app's queue and changes category. The torrent and its files stay in qBittorrent.")).toBeTruthy();
+    expect(screen.queryByText(/also delete the downloaded data/)).toBeNull();
+  });
+
+  it('warns when a torrent the run deletes might be private', () => {
+    show(decision('Unknown', { private: null, options: { reSearch: false, deletePrivate: true, changeCategory: false } }));
+    expect(screen.getByText(/hasn't said whether some of these torrents are private/)).toBeTruthy();
+    expect(screen.queryByText(/will delete private torrents/)).toBeNull();
+  });
+
+  it('asks to confirm only what the run does', () => {
+    const remove = decision('Public', {});
+    const queueOnly = decision('Linked', { private: null, action: 'removeFromQueue' });
+    expect(queueConfirmation([remove, decision('Magnet', { action: 'skip' })]).title).toBe('Remove 1 torrent?');
+    expect(queueConfirmation([remove, remove]).description).toMatch(/^This will remove the torrents listed in the preview from qBittorrent/);
+    const mixed = queueConfirmation([remove, queueOnly]);
+    expect(mixed.title).toBe('Clean up 2 torrents?');
+    expect(mixed.description).toContain('The others stay in qBittorrent');
+    expect(queueConfirmation([queueOnly]).description).toMatch(/^The torrents and their files stay in qBittorrent/);
   });
 
   it('gives the known reasons for a skip too', () => {

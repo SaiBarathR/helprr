@@ -52,9 +52,30 @@ export function queueRemovals(decisions: QueueDryRunDecision[]): QueueDryRunDeci
   return decisions.filter((d) => d.action !== 'skip');
 }
 
+/** The second question before a large run: only what the run really does. */
+export function queueConfirmation(decisions: QueueDryRunDecision[]): { title: string; description: string } {
+  const acted = queueRemovals(decisions);
+  const deleted = acted.filter((d) => d.action === 'delete').length;
+  const count = `${acted.length} ${acted.length === 1 ? 'torrent' : 'torrents'}`;
+  const tail = '(and blocklist/re-search via Sonarr/Radarr/Lidarr where applicable). This cannot be undone.';
+  if (deleted === acted.length) {
+    return { title: `Remove ${count}?`, description: `This will remove the torrents listed in the preview from qBittorrent ${tail}` };
+  }
+  const stay = "stay in qBittorrent: they only leave the app's queue, or change category, as the preview says";
+  return {
+    title: `Clean up ${count}?`,
+    description: deleted === 0
+      ? `The torrents and their files ${stay} ${tail}`
+      : `This will remove ${deleted} of them from qBittorrent, with their data. The others ${stay} ${tail}`,
+  };
+}
+
+const ACTION_BADGE = { delete: 'remove', removeFromQueue: 'leaves queue', changeCategory: 'change category', skip: 'skip' } as const;
+
 /** Why a run leaves the torrent, or all of it, alone; null when it doesn't. */
 function keptReason(d: QueueDryRunDecision): string | null {
-  if (d.action !== 'skip' && d.action !== 'removeFromQueue') return null;
+  if (d.action === 'delete') return null;
+  if (d.action === 'changeCategory') return "Leaves the app's queue and changes category. The torrent and its files stay in qBittorrent.";
   const lead = d.action === 'skip' ? 'Left alone' : "Leaves the app's queue only. The torrent and its files stay";
   if (d.private !== false && !d.options.deletePrivate) {
     return `${lead}: ${d.private ? 'it is private' : "qBittorrent hasn't said whether it is private, so it is treated as private"}.`;
@@ -89,6 +110,8 @@ export function RunPreviewDialog(props: Props) {
   // rule that matched only public torrents is not an H&R risk.
   const hasDeletePrivate = cleaner === 'queue'
     && (decisions as QueueDryRunDecision[]).some((d) => d.private && d.action === 'delete');
+  const hasDeleteUnknown = cleaner === 'queue'
+    && (decisions as QueueDryRunDecision[]).some((d) => d.private === null && d.action === 'delete');
   const hasQueueDataDeletes = cleaner === 'queue'
     && (decisions as QueueDryRunDecision[]).some((d) => d.action === 'delete');
 
@@ -122,6 +145,7 @@ export function RunPreviewDialog(props: Props) {
                 <div>
                   {hasDeleteSourceFiles && <div>One or more rules will delete files from disk (not just remove from qBittorrent).</div>}
                   {hasDeletePrivate && <div>One or more rules will delete private torrents — this can affect your tracker H&amp;R standing.</div>}
+                  {hasDeleteUnknown && <div>qBittorrent hasn&apos;t said whether some of these torrents are private. Deleting a private one can affect your tracker H&amp;R standing.</div>}
                   {hasQueueDataDeletes && <div>Queue removals also delete the downloaded data (via Sonarr/Radarr/Lidarr &quot;remove from client&quot; or qBittorrent delete).</div>}
                 </div>
               </div>
@@ -189,6 +213,7 @@ export function RunPreviewDialog(props: Props) {
                     {removals.map((d, idx) => {
                       const willDeleteData = cleaner === 'queue'
                         && (d as QueueDryRunDecision).action === 'delete';
+                      const action = cleaner === 'queue' ? (d as QueueDryRunDecision).action : 'delete';
                       const kept = cleaner === 'queue' ? keptReason(d as QueueDryRunDecision) : null;
                       return (
                       <li key={idx} className="px-3 py-2 text-sm">
@@ -201,7 +226,7 @@ export function RunPreviewDialog(props: Props) {
                             {willDeleteData && (
                               <Badge variant="destructive" className="text-[10px]">files</Badge>
                             )}
-                            <Badge variant="destructive" className="shrink-0">remove</Badge>
+                            <Badge variant={action === 'delete' ? 'destructive' : 'secondary'} className="shrink-0">{ACTION_BADGE[action]}</Badge>
                           </div>
                         </div>
                         <div className="text-xs text-muted-foreground mt-1">{d.reason}</div>
