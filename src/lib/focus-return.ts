@@ -84,7 +84,8 @@ export function returnFocusFromRemoved() {
   if (lastInput === 'mouse') return;
   requestAnimationFrame(() => {
     if (document.activeElement && document.activeElement !== document.body) return;
-    const control = recent.find(usable);
+    // Not a container that a script focused: the video player's stays on the page, unseen.
+    const control = recent.find((element) => element.tabIndex >= 0 && usable(element));
     if (control) control.focus(quietly());
     else focusMain(quietly());
   });

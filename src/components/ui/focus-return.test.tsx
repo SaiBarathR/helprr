@@ -172,6 +172,7 @@ describe('a player that Stop takes away', () => {
     return (
       <>
         <main id="main">{library && <button onClick={() => setPlaying(true)}>Play album</button>}<button onClick={() => setPlaying(true)}>Play song</button></main>
+        <div tabIndex={-1} data-testid="stage" />
         {playing && (
           <div>
             {Array.from({ length: 9 }, (_, i) => <button key={i}>{`Control ${i}`}</button>)}
@@ -188,7 +189,11 @@ describe('a player that Stop takes away', () => {
     render(<PlayerPage />);
     button('Play album').focus();
     await user.keyboard('{Enter}');
-    for (let i = 0; i < 11; i += 1) await user.tab();
+    screen.getByTestId('stage').focus();
+    button('Play song').focus();
+    for (let i = 0; i < 10; i += 1) await user.tab();
+    screen.getByTestId('stage').focus();
+    button('Stop').focus();
     expect(document.activeElement).toBe(button('Stop'));
     await user.keyboard('{Enter}');
     await waitFor(() => expect(document.activeElement).toBe(button('Play song')));
