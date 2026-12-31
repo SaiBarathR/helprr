@@ -724,3 +724,181 @@ describe('round 10: the Admin template, turning an admin back on, and another ad
     expect(sent[0]).toEqual({ url: '/api/users/u2/totp', method: 'DELETE', body: undefined });
   });
 });
+
+describe('saving details on a page that is out of date', () => {
+  const me = { ...member, id: 'me', username: 'boss', displayName: 'Boss', role: 'admin', hasPassword: true, passwordLink: null, twoStepEnabled: false };
+  const other = { ...me, ...member, jellyfinUserId: 'jf-1', seerrUserId: 'se-1' };
+  let stored: Record<string, unknown>;
+  let sent: Array<Record<string, unknown>>;
+  let client: QueryClient;
+
+  /** Stores what a save names, as the route does, and asks for the password where the route would. */
+  function openPage(target: Record<string, unknown>) {
+    mocks.me = { id: 'me' };
+    stored = { ...target };
+    sent = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === 'PATCH') {
+        const body = JSON.parse(init.body as string);
+        sent.push(body);
+        const { currentPassword, ...fields } = body;
+        const intoAdmin = stored.role === 'admin' && ['username', 'jellyfinUserId'].some((key) => key in fields && fields[key] !== stored[key]);
+        if (!currentPassword && (intoAdmin || (fields.role === 'admin' && stored.role !== 'admin'))) {
+          return new Response(JSON.stringify({ error: 'This needs your current password.', needsStepUp: true, needsCode: false }), { status: 403 });
+        }
+        Object.assign(stored, fields);
+        return new Response(JSON.stringify({ ...stored, passwordLink: undefined }));
+      }
+      if (url === '/api/users') return new Response(JSON.stringify([me, stored]));
+      if (url === '/api/jellyfin/users') return new Response(JSON.stringify({ users: [{ Id: 'jf-1', Name: 'Jelly one' }, { Id: 'jf-2', Name: 'Jelly two' }] }));
+      if (url.endsWith('/permissions')) return new Response(JSON.stringify(mocks.permissions));
+      return new Response(JSON.stringify([]));
+    }));
+    client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}><UsersAdminPage /></QueryClientProvider>);
+  }
+  const openDialog = async () => userEvent.click(await screen.findByRole('button', { name: /Iso/ }));
+  const type = async (label: string, value: string) => {
+    await userEvent.clear(screen.getByLabelText(label));
+    if (value) await userEvent.type(screen.getByLabelText(label), value);
+  };
+  const pick = async (label: string, option: string) => {
+    await userEvent.click(screen.getByRole('combobox', { name: label }));
+    await userEvent.click(await screen.findByRole('option', { name: option }));
+  };
+  /** The upper part: the reset link of another admin asks for a password of its own. */
+  const details = () => within(screen.getByRole('button', { name: 'Save details' }).parentElement!);
+  const save = async () => {
+    const before = sent.length;
+    await userEvent.click(screen.getByRole('button', { name: 'Save details' }));
+    await waitFor(() => expect(sent).toHaveLength(before + 1));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save details' }).querySelector('.animate-spin')).toBeNull());
+  };
+  /** Another admin's save, which this page has not heard of. */
+  const elsewhere = (fields: Record<string, unknown>) => Object.assign(stored, fields);
+  const refetch = () => client.refetchQueries({ queryKey: ['users'] });
+
+  it.each([
+    ['', false],
+    [' after the list was read again', true],
+  ])('a new display name does not undo what another admin saved%s', async (_when, listReadAgain) => {
+    openPage(other);
+    await openDialog();
+    const changed = { username: 'iso2', role: 'admin', status: 'disabled', jellyfinUserId: 'jf-2', seerrUserId: 'se-2' };
+    elsewhere(changed);
+    if (listReadAgain) {
+      await refetch();
+      await waitFor(() => expect((screen.getByLabelText('Username') as HTMLInputElement).value).toBe('iso2'));
+      expect(screen.getByRole('combobox', { name: 'Role' }).textContent).toBe('Admin');
+    }
+    await type('Display name', 'Isolde');
+    await save();
+    expect(sent).toEqual([{ displayName: 'Isolde' }]);
+    expect(stored).toMatchObject({ ...changed, displayName: 'Isolde' });
+    // The dialog then shows what is stored.
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Role' }).textContent).toBe('Admin'));
+    expect((screen.getByLabelText('Display name') as HTMLInputElement).value).toBe('Isolde');
+  });
+
+  it('keeps what was typed when the list is read again', async () => {
+    openPage(other);
+    await openDialog();
+    await type('Display name', 'Isolde');
+    await pick('Jellyfin account', 'Not linked');
+    elsewhere({ displayName: 'Other', jellyfinUserId: 'jf-2', role: 'admin' });
+    await refetch();
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Role' }).textContent).toBe('Admin'));
+    expect((screen.getByLabelText('Display name') as HTMLInputElement).value).toBe('Isolde');
+    expect(screen.getByRole('combobox', { name: 'Jellyfin account' }).textContent).toBe('Not linked');
+  });
+
+  it('sends a role that was picked, also a demotion', async () => {
+    openPage({ ...other, role: 'admin' });
+    await openDialog();
+    await pick('Role', 'Member');
+    expect(details().queryByLabelText('Your current password')).toBeNull();
+    await save();
+    expect(sent).toEqual([{ role: 'member' }]);
+    expect(stored.role).toBe('member');
+  });
+
+  it('sends a cleared link as null, and leaves the other one out', async () => {
+    openPage(other);
+    await openDialog();
+    await pick('Jellyfin account', 'Not linked');
+    await save();
+    await pick('Seerr account', 'Not linked');
+    await save();
+    expect(sent).toEqual([{ jellyfinUserId: null }, { seerrUserId: null }]);
+    expect(stored).toMatchObject({ jellyfinUserId: null, seerrUserId: null });
+  });
+
+  it('sends a cleared username, which the server refuses, and keeps it cleared', async () => {
+    openPage(other);
+    await openDialog();
+    const answer = fetch;
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method !== 'PATCH') return answer(url, init);
+      sent.push(JSON.parse(init.body as string));
+      return new Response(JSON.stringify({ error: 'Username is required' }), { status: 400 });
+    }));
+    await type('Username', '');
+    await save();
+    expect(sent).toEqual([{ username: '' }]);
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Username is required'));
+    expect((screen.getByLabelText('Username') as HTMLInputElement).value).toBe('');
+  });
+
+  it('leaves out a field that was put back', async () => {
+    openPage(other);
+    await openDialog();
+    await pick('Role', 'Admin');
+    expect(details().getByLabelText('Your current password')).toBeDefined();
+    await pick('Role', 'Member');
+    expect(details().queryByLabelText('Your current password')).toBeNull();
+    await type('Username', 'iso');
+    await type('Display name', 'Isolde');
+    await save();
+    expect(sent).toEqual([{ displayName: 'Isolde' }]);
+  });
+
+  it('a second save sends only the second change', async () => {
+    openPage(other);
+    await openDialog();
+    await pick('Role', 'Admin');
+    await userEvent.type(details().getByLabelText('Your current password'), 'my password');
+    await save();
+    await waitFor(() => expect(details().queryByLabelText('Your current password')).toBeNull());
+    await type('Display name', 'Isolde');
+    await save();
+    expect(sent).toEqual([{ role: 'admin', currentPassword: 'my password' }, { displayName: 'Isolde' }]);
+  });
+
+  it.each([
+    ['username', () => type('Username', 'iso3'), { username: 'iso3' }],
+    ['cleared Jellyfin link', () => pick('Jellyfin account', 'Not linked'), { jellyfinUserId: null }],
+  ])("asks for the password before another admin's %s", async (_field, change, body) => {
+    openPage({ ...other, role: 'admin' });
+    await openDialog();
+    await type('Display name', 'Isolde');
+    expect(details().queryByLabelText('Your current password')).toBeNull();
+    await change();
+    const button = screen.getByRole('button', { name: 'Save details' });
+    expect(button.hasAttribute('disabled')).toBe(true);
+    await userEvent.type(details().getByLabelText('Your current password'), 'my password');
+    await save();
+    expect(sent).toEqual([{ displayName: 'Isolde', ...body, currentPassword: 'my password' }]);
+  });
+
+  it('asks when the server does, though the page still says member, and keeps the change', async () => {
+    openPage(other);
+    await openDialog();
+    elsewhere({ role: 'admin' });
+    await type('Username', 'iso3');
+    await save();
+    await userEvent.type(await details().findByLabelText('Your current password'), 'my password');
+    await save();
+    expect(sent).toEqual([{ username: 'iso3' }, { username: 'iso3', currentPassword: 'my password' }]);
+    expect(stored).toMatchObject({ role: 'admin', username: 'iso3' });
+  });
+});

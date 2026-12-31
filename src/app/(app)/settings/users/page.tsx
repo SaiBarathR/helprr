@@ -599,6 +599,8 @@ interface UserPermissions {
   effective: Partial<Record<Capability, boolean>>;
 }
 
+type UserDetails = Partial<Pick<SafeUser, 'username' | 'displayName' | 'role' | 'status' | 'jellyfinUserId' | 'seerrUserId'>>;
+
 function EditUserDialog({
   user,
   myTwoStep,
@@ -613,13 +615,16 @@ function EditUserDialog({
   onRequestDelete: (u: SafeUser) => void;
 }) {
   const queryClient = useQueryClient();
-  const [username, setUsername] = useState(user.username);
-  const [displayName, setDisplayName] = useState(user.displayName);
-  const [role, setRole] = useState<'admin' | 'member'>(user.role);
-  const [status, setStatus] = useState<'active' | 'pending' | 'disabled'>(user.status);
+  // Only what was changed here. The other fields show the list's copy and are
+  // not sent, so a page opened before another admin's save cannot undo it.
+  const [edits, setEdits] = useState<UserDetails>({});
+  const { username, displayName, role, status, jellyfinUserId, seerrUserId } = { ...user, ...edits };
+  const edit = <K extends keyof UserDetails>(key: K, value: SafeUser[K]) => setEdits((current) => {
+    const next: UserDetails = { ...current, [key]: value };
+    if (value === user[key]) delete next[key];
+    return next;
+  });
   const [password, setPassword] = useState('');
-  const [jellyfinUserId, setJellyfinUserId] = useState<string | null>(user.jellyfinUserId);
-  const [seerrUserId, setSeerrUserId] = useState<string | null>(user.seerrUserId);
   const passwordError = password ? localPasswordValidationError(password) : null;
   const [linkSectionKey, setLinkSectionKey] = useState(0);
   // A reset here revokes every session of the user, so editing yourself signs this device out too.
@@ -691,19 +696,12 @@ function EditUserDialog({
   const isAdmin = role === 'admin';
 
   const saveIdentityMutation = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (sent: UserDetails) => {
       const res = await fetch(`/api/users/${user.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          username,
-          displayName,
-          role,
-          // Only a status the admin picked: the dialog's copy may be stale (an
-          // invite accepted since it opened), and the server refuses a stale one.
-          status: status !== user.status ? status : undefined,
-          jellyfinUserId,
-          seerrUserId,
+          ...sent,
           password: password || undefined,
           ...(needsStepUp ? stepUp.body() : {}),
         }),
@@ -713,13 +711,19 @@ function EditUserDialog({
         if (stepUp.onRefused(data, res.status)) throw new StepUpRefusal(data.error);
         throw new ApiError(res.status, data.error ?? 'Failed to save user');
       }
+      return (await res.json()) as Partial<SafeUser>;
     },
-    onSuccess: () => {
+    onSuccess: (saved, sent) => {
       toast.success('Saved');
       stepUp.clear();
       // A saved password or status, or making them admin, ends any link; drop one still on screen.
-      if (password || status !== user.status || promoting) setLinkSectionKey((key) => key + 1);
+      if (password || sent.status || sent.role === 'admin') setLinkSectionKey((key) => key + 1);
       setPassword('');
+      // What was saved is the list's copy now, so it is no longer a change.
+      queryClient.setQueryData<SafeUser[]>(queryKeys.users(), (list) => list?.map((u) => (u.id === user.id ? { ...u, ...saved } : u)));
+      setEdits((current) => Object.fromEntries(
+        Object.entries(current).filter(([key, value]) => value !== sent[key as keyof UserDetails]),
+      ));
       onSaved();
       // Role change realigns template/overrides server-side; reload the editor.
       queryClient.invalidateQueries({
@@ -782,7 +786,7 @@ function EditUserDialog({
       toast.error(passwordError);
       return;
     }
-    saveIdentityMutation.mutate();
+    saveIdentityMutation.mutate(edits);
   }
 
   function applyTemplate(next: string) {
@@ -823,16 +827,16 @@ function EditUserDialog({
         <div className="space-y-4">
           <div className="space-y-2">
             <Label htmlFor="eu-username">Username</Label>
-            <Input id="eu-username" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={username} onChange={(e) => setUsername(e.target.value)} />
+            <Input id="eu-username" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={username} onChange={(e) => edit('username', e.target.value)} />
           </div>
           <div className="space-y-2">
             <Label htmlFor="eu-name">Display name</Label>
-            <Input id="eu-name" value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
+            <Input id="eu-name" value={displayName} onChange={(e) => edit('displayName', e.target.value)} />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-2">
               <Label>Role</Label>
-              <Select value={role} onValueChange={(v) => setRole(v as 'admin' | 'member')}>
+              <Select value={role} onValueChange={(v) => edit('role', v as typeof role)}>
                 <SelectTrigger aria-label="Role">
                   <SelectValue />
                 </SelectTrigger>
@@ -844,7 +848,7 @@ function EditUserDialog({
             </div>
             <div className="space-y-2">
               <Label>Status</Label>
-              <Select value={status} onValueChange={(v) => setStatus(v as typeof status)}>
+              <Select value={status} onValueChange={(v) => edit('status', v as typeof status)}>
                 <SelectTrigger aria-label="Status">
                   <SelectValue />
                 </SelectTrigger>
@@ -888,8 +892,8 @@ function EditUserDialog({
           <ExternalLinkFields
             jellyfinUserId={jellyfinUserId}
             seerrUserId={seerrUserId}
-            onJellyfin={setJellyfinUserId}
-            onSeerr={setSeerrUserId}
+            onJellyfin={(v) => edit('jellyfinUserId', v)}
+            onSeerr={(v) => edit('seerrUserId', v)}
           />
           {needsStepUp && (
             <StepUpFields

@@ -750,7 +750,9 @@ member permissions, both cleaners with their rules, library cleanup, the bandwid
 schedule, low-space alerts and the Twitch and YouTube rules. `loaded` must be the copy the
 unsaved edits started from, never one that a refetch brought in since. A client that sends
 no `loaded` is not checked and the last save wins, so a new page of this kind must send
-it. Dashboard and Discover layouts are not checked on purpose: the dashboard saves itself
+it. The upper part of the user dialog sends only the fields that were changed, and
+`PATCH /api/users/[id]` leaves a field it is not given alone: `null` clears a link, a
+missing one does not. Dashboard and Discover layouts are not checked on purpose: the dashboard saves itself
 after every move, and a lost arrangement is seen at once and harms nothing.
 
 ### What one member may add

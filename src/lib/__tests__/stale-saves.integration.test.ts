@@ -14,7 +14,7 @@ vi.mock('@/lib/auth', () => {
   return { requireUser: allowed, requireAdmin: allowed, requireUserCapability: allowed, requireUserAnyCapability: allowed };
 });
 vi.mock('@/lib/api-logger', () => ({ withApiLogging: (handler: unknown) => handler }));
-vi.mock('@/lib/security-audit', () => ({ recordSecurityEvent: mocks.securityAudit, recordSettingsUpdated: mocks.settingsAudit }));
+vi.mock('@/lib/security-audit', async (original) => ({ ...await original<object>(), recordSecurityEvent: mocks.securityAudit, recordSettingsUpdated: mocks.settingsAudit }));
 vi.mock('@/lib/server/confirm-password', () => ({ confirmAdminStepUp: mocks.stepUp }));
 vi.mock('@/lib/cleanup/scheduler', () => ({ restartQueueCleaner: vi.fn(), restartDownloadCleaner: vi.fn() }));
 vi.mock('@/lib/notification-service', () => ({ notifyEvent: vi.fn() }));
@@ -32,6 +32,7 @@ import * as bandwidth from '@/app/api/qbittorrent/bandwidth-schedule/route';
 import * as thresholds from '@/app/api/settings/disk-thresholds/route';
 import * as twitchPolicies from '@/app/api/twitch/policies/route';
 import * as permissionsRoute from '@/app/api/users/[id]/permissions/route';
+import * as userRoute from '@/app/api/users/[id]/route';
 import * as youtubePolicies from '@/app/api/youtube/policies/route';
 
 const originalStringify = JSON.stringify;
@@ -292,6 +293,47 @@ describe.skipIf(!enabled)('a save from a page that is out of date', () => {
       const older = await open();
       await turnOff(older, 'jellyfin.view');
       expect((await put({ permissions: { ...older.effective, 'music.view': false } })).status).toBe(200);
+    });
+  });
+
+  // The dialog names only what was changed on it, so nothing else may be read from what it leaves out.
+  describe('the details of a user', () => {
+    const before = {
+      username: 'stale-member', displayName: 'M', role: 'admin', status: 'active', template: 'admin', permissions: { 'music.view': false },
+      jellyfinUserId: 'stale-jellyfin', seerrUserId: 'stale-seerr', passwordHash: 'stale-hash',
+    } as const;
+    const patch = async (body: unknown) => {
+      const { id } = await db.user.create({ data: before });
+      const response = await call(userRoute.PATCH, body, '', { params: Promise.resolve({ id }) });
+      expect(response.status).toBe(200);
+      return db.user.findUniqueOrThrow({ where: { id } });
+    };
+    const audited = () => mocks.securityAudit.mock.calls.map(([, event]) => event.fields);
+
+    beforeEach(async () => {
+      mocks.user = await db.user.create({ data: { username: 'stale-admin', displayName: 'A', role: 'admin' } });
+    });
+
+    it.each([
+      ['a display name', { displayName: 'New' }, { displayName: 'New' }, [['displayName']]],
+      ['a username', { username: 'stale-new' }, { username: 'stale-new' }, [['username']]],
+      ['a cleared Jellyfin link', { jellyfinUserId: null }, { jellyfinUserId: null }, [['jellyfinUserId']]],
+      ['a cleared Seerr link', { seerrUserId: null }, { seerrUserId: null }, [['seerrUserId']]],
+      ['a picked role, which starts from its template', { role: 'member' }, { role: 'member', template: 'member', permissions: {} }, [['made member', 'template', 'permissions']]],
+      ['nothing', {}, {}, []],
+    ])('saves %s and leaves the rest alone', async (_name, body, changed, fields) => {
+      expect(await patch(body)).toMatchObject({ ...before, ...changed });
+      expect(audited()).toEqual(fields);
+    });
+
+    it('asks for the password for a way into another admin, not for a display name or a Seerr link', async () => {
+      await patch({ displayName: 'New', seerrUserId: null });
+      expect(mocks.stepUp).not.toHaveBeenCalled();
+      for (const body of [{ username: 'stale-new' }, { jellyfinUserId: null }]) {
+        await db.user.delete({ where: { jellyfinUserId: 'stale-jellyfin' } });
+        await patch(body);
+      }
+      expect(mocks.stepUp).toHaveBeenCalledTimes(2);
     });
   });
 });
