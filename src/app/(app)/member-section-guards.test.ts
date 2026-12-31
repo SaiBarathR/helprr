@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
-const { assertPageCapability, assertPageAdmin } = vi.hoisted(() => ({ assertPageCapability: vi.fn(), assertPageAdmin: vi.fn() }));
-vi.mock('@/lib/page-guard', () => ({ assertPageCapability, assertPageAdmin }));
+const { assertPageCapability, assertPageAnyCapability, assertPageAdmin } = vi.hoisted(() => ({ assertPageCapability: vi.fn(), assertPageAnyCapability: vi.fn(), assertPageAdmin: vi.fn() }));
+vi.mock('@/lib/page-guard', () => ({ assertPageCapability, assertPageAnyCapability, assertPageAdmin }));
 
 // The pages' API routes are the boundary; these guards give a member without
 // the capability a 404 instead of a page of failed requests.
@@ -14,12 +14,21 @@ describe('section page guards', () => {
     ['calendar', 'calendar.view'],
     ['insights', 'insights.view'],
     ['torrents/linked', 'activity.view'],
+    ['torrents/add', 'torrents.add'],
+    ['movies/[id]/manage', 'movies.manageFiles'],
+    ['series/[id]/manage', 'series.manageFiles'],
     ['twitch', 'twitch.view'],
     ['settings/twitch', 'twitch.manage'],
   ])('/%s requires %s', async (section, capability) => {
     const { default: Layout } = await import(`./${section}/layout`);
     await Layout({ children: null });
     expect(assertPageCapability).toHaveBeenLastCalledWith(capability);
+  });
+
+  it.each(['movies', 'series', 'music'])('/%s/[id]/edit requires one of the rights that show Edit', async (section) => {
+    const { default: Layout } = await import(`./${section}/[id]/edit/layout`);
+    await Layout({ children: null });
+    expect(assertPageAnyCapability).toHaveBeenLastCalledWith([`${section}.editMonitoring`, `${section}.editTags`, `${section}.changePath`]);
   });
 
   it('/library-gaps requires both series.view and movies.view, as its API does', async () => {
