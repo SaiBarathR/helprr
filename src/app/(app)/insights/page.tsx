@@ -48,6 +48,7 @@ import { QualityScoreCard } from '@/components/insights/quality-score-card';
 import { FileExplorerCard } from '@/components/insights/file-explorer-card';
 import type { ServicesStatsResponse } from '@/types/service-stats';
 import { PageTitle } from '@/components/layout/page-title';
+import { PageSpinner } from '@/components/ui/page-spinner';
 
 function keyToDate(key: string): Date {
   const [y, m, d] = key.split('-').map(Number);
@@ -70,7 +71,16 @@ const TAB_LABELS: Record<InsightsTabId, string> = {
   watching: 'Watching',
 };
 
+const subscribeToNothing = () => () => {};
+
 export default function InsightsPage() {
+  // The server's day can differ from the browser's (time zones), so the server
+  // renders no range at all, only what loading.tsx shows.
+  const isClient = React.useSyncExternalStore(subscribeToNothing, () => true, () => false);
+  return isClient ? <Insights /> : <PageSpinner />;
+}
+
+function Insights() {
   const insightsDateFrom = useUIStore((s) => s.insightsDateFrom);
   const insightsDateTo = useUIStore((s) => s.insightsDateTo);
   const setInsightsDateRange = useUIStore((s) => s.setInsightsDateRange);
