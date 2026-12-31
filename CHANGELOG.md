@@ -14,6 +14,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The arm64 image takes Alpine's fixed BusyBox too (1.37.0-r35 or newer, CVE-2026-38754
   and CVE-2026-124747), as amd64 did in 1.19.1.
 
+- A member who can only view the library could reset admin-only settings of a movie,
+  series or artist (series type, season folders, minimum availability), unmonitor its
+  seasons or point it at another title by leaving fields out of an edit request. A
+  member's edit now changes only monitoring, tags and the folder, each with its own
+  permission.
+
 ## [1.19.1] - 2026-12-18
 
 A patch release: "Request Available" is no longer repeated for old requests, Health

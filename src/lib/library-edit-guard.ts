@@ -16,6 +16,9 @@ import { folderNameError, lastPathSegment, parentPath } from '@/lib/paths';
 // default and would otherwise let a member clear tags / unmonitor by simply
 // omitting the field. Path is only flagged on an explicit differing value
 // (an empty path is rejected upstream, not a silent move).
+//
+// The diff only decides what to refuse. What is sent is memberLibraryEdit's copy of
+// the live item, so a field the diff doesn't know, or one left out, can't change.
 // ─────────────────────────────────────────────────────────────────────────────
 
 export interface LibraryEditDiff {
@@ -58,9 +61,8 @@ function asRecord(value: unknown): Record<string, unknown> {
 
 /**
  * Whether the body explicitly sets a protected settings field to a value differing
- * from the live item. Only a present, differing primitive counts — an omitted field
- * isn't treated as a change (the member UI sends the full object, so omission only
- * happens on a crafted body, which the upstream API validates).
+ * from the live item. Only a present, differing primitive counts: memberLibraryEdit
+ * keeps the live value of an omitted one.
  */
 function protectedFieldChanged(
   current: unknown,
@@ -202,6 +204,32 @@ export function diffArtistEdit(
     monitoring: submittedMonitored !== (current.monitored ?? false),
     other: protectedFieldChanged(current, body, ARTIST_PROTECTED_KEYS),
   };
+}
+
+/**
+ * The item to send for a member's edit: the live one, with only the fields a member
+ * can hold a capability for (monitoring, tags, path) taken from their body. The *arr
+ * sets a field missing from a PUT to its type's default, so forwarding the body itself
+ * let a member reset seasons and admin-only settings by leaving them out, or point the
+ * title at another provider id.
+ */
+export function memberLibraryEdit<T extends object>(current: T, submittedBody: unknown): T {
+  const body = asRecord(submittedBody);
+  const edit = { ...current } as Record<string, unknown>;
+
+  if (typeof body.monitored === 'boolean') edit.monitored = body.monitored;
+  if (Array.isArray(body.tags)) edit.tags = body.tags;
+  if (typeof body.path === 'string') edit.path = body.path;
+  if (typeof body.rootFolderPath === 'string') edit.rootFolderPath = body.rootFolderPath;
+
+  if (Array.isArray(edit.seasons) && Array.isArray(body.seasons)) {
+    const monitoredByNumber = new Map(body.seasons.map(asRecord).map((s) => [s.seasonNumber, s.monitored]));
+    edit.seasons = edit.seasons.map((season) => {
+      const monitored = monitoredByNumber.get(season.seasonNumber);
+      return typeof monitored === 'boolean' ? { ...season, monitored } : season;
+    });
+  }
+  return edit as T;
 }
 
 /**

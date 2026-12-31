@@ -257,3 +257,55 @@ describe.each(cases)('$name Edit PUT file moves', (c) => {
     expect(mocks.runWithOperationAudit.mock.calls[0][0]).toMatchObject({ user, operation: 'MOVE_MEDIA' });
   });
 });
+
+// The *arr sets a field missing from a PUT to its type's default, so a member's edit is
+// sent as the live item plus the fields they may change, never as their own body.
+describe.each(cases)("$name Edit PUT from a member", (c) => {
+  const live = {
+    ...c.item, monitored: true, tags: [1], tvdbId: 11, tmdbId: 12, foreignArtistId: 'mbid-1',
+    ...('seasons' in c.item && { seasons: [{ seasonNumber: 1, monitored: true, statistics: { size: 9 } }, { seasonNumber: 2, monitored: true }] }),
+  };
+  beforeEach(() => {
+    c.get().mockResolvedValue(live);
+    mocks.user = member({ [c.caps.view]: true });
+  });
+
+  it('keeps every field the body leaves out', async () => {
+    const res = await put(c, '', { id: live.id, monitored: true, tags: [1], seasons: [{ seasonNumber: 1 }, { seasonNumber: 2 }] });
+    expect(res.status).toBe(200);
+    expect(c.update()).toHaveBeenCalledWith(live, false);
+  });
+
+  it('never points the title at another provider id', async () => {
+    await put(c, '', { ...live, tvdbId: 99, tmdbId: 99, foreignArtistId: 'mbid-9', addOptions: { searchForMissingEpisodes: true } });
+    expect(c.update()).toHaveBeenCalledWith(live, false);
+  });
+
+  it('still refuses a changed admin-only field', async () => {
+    expect((await put(c, '', { ...live, qualityProfileId: 2 })).status).toBe(403);
+    expect(c.update()).not.toHaveBeenCalled();
+  });
+
+  it('sends the tags a member with editTags changed', async () => {
+    mocks.user = member({ [c.caps.view]: true, [c.caps.tags]: true });
+    expect((await put(c, '', { ...live, tags: [1, 3] })).status).toBe(200);
+    expect(c.update()).toHaveBeenCalledWith({ ...live, tags: [1, 3] }, false);
+  });
+});
+
+describe('Sonarr season monitoring from a member', () => {
+  const live = { ...SERIES, seasons: [{ seasonNumber: 1, monitored: true, statistics: { size: 9 } }, { seasonNumber: 2, monitored: true }] };
+  const toggled = { ...live, seasons: [live.seasons[0], { seasonNumber: 2, monitored: false }] };
+  const sonarr = cases[1];
+  beforeEach(() => mocks.sonarr.getSeriesById.mockResolvedValue(live));
+
+  it('is saved with editMonitoring, and refused without it', async () => {
+    mocks.user = member({ 'series.view': true, 'series.editMonitoring': true });
+    expect((await put(sonarr, '', toggled)).status).toBe(200);
+    expect(mocks.sonarr.updateSeries).toHaveBeenCalledWith(toggled, false);
+    mocks.sonarr.updateSeries.mockClear();
+    mocks.user = member({ 'series.view': true, 'series.editMonitoring': false });
+    expect((await put(sonarr, '', toggled)).status).toBe(403);
+    expect(mocks.sonarr.updateSeries).not.toHaveBeenCalled();
+  });
+});
