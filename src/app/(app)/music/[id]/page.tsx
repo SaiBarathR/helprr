@@ -728,7 +728,7 @@ export default function ArtistDetailPage() {
                             onClick={() => handleToggleAlbumMonitored(album)}
                             disabled={albumMonitorPending.has(album.id)}
                             className="relative touch-target shrink-0 self-center min-w-[36px] min-h-[36px] flex items-center justify-center text-muted-foreground hover:text-foreground"
-                            aria-label={album.monitored ? 'Unmonitor album' : 'Monitor album'}
+                            aria-label={`${album.monitored ? 'Unmonitor' : 'Monitor'} album: ${album.title}`}
                           >
                             {albumMonitorPending.has(album.id) ? (
                               <Loader2 className="h-4 w-4 animate-spin" />
