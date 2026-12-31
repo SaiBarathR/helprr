@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -9,6 +9,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   pullToRefresh: null as null | { onRefresh: () => unknown; disabled?: boolean },
   role: 'admin' as 'admin' | 'member',
+  manage: true,
 }));
 vi.mock('@/components/ui/pull-to-refresh', () => ({
   PullToRefresh: (props: { onRefresh: () => unknown; disabled?: boolean }) => {
@@ -16,7 +17,8 @@ vi.mock('@/components/ui/pull-to-refresh', () => ({
     return null;
   },
 }));
-vi.mock('@/components/permission-provider', () => ({ useCan: () => true, useMe: () => ({ role: mocks.role }) }));
+vi.mock('@/components/permission-provider', () => ({ useCan: () => mocks.manage, useMe: () => ({ role: mocks.role }) }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }), usePathname: () => '/cleanup', useSearchParams: () => new URLSearchParams() }));
 vi.mock('./_components/library-cleanup-tab', () => ({ LibraryCleanupTab: () => <p>Library tab</p> }));
 vi.mock('./_components/cleanup-dashboard-tab', () => ({ CleanupDashboardTab: () => <p>Dashboard tab</p> }));
 vi.mock('./_components/download-cleaner-tab', () => ({ DownloadCleanerTab: () => null }));
@@ -24,8 +26,9 @@ vi.mock('./_components/cleanup-history-tab', () => ({ CleanupHistoryTab: () => n
 // Stands in for a Queue Cleaner form holding unsaved edits.
 vi.mock('./_components/queue-cleaner-tab', () => ({
   QueueCleanerTab: ({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) => {
-    useEffect(() => onDirtyChange(true), [onDirtyChange]);
-    return <p>Queue tab</p>;
+    const [text, setText] = useState('edited');
+    useEffect(() => onDirtyChange(text !== 'saved'), [text, onDirtyChange]);
+    return <><p>Queue tab</p><input aria-label="Draft" value={text} onChange={(e) => setText(e.target.value)} /></>;
   },
 }));
 
@@ -34,6 +37,7 @@ import { resetRouteViewStateForTests } from '@/lib/hooks/use-route-view-state';
 
 beforeEach(() => {
   mocks.role = 'admin';
+  mocks.manage = true;
   resetRouteViewStateForTests();
   sessionStorage.clear();
 });
@@ -82,4 +86,39 @@ it('shows the Library tab to admins only, even when a member may manage cleanup'
   expect(screen.queryByRole('tab', { name: /Library/ })).toBeNull();
   // A remembered Library tab falls back to the dashboard.
   expect(screen.getByText('Dashboard tab')).toBeTruthy();
+});
+
+it('keeps unsaved edits while another tab is open, and asks before they are lost', async () => {
+  const user = userEvent.setup();
+  render(<QueryClientProvider client={new QueryClient()}><CleanupPage /></QueryClientProvider>);
+  await user.click(screen.getByRole('tab', { name: /Queue/ }));
+  await user.type(await screen.findByLabelText('Draft'), ' twice');
+  await user.click(screen.getByRole('tab', { name: 'Dashboard' }));
+  expect(screen.getByText('Dashboard tab')).toBeTruthy();
+
+  // Hidden, but not lost: a pull and a reload both ask.
+  await act(async () => { await mocks.pullToRefresh!.onRefresh(); });
+  await user.click(await screen.findByRole('button', { name: 'Cancel' }));
+  expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(false);
+
+  await user.click(screen.getByRole('tab', { name: /Queue/ }));
+  expect((screen.getByLabelText('Draft') as HTMLInputElement).value).toBe('edited twice');
+
+  // Once saved, nothing is held back.
+  await user.clear(screen.getByLabelText('Draft'));
+  await user.type(screen.getByLabelText('Draft'), 'saved');
+  expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(true);
+  await user.click(screen.getByRole('tab', { name: 'Dashboard' }));
+  expect(screen.queryByText('Queue tab')).toBeNull();
+});
+
+it('does not ask about edits in a tab the person may no longer open', async () => {
+  const client = new QueryClient();
+  const page = () => <QueryClientProvider client={client}><CleanupPage /></QueryClientProvider>;
+  const { rerender } = render(page());
+  await userEvent.click(screen.getByRole('tab', { name: /Queue/ }));
+  expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(false);
+  mocks.manage = false;
+  rerender(page());
+  expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(true);
 });

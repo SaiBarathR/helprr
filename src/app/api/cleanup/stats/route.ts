@@ -12,6 +12,7 @@ const REMOVED_ACTIONS: CleanupAction[] = [
   CleanupAction.removedFromClient,
   CleanupAction.removedFromQueue,
   CleanupAction.categoryChanged,
+  CleanupAction.removedFromLibrary,
 ];
 
 // A removal row with outcomeStatus 'partial'/'failed'/'stale' did not fully

@@ -1,11 +1,13 @@
 'use client';
 
 import * as React from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { jsonFetcher } from '@/lib/query-fetch';
+import { useQuery, type UseQueryResult } from '@tanstack/react-query';
+import { ApiError, jsonFetcher } from '@/lib/query-fetch';
 import { Loader2 } from 'lucide-react';
 import { SectionHeader, HPR, mix } from '@/components/widgets/bento-primitives';
+import { ErrorState } from '@/components/ui/error-state';
 import { formatDate } from '@/lib/date-format';
+import { loadFailure } from '@/lib/network-error';
 
 // ─── Date-range type shared by the page + cards ───
 export interface InsightsRange {
@@ -28,13 +30,35 @@ export function shortDate(dateKey: string): string {
   return formatDate(new Date(y, m - 1, d), { month: 'short', day: 'numeric' });
 }
 
+/** What a card needs to say its data couldn't be loaded, and to ask again. */
+export interface InsightsFailure {
+  message: string;
+  onRetry: () => void;
+  retrying: boolean;
+}
+
+/**
+ * The failure of a query that has nothing to show, or null. An app that was
+ * never added has nothing to retry either, so its card keeps its empty copy.
+ */
+export function insightsFailure(query: UseQueryResult<unknown>): InsightsFailure | null {
+  if (query.error instanceof ApiError && query.error.code?.includes('is not configured')) return null;
+  const message = loadFailure(query, "Couldn't load this.");
+  return message ? { message, onRetry: () => void query.refetch(), retrying: query.isFetching } : null;
+}
+
 /**
  * Fetch a JSON resource whenever `url` changes. Returns null `data` while
- * loading or on error. Backed by TanStack Query: it threads the AbortSignal (a
+ * loading or on error, and on error a `failure` for the card to show in place
+ * of its "nothing here" copy. Backed by TanStack Query: it threads the AbortSignal (a
  * stale range's response can't overwrite a newer one) and a 401 throws so the
  * global handler redirects to /login instead of silently rendering null.
  */
-export function useInsightsResource<T>(url: string | null): { data: T | null; loading: boolean } {
+export function useInsightsResource<T>(url: string | null): {
+  data: T | null;
+  loading: boolean;
+  failure: InsightsFailure | null;
+} {
   const query = useQuery({
     queryKey: ['insights', url],
     queryFn: jsonFetcher<T>(url ?? ''),
@@ -43,6 +67,7 @@ export function useInsightsResource<T>(url: string | null): { data: T | null; lo
   return {
     data: url === null ? null : (query.data ?? null),
     loading: url !== null && query.isLoading,
+    failure: url === null ? null : insightsFailure(query),
   };
 }
 
@@ -70,6 +95,14 @@ export function PanelLoading({ height = 200 }: { height?: number }) {
   return (
     <div className="flex items-center justify-center" style={{ height }}>
       <Loader2 className="h-5 w-5 animate-spin" style={{ color: HPR.fgSubtle }} />
+    </div>
+  );
+}
+
+export function PanelFailed({ failure, height = 200 }: { failure: InsightsFailure; height?: number }) {
+  return (
+    <div className="flex items-center justify-center" style={{ minHeight: height }}>
+      <ErrorState compact {...failure} />
     </div>
   );
 }

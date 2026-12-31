@@ -12,6 +12,7 @@ import { RunPreviewDialog, queueConfirmation, queueRemovals, QueueDryRunDecision
 import type { AutoRunMode } from '@/lib/cleanup/types';
 import { formatDelta } from '@/lib/cleanup/format-delta';
 import { jsonOk } from '@/lib/http';
+import { ErrorState } from '@/components/ui/error-state';
 import { PageControls } from '@/components/ui/page-controls';
 import { useVisibleInterval } from '@/lib/hooks/use-visible-interval';
 import { backoffRefetchInterval } from '@/lib/query-fetch';
@@ -349,7 +350,7 @@ export function CleanupDashboardTab({ onNavigate }: { onNavigate: (target: 'queu
 
         <section className="grouped-section">
           <div className="grouped-section-title flex items-center justify-between">
-            <span>Active strikes ({strikeTotal})</span>
+            <span>Active strikes{dashboardQuery.data ? ` (${strikeTotal})` : ''}</span>
             {strikes.length > 0 && (
               <Button
                 size="sm"
@@ -364,6 +365,8 @@ export function CleanupDashboardTab({ onNavigate }: { onNavigate: (target: 'queu
           <div className="grouped-section-content">
             {loading ? (
               <div className="grouped-row text-muted-foreground"><Loader2 className="w-4 h-4 animate-spin mr-2" /> Loading…</div>
+            ) : !dashboardQuery.data ? (
+              <ErrorState compact message="Couldn't load the strikes." onRetry={() => void dashboardQuery.refetch()} retrying={dashboardQuery.isFetching} />
             ) : strikes.length === 0 ? (
               <div className="grouped-row text-sm text-muted-foreground">No strikes currently accumulated.</div>
             ) : (

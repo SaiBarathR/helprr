@@ -12,7 +12,7 @@ import {
 } from 'recharts';
 import { HPR } from '@/components/widgets/bento-primitives';
 import { ChartTooltip, fmtNum } from '@/components/widgets/prowlarr-stats-shared';
-import { Panel, PanelLoading, PanelEmpty, useInsightsResource, shortDate, type InsightsRange } from './insights-shared';
+import { Panel, PanelLoading, PanelEmpty, PanelFailed, useInsightsResource, shortDate, type InsightsRange } from './insights-shared';
 import type { InsightsLibraryResponse } from '@/types/insights';
 
 const SERIES = [
@@ -83,7 +83,7 @@ export function LibraryGrowthChart({ data }: { data: InsightsLibraryResponse }) 
 }
 
 export function LibraryGrowthCard({ range }: { range: InsightsRange }) {
-  const { data, loading } = useInsightsResource<InsightsLibraryResponse>(
+  const { data, loading, failure } = useInsightsResource<InsightsLibraryResponse>(
     `/api/insights/library?from=${range.from}&to=${range.to}`
   );
 
@@ -107,6 +107,8 @@ export function LibraryGrowthCard({ range }: { range: InsightsRange }) {
     >
       {loading && !data ? (
         <PanelLoading height={240} />
+      ) : failure ? (
+        <PanelFailed failure={failure} height={240} />
       ) : !data || active.length === 0 || chartData.length === 0 ? (
         <PanelEmpty message="No library data for this range." height={240} />
       ) : (

@@ -86,7 +86,7 @@ async function getHandler() {
 
   const folders = await client.getVirtualFolders().catch(() => null);
   if (!folders) {
-    return NextResponse.json({ libraries: [], totalItems: 0 } satisfies JellyfinLibrariesResponse);
+    return NextResponse.json({ error: 'Jellyfin unavailable' }, { status: 502 });
   }
 
   const libraries: JellyfinLibrarySummary[] = await Promise.all(
