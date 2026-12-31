@@ -29,6 +29,8 @@ const mocks = vi.hoisted(() => ({
   watchlistMarked: new Set<string>(),
   announced: new Set<string>(),
   history: [] as unknown[],
+  redisSets: new Map<string, Set<string>>(),
+  redisDown: false,
   digestRows: [] as unknown[],
   disks: [] as unknown[],
   probe: (() => ({ ok: true })) as (connection: { id: string }) => { ok: boolean; error?: string },
@@ -88,6 +90,17 @@ vi.mock('@/lib/notification-service', () => ({
   notifyEvent: vi.fn(async (event: unknown) => { record('notify', event); return 1; }),
   initVapid: vi.fn(),
   usersWhoCouldReceive: vi.fn(async () => mocks.recipients),
+}));
+vi.mock('@/lib/redis', () => ({
+  getRedisClient: vi.fn(async () => {
+    if (mocks.redisDown) throw new Error('Redis is away');
+    return {
+      sMembers: async (key: string) => [...(mocks.redisSets.get(key) ?? [])],
+      sAdd: async (key: string, members: string[]) => { mocks.redisSets.set(key, new Set([...(mocks.redisSets.get(key) ?? []), ...members])); },
+      expire: async () => undefined,
+      zRangeByScore: async () => [],
+    };
+  }),
 }));
 vi.mock('@/lib/service-helpers', () => {
   const clients = (name: string, value: () => unknown) => vi.fn(async () => {
@@ -365,6 +378,8 @@ beforeEach(() => {
   mocks.radarr = [];
   mocks.lidarr = [];
   mocks.history = [];
+  mocks.redisSets = new Map();
+  mocks.redisDown = false;
   mocks.digestRows = [];
   mocks.users = () => [];
   mocks.recipients = [];
@@ -932,6 +947,80 @@ describe('pollers on fixed fixtures (golden)', () => {
       out.push(...(await run('checkUpcoming', { ...SETTINGS, upcomingNotifyMode: 'daily_digest', upcomingDailyNotifyHour: hour })));
     }
     expectGolden('checkUpcoming:dailyDigest', out);
+  });
+
+  describe("checkUpcoming's daily digest after its hour", () => {
+    const at = (time: string) => Date.parse(`2026-10-19T${time}:00+05:30`);
+    const DIGEST = { ...SETTINGS, upcomingNotifyMode: 'daily_digest' };
+    let episodes: number[];
+    let calendar: ReturnType<typeof vi.fn>;
+    const poll = async (time: string, settings = DIGEST) => {
+      mocks.out = [];
+      const out = await run('checkUpcoming', settings, at(time));
+      const sent = out.flatMap((entry) => ('notify' in (entry as object) ? [(entry as { notify: { dedupeKey: string; body: string } }).notify] : []));
+      mocks.history.push(...sent.map(({ dedupeKey, body }) => ({ dedupeKey, body, metadata: null })));
+      return sent.map(({ body }) => body.split(' - ')[1]);
+    };
+    beforeEach(() => {
+      episodes = [1];
+      calendar = vi.fn(async () => episodes.map((id) => ({
+        id, seriesId: 7, seasonNumber: 1, episodeNumber: id, title: `Ep ${id}`, airDateUtc: '2026-10-19T14:00:00Z', series: { title: 'Show' },
+      })));
+      mocks.sonarr = [{ connection: { id: 's1', label: 'main', isDefault: true }, client: { getCalendar: calendar } }];
+    });
+
+    it('goes out once when Helprr is back later the same day', async () => {
+      expect(await poll('08:59')).toEqual([]);
+      expect(await poll('13:20')).toEqual(['Ep 1']);
+      // Added to the calendar after today's digest.
+      episodes = [1, 2];
+      expect(await poll('13:21')).toEqual([]);
+      expect(await poll('23:59')).toEqual([]);
+      expect(mocks.out).toEqual([{ jobReport: { failure: null, skipped: true } }]);
+    });
+
+    it('does not follow one that went out on time, also when that had nothing to say', async () => {
+      episodes = [];
+      expect(await poll('09:30')).toEqual([]);
+      episodes = [2];
+      expect(await poll('10:00')).toEqual([]);
+    });
+
+    it('waits for an app that is not up yet, without repeating the others', async () => {
+      const radarr = vi.fn().mockRejectedValueOnce(new Error('ECONNREFUSED'))
+        .mockResolvedValue([{ id: 50, title: 'Film', year: 2026, inCinemas: '2026-10-19T00:00:00Z' }]);
+      mocks.radarr = [{ connection: { id: 'r1', label: 'main', isDefault: true }, client: { getCalendar: radarr } }];
+      expect(await poll('13:20')).toEqual(['Ep 1']);
+      episodes = [1, 2];
+      expect(mocks.history).toHaveLength(1);
+      await poll('13:21');
+      expect(mocks.history.map((row) => (row as { body: string }).body)).toEqual(['Show S01E01 - Ep 1', 'Film (2026) — In Cinemas']);
+    });
+
+    it('tries again when a notice could not be recorded', async () => {
+      const { notifyEvent } = await import('@/lib/notification-service');
+      vi.mocked(notifyEvent).mockRejectedValueOnce(new Error('history insert failed'));
+      expect(await poll('13:20')).toEqual([]);
+      expect(await poll('13:21')).toEqual(['Ep 1']);
+    });
+
+    it('covers an hour the clock skips', async () => {
+      // New York, 8 March 2026: 02:00 becomes 03:00.
+      calendar.mockResolvedValue([{ id: 1, seriesId: 7, seasonNumber: 1, episodeNumber: 1, title: 'Ep 1', airDateUtc: '2026-03-08T20:00:00Z', series: { title: 'Show' } }]);
+      const settings = { ...DIGEST, timeZone: 'America/New_York', upcomingDailyNotifyHour: 2 };
+      const notices = async (utc: string) => {
+        mocks.out = [];
+        return (await run('checkUpcoming', settings, Date.parse(utc))).filter((entry) => 'notify' in (entry as object)).length;
+      };
+      expect(await notices('2026-03-08T06:59:00Z')).toBe(0);
+      expect(await notices('2026-03-08T07:00:00Z')).toBe(1);
+    });
+
+    it('keeps to its hour while Redis is away, which remembers that it went out', async () => {
+      mocks.redisDown = true;
+      expect(await poll('13:20')).toEqual([]);
+      expect(await poll('09:30')).toEqual(['Ep 1']);
+    });
   });
 
   it("checkUpcoming's daily digest west of UTC takes the releases dated today, not tomorrow's UTC midnight", async () => {

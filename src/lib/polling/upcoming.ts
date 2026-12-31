@@ -9,7 +9,8 @@ import { noteJobFailure, noteJobSkipped } from '@/lib/polling-job-report';
 import { PollNotificationCollector } from '@/lib/notification-grouping';
 import { usersWhoCouldReceive } from '@/lib/notification-service';
 import { deletedNotices } from '@/lib/deleted-notices';
-import { notifyAndLog, instanceTitle, type CycleContext } from './shared';
+import { getRedisClient } from '@/lib/redis';
+import { errorMessage, notifyAndLog, instanceTitle, type CycleContext } from './shared';
 
 // Tolerance (minutes) for the "before_air" firing window. Lets a sluggish poll
 // still catch an item that just slipped past its computed notify time —
@@ -27,6 +28,10 @@ function localMidnightMs(dayKey: string, timeZone: string): number {
   const [year, month, day] = dayKey.split('-').map(Number);
   return new TZDate(year, month - 1, day, 0, 0, 0, 0, timeZone).getTime();
 }
+
+// The apps whose items the digest of a day has already covered (connection ids).
+const digestedKey = (dayKey: string) => `helprr:polling:upcoming-digest:${dayKey}`;
+const DIGESTED_TTL_SECONDS = 2 * 86_400;
 
 export async function checkUpcoming(context: CycleContext) {
   const settings = await context.getSettings();
@@ -46,21 +51,40 @@ export async function checkUpcoming(context: CycleContext) {
   //   before_air   : [now - grace, now + notifyBeforeMins + buffer]
   //                  Grace lets "0 min / at air time" still fire when the
   //                  poll lands a few seconds after the air moment.
-  //   daily_digest : the entire local calendar day, gated by hour. Per-item
-  //                  dedupeKey prevents duplicates within the digest hour.
+  //   daily_digest : the entire local calendar day, from the configured hour.
+  //                  Per-item dedupeKey prevents duplicates within that hour.
   let fetchStartMs: number;
   let fetchEndMs: number;
+  const digestDay = mode === 'daily_digest' ? getLocalDateKey(now, timeZone) : null;
+  // Apps left alone after the hour, because today's digest had them.
+  let digested = new Set<string>();
+  let afterHour = false;
 
   if (mode === 'daily_digest') {
     const localHour = toZonedDate(now, timeZone).getHours();
-    if (localHour !== settings.upcomingDailyNotifyHour) {
-      logger.debug('Skipping upcoming daily digest outside configured hour', {
+    if (localHour < settings.upcomingDailyNotifyHour) {
+      logger.debug('Skipping upcoming daily digest before configured hour', {
         localHour,
         dailyNotifyHour: settings.upcomingDailyNotifyHour,
         timeZone,
       }, { scope: 'polling' });
       noteJobSkipped();
       return;
+    }
+
+    // Later the same day only what the digest missed goes out: Helprr or an app was
+    // down in that hour, or the clock skipped it. An app it had is left alone, so an
+    // item added to the calendar afterwards is no second digest.
+    afterHour = localHour > settings.upcomingDailyNotifyHour;
+    if (afterHour) {
+      try {
+        digested = new Set(await (await getRedisClient()).sMembers(digestedKey(digestDay!)));
+      } catch (error) {
+        // Nothing says whether it went out, so it keeps to its hour.
+        logger.warn('Could not check for a missed upcoming digest', { reason: errorMessage(error) }, { scope: 'polling' });
+        noteJobSkipped();
+        return;
+      }
     }
 
     // Per-item dedupeKey suppresses duplicates within the digest hour, so we
@@ -83,7 +107,6 @@ export async function checkUpcoming(context: CycleContext) {
   // each recipient zone (UTC midnight was 5:30 AM in India, 4 PM the day before
   // in LA). Radarr and Lidarr are asked for a day more on each side so these
   // come back wherever their UTC midnight falls.
-  const digestDay = mode === 'daily_digest' ? getLocalDateKey(now, timeZone) : null;
   const releaseStart = new Date(fetchStartMs - 86_400_000).toISOString();
   const releaseEnd = new Date(fetchEndMs + 86_400_000).toISOString();
 
@@ -229,6 +252,8 @@ export async function checkUpcoming(context: CycleContext) {
     return sends;
   };
 
+  const answered: string[] = []; // connections whose calendar was read this cycle
+
   // Sonarr calendar (every instance) ---------------------------------------
   // Client discovery is isolated per source (here and below) so one failure
   // can't abort the method before the collector flush and silently delay the
@@ -241,6 +266,7 @@ export async function checkUpcoming(context: CycleContext) {
     logger.warn('Skipping Sonarr upcoming poll because clients are unavailable', { error }, { scope: 'polling' });
   }
   for (const { connection, client } of sonarrClients) {
+  if (digested.has(connection.id)) continue;
   try {
     const calendar = await client.getCalendar(start, end);
     logger.debug('Sonarr upcoming calendar polled', {
@@ -317,6 +343,7 @@ export async function checkUpcoming(context: CycleContext) {
         dedupeKey,
       });
     }
+    answered.push(connection.id);
   } catch (error) {
     noteJobFailure(error);
     logger.warn('Sonarr upcoming calendar poll failed', error, { scope: 'polling' });
@@ -332,6 +359,7 @@ export async function checkUpcoming(context: CycleContext) {
     logger.warn('Skipping Radarr upcoming poll because clients are unavailable', { error }, { scope: 'polling' });
   }
   for (const { connection, client } of radarrClients) {
+  if (digested.has(connection.id)) continue;
   try {
     const calendar = await client.getCalendar(releaseStart, releaseEnd);
     logger.debug('Radarr upcoming calendar polled', {
@@ -402,6 +430,7 @@ export async function checkUpcoming(context: CycleContext) {
         }
       }
     }
+    answered.push(connection.id);
   } catch (error) {
     noteJobFailure(error);
     logger.warn('Radarr upcoming calendar poll failed', error, { scope: 'polling' });
@@ -417,6 +446,7 @@ export async function checkUpcoming(context: CycleContext) {
     logger.warn('Skipping Lidarr upcoming poll because clients are unavailable', { error }, { scope: 'polling' });
   }
   for (const { connection, client } of lidarrClients) {
+  if (digested.has(connection.id)) continue;
   try {
     const calendar = await client.getCalendar(releaseStart, releaseEnd);
     logger.debug('Lidarr upcoming calendar polled', {
@@ -463,11 +493,33 @@ export async function checkUpcoming(context: CycleContext) {
         });
       }
     }
+    answered.push(connection.id);
   } catch (error) {
     noteJobFailure(error);
     logger.warn('Lidarr upcoming calendar poll failed', error, { scope: 'polling' });
   }
   }
 
-  await collector.flush({ enabled: settings.notificationGroupingEnabled, notify: notifyAndLog });
+  let allSent = true;
+  await collector.flush({
+    enabled: settings.notificationGroupingEnabled,
+    notify: async (event, eventContext) => {
+      const sent = await notifyAndLog(event, eventContext);
+      if (sent === null) allSent = false;
+      return sent;
+    },
+  });
+  if (!digestDay) return;
+  if (afterHour && answered.length === 0) noteJobSkipped();
+  if (allSent && answered.length > 0) await rememberDigested(digestDay, answered);
+}
+
+async function rememberDigested(dayKey: string, connectionIds: string[]): Promise<void> {
+  try {
+    const redis = await getRedisClient();
+    await redis.sAdd(digestedKey(dayKey), connectionIds);
+    await redis.expire(digestedKey(dayKey), DIGESTED_TTL_SECONDS);
+  } catch (error) {
+    logger.warn('Could not remember the upcoming digest', { reason: errorMessage(error) }, { scope: 'polling' });
+  }
 }

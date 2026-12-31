@@ -157,7 +157,9 @@ as for quiet hours). Recipients are the users delivery could reach
 send and one history row, and one instant is one broadcast. A send's row keeps
 its recipients, so a zone change does not send it again; quiet hours hold the
 push but the row still claims it, as for every event
-(`src/lib/polling/upcoming.ts`). Episodes count down to their airing.
+(`src/lib/polling/upcoming.ts`). Episodes count down to their airing. The daily
+"Upcoming" digest goes out on the first poll at or after its hour, once per app and
+day: Redis keeps which apps it has had, and without Redis it keeps to its hour.
 Service reachability (`src/lib/polling/service-reachability.ts`) keeps
 `PollingState.lastReachable` as the state the alerts last reported: a failing
 probe flips it to down, with a `serviceDown` alert, only after the service has
