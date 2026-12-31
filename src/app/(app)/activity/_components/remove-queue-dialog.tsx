@@ -12,6 +12,8 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
+import { useCan } from '@/components/permission-provider';
+import { SharedFilesWarning, useSharedFiles } from '@/components/torrents/shared-files-warning';
 import {
   Select,
   SelectContent,
@@ -42,6 +44,8 @@ interface RemoveQueueDialogProps {
   appName: string;
   /** Whether the download client has a Post-Import Category configured (gates "Change Category"). */
   canChangeCategory: boolean;
+  /** Hashes of the torrents behind the downloads: their files may be used by other torrents. */
+  hashes: string[];
   busy: boolean;
   onConfirm: (options: RemoveQueueOptions) => void;
 }
@@ -53,6 +57,7 @@ export function RemoveQueueDialog({
   description,
   appName,
   canChangeCategory,
+  hashes,
   busy,
   onConfirm,
 }: RemoveQueueDialogProps) {
@@ -69,6 +74,13 @@ export function RemoveQueueDialog({
       setBlocklistMode('none');
     }
   }
+
+  // The check names torrents, so it takes the right to see and delete them. Without it the
+  // warning says the check couldn't be made. An Arr doesn't say which qBittorrent it uses.
+  const canViewTorrents = useCan('torrents.view');
+  const canDeleteTorrents = useCan('torrents.delete');
+  const canCheck = canViewTorrents && canDeleteTorrents;
+  const shared = useSharedFiles(hashes, 'all', open && method === 'removeFromClient' && !busy && canCheck);
 
   const methodHint =
     method === 'removeFromClient'
@@ -120,6 +132,9 @@ export function RemoveQueueDialog({
             >
               {methodHint}
             </p>
+            {method === 'removeFromClient' && hashes.length > 0 && (
+              <SharedFilesWarning shared={canCheck ? shared : { checking: false, failed: true, names: [] }} />
+            )}
           </div>
 
           <div className="space-y-1.5">
@@ -155,7 +170,7 @@ export function RemoveQueueDialog({
                 skipRedownload: blocklistMode === 'only',
               })
             }
-            disabled={busy}
+            disabled={busy || shared.checking}
           >
             {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             Remove

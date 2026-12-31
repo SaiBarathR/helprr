@@ -201,6 +201,13 @@ export function downloadSiblings(queue: QueueRecord[], item: QueueRecord): Queue
   );
 }
 
+/** The torrents behind these records, by hash (a season pack's records share one). */
+export function torrentHashes(items: QueueRecord[]): string[] {
+  return [...new Set(items.flatMap((item) => (
+    item.protocol === 'torrent' && /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i.test(item.downloadId ?? '') ? [item.downloadId] : []
+  )))];
+}
+
 /** Badge delta for removing a whole download: total = record count, attention = flagged subset. */
 export function queueRemovalDelta(items: QueueRecord[]): { count: number; attention: number } {
   return {

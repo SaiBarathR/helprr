@@ -43,7 +43,7 @@ import { RemoveQueueDialog, type RemoveQueueOptions } from '../../_components/re
 import { compareActivityQueueItems } from '@/lib/activity-queue-sort';
 import { queueTimeLeftLabel } from '@/lib/media-download-progress';
 import type { ActivitySortDirectionPreference } from '@/lib/store';
-import { QUEUE_PAGE_SIZE, QUEUE_QUERY_KEY, QueuePage, QueueRecord, RemoveTarget, appNameFor, bulkGrabOutcome, canManualImport, downloadSiblings, episodeLabel, formatBytes, getQueueCustomFormats, getQueueItemQuality, getQueueMediaHref, groupQueueByDownload, isPendingRelease, manualImportHref, packNoun, queueRecordKey, queueRemovalBatches, queueRemovalDelta, statusColor, statusLabel, uniqueQueueRecords } from './queue-records';
+import { QUEUE_PAGE_SIZE, QUEUE_QUERY_KEY, QueuePage, QueueRecord, RemoveTarget, appNameFor, bulkGrabOutcome, canManualImport, downloadSiblings, episodeLabel, formatBytes, getQueueCustomFormats, getQueueItemQuality, getQueueMediaHref, groupQueueByDownload, isPendingRelease, manualImportHref, packNoun, queueRecordKey, queueRemovalBatches, queueRemovalDelta, statusColor, statusLabel, torrentHashes, uniqueQueueRecords } from './queue-records';
 import { ManualImportStrip, TabErrorState, useSourceChipLabel } from './shared';
 import { SortKey } from './view-state';
 
@@ -971,6 +971,7 @@ export function QueueTab({
         busy={removing}
         onConfirm={executeRemoval}
       />
+        hashes={removeRep ? torrentHashes([removeRep]) : []}
 
       {selectionMode && (
         <FloatingActionBar className="p-2">
@@ -1015,6 +1016,7 @@ export function QueueTab({
         busy={removing}
         onConfirm={executeBulkRemoval}
       />
+        hashes={torrentHashes(selectedGroups.map((group) => group.rep))}
     </>
   );
 }
