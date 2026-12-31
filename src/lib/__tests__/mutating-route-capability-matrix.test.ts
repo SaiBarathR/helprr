@@ -712,12 +712,16 @@ describe('mutating API route capability matrix', () => {
     }
   });
 
-  it('makes the Lidarr command and release routes also need music.view', () => {
-    // Lidarr's searches, grabs and commands act on music: activity.manage alone is not enough.
-    for (const route of ['POST /api/lidarr/command', 'POST /api/lidarr/release']) {
+  it("makes the command and release routes also need the library's view", () => {
+    // Searches, grabs and commands act on a library's titles: activity.manage alone is not enough.
+    for (const [route, view] of [
+      ['POST /api/sonarr/command', 'series.view'], ['POST /api/sonarr/release', 'series.view'],
+      ['POST /api/radarr/command', 'movies.view'], ['POST /api/radarr/release', 'movies.view'],
+      ['POST /api/lidarr/command', 'music.view'], ['POST /api/lidarr/release', 'music.view'],
+    ] as const) {
       const evidence = handlers.get(route)!;
       expect(hasCall(evidence, 'requireUserAllCapabilities', 'activity.manage'), route).toBe(true);
-      expect(hasCall(evidence, 'requireUserAllCapabilities', 'music.view'), `${route} must require music.view`).toBe(true);
+      expect(hasCall(evidence, 'requireUserAllCapabilities', view), `${route} must require ${view}`).toBe(true);
     }
   });
 

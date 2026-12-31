@@ -16,6 +16,8 @@ const instance = (id: string, records: unknown[]) => {
   return { entry: { connection: { id, label: id }, client: { getQueue } }, getQueue };
 };
 
+const ALL = ['sonarr', 'radarr', 'lidarr'] as const;
+
 describe('activity queue', () => {
   beforeEach(() => vi.clearAllMocks());
 
@@ -28,7 +30,7 @@ describe('activity queue', () => {
     mocks.getRadarrClients.mockResolvedValue([radarr.entry]);
     mocks.getLidarrClients.mockResolvedValue([lidarr.entry]);
 
-    const result = await getQueueCached(1, 50, { includeLidarr: true });
+    const result = await getQueueCached(1, 50, { sources: ALL });
 
     expect(sonarr.getQueue).toHaveBeenCalledWith(1, 50, true);
     expect(radarr.getQueue).toHaveBeenCalledWith(1, 50, true);
@@ -50,7 +52,7 @@ describe('activity queue', () => {
     mocks.getRadarrClients.mockResolvedValue([]);
     mocks.getLidarrClients.mockResolvedValue([lidarr.entry]);
 
-    const result = await getQueueNeedingImportCached({ includeLidarr: true });
+    const result = await getQueueNeedingImportCached({ sources: ALL });
 
     expect(lidarr.getQueue).toHaveBeenCalledWith(1, 200, true);
     expect(result).toEqual({
@@ -64,8 +66,8 @@ describe('activity queue', () => {
     mocks.getRadarrClients.mockResolvedValue([]);
     mocks.getLidarrClients.mockResolvedValue([instance('lid-1', []).entry]);
 
-    await getQueueCached(1, 50, { includeLidarr: true });
-    await getQueueNeedingImportCached({ includeLidarr: true });
+    await getQueueCached(1, 50, { sources: ALL });
+    await getQueueNeedingImportCached({ sources: ALL });
 
     const { setCachedJson } = await import('@/lib/cache/json-cache');
     expect(vi.mocked(setCachedJson).mock.calls.map(([, seed]) => seed)).toEqual(['0:1:50', '0:needs-import']);
@@ -78,8 +80,8 @@ describe('activity queue', () => {
     mocks.getRadarrClients.mockResolvedValue([]);
     mocks.getLidarrClients.mockResolvedValue([lidarr.entry]);
 
-    const page = await getQueueCached(1, 50, { includeLidarr: false });
-    const needing = await getQueueNeedingImportCached({ includeLidarr: false });
+    const page = await getQueueCached(1, 50, { sources: ['sonarr', 'radarr'] });
+    const needing = await getQueueNeedingImportCached({ sources: ['sonarr', 'radarr'] });
 
     expect(mocks.getLidarrClients).not.toHaveBeenCalled();
     expect(lidarr.getQueue).not.toHaveBeenCalled();

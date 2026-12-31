@@ -14,8 +14,9 @@ Each person gets their own account in **Settings → Users**. Helprr has two tem
 For each person you can switch single permissions on or off on top of their template.
 Anything not given is refused, including permissions added in later versions.
 
-Lidarr downloads, history, calendar entries and notifications need **Music**; without it
-a person sees and hears nothing from Lidarr. Renaming files and **Organize** need the
+Downloads, history, calendar entries, random picks and notifications follow the library
+they belong to: without **View series**, **View movies** or **View music** a person sees
+and hears nothing from Sonarr, Radarr or Lidarr. Renaming files and **Organize** need the
 title's **Manage files** permission, and for music the **Manage music files**
 permission. Polling, refresh intervals, Region and the server time zone in
 **Settings → Preferences** are shown only to admins. The Jellyfin connection's default user

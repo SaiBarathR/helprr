@@ -1,4 +1,5 @@
 import { getSonarrClients, getRadarrClients } from '@/lib/service-helpers';
+import { visibleArrSources } from '@/lib/arr-visibility';
 import { matchLocalQuery } from '@/lib/search/providers/local-module';
 import type { ProviderHandler } from '@/lib/search/providers/types';
 import type { SearchProviderResult } from '@/lib/search/types';
@@ -12,12 +13,14 @@ interface ActivityRow {
   date: string;
 }
 
-export const searchActivity: ProviderHandler = async ({ query, limit }) => {
+export const searchActivity: ProviderHandler = async ({ user, query, limit }) => {
   const rows: ActivityRow[] = [];
 
+  // Only the apps whose library the user may see, as on Activity.
+  const visible = visibleArrSources(user);
   const [sonarrClients, radarrClients] = await Promise.all([
-    getSonarrClients().catch(() => []),
-    getRadarrClients().catch(() => []),
+    visible.includes('sonarr') ? getSonarrClients().catch(() => []) : Promise.resolve([]),
+    visible.includes('radarr') ? getRadarrClients().catch(() => []) : Promise.resolve([]),
   ]);
 
   await Promise.all([

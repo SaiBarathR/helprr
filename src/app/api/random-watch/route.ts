@@ -66,9 +66,10 @@ async function getHandler(request: NextRequest): Promise<NextResponse> {
     }
   }
 
+  // Only from the libraries the viewer may see.
   const [movies, series] = await Promise.all([
-    type === 'series' ? Promise.resolve([] as TaggedMovie[]) : fetchMoviePool(),
-    type === 'movie' ? Promise.resolve([] as TaggedSeries[]) : fetchSeriesPool(),
+    type === 'series' || !can(auth.user, 'movies.view') ? Promise.resolve([] as TaggedMovie[]) : fetchMoviePool(),
+    type === 'movie' || !can(auth.user, 'series.view') ? Promise.resolve([] as TaggedSeries[]) : fetchSeriesPool(),
   ]);
 
   const filteredMovies =

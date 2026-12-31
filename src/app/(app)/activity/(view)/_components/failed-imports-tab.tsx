@@ -15,6 +15,7 @@ import { jsonFetcher, backoffRefetchInterval } from '@/lib/query-fetch';
 import { queryKeys } from '@/lib/query-keys';
 import { applyPendingImports, usePendingImports } from '@/lib/manual-import-tracker';
 import { useCan } from '@/components/permission-provider';
+import { useVisibleArr } from '@/components/use-visible-arr';
 import { canManualImport, getQueueMediaHref, manualImportHref, needsManualImport, statusLabel } from './queue-records';
 import { TabErrorState, useSourceChipLabel } from './shared';
 import { HistoryEventDrawer, HistoryEventRow, type HistoryRecord } from './history-event';
@@ -26,12 +27,12 @@ const RECENT_FAILURE_DAYS = 7;
 // filter by event upstream, but Lidarr can't, so finding its failures pages
 // through its whole history: it's asked only when chosen (a Lidarr push links
 // with ?source=lidarr) or its instance is.
-function recentFailureUrls(filterBy: string[], instanceFilter: string): string[] {
+function recentFailureUrls(filterBy: string[], instanceFilter: string, visibleArr: ReadonlySet<string>): string[] {
   const base = { page: '1', pageSize: '50', eventType: 'failed' };
   if (instanceFilter !== 'all') {
     return [`/api/activity/history?${new URLSearchParams({ ...base, instanceId: instanceFilter })}`];
   }
-  const sources = filterBy.length > 0 ? filterBy : ['sonarr', 'radarr'];
+  const sources = filterBy.length > 0 ? filterBy : ['sonarr', 'radarr'].filter((source) => visibleArr.has(source));
   return sources.map((source) => `/api/activity/history?${new URLSearchParams({ ...base, source })}`);
 }
 
@@ -48,7 +49,8 @@ function RecentFailures({ filterBy, instanceFilter }: { filterBy: string[]; inst
   const focusId = useSearchParams().get('focus');
   const [selected, setSelected] = useState<HistoryRecord | null>(null);
   const [handledFocusId, setHandledFocusId] = useState<string | null>(null);
-  const urls = recentFailureUrls(filterBy, instanceFilter);
+  const visibleArr = useVisibleArr();
+  const urls = recentFailureUrls(filterBy, instanceFilter, visibleArr);
   const failuresQuery = useQuery({
     queryKey: ['activity', 'history', 'recent-failures', urls],
     queryFn: async ({ signal }) => {
@@ -75,9 +77,8 @@ function RecentFailures({ filterBy, instanceFilter }: { filterBy: string[]; inst
     staleTime: 5 * 60_000,
   });
   // Only for those who can choose Lidarr in the filter: without music.view it isn't offered.
-  const canViewMusic = useCan('music.view');
   const sourceChipLabel = useSourceChipLabel();
-  const lidarrSkipped = canViewMusic && hasLidarr && filterBy.length === 0 && instanceFilter === 'all';
+  const lidarrSkipped = visibleArr.has('lidarr') && hasLidarr && filterBy.length === 0 && instanceFilter === 'all';
   const failures = useMemo(
     () => (failuresQuery.data?.records ?? []).filter(
       (r) => filterBy.length === 0 || (r.source !== undefined && filterBy.includes(r.source)),

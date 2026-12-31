@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSonarrClients, getRadarrClients, getLidarrClients } from '@/lib/service-helpers';
 import { requireUserCapability } from '@/lib/auth';
-import { can } from '@/lib/permissions';
+import { hiddenArrKey, visibleArrSources, type ArrSource } from '@/lib/arr-visibility';
 import { withApiLogging } from '@/lib/api-logger';
 import { parseInt32 } from '@/lib/pagination';
 import { getCachedJson, setCachedJson } from '@/lib/cache/json-cache';
@@ -39,13 +39,13 @@ async function getHandler(request: NextRequest) {
     // Covers the tallest dashboard Recently Added widget (100 grid rows asks for
     // about 220); there are never more than 50 per instance anyway.
     const limit = parseInt32(searchParams.get('limit'), { min: 1, max: 250 }) ?? 10;
-    // Albums only for viewers who may see the music library: a separate entry,
-    // so building one for them never asks Lidarr on behalf of someone else.
-    const withMusic = can(auth.user, 'music.view');
-    const seed = withMusic ? 'with-music' : 'without-music';
+    // Only the apps whose library the viewer may see: a separate entry per
+    // combination, so building one never asks an app on behalf of someone else.
+    const sources = visibleArrSources(auth.user);
+    const seed = `imports${hiddenArrKey(sources)}`;
     let recent = await getCachedJson<RecentItem[]>('activity-recent', seed);
     if (!recent) {
-      recent = await loadRecentImports(withMusic);
+      recent = await loadRecentImports(sources);
       await setCachedJson('activity-recent', seed, recent, RECENT_SERVER_CACHE_SECONDS);
     }
     return NextResponse.json(recent.slice(0, limit), { headers: RECENT_CACHE_HEADERS });
@@ -56,13 +56,13 @@ async function getHandler(request: NextRequest) {
 }
 
 /** Every instance's latest imports, newest first, one card per item. */
-async function loadRecentImports(withMusic: boolean): Promise<RecentItem[]> {
+async function loadRecentImports(sources: readonly ArrSource[]): Promise<RecentItem[]> {
   const items: RecentItem[] = [];
 
   const [sonarrClients, radarrClients, lidarrClients] = await Promise.all([
-    getSonarrClients().catch(() => []),
-    getRadarrClients().catch(() => []),
-    withMusic ? getLidarrClients().catch(() => []) : Promise.resolve([]),
+    sources.includes('sonarr') ? getSonarrClients().catch(() => []) : Promise.resolve([]),
+    sources.includes('radarr') ? getRadarrClients().catch(() => []) : Promise.resolve([]),
+    sources.includes('lidarr') ? getLidarrClients().catch(() => []) : Promise.resolve([]),
   ]);
 
   await Promise.all([

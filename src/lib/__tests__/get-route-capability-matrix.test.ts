@@ -82,14 +82,6 @@ const POLICY_GROUPS: Readonly<Record<string, readonly string[]>> = {
   ],
   'cap:activity.manage': [
     'GET /api/activity/manualimport',
-    'GET /api/radarr/command/[id]',
-    'GET /api/radarr/downloadclient',
-    'GET /api/radarr/release',
-    'GET /api/radarr/rename',
-    'GET /api/sonarr/command/[id]',
-    'GET /api/sonarr/downloadclient',
-    'GET /api/sonarr/release',
-    'GET /api/sonarr/rename',
   ],
   'cap:activity.view': [
     'GET /api/activity/blocklist',
@@ -407,7 +399,7 @@ const POLICY_GROUPS: Readonly<Record<string, readonly string[]>> = {
     'GET /api/sonarr/languages',
     'GET /api/sonarr/qualitydefinitions',
   ],
-  'any:series.view|activity.manage|series.manageFiles': [
+  'any:series.view|series.manageFiles': [
     'GET /api/sonarr/[id]/episodes',
   ],
   'any:series.view|series.add': [
@@ -467,19 +459,32 @@ const POLICY_GROUPS: Readonly<Record<string, readonly string[]>> = {
     'GET /api/v1/queue',
     'GET /api/v1/summary',
   ],
-  // Lidarr's releases, renames, commands and download clients are music too.
+  // Releases, renames, commands and download clients act on a library's titles.
+  'all:activity.manage|movies.view': [
+    'GET /api/radarr/command/[id]',
+    'GET /api/radarr/downloadclient',
+    'GET /api/radarr/release',
+    'GET /api/radarr/rename',
+  ],
+  'all:activity.manage|series.view': [
+    'GET /api/sonarr/command/[id]',
+    'GET /api/sonarr/downloadclient',
+    'GET /api/sonarr/release',
+    'GET /api/sonarr/rename',
+  ],
   'all:activity.manage|music.view': [
     'GET /api/lidarr/command/[id]',
     'GET /api/lidarr/downloadclient',
     'GET /api/lidarr/release',
     'GET /api/lidarr/rename',
   ],
-  // Sonarr/Radarr health names hosts and paths: gated like the health push.
-  'cap:notify.health': [
+  // Health names hosts and paths, and can name a title: gated like the health push.
+  'all:notify.health|movies.view': [
     'GET /api/radarr/health',
+  ],
+  'all:notify.health|series.view': [
     'GET /api/sonarr/health',
   ],
-  // Lidarr's health push also needs music.view (a message can name an artist).
   'all:notify.health|music.view': [
     'GET /api/lidarr/health',
   ],

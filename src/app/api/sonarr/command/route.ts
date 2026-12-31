@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSonarrClient } from '@/lib/service-helpers';
-import { requireUserCapability } from '@/lib/auth';
+import { requireUserAllCapabilities } from '@/lib/auth';
 import { withApiLogging } from '@/lib/api-logger';
 import { upstreamErrorResponse } from '@/lib/api-error';
 import { checkOwnership, coercePositiveInt, coercePositiveIntArray } from '@/lib/manage-files-guard';
@@ -12,7 +12,7 @@ async function postHandler(request: NextRequest) {
   // it moves whatever path it is handed, so imports go through the routes that
   // check the paths and write the audit row (/api/activity/manualimport and
   // /api/sonarr/manualimport/import).
-  const auth = await requireUserCapability('activity.manage');
+  const auth = await requireUserAllCapabilities(['activity.manage', 'series.view']);
   if (!auth.ok) return auth.response;
 
   try {

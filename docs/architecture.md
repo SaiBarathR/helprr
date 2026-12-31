@@ -170,8 +170,8 @@ first poll are recorded without a warning (`unwarned:` before the hash), so
 their all-clear is silent too. The Sonarr, Radarr and Lidarr
 pushes open that instance's health sheet on Settings → Service status
 (`/settings/status?health=<service>&instance=<id>`), read through
-`/api/{sonarr,radarr,lidarr}/health` (admins and `notify.health`; Lidarr also
-`music.view`), rebuilt from source, type, message and an https help link.
+`/api/{sonarr,radarr,lidarr}/health` (admins, or `notify.health` with that
+library's view), rebuilt from source, type, message and an https help link.
 Migration `20261124140000_health_restored_preferences` gave every device
 preference and channel the choice it had for `healthWarning`, including a
 `healthRestored` row still as `ensureNotificationPreferences` wrote it (on,
@@ -274,16 +274,23 @@ create requests (with Seerr connected) and open the title pages: TMDB search is
 their only way to find a title to request. `canUseSearchProvider` holds that
 rule for both the palette and the provider route.
 
-Lidarr's data is music, so it also needs `music.view` wherever it surfaces
-outside /music: Activity's queue, Needs import, history, wanted and blocklist
-(`activity.view`) and their badge leave Lidarr out without it, as the
-dashboard's Recently added does; queue, history, blocklist and manual-import
-actions on a Lidarr item answer 403 without it (`activitySourceForbidden`), and
-the `/api/lidarr` release, rename, command and download-client routes those
-screens use need it beside `activity.manage`; the status API counts and lists
-Lidarr downloads and upcoming albums only while the token's owner holds it. A
-queue without Lidarr is cached under its own key, since its totals differ from
-the full one.
+Each app's titles are its library's, so they also need that library's view
+(`series.view` for Sonarr, `movies.view` for Radarr, `music.view` for Lidarr)
+wherever they surface outside /series, /movies and /music. `visibleArrSources`
+in `src/lib/arr-visibility.ts` is the one rule: Activity's queue, Needs import,
+history, wanted and blocklist (`activity.view`) and their badge, the dashboard's
+Recently added, the Calendar and its feeds, the random pick, past activity in
+global search and the manual downloads list leave out an app the user may not
+see, without asking it; queue, history, blocklist, manual-download and
+manual-import actions on its items are refused (`activitySourceForbidden`), and
+its release, rename, command and download-client routes need the view beside
+`activity.manage`. The status API counts and lists downloads and releases only
+of the apps the token's owner may see. An answer with an app left out is cached
+under its own key (`hiddenArrKey`), since its totals differ from the full one.
+A user's own reminders stay on their Calendar unless they read a hidden library.
+The pages offer no source, type or instance filter for a hidden app
+(`useVisibleArr`). Whether a title is already in the library stays visible in
+Discover, Anime and requests; only the link to it goes.
 
 Notifications follow the same rule for all three libraries. A push or channel
 event whose metadata `source` is `sonarr`, `radarr` or `lidarr` (download

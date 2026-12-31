@@ -61,10 +61,18 @@ export function RandomWatchView() {
   // Roll once the saved choice is read, not first with the defaults.
   const hasHydrated = useUIStore((s) => s.hasHydrated);
   const setRandomFilters = useUIStore((s) => s.setRandomFilters);
-  const { type, unwatched: unwatchedOnly, genres, runtime: savedRuntime } = useMemo(
+  const { type: savedType, unwatched: unwatchedOnly, genres, runtime: savedRuntime } = useMemo(
     () => normalizeRandomWatchPrefs(savedFilters),
     [savedFilters]
   );
+  // Only from the libraries the viewer may see: a saved pick of the other means any.
+  const canMovies = hasCapability(me, 'movies.view');
+  const canSeries = hasCapability(me, 'series.view');
+  const types = (['any', 'movie', 'series'] as FilterType[]).filter(
+    (t) => t === 'any' || (t === 'movie' ? canMovies : canSeries),
+  );
+  const type = types.includes(savedType) ? savedType : 'any';
+  const canPickMovie = type !== 'series' && canMovies;
   const setType = (next: FilterType) => setRandomFilters({ type: next });
   const setUnwatchedOnly = (next: boolean) => setRandomFilters({ unwatched: next });
   const toggleGenre = (genre: string) => {
@@ -74,8 +82,8 @@ export function RandomWatchView() {
 
   const watch: WatchFilter = canFilterUnwatched && unwatchedOnly ? 'unwatched' : 'all';
   // The length is for movies only, so it is hidden and set aside when only
-  // series are wanted.
-  const runtime: RandomRuntime = type === 'series' ? 'any' : savedRuntime;
+  // series can come up.
+  const runtime: RandomRuntime = canPickMovie ? savedRuntime : 'any';
   const activeFilterCount = genres.length + (runtime === 'any' ? 0 : 1);
   // Unwatched only lives in the Filters menu too, so the button counts it.
   const filtersCount = activeFilterCount + (watch === 'unwatched' ? 1 : 0);
@@ -172,7 +180,7 @@ export function RandomWatchView() {
             sidebar beside a tablet-width row leaves no room for them) and sit
             in the row from lg up. */}
         <div className="flex flex-nowrap items-center gap-1.5">
-          {(['any', 'movie', 'series'] as FilterType[]).map((t) => {
+          {types.map((t) => {
             const active = type === t;
             const label = t === 'any' ? 'All' : t === 'movie' ? 'Movies' : 'Series';
             return (
@@ -223,7 +231,7 @@ export function RandomWatchView() {
                 <ResponsiveMenuSeparator />
               </>
             )}
-            {type !== 'series' && (
+            {canPickMovie && (
               <>
                 <ResponsiveMenuLabel>Movie length</ResponsiveMenuLabel>
                 {RANDOM_RUNTIMES.map((preset) => (

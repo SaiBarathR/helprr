@@ -1,5 +1,6 @@
 import { getRedisClient } from '@/lib/redis';
 import { logger } from '@/lib/logger';
+import type { ArrSource } from '@/lib/arr-visibility';
 import type { BadgeArea, BadgeSlice } from '@/types/badges';
 
 // Single Redis hash; one field per (area, source) so the concurrent poll methods
@@ -40,9 +41,9 @@ export async function writeBadgeSlice(
 
 /**
  * Read + aggregate the service-derived badge counts. Returns zeros on any failure.
- * includeLidarr: false leaves Lidarr's downloads out, for a viewer without music.view.
+ * arrSources: the apps whose downloads the viewer may see; the others' are left out.
  */
-export async function readServiceBadgeCounts({ includeLidarr }: { includeLidarr: boolean }): Promise<ServiceBadgeCounts> {
+export async function readServiceBadgeCounts({ arrSources }: { arrSources: readonly ArrSource[] }): Promise<ServiceBadgeCounts> {
   const acc: ServiceBadgeCounts = {
     activity: { total: 0, attention: 0 },
     downloads: { total: 0, attention: 0 },
@@ -55,7 +56,7 @@ export async function readServiceBadgeCounts({ includeLidarr }: { includeLidarr:
     for (const [field, value] of Object.entries(raw)) {
       const [area, source] = field.split(':');
       if (!isServiceArea(area)) continue;
-      if (source === 'lidarr' && !includeLidarr) continue;
+      if (area === 'activity' && !arrSources.includes(source as ArrSource)) continue;
       try {
         const slice = JSON.parse(value) as Partial<BadgeSlice>;
         acc[area].total += Number(slice.total) || 0;

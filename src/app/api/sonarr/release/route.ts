@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSonarrClient } from '@/lib/service-helpers';
-import { requireUserCapability } from '@/lib/auth';
+import { requireUserAllCapabilities } from '@/lib/auth';
 import { withApiLogging } from '@/lib/api-logger';
 import { upstreamErrorResponse } from '@/lib/api-error';
 import { grabErrorResponse, parseSonarrGrab } from '@/lib/arr-grab';
 import { arrReleaseInstance, resolveReleaseToken, withReleaseTokens } from '@/lib/release-tokens';
 
 async function getHandler(request: NextRequest) {
-  const auth = await requireUserCapability('activity.manage');
+  const auth = await requireUserAllCapabilities(['activity.manage', 'series.view']);
   if (!auth.ok) return auth.response;
 
   try {
@@ -50,7 +50,7 @@ async function getHandler(request: NextRequest) {
  * come back in Helprr's words with a `code` (see `grabErrorResponse`).
  */
 async function postHandler(request: NextRequest) {
-  const auth = await requireUserCapability('activity.manage');
+  const auth = await requireUserAllCapabilities(['activity.manage', 'series.view']);
   if (!auth.ok) return auth.response;
 
   let body: unknown;
