@@ -142,6 +142,19 @@ bootstrap admin, loads settings, configures timezone/API logging, initializes
 push, starts polling, seeds dashboard layouts, and starts the cleanup scheduler.
 Transient database failures during background startup retry with capped backoff.
 
+Name lookups (`dns.lookup`, which axios, fetch, Redis and web push all use) run on
+at most half of Node's worker threads, and one that the name server never answers
+holds its thread for 5 seconds or more. With the internet down, the outside names
+filled them, and calls to the local apps waited behind them for up to 30 seconds and
+failed. `src/lib/shared-lookups.ts`, set up first in `src/instrumentation.ts`, gives
+requests that look up the same name at the same moment one lookup, and the app image
+sets `UV_THREADPOOL_SIZE=32`, room for 16 different names at once. Neither is enough
+alone. Answers are never kept, so an app's container with a new address is found at
+once and the outbound address checks see every answer. The Twitch/YouTube worker
+needs neither: it calls no local app, and its database client does not use Node's lookups.
+Password hashing (`src/lib/password.ts`) stays at four runs at once, as with four threads:
+each takes 16 MiB, and a sign-in attempt needs no account.
+
 Image-cache startup is fail-soft and precedes background services. It probes a
 randomized zero-secret file in the configured directory, creates the active
 generation directory, and reconciles Redis metadata with immutable files. An

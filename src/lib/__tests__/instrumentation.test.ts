@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => {
     initializeServerLogging: event('logging'),
     configureLogger: event('configure-logger'),
     restoreResponseLength: event('response-length'),
+    shareConcurrentLookups: event('shared-lookups'),
     getJwtSecret: event('jwt'),
     registerShutdownHandlers: event('shutdown-handlers'),
     initializeImageCacheStorage: vi.fn(async () => {
@@ -41,6 +42,7 @@ vi.mock('@/lib/logger', () => ({
   configureLogger: mocks.configureLogger,
 }));
 vi.mock('@/lib/response-length', () => ({ restoreResponseLength: mocks.restoreResponseLength }));
+vi.mock('@/lib/shared-lookups', () => ({ shareConcurrentLookups: mocks.shareConcurrentLookups }));
 vi.mock('@/lib/jwt-secret', () => ({ getJwtSecret: mocks.getJwtSecret }));
 vi.mock('@/lib/shutdown', () => ({ registerShutdownHandlers: mocks.registerShutdownHandlers }));
 vi.mock('@/lib/cache/image-cache-health', () => ({
@@ -110,5 +112,13 @@ describe('server startup ordering', () => {
   it('gives route responses their length back, which films need in Safari', async () => {
     await register();
     expect(mocks.restoreResponseLength).toHaveBeenCalledOnce();
+  });
+
+  it('shares name lookups before anything opens a connection', async () => {
+    await register();
+    expect(mocks.shareConcurrentLookups).toHaveBeenCalledOnce();
+    for (const later of ['bootstrap', 'image-cache', 'polling']) {
+      expect(mocks.events.indexOf('shared-lookups')).toBeLessThan(mocks.events.indexOf(later));
+    }
   });
 });
