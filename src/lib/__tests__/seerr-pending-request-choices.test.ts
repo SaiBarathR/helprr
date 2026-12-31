@@ -19,6 +19,8 @@ vi.mock('@/lib/auth', () => ({
 }));
 vi.mock('@/lib/api-logger', () => ({ withApiLogging: (handler: unknown) => handler }));
 vi.mock('@/lib/logger', () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() } }));
+const redisSet = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/redis', () => ({ getRedisClient: async () => ({ set: redisSet }) }));
 vi.mock('@/lib/notification-service', () => ({ notifyEvent: mocks.notify }));
 vi.mock('@/lib/service-helpers', async () => {
   const { SeerrClient } = await import('@/lib/seerr-client');
@@ -66,6 +68,7 @@ const options = (profiles: number[], folders: string[], tags: number[] = []) => 
 });
 let seerr: Record<string, unknown>;
 let created: Array<Record<string, unknown>>;
+let createdStatus = 2;
 let asked: string[];
 let server: Server;
 
@@ -76,7 +79,7 @@ beforeAll(async () => {
     for await (const chunk of req) text += chunk;
     if (req.method === 'POST' && path === '/request') created.push(JSON.parse(text));
     else asked.push(path);
-    const answer = req.method === 'POST' ? { id: 50 } : seerr[path];
+    const answer = req.method === 'POST' ? { id: 50, status: createdStatus } : seerr[path];
     res.writeHead(answer ? 200 : 500, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify(answer ?? { message: 'Unable to reach Radarr' }));
   });
@@ -146,6 +149,23 @@ describe('the answer a member gets', () => {
       mocks.user = before;
     }
     expect(bodies()).toEqual([[`Sam's request for The Matrix was ${answer}`, ['member-1']]]);
+  });
+});
+
+describe('approving marks the request for the Seerr poll, so approvers are not told of it as new', () => {
+  it.each([
+    ['approved', 2, ['helprr:seerr:approved-here:50']],
+    ['still pending in Seerr, which they must hear of', 1, []],
+  ])('%s', async (_what, status, marked) => {
+    createdStatus = status;
+    redisSet.mockClear();
+    waiting({});
+    try {
+      expect((await approveRow()).status).toBe(200);
+    } finally {
+      createdStatus = 2;
+    }
+    expect(redisSet.mock.calls.map(([key]) => key)).toEqual(marked);
   });
 });
 

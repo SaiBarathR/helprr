@@ -29,6 +29,7 @@ const mocks = vi.hoisted(() => ({
   watchlistMarked: new Set<string>(),
   announced: new Set<string>(),
   history: [] as unknown[],
+  redisValues: new Map<string, string>(),
   redisSets: new Map<string, Set<string>>(),
   redisDown: false,
   digestRows: [] as unknown[],
@@ -99,6 +100,7 @@ vi.mock('@/lib/redis', () => ({
       sAdd: async (key: string, members: string[]) => { mocks.redisSets.set(key, new Set([...(mocks.redisSets.get(key) ?? []), ...members])); },
       expire: async () => undefined,
       zRangeByScore: async () => [],
+      get: async (key: string) => mocks.redisValues.get(key) ?? null,
     };
   }),
 }));
@@ -484,6 +486,16 @@ describe('pollers on fixed fixtures (golden)', () => {
     expect(await poll(null, [request])).toEqual([]);
     // The poll before found no requests at all.
     expect(await poll([], [request])).toEqual(['requestCreated']);
+  });
+
+  it('pollSeerr: a request approved in Helprr, which its approvers were told about, is not announced again', async () => {
+    seerrFixture();
+    const request = (id: number, status = 2) => ({ id, status, type: 'movie', media: { status: 3, tmdbId: 9 }, requestedBy: { id: 7, displayName: 'Mia' } });
+    mocks.states.set('se1', { serviceConnectionId: 'se1', lastQueueIds: [{ id: 1, reqStatus: 2, mediaStatus: 5 }] });
+    for (const id of [2, 4]) mocks.redisValues.set(`helprr:seerr:approved-here:${id}`, '1');
+    (mocks.seerr as { listRequests: unknown }).listRequests = vi.fn(async () => ({ results: [request(4, 4), request(3), request(2)] }));
+    const events = (await run('pollSeerr')).flatMap((o) => (o as { notify?: { eventType: string; metadata: { id: number } } }).notify ?? []);
+    expect(events.map((event) => [event.eventType, event.metadata.id])).toEqual([['requestFailed', 4], ['requestCreated', 3]]);
   });
 
   it('pollSeerr: a request whose media dips below AVAILABLE and returns is announced only once', async () => {
