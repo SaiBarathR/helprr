@@ -75,7 +75,11 @@ export function AppShell({ children, demo = false }: { children: React.ReactNode
         // Clear the bottom tab bar and the home indicator (--footer-height).
         className="app-main flex-1 [overflow-x:clip] pb-[calc(var(--footer-height)+1rem+var(--browse-notice-clearance,0px))] outline-none"
       >
-        <BrowseFreshnessNotice onRetry={() => void getQueryClient().invalidateQueries({ refetchType: 'active' })} />
+        <BrowseFreshnessNotice
+          onRetry={() => void getQueryClient().invalidateQueries({ refetchType: 'active' })}
+          // Not a query that must never re-run behind the user (an interactive search).
+          onRecovered={() => void getQueryClient().invalidateQueries({ refetchType: 'active', predicate: (query) => query.meta?.refetchOnReconnect !== false })}
+        />
         {demo && <DemoBanner />}
         <PushReenableBanner />
         {pendingHref !== null && (

@@ -17,7 +17,7 @@ it('shows saved provenance, retries, and disappears only after fresh data arrive
   const root = createRoot(container);
   const onRetry = vi.fn();
   try {
-    act(() => root.render(<BrowseFreshnessNotice onRetry={onRetry} />));
+    act(() => root.render(<BrowseFreshnessNotice onRetry={onRetry} onRecovered={() => {}} />));
     expect(container.querySelector('[role="status"]')).toBeNull();
     act(() => recordBrowseFreshness('/api/test', new Response('{}', { headers: {
       'x-helprr-stale': '1', 'x-helprr-snapshot-at': '1700000000000',
@@ -62,7 +62,7 @@ it("speaks for the open page only: gone on leaving, back at once on returning", 
   const stale = () => new Response('{}', { headers: { 'x-helprr-stale': '1', 'x-helprr-snapshot-at': '1700000000000' } });
   const render = (pathname: string) => {
     nav.pathname = pathname;
-    act(() => root.render(<BrowseFreshnessNotice onRetry={() => {}} />));
+    act(() => root.render(<BrowseFreshnessNotice onRetry={() => {}} onRecovered={() => {}} />));
   };
   try {
     // Calendar loads a saved copy while it is the open page.
@@ -93,5 +93,39 @@ it("speaks for the open page only: gone on leaving, back at once on returning", 
     nav.pathname = null;
     window.history.pushState(null, '', '/');
     container.remove();
+  }
+});
+
+it('asks again by itself once a restarted server answers, and only once', async () => {
+  vi.useFakeTimers();
+  const answers = [false, false, true, true];
+  const fetchMock = vi.fn(async () => {
+    if (!answers.shift()) throw new TypeError('Failed to fetch');
+    return new Response('{}');
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  const onRecovered = vi.fn();
+  try {
+    act(() => root.render(<BrowseFreshnessNotice onRetry={() => {}} onRecovered={onRecovered} />));
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(fetchMock).not.toHaveBeenCalled();
+    act(() => recordBrowseFreshness('/api/test', new Response('{}', { headers: {
+      'x-helprr-stale': '1', 'x-helprr-snapshot-at': '1700000000000',
+    } })));
+    await act(() => vi.advanceTimersByTimeAsync(20_000));
+    expect(onRecovered).not.toHaveBeenCalled();
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    expect(onRecovered).toHaveBeenCalledOnce();
+    // Still a saved copy (a slow app): the notice stays, and nothing asks again.
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(onRecovered).toHaveBeenCalledOnce();
+  } finally {
+    act(() => root.unmount());
+    recordBrowseFreshness('/api/test', new Response('{}'));
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
   }
 });
