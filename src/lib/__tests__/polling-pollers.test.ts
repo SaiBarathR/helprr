@@ -573,6 +573,22 @@ describe('pollers on fixed fixtures (golden)', () => {
       expect(client.getCalendar).toHaveBeenCalled();
       for (const call of client.getCalendar.mock.calls) expect(call).toHaveLength(2);
     }
+  it('checkDiskSpace: a low disk whose app did not answer for one poll is not alerted again', async () => {
+    const low = { path: '/mnt/backup', label: 'Backup', freeSpace: 90 * GB, totalSpace: 2000 * GB };
+    let state: unknown = { Backup: { below: true, lastAlertAt: '2026-10-19T02:00:00.000Z' } };
+    const settings = { ...SETTINGS, diskThresholds: [{ diskId: 'Backup', minFreeGb: 100, enabled: true }] };
+    const poll = async (disks: unknown[]) => {
+      mocks.disks = disks;
+      mocks.out.length = 0;
+      const out = await run('checkDiskSpace', { ...settings, diskAlertState: state } as typeof SETTINGS);
+      const saved = out.find((o) => 'appSettings.update' in (o as object)) as { 'appSettings.update': { data: { diskAlertState: unknown } } } | undefined;
+      if (saved) state = saved['appSettings.update'].data.diskAlertState;
+      return JSON.stringify(out);
+    };
+    await poll([{ path: '/downloads', label: '', freeSpace: 900 * GB, totalSpace: 1000 * GB }]);
+    expect(await poll([low])).not.toContain('diskLowSpace');
+  });
+
   });
 
   it("checkActivityDigest: yesterday's events summarized once the digest hour has passed", async () => {
