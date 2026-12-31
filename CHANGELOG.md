@@ -9,7 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Many videos at once in the Twitch and YouTube Library, new-video counts that go down
 again, warnings before a delete takes files another torrent uses, tighter limits on what
-members can see and do, and fixes from testing the whole app on phones and desktop. Three
+members can see and do, better use with a screen reader or a keyboard, and fixes from
+testing the whole app on phones and desktop. Three
 small database migrations (52–54) run on start; back up first, as for any upgrade, and
 take this release's scripts before you update (see **For admins**).
 
@@ -55,8 +56,8 @@ take this release's scripts before you update (see **For admins**).
 - **Before a delete takes files that other torrents use** (a cross-seed), Helprr names
   those torrents: when you delete torrents, cancel a linked download or remove a download
   from Activity → Queue. Deleting stays your choice.
-- **Blocklisting a download but keeping its data** warns when Sonarr or Radarr may delete
-  the data by itself, in Activity → Queue and when you cancel a linked download.
+- **Blocklisting a download but keeping its data** warns when Sonarr, Radarr or Lidarr may
+  delete the data by itself, in Activity → Queue and when you cancel a linked download.
 - **Delete dialogs** in Torrents, Movies, Series and Music say when the selection includes
   items hidden by a search or filter, and Select all in Torrents picks only the listed ones.
 - **The Queue Cleaner gives no strikes and removes nothing while qBittorrent says it has no
@@ -73,7 +74,11 @@ take this release's scripts before you update (see **For admins**).
   newer version you installed, or Helprr did to repair downloads, now stays when the worker
   restarts.
 - **The dashboard and Discover open faster**, and pictures out of view no longer keep the
-  phone busy while they wait to load.
+  phone busy while they wait to load. Other pages open with less work for the phone too,
+  most of all the Jellyfin library.
+- **Alerts about the Twitch token, YouTube cookies and paused YouTube cleanup** go only to
+  people who can change those settings.
+- Sign-in limits count checks as they start.
 - **An action tapped while offline fails at once** with a message. Before, it could wait
   silently and be sent when the connection came back, even a confirmed delete.
 - A change to someone's permissions shows in their open app when they come back to it,
@@ -98,11 +103,15 @@ take this release's scripts before you update (see **For admins**).
   tries instead of going on for ever.
 - Download times are right with your own PostgreSQL server that is not in UTC.
 - The feed keeps its videos when loading more fails, shows none twice after a new one
-  arrives, and keeps your selection after Cancel or a failed action. Long links wrap.
+  arrives, and keeps your selection after Cancel or a failed action. The Library shows no
+  row twice after "Load more" either. Long links wrap.
 - The YouTube file page and cleanup confirmation say what really deletes a video.
 
 **Player and Jellyfin**
 
+- **Films that Safari can play as they are** could be converted first, because Helprr sent
+  the file without its length. On a very fast network, Automatic quality in Safari could
+  start at 6 Mbps. Tested with Safari's engine on Linux, not on an iPhone.
 - **Marking a title watched records today's date.** Before, a title you had half watched
   long ago counted as watched then, which cleanup goes by. Unmarking a series or season
   keeps your place in part-watched episodes.
@@ -121,6 +130,7 @@ take this release's scripts before you update (see **For admins**).
   and show only to people who may use them.
 - Jellyfin → History shows only to people who may see it, and says when Jellyfin can't be
   reached.
+- The Jellyfin page says when Jellyfin is not connected, instead of unreachable.
 - Watch no longer shows a film twice when its digital and disc releases are on one day.
 
 **Notifications**
@@ -140,6 +150,8 @@ take this release's scripts before you update (see **For admins**).
   device's day, and opening an unread one no longer waits for the server.
 - Helprr notices when notifications were blocked in the phone's settings while it was open,
   and turning them on again on Android no longer adds the phone twice.
+- Turning notifications on or off says so when the server doesn't answer within 15 seconds,
+  instead of waiting on.
 - A notification button that fails opens the request, download or watchlist item, not the
   dashboard. **Check push setup** says where the installed app's notifications are allowed,
   and what to do when Chrome on Android marks them as "Possible spam".
@@ -169,6 +181,9 @@ take this release's scripts before you update (see **For admins**).
 - **A page opened from an old link stays on its instance.** With more than one Sonarr,
   Radarr or Lidarr, such a page named none, so after the default changed, a save or delete
   could reach another title. Interactive search stays on the one it searched, too.
+- **Edit forms keep what you changed** when a movie or artist refreshes behind them, for
+  example when you come back to the app. The series form no longer saves old values over
+  newer ones. The watchlist and alert dialogs, and Manage tags, keep unsaved changes too.
 - Quick taps on season or album monitoring no longer undo each other or show an old state,
   and a season change Sonarr refused says so.
 - "Finale" is no longer shown on specials or, in most cases, on running seasons.
@@ -177,9 +192,42 @@ take this release's scripts before you update (see **For admins**).
 - On a phone, Back leaves selecting several rows before it leaves the page, and minimizes
   the open player instead of leaving the page behind it.
 - Pages say you're offline instead of "Nothing here" or "not found", and more error pages
-  have Retry. Discover says when TMDB is not connected.
+  have Retry. Discover says when TMDB is not connected, and when results couldn't be
+  loaded, instead of "No matches found".
+- Discover, Anime, For You and the Requests widget no longer ask again and again for a next
+  page that failed. They keep what is loaded and offer Retry.
+- Calendar and Insights open without an error when the server's day is not your device's.
+- The in-library tick no longer covers the rating on dashboard posters.
 - An open page refreshes itself soon after Helprr restarts, and Try again works on Calendar.
 - Approving a 4K request shows the 4K server's options.
+- "1 album", "1 track", "1 episode", "1 movie" and "1 vote" are no longer plural.
+
+**Sign-in and connections**
+
+- After a session ends, the next tap opens the sign-in page instead of "Page not found".
+  Users and Torrents go there too, instead of staying on an error.
+- Phone keyboards no longer capitalise the username, which is case-sensitive.
+- The sign-in, invite and first-admin pages say when Helprr can't be reached. Creating the
+  first admin says when an admin already exists.
+- **Test names the wrong app**, such as Radarr's address in the Sonarr form, which used to
+  pass, and a new test clears the last failure message.
+- The demo's Torrents page lists its torrents.
+
+**Screen readers, keyboard and large text**
+
+Tested with a keyboard in Chromium and partly in Safari's engine on Linux, not yet with
+VoiceOver on an iPhone.
+
+- **Sheets, dialogs and the video player** take the focus when they open and give it back
+  when they close, so a screen reader or the Tab key no longer goes on through the page
+  behind them.
+- The name of the page you moved to, how many results a search found, and why a sign-in was
+  refused are now announced to screen readers.
+- Buttons, selects and filters have names, say which row they belong to, and say whether
+  they are chosen or open.
+- Faint text is easier to read, mainly in the light themes.
+- Tabs and buttons stay on the screen when the browser's text size is doubled.
+- **Reduce motion** also stops the turning banner and the sliding sheets.
 
 **Settings and access**
 
@@ -190,8 +238,7 @@ take this release's scripts before you update (see **For admins**).
 - Unsaved low-space alerts ask before you leave. Return saves a Twitch tool version, and a
   refused one doesn't stay in the field.
 - Pick-one lists in Add Torrent, Import Settings, Prowlarr and the YouTube download sheet
-  work with the arrow keys, each album's monitoring button names its album for screen
-  readers, and yellow text is readable in light mode.
+  work with the arrow keys.
 
 ### Security
 

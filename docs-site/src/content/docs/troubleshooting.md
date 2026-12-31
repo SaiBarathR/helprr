@@ -83,7 +83,8 @@ Something answered at that address, but not that app's API. Usually:
 
 - the address has a page after the port, such as `/settings/general`: remove it;
 - the app runs under a base path, such as `/sonarr`: add it;
-- the port belongs to a different app.
+- the port belongs to a different app. When that is Sonarr, Radarr, Lidarr or Prowlarr, the
+  message names it: use the address and API key of the app you are connecting.
 
 For TMDB the address is always `https://api.themoviedb.org/3`.
 

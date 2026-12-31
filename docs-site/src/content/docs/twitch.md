@@ -46,7 +46,8 @@ an Intel GPU. It is off until you configure it, and needs a separate worker cont
 Auto-download is **off** by default: nothing downloads until you pick a video or
 turn on the switch and write rules. Sub-only VODs and 1440p need your browser's
 `auth-token` cookie, which grants full access to your Twitch account; changing your
-password or signing out everywhere revokes it, and logging out does not.
+password or signing out everywhere revokes it, and logging out does not. When the token
+stops working, people who can change the Twitch settings get a notification.
 
 A streamer's rule belongs to the streamer, not to whoever set it: while anyone is still
 subscribed, it keeps downloading. Unsubscribing tells you that someone else still is (an

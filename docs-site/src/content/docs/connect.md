@@ -45,8 +45,8 @@ If the app has a base path (Sonarr behind `/sonarr`, for example), add it:
 
 **Test** checks that the address answers as that app, with that key, and a message at the
 edge of the screen says how it went: the app's version when it worked, or why it did not,
-in plain words, with a link to [Troubleshooting](/helprr/troubleshooting/). **Save** keeps
-it.
+in plain words, with a link to [Troubleshooting](/helprr/troubleshooting/). If Radarr
+answers in the Sonarr form, for example, it says so. **Save** keeps it.
 
 If you later change a connection's address, enter its key (or password) again too: a
 saved key is only used with the address it was saved for.

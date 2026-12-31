@@ -77,7 +77,7 @@ history for 90 days:
 - **Activity queue removal** — optionally removes the download (and its data)
   from the download client, with the same warning about other torrents as
   **Torrent deletion** below. If you blocklist the release but keep the download,
-  Sonarr or Radarr can still delete a torrent that has finished seeding, with its
+  Sonarr, Radarr or Lidarr can still delete a torrent that has finished seeding, with its
   data: they do when **Remove Completed** and **Remove Failed** are both on for
   that download client. Helprr checks and warns first.
 - **Torrent deletion** — optionally deletes the torrent's data from disk. When
