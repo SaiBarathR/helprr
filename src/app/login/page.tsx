@@ -295,12 +295,15 @@ export default function LoginPage() {
     setPassword('');
   }
 
+  const retryMinutes = Math.ceil(retrySeconds / 60);
   const errorText = retrySeconds > 0 ? (
-    <p className="text-sm text-destructive text-center">
-      Too many login attempts. Try again in {retrySeconds}s.
+    <p role="alert" className="text-sm text-destructive text-center">
+      Too many login attempts. Try again in <span aria-hidden>{retrySeconds}s.</span>
+      {/* A screen reader would read the alert again at every second. */}
+      <span className="sr-only">{retryMinutes} minute{retryMinutes === 1 ? '' : 's'}.</span>
     </p>
   ) : error ? (
-    <p className="text-sm text-destructive text-center">{error}</p>
+    <p role="alert" className="text-sm text-destructive text-center">{error}</p>
   ) : null;
 
   return (

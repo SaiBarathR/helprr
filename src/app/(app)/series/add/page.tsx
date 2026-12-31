@@ -31,6 +31,7 @@ import { useQualityProfiles, useRootFolders, useSeerrAddDefaults } from '@/lib/h
 import { isProtectedApiImageSrc, toCachedImageSrc } from '@/lib/image';
 import { resolveAddPageInstance } from '@/lib/add-page-instances';
 import { pickRememberedOption, readAddDefaults, saveAddDefaults, type AddDefaultsScope } from '@/lib/add-defaults';
+import { useAnnounceResults } from '@/lib/announce';
 
 // Anime keeps its own remembered profile and folder. Standard and daily share
 // the instance's first key, which so keeps every choice remembered before
@@ -100,6 +101,7 @@ function AddSeriesPageContent() {
   });
   const results = lookupQuery.data ?? [];
   const searching = lookupQuery.isFetching;
+  useAnnounceResults(lookupQuery.isSuccess && !searching ? results.length : null);
 
   // The blocks below adjust state during render (guarded so they converge)
   // instead of via setState-in-effect — see React's "adjusting state when

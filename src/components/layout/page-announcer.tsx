@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
+import { ANNOUNCE_EVENT } from '@/lib/announce';
 
 /** The page's own heading, once it has one: not the loading view's, nor one still waiting for its title. */
 function pageHeading(): string {
@@ -16,7 +17,8 @@ function pageHeading(): string {
 /**
  * Says the new page's heading after a move between pages. Next's own announcer
  * speaks only when the document title changes, and here it is always "Helprr",
- * so a screen reader heard nothing when a page changed.
+ * so a screen reader heard nothing when a page changed. Says search results too
+ * (`useAnnounceResults`).
  */
 export function PageAnnouncer() {
   const pathname = usePathname();
@@ -42,5 +44,12 @@ export function PageAnnouncer() {
     return () => { observer.disconnect(); window.clearTimeout(timer); };
   }, [pathname]);
 
-  return <p role="status" className="sr-only">{message}</p>;
+  useEffect(() => {
+    const announce = (event: Event) => setMessage((event as CustomEvent<string>).detail);
+    window.addEventListener(ANNOUNCE_EVENT, announce);
+    return () => window.removeEventListener(ANNOUNCE_EVENT, announce);
+  }, []);
+
+  // aria-live as well: an open dialog hides the rest of the page, but not live regions.
+  return <p role="status" aria-live="polite" className="sr-only">{message}</p>;
 }

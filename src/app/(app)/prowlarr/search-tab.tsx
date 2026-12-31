@@ -45,6 +45,7 @@ import {
 import type { ProwlarrSearchResponse, ProwlarrSearchResult } from '@/app/api/prowlarr/search/route';
 import type { ProwlarrDownloadClientSummary } from '@/app/api/prowlarr/downloadclients/route';
 import { SendToArrSheet } from './send-to-arr-sheet';
+import { useAnnounceResults } from '@/lib/announce';
 
 // One tap under the field; the rest of Prowlarr's tree is in Search options.
 const CATEGORIES = [
@@ -206,6 +207,7 @@ export function SearchTab() {
     [searchQuery.data, sort],
   );
   const total = searchQuery.data?.total ?? results.length;
+  useAnnounceResults(searchQuery.isSuccess && !searchQuery.isFetching ? total : null);
   // A refused search says why (an indexer gone, an id mistyped); anything else stays generic.
   const searchError = searchQuery.error instanceof ApiError && searchQuery.error.status === 400
     ? searchQuery.error.code

@@ -45,6 +45,7 @@ import {
 import type { AniListListItem, AniListMediaFormat, AniListMediaSeason, AniListPageInfo } from '@/types/anilist';
 import type { DiscoverLibraryStatus } from '@/types';
 import { PageTitle } from '@/components/layout/page-title';
+import { useAnnounceResults } from '@/lib/announce';
 
 type AnimeItemWithLibrary = AniListListItem & { library?: DiscoverLibraryStatus };
 
@@ -243,6 +244,7 @@ export default function AnimePage() {
   );
   const loading =
     active.isLoading && active.data === undefined;
+  useAnnounceResults(searchActive && active.data ? items.length : null);
   const initialError = active.isError && active.data === undefined;
   const loadingMore = active.isFetchingNextPage;
   const {

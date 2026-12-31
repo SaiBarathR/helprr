@@ -27,6 +27,7 @@ import {
 import { toast } from 'sonner';
 import { GrabAnywayDialog, ManualGrabSheet, type GrabOutcome, type SearchedItem } from '@/components/media/manual-grab';
 import type { Release, DownloadClient } from '@/types';
+import { useAnnounceResults } from '@/lib/announce';
 
 interface InteractiveSearchProps {
   /** What is being searched for, shown under the page title. */
@@ -442,6 +443,7 @@ export function InteractiveSearch({
       return sortAsc ? -cmp : cmp;
     });
   }, [releases, textFilter, indexerFilter, qualityFilter, languageFilter, seasonPackFilter, activeSortKey, sortAsc]);
+  useAnnounceResults(releasesQuery.isSuccess && !loading ? filteredAndSorted.length : null);
 
   const hasActiveFilters = !!textFilter || indexerFilter.length > 0 || qualityFilter.length > 0 || languageFilter.length > 0 || seasonPackFilter !== 'any';
 

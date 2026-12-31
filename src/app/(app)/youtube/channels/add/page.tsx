@@ -8,6 +8,7 @@ import { PageHeader } from '@/components/layout/page-header';
 import { SearchInput } from '@/components/media/search-input';
 import { CreatorAvatar } from '@/components/creators/creator-avatar';
 import { isChannelId, parsePlaylistLink } from '@/lib/youtube/ids';
+import { useAnnounceResults } from '@/lib/announce';
 
 interface ChannelResult {
   channelId: string;
@@ -54,6 +55,7 @@ export default function AddChannelPage() {
   });
   const showResults = searched === query && searched.length >= 2;
   const results = showResults ? search.data?.results ?? [] : [];
+  useAnnounceResults(showResults && search.data && !search.isFetching ? results.length : null);
 
   const follow = useMutation({
     mutationFn: async (input: string) => readJson(await fetch(listLink ? '/api/youtube/playlists' : '/api/youtube/channels', {

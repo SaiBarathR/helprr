@@ -7,6 +7,7 @@ import { Loader2, Search, User, X } from 'lucide-react';
 import type { DiscoverItem } from '@/types';
 import type { DiscoverView } from './link-view';
 import { MediaPoster } from './discover-cards';
+import { useAnnounceResults } from '@/lib/announce';
 
 const gridClassName = 'grid grid-cols-[repeat(auto-fill,minmax(122px,1fr))] sm:grid-cols-[repeat(auto-fill,minmax(138px,1fr))] lg:grid-cols-[repeat(auto-fill,minmax(154px,1fr))] xl:grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-2.5 sm:gap-3.5 md:gap-4';
 
@@ -42,6 +43,8 @@ export function DiscoverResults({
   sentinelRef: RefObject<HTMLDivElement | null>;
   loadingMore: boolean;
 }) {
+  useAnnounceResults(searchQuery.trim() && !loadingItems ? items.length : null);
+
   return (
     <div className="space-y-3">
       {shownPerson && (

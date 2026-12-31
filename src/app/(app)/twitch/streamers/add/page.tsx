@@ -8,6 +8,7 @@ import { PageHeader } from '@/components/layout/page-header';
 import { SearchInput } from '@/components/media/search-input';
 import { ImportFollows } from '@/components/twitch/import-follows';
 import { CreatorAvatar } from '@/components/creators/creator-avatar';
+import { useAnnounceResults } from '@/lib/announce';
 
 interface ChannelResult {
   twitchUserId: string;
@@ -54,6 +55,7 @@ export default function AddStreamerPage() {
     staleTime: 60_000,
   });
   const results = query.length >= 2 && !isLink ? search.data?.results ?? [] : [];
+  useAnnounceResults(query.length >= 2 && !isLink && search.data && !search.isFetching ? results.length : null);
 
   const subscribe = useMutation({
     mutationFn: async (target: string) => {

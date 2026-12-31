@@ -31,6 +31,7 @@ import { useQualityProfiles, useRootFolders, useSeerrAddDefaults } from '@/lib/h
 import { isProtectedApiImageSrc, toCachedImageSrc } from '@/lib/image';
 import { resolveAddPageInstance } from '@/lib/add-page-instances';
 import { pickRememberedOption, readAddDefaults, saveAddDefaults } from '@/lib/add-defaults';
+import { useAnnounceResults } from '@/lib/announce';
 
 function AddMoviePageContent() {
   const router = useRouter();
@@ -75,6 +76,7 @@ function AddMoviePageContent() {
   });
   const results = lookupQuery.data ?? [];
   const searching = lookupQuery.isFetching;
+  useAnnounceResults(lookupQuery.isSuccess && !searching ? results.length : null);
 
   // The blocks below adjust state during render (guarded so they converge)
   // instead of via setState-in-effect — see React's "adjusting state when
