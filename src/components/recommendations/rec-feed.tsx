@@ -120,7 +120,8 @@ function FeedCard({ item, position, tracker, onHide }: {
         toast.success('Link copied');
       }
     } catch {
-      // user dismissed the share sheet
+      // With a share sheet: dismissed. Without one (plain http has no clipboard API either): say so.
+      if (!navigator.share) toast.error('Failed to copy');
     }
   };
 
