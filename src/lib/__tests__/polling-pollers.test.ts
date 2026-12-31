@@ -417,6 +417,40 @@ describe('pollers on fixed fixtures (golden)', () => {
     expectGolden(method, await run(method));
   });
 
+  it('pollLidarr: one notice per imported album, however many tracks it has', async () => {
+    const row = (id: number, eventType: string, sourceTitle: string, albumId: number, downloadId?: string) => ({
+      id, date: at(`2026-10-19T03:30:${String(id - 500).padStart(2, '0')}Z`), eventType, sourceTitle, albumId, artistId: 9, downloadId,
+      artist: { artistName: 'Kimiko', tags: [] }, album: { title: `Album ${albumId}` }, quality: { quality: { name: 'MP3-320' } },
+    });
+    const poll = async (from: number, history: unknown[]) => {
+      mocks.states.set('l1', {
+        serviceConnectionId: 'l1', lastQueueIds: [], lastHistoryDate: new Date(`2026-10-19T03:30:${String(from - 500).padStart(2, '0')}.000Z`),
+        lastHistoryId: from, lastHistorySeenIds: [from], lastHealthHash: EMPTY_HEALTH_HASH,
+      });
+      mocks.lidarr = [{ connection: { id: 'l1', label: 'Music', isDefault: true, updatedAt: new Date(0) }, client: {
+        queue: { totalRecords: 0, records: [] }, getTags: vi.fn(async () => []), getHealth: vi.fn(async () => []),
+        getHistory: vi.fn(async (page: number) => ({ records: page === 1 ? history : [] })),
+      } }];
+      mocks.out.length = 0;
+      return notified(await run('pollLidarr')).map((n) => `${n.title}: ${n.body}`);
+    };
+    const tracks = [504, 503, 502, 501].map((id) => row(id, 'trackFileImported', `0${id - 500} - Track`, 90, 'HASH'));
+    const old = row(500, 'grabbed', 'Old', 1);
+    const whole = [row(505, 'downloadImported', 'Kimiko - Album 90 [MP3]', 90, 'HASH'), ...tracks, old];
+
+    expect(await poll(500, whole)).toEqual(['Album Imported: Kimiko — Album 90']);
+    // Lidarr names every album of one download after the download.
+    expect(await poll(500, [row(502, 'downloadImported', 'Kimiko - Discography', 91, 'BOTH'), row(501, 'downloadImported', 'Kimiko - Discography', 90, 'BOTH'), old]))
+      .toEqual(['Album Imported: Kimiko — Album 91', 'Album Imported: Kimiko — Album 90']);
+    // The poll fell between the tracks and the end of the download: told once.
+    expect(await poll(500, [...tracks, old])).toEqual(['Album Imported: Kimiko — Album 90']);
+    expect(await poll(504, whole)).toEqual([]);
+    // Files imported by hand have no download; the same album can come again later.
+    const byHand = [507, 506].map((id) => row(id, 'trackFileImported', `0${id - 505} - Track`, 90));
+    expect(await poll(505, [...byHand, ...whole])).toEqual(['Album Imported: Kimiko — Album 90']);
+    expect(await poll(506, [byHand[0], row(506, 'trackFileImported', '01 - Track', 91), ...whole])).toEqual(['Album Imported: Kimiko — Album 90']);
+  });
+
   it('pollQBittorrent: added, completed and removed torrents, and the downloads badge', async () => {
     qbitFixture();
     mocks.states.set('q1', { serviceConnectionId: 'q1', lastQueueIds: [{ hash: 'a', progress: 0.5, name: 'A' }, { hash: 'b', progress: 1, name: 'B' }, { hash: 'gone', progress: 0.2, name: 'Gone' }] });
