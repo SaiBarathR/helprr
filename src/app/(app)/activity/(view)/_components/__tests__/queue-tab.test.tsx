@@ -305,7 +305,7 @@ describe('Queue tab: files other torrents use', () => {
   it('asks about every torrent of a bulk removal at once', async () => {
     renderTab();
     await userEvent.click(await screen.findByRole('button', { name: /Select/ }));
-    for (const { title } of TORRENTS) await userEvent.click(screen.getByText(title));
+    for (const { title } of [...TORRENTS].reverse()) await userEvent.click(screen.getByText(title));
     await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
     expect(await within(await screen.findByRole('dialog')).findByText('Movie.One.CrossSeed')).toBeTruthy();
     expect(checks().map(([, init]) => JSON.parse(String(init?.body)))).toEqual([{ hashes: [hash('A'), hash('B')] }]);

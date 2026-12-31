@@ -3,7 +3,7 @@
 import { useEffect, useRef } from 'react';
 import { usePathname } from 'next/navigation';
 import { useQueryClient, type QueryKey } from '@tanstack/react-query';
-import { NAVIGATION_START_EVENT, type NavigationStartDetail } from '@/lib/route-scroll-state';
+import { NAVIGATION_CANCEL_EVENT, NAVIGATION_START_EVENT, type NavigationStartDetail } from '@/lib/route-scroll-state';
 
 /** How long a slow request of the page may hold the address back. */
 const PIN_WAIT_MS = 1000;
@@ -18,7 +18,9 @@ const isUnpinned = (key: QueryKey) => key.includes('default') && key[1] !== 'lib
  * after another one becomes the default.
  *
  * What the page has loaded moves along under the instance's own query keys, so nothing loads
- * twice and no spinner comes back. For that the address waits for the requests under way.
+ * twice and no spinner comes back. For that the address waits for the requests under way,
+ * but never for a tap: what the user changes or opens then already names the instance, and
+ * replacing the address while another page is on its way would cancel that navigation.
  */
 export function usePinInstance(instance: string | undefined, answered: string | undefined) {
   const queryClient = useQueryClient();
@@ -68,16 +70,42 @@ export function usePinInstance(instance: string | undefined, answered: string | 
     };
     // After this commit: the item itself may have just enabled more requests.
     let unsubscribe = () => {};
-    const start = setTimeout(() => {
-      unsubscribe = cache.subscribe(pinWhenLoaded);
-      pinWhenLoaded();
-    }, 0);
-    const limit = setTimeout(pin, PIN_WAIT_MS);
-    function stop() {
+    let start: ReturnType<typeof setTimeout> | undefined;
+    let limit: ReturnType<typeof setTimeout> | undefined;
+    function wait() {
+      pause();
+      start = setTimeout(() => {
+        unsubscribe = cache.subscribe(pinWhenLoaded);
+        pinWhenLoaded();
+      }, 0);
+      limit = setTimeout(pin, PIN_WAIT_MS);
+    }
+    function pause() {
       clearTimeout(start);
       clearTimeout(limit);
       unsubscribe();
     }
+    const onPress = (event: Event) => {
+      if (event instanceof KeyboardEvent && event.key !== 'Enter' && event.key !== ' ') return;
+      if (event.target instanceof Element && event.target.closest('a, button, input, [role]')) pin();
+    };
+    const onNavigation = (event: Event) => {
+      const { href } = (event as CustomEvent<NavigationStartDetail>).detail;
+      if (href && new URL(href, window.location.href).pathname === pathname) wait();
+      else pause();
+    };
+    window.addEventListener('pointerdown', onPress, true);
+    window.addEventListener('keydown', onPress, true);
+    window.addEventListener(NAVIGATION_START_EVENT, onNavigation);
+    window.addEventListener(NAVIGATION_CANCEL_EVENT, wait);
+    function stop() {
+      pause();
+      window.removeEventListener('pointerdown', onPress, true);
+      window.removeEventListener('keydown', onPress, true);
+      window.removeEventListener(NAVIGATION_START_EVENT, onNavigation);
+      window.removeEventListener(NAVIGATION_CANCEL_EVENT, wait);
+    }
+    wait();
     return stop;
   }, [instance, answered, pathname, queryClient]);
 }

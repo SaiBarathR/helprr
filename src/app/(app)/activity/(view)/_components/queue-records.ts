@@ -201,11 +201,11 @@ export function downloadSiblings(queue: QueueRecord[], item: QueueRecord): Queue
   );
 }
 
-/** The torrents behind these records, by hash (a season pack's records share one). */
+/** The torrents behind these records, by hash (a season pack's records share one). Sorted, so a queue that reorders asks nothing new. */
 export function torrentHashes(items: QueueRecord[]): string[] {
   return [...new Set(items.flatMap((item) => (
     item.protocol === 'torrent' && /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i.test(item.downloadId ?? '') ? [item.downloadId] : []
-  )))];
+  )))].sort();
 }
 
 /** Badge delta for removing a whole download: total = record count, attention = flagged subset. */

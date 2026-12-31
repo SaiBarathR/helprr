@@ -824,7 +824,7 @@ export default function MovieDetailPage() {
               )}
             </div>
 
-            <MediaDownloadProgress source="radarr" mediaId={movie.id} instanceId={instance} className="[grid-area:progress]" />
+            <MediaDownloadProgress source="radarr" mediaId={movie.id} instanceId={instance ?? movie.instanceId} className="[grid-area:progress]" />
 
             {/* With no overview the actions open the right column (globals.css). */}
             <div className={`flex flex-col gap-6 ${movie.overview ? '[grid-area:actions]' : '[grid-area:overview]'}`}>

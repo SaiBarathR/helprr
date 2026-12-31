@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { useSyncExternalStore } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -85,6 +85,29 @@ describe('usePinInstance', () => {
     expect(window.location.search).toBe('?view=x');
     await waitFor(() => expect(window.location.search).toBe('?view=x&instance=one'), { timeout: 2000 });
     expect(client.getQueryData(['radarr', 'detail', 'one', 5])).toBeDefined();
+  });
+
+  it('names the instance at once when the user presses something, but not when they scroll', async () => {
+    delays = { list: 60_000 };
+    open();
+    const page = await screen.findByText(/^open item/);
+    fireEvent.pointerDown(page);
+    expect(window.location.search).toBe('?view=x');
+    const button = document.body.appendChild(document.createElement('button'));
+    fireEvent.pointerDown(button);
+    button.remove();
+    expect(window.location.search).toBe('?view=x&instance=one');
+  });
+
+  it('leaves the address alone while another page is on its way, until that is given up', async () => {
+    delays = { list: 40 };
+    open();
+    await screen.findByText(/^open item/);
+    window.dispatchEvent(new CustomEvent('helprr:navigation-start', { detail: { kind: 'push', href: '/movies/5/edit', preserveScroll: false } }));
+    await new Promise((done) => setTimeout(done, 1200));
+    expect(window.location.search).toBe('?view=x');
+    window.dispatchEvent(new Event('helprr:navigation-cancel'));
+    await pinnedPage();
   });
 
   it('drops the copies without an instance, and leaves the list of every instance alone', async () => {

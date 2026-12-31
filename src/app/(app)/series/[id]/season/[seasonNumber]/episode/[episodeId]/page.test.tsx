@@ -9,10 +9,11 @@ const mocks = vi.hoisted(() => ({
   toast: { success: vi.fn(), error: vi.fn() },
   push: vi.fn(),
   denied: '',
+  search: '',
 }));
 vi.mock('next/navigation', () => ({
   useParams: () => ({ id: '7', seasonNumber: '4', episodeId: '101' }),
-  useSearchParams: () => new URLSearchParams('instance=son-1'),
+  useSearchParams: () => new URLSearchParams(mocks.search),
   usePathname: () => '/page',
 }));
 vi.mock('@/components/layout/navigation-provider', () => ({
@@ -43,6 +44,7 @@ beforeEach(() => {
   (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   vi.clearAllMocks();
   mocks.denied = '';
+  mocks.search = 'instance=son-1';
   commands = [];
   commandResponse = () => Response.json({ id: 1 });
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
@@ -96,6 +98,17 @@ describe('episode page automatic search', () => {
     await clickAutomatic();
     await waitFor(() => expect(mocks.toast.error).toHaveBeenCalledWith('Search failed'));
     expect(mocks.toast.success).not.toHaveBeenCalled();
+  });
+});
+
+describe('episode page history', () => {
+  it("asks only for the series' own Sonarr when the address names none", async () => {
+    mocks.search = '';
+    const base = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (url, init) => (/^\/api\/sonarr\/7(\?|$)/.test(String(url)) ? Response.json({ ...SERIES, instanceId: 'son-2' }) : base(url, init)));
+    await act(async () => root.render(<QueryClientProvider client={queryClient}><EpisodeDetailPage /></QueryClientProvider>));
+    const asked = () => vi.mocked(fetch).mock.calls.map(([url]) => String(url)).filter((url) => url.startsWith('/api/activity/history'));
+    await waitFor(() => expect(asked()).toEqual(['/api/activity/history?episodeId=101&pageSize=50&instanceId=son-2']));
   });
 });
 
