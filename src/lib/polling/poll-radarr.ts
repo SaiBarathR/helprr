@@ -10,7 +10,8 @@ import { PollNotificationCollector } from '@/lib/notification-grouping';
 import { fetchAllQueueRecords } from '@/lib/activity-queue';
 import { getMediaHrefFromIds } from '@/lib/media-href';
 import crypto from 'crypto';
-import { notifyArrHealth } from './health-transition';
+import { notifyArrHealth, unmarkedHealthHash } from './health-transition';
+import { withHeldQueueItems } from './list-gap';
 import { fileChangeNotices } from './file-changes';
 import { radarrUpgradeOf, upgradeBody } from './upgrade-imports';
 import { movieArrivals, notifyWatchlistArrivals } from './watchlist-available';
@@ -221,7 +222,7 @@ export async function pollRadarr(context: CycleContext) {
       logger.debug('Radarr health polled', {
         instanceId,
         healthCount: health.length,
-        changed: Boolean(state.lastHealthHash && healthHash !== state.lastHealthHash),
+        changed: Boolean(state.lastHealthHash && healthHash !== unmarkedHealthHash(state.lastHealthHash)),
       }, { scope: 'polling' });
       const savedHealthHash = await notifyArrHealth({
         service: 'radarr', instanceId, instanceLabel, instanceCount: n, state, health, healthHash,
@@ -233,7 +234,7 @@ export async function pollRadarr(context: CycleContext) {
       await prisma.pollingState.update({
         where: { serviceConnectionId: instanceId },
         data: {
-          lastQueueIds: currentSnapshots as unknown as object,
+          lastQueueIds: withHeldQueueItems(currentSnapshots, prevMap) as unknown as object,
           lastHistoryDate: cursor.lastHistoryDate,
           lastHistoryId: cursor.lastHistoryId,
           lastHistorySeenIds: cursor.lastHistorySeenIds,

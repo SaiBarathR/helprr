@@ -34,10 +34,16 @@ async function send(method: 'PUT' | 'DELETE', body?: unknown) {
   if (!res.ok) throw new Error(data?.error || 'Could not save');
 }
 
-function statusText({ set, valid }: AccountStatus): { text: string; tone: string } {
+function statusText({ set, valid, checkedAt }: AccountStatus): { text: string; tone: string; detail?: string } {
   if (!set) return { text: 'Not added', tone: 'text-muted-foreground' };
   if (valid === false) return { text: 'Needs signing in again', tone: 'text-amber-400' };
-  return valid ? { text: 'Working', tone: 'text-emerald-400' } : { text: 'Added, not used yet', tone: 'text-muted-foreground' };
+  if (valid) return { text: 'Working', tone: 'text-emerald-400' };
+  if (!checkedAt) return { text: 'Added, not used yet', tone: 'text-muted-foreground' };
+  return {
+    text: 'Not confirmed yet',
+    tone: 'text-muted-foreground',
+    detail: "The last video that needed this account failed for another reason, so Helprr can't tell yet if it works.",
+  };
 }
 
 export default function YoutubeAccountPage() {
@@ -99,6 +105,7 @@ export default function YoutubeAccountPage() {
             <span className="text-sm">Status</span>
             <span className={`text-sm ${shown?.tone}`}>{shown?.text}</span>
           </div>
+          {shown?.detail && <p className="px-4 pt-3 text-sm text-muted-foreground">{shown.detail}</p>}
           <div className="space-y-2 px-4 py-3">
             <input
               ref={input}

@@ -190,3 +190,45 @@ describe('pollQBittorrent: completed torrents', () => {
     expect(types(await poll(minutes(3), [{ hash: 'a', state: 'uploading', progress: 1 }]))).toEqual(['torrentCompleted']);
   });
 });
+
+// A qBittorrent that is still loading its torrents after a restart answers with
+// an empty list. They were not removed, and are not new when they come back.
+describe('pollQBittorrent: a list that is empty for a moment', () => {
+  it('sends neither "removed" nor "added" when the torrents come back, in parts or at once', async () => {
+    const all = ['a', 'b', 'c'].map((hash) => ({ hash, state: 'uploading', progress: 1 }));
+    await poll(minutes(0), all);
+    expect(await poll(minutes(1), [])).toEqual([]);
+    expect(await poll(minutes(1.5), all.slice(0, 1))).toEqual([]);
+    expect(await poll(minutes(2), all)).toEqual([]);
+    // Back for good: one removed later is told at once.
+    expect(types(await poll(minutes(2.5), all.slice(1)))).toEqual(['torrentDeleted']);
+  });
+
+  it('still tells a download that completed meanwhile, and a torrent that is really new', async () => {
+    await poll(minutes(0), [{ hash: 'a', state: 'downloading', progress: 0.5 }]);
+    await poll(minutes(1), []);
+    const back = await poll(minutes(2), [{ hash: 'a', state: 'uploading', progress: 1 }, { hash: 'n', state: 'downloading' }]);
+    expect(back.map((e) => `${e.eventType}:${e.body}`)).toEqual(['torrentCompleted:A', 'torrentAdded:N']);
+  });
+
+  it('covers one empty poll however far apart the polls are', async () => {
+    await poll(minutes(0), [{ hash: 'a', state: 'downloading' }]);
+    expect(await poll(minutes(60), [])).toEqual([]);
+    expect(await poll(minutes(120), [{ hash: 'a', state: 'downloading' }])).toEqual([]);
+  });
+
+  it('tells the removal of the last torrents once, when the list has stayed empty for the hold', async () => {
+    await poll(minutes(0), [{ hash: 'a', state: 'uploading', progress: 1 }, { hash: 'b', state: 'uploading', progress: 1 }]);
+    expect(await poll(minutes(1), [])).toEqual([]);
+    expect(await poll(minutes(2.5), [])).toEqual([]);
+    expect((await poll(minutes(3), [])).map((e) => `${e.eventType}:${e.body}`)).toEqual(['torrentDeleted:A', 'torrentDeleted:B']);
+    expect(mocks.saved).toEqual([]);
+    expect(await poll(minutes(4), [])).toEqual([]);
+    expect(types(await poll(minutes(5), [{ hash: 'a', state: 'downloading' }]))).toEqual(['torrentAdded']);
+  });
+
+  it('tells a removal at once while other torrents are listed', async () => {
+    await poll(minutes(0), [{ hash: 'a', state: 'downloading' }, { hash: 'b', state: 'downloading' }]);
+    expect(types(await poll(minutes(1), [{ hash: 'b', state: 'downloading' }]))).toEqual(['torrentDeleted']);
+  });
+});

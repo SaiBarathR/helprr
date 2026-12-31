@@ -179,9 +179,18 @@ export async function announceNewAlbums(
   await (db === prisma ? prisma.$transaction(write) : write(db));
 }
 
-/** A Lidarr alert reads the music library, so its owner must still have music.view. */
-function ownerMaySee(alert: Pick<ScheduledAlert, 'source'> & { user: PermissionUser }): boolean {
-  return alert.source !== 'LIDARR' || can(alert.user, 'music.view');
+/**
+ * An alert on a Sonarr, Radarr or Lidarr title reads that library, so its owner
+ * must still be allowed to see it. TMDB, TVDB and AniList alerts are about the
+ * title itself, from Discover, the watchlist or Anime. The API also takes pairs
+ * no page makes: SONARR with a film and RADARR with a series read both apps, and
+ * ANILIST with a series reads Sonarr by its own id (see the resolver).
+ */
+function ownerMaySee({ source, mediaType, user }: Pick<ScheduledAlert, 'source' | 'mediaType'> & { user: PermissionUser }): boolean {
+  if (source === 'LIDARR') return can(user, 'music.view');
+  const readsSonarr = source === 'SONARR' || (mediaType === 'series' && (source === 'RADARR' || source === 'ANILIST'));
+  const readsRadarr = source === 'RADARR' || (mediaType === 'movie' && source === 'SONARR');
+  return (!readsSonarr || can(user, 'series.view')) && (!readsRadarr || can(user, 'movies.view'));
 }
 
 const OWNER_PERMISSIONS = { select: { role: true, template: true, permissions: true } } as const;
@@ -215,7 +224,9 @@ export async function refreshScheduledAlertOccurrences(): Promise<void> {
   });
   for (const { user, ...alert } of alerts) {
     try {
-      // An owner who lost music.view gets no more music reminders; Lidarr is not asked.
+      // An owner who lost the library's view gets no more reminders from it, and
+      // the app is not asked. The alert stays active: once they have it back, the
+      // next refresh plans its reminders again.
       const maySee = ownerMaySee({ ...alert, user });
       const { candidates, resolved, upcomingAlbums } = maySee
         ? await resolveAlertOccurrencesResult(alert, ctx)

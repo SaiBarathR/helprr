@@ -1,11 +1,26 @@
 // The daily or weekly digest of what happened, once per window.
 import { prisma } from '@/lib/db';
 import { startOfLocalDay, toZonedDate, dateInTimeZone } from '@/lib/timezone';
-import { buildActivityDigest, isLidarrRow, type ActivityDigestPeriod } from '@/lib/digests/build-activity-digest';
+import { buildActivityDigest, type ActivityDigestPeriod } from '@/lib/digests/build-activity-digest';
 import { can } from '@/lib/permissions';
+import { SERVICE_VIEW_CAPABILITY } from '@/lib/server/service-capabilities';
 import { logger } from '@/lib/logger';
 import { noteJobSkipped } from '@/lib/polling-job-report';
 import { notifyAndLog, type CycleContext } from './shared';
+
+type DigestRows = Parameters<typeof buildActivityDigest>[0]['rows'];
+
+// The apps whose rows name what is in a library, and who may see it.
+const LIBRARIES = [
+  { source: 'sonarr', name: 'series', viewCap: SERVICE_VIEW_CAPABILITY.SONARR },
+  { source: 'radarr', name: 'movies', viewCap: SERVICE_VIEW_CAPABILITY.RADARR },
+  { source: 'lidarr', name: 'music', viewCap: SERVICE_VIEW_CAPABILITY.LIDARR },
+] as const;
+type Library = (typeof LIBRARIES)[number];
+
+function rowSource(row: { metadata: unknown }): unknown {
+  return (row.metadata as Record<string, unknown> | null)?.source;
+}
 
 export async function checkActivityDigest(context: CycleContext): Promise<void> {
   const settings = await context.getSettings();
@@ -100,14 +115,13 @@ export async function checkActivityDigest(context: CycleContext): Promise<void> 
     return;
   }
 
-  // Lidarr's rows name albums and artists, which only people who may see the
-  // music library are told about. When the window has any, the full digest is
-  // marked so notifyEvent sends it only to them (includesLidarr), and everyone
-  // else gets a second digest built without those rows.
-  const includesLidarr = rows.some(isLidarrRow);
-  if (includesLidarr) {
-    await sendDigestWithoutLidarr(period, windowStart, rows.filter((row) => !isLidarrRow(row)), `${dedupeKey}-without-music`);
-  }
+  // Rows from Sonarr, Radarr and Lidarr name shows, films and albums, which only
+  // people who may see that library are told about. The full digest is marked
+  // with the ones it names, so notifyEvent sends it only to people who may see
+  // them all (includesSources), and everyone else gets one built without the
+  // rows they may not see.
+  const included = LIBRARIES.filter((library) => rows.some((row) => rowSource(row) === library.source));
+  if (included.length > 0) await sendPartialDigests(period, windowStart, rows, included, dedupeKey);
 
   await notifyAndLog({
     eventType: 'activityDigest',
@@ -120,7 +134,7 @@ export async function checkActivityDigest(context: CycleContext): Promise<void> 
       windowStart: windowStart.toISOString(),
       eventCount: digest.eventCount,
       sourceCounts: digest.sourceCounts,
-      ...(includesLidarr ? { includesLidarr: true } : {}),
+      ...(included.length > 0 ? { includesSources: included.map((library) => library.source) } : {}),
       redirect: '/notifications',
     },
     url: '/notifications',
@@ -133,50 +147,68 @@ export async function checkActivityDigest(context: CycleContext): Promise<void> 
 }
 
 /**
- * The digest for active users without music.view, targeted at them alone. Sent
- * before the full digest, whose row is the window's dedupe guard above, so this
- * one checks its own key: a retry after the full digest failed sends it once.
+ * The digests for active users who may not see every library in the window: one
+ * per set of hidden libraries, targeted at the users it fits. Sent before the
+ * full digest, whose row is the window's dedupe guard above, so each checks its
+ * own key: a retry after the full digest failed sends it once.
  */
-async function sendDigestWithoutLidarr(
+async function sendPartialDigests(
   period: ActivityDigestPeriod,
   windowStart: Date,
-  rows: Parameters<typeof buildActivityDigest>[0]['rows'],
-  dedupeKey: string,
+  rows: DigestRows,
+  included: Library[],
+  fullDedupeKey: string,
 ): Promise<void> {
   const users = await prisma.user.findMany({
     where: { status: 'active' },
     select: { id: true, role: true, template: true, permissions: true },
   });
-  const userIds = users.filter((user) => !can(user, 'music.view')).map((user) => user.id);
-  if (userIds.length === 0) return;
-  const digest = buildActivityDigest({ period, rows });
-  if (digest.eventCount === 0) return;
-  const existing = await prisma.notificationHistory.findFirst({
-    where: { eventType: 'activityDigest', dedupeKey },
-    select: { id: true },
-  });
-  if (existing) return;
+  const groups = new Map<string, { hidden: Library[]; userIds: string[] }>();
+  for (const user of users) {
+    const hidden = included.filter((library) => !can(user, library.viewCap));
+    if (hidden.length === 0) continue;
+    const audience = `without-${hidden.map((library) => library.name).join('-')}`;
+    const group = groups.get(audience) ?? { hidden, userIds: [] };
+    group.userIds.push(user.id);
+    groups.set(audience, group);
+  }
 
-  await notifyAndLog({
-    eventType: 'activityDigest',
-    title: digest.title,
-    body: digest.body,
-    dedupeKey,
-    userIds,
-    metadata: {
-      source: 'digest',
+  for (const [audience, { hidden, userIds }] of groups) {
+    const digest = buildActivityDigest({
       period,
-      windowStart: windowStart.toISOString(),
-      eventCount: digest.eventCount,
-      sourceCounts: digest.sourceCounts,
-      audience: 'without-music',
-      redirect: '/notifications',
-    },
-    url: '/notifications',
-  }, {
-    service: 'digest',
-    reason: 'activity-digest-without-music',
-    period,
-    dedupeKey,
-  });
+      rows: rows.filter((row) => !hidden.some((library) => library.source === rowSource(row))),
+    });
+    if (digest.eventCount === 0) continue;
+    const dedupeKey = `${fullDedupeKey}-${audience}`;
+    const existing = await prisma.notificationHistory.findFirst({
+      where: { eventType: 'activityDigest', dedupeKey },
+      select: { id: true },
+    });
+    if (existing) continue;
+
+    const shown = included.filter((library) => !hidden.includes(library));
+    await notifyAndLog({
+      eventType: 'activityDigest',
+      title: digest.title,
+      body: digest.body,
+      dedupeKey,
+      userIds,
+      metadata: {
+        source: 'digest',
+        period,
+        windowStart: windowStart.toISOString(),
+        eventCount: digest.eventCount,
+        sourceCounts: digest.sourceCounts,
+        audience,
+        ...(shown.length > 0 ? { includesSources: shown.map((library) => library.source) } : {}),
+        redirect: '/notifications',
+      },
+      url: '/notifications',
+    }, {
+      service: 'digest',
+      reason: `activity-digest-${audience}`,
+      period,
+      dedupeKey,
+    });
+  }
 }

@@ -62,7 +62,7 @@
      "lastHistorySeenIds": [
       503
      ],
-     "lastHealthHash": "df5b4ecc7b649c7c88b37f476dc607f3"
+     "lastHealthHash": "unwarned:df5b4ecc7b649c7c88b37f476dc607f3"
     }
    }
   },
@@ -278,7 +278,7 @@
      "lastHistorySeenIds": [
       503
      ],
-     "lastHealthHash": "df5b4ecc7b649c7c88b37f476dc607f3"
+     "lastHealthHash": "unwarned:df5b4ecc7b649c7c88b37f476dc607f3"
     }
    }
   },
@@ -486,7 +486,7 @@
      "lastHistorySeenIds": [
       503
      ],
-     "lastHealthHash": "df5b4ecc7b649c7c88b37f476dc607f3"
+     "lastHealthHash": "unwarned:df5b4ecc7b649c7c88b37f476dc607f3"
     }
    }
   },
@@ -1277,6 +1277,10 @@
       "radarr": 1,
       "qbittorrent": 1
      },
+     "includesSources": [
+      "sonarr",
+      "radarr"
+     ],
      "redirect": "/notifications"
     },
     "url": "/notifications"
@@ -2061,6 +2065,10 @@
       "radarr": 1,
       "qbittorrent": 1
      },
+     "includesSources": [
+      "sonarr",
+      "radarr"
+     ],
      "redirect": "/notifications"
     },
     "url": "/notifications"

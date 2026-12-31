@@ -64,6 +64,42 @@ describe('Docker publish security gate', () => {
   });
 });
 
+describe('Docker promote security gate', () => {
+  const read = (name: string) => readFileSync(path.join(process.cwd(), '.github/workflows', name), 'utf8');
+  const promote = read('docker-promote.yml');
+  const scanJob = promote.slice(promote.indexOf('\n  scan:'), promote.indexOf('\n  promote:'));
+
+  // The scan step up to the next step or job, without the image it scans.
+  const scanStep = (workflow: string) => {
+    const step = workflow.slice(workflow.indexOf('- name: Scan image for fixable high/critical vulnerabilities'));
+    return step
+      .slice(0, step.search(/\n\s*\n/))
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => !line.startsWith('image-ref:'));
+  };
+
+  it('moves no alias until the scan job has passed', () => {
+    expect(promote).toMatch(/\n  promote:\n    needs: scan\n/);
+    expect(promote.slice(promote.indexOf('\n  promote:'))).not.toMatch(/\n    if:/);
+    expect(scanJob).not.toMatch(/continue-on-error|\bif:/);
+  });
+
+  it('scans the digests it promotes, both images on both platforms', () => {
+    expect(scanJob).toContain('image: [helprr, helprr-twitch-worker]');
+    expect(scanJob).toContain('platform: [linux/amd64, linux/arm64]');
+    expect(scanJob).toContain(
+      "image-ref: ghcr.io/saibarathr/${{ matrix.image }}@${{ matrix.image == 'helprr' && inputs.source_digest || inputs.worker_digest }}",
+    );
+  });
+
+  it('uses the same gate settings as the publish workflow', () => {
+    const settings = scanStep(promote);
+    expect(settings).toContain("exit-code: '1'");
+    expect(settings).toEqual(scanStep(read('docker-publish.yml')));
+  });
+});
+
 describe('PR CI gates', () => {
   const ci = readFileSync(path.join(process.cwd(), '.github/workflows/ci.yml'), 'utf8');
   const imageScan = ci.slice(ci.indexOf('\n  image-scan:'));

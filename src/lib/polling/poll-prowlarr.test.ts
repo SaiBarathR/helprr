@@ -18,7 +18,14 @@ vi.mock('@/lib/polling-job-report', () => ({ noteJobFailure: mocks.noteJobFailur
 vi.mock('./shared', () => ({ notifyAndLog: mocks.notifyAndLog }));
 
 import { pollProwlarr } from './poll-prowlarr';
-import { HEALTH_CLEAR_HOLD_MS, resetHealthTracking } from './health-transition';
+import { EMPTY_HEALTH_HASH, HEALTH_CLEAR_HOLD_MS, resetHealthTracking } from './health-transition';
+
+/** A stored hash whose warning was sent: a clear baseline, then the list. Forgets the push. */
+async function warned(health: unknown[]) {
+  const hash = await cycle(await cycle(null, []), health);
+  mocks.notifyAndLog.mockClear();
+  return hash;
+}
 
 let saves = 0;
 const warning = (message: string) => ({ source: 'IndexerStatusCheck', type: 'warning', message, wikiUrl: '' });
@@ -67,7 +74,7 @@ describe('pollProwlarr', () => {
   it('sends one restored push once health has stayed clear for the hold, then stays quiet', async () => {
     vi.useFakeTimers({ now: new Date('2026-11-24T10:00:00Z') });
     try {
-      const failing = await cycle(null, [warning('A failing')]);
+      const failing = await warned([warning('A failing')]);
       // Clear, but not yet for the hold: nothing sent, the old hash kept.
       expect(await cycle(failing, [])).toBe(failing);
       vi.advanceTimersByTime(HEALTH_CLEAR_HOLD_MS);
@@ -99,7 +106,7 @@ describe('pollProwlarr', () => {
   it('sends nothing when a warning clears and returns inside the hold', async () => {
     vi.useFakeTimers({ now: new Date('2026-11-24T10:00:00Z') });
     try {
-      const failing = await cycle(null, [warning('A failing')]);
+      const failing = await warned([warning('A failing')]);
       await cycle(failing, []);
       vi.advanceTimersByTime(HEALTH_CLEAR_HOLD_MS - 1000);
       expect(await cycle(failing, [warning('A failing')])).toBe(failing);
@@ -118,10 +125,51 @@ describe('pollProwlarr', () => {
     expect(mocks.notifyAndLog).not.toHaveBeenCalled();
   });
 
+  it('never sends a restored push for a problem that was only recorded, not warned about', async () => {
+    vi.useFakeTimers({ now: new Date('2026-11-24T10:00:00Z') });
+    try {
+      const baseline = await cycle(null, [warning('A failing')]);
+      // Unchanged, then clear and back inside the hold: still nothing to say.
+      expect(await cycle(baseline, [warning('A failing')])).toBe(baseline);
+      expect(await cycle(baseline, [])).toBe(baseline);
+      vi.advanceTimersByTime(HEALTH_CLEAR_HOLD_MS - 1000);
+      expect(await cycle(baseline, [warning('A failing')])).toBe(baseline);
+
+      await cycle(baseline, []);
+      vi.advanceTimersByTime(HEALTH_CLEAR_HOLD_MS);
+      const clear = await cycle(baseline, []);
+      expect(clear).toBe(EMPTY_HEALTH_HASH);
+      expect(mocks.notifyAndLog).not.toHaveBeenCalled();
+
+      // From here on it is a normal instance: a warning, then its restore.
+      const failing = await cycle(clear, [warning('A failing')]);
+      await cycle(failing, []);
+      vi.advanceTimersByTime(HEALTH_CLEAR_HOLD_MS);
+      await cycle(failing, []);
+      expect(mocks.notifyAndLog.mock.calls.map(([event]) => event.eventType)).toEqual(['healthWarning', 'healthRestored']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('sends the restored push when a problem found at the first poll changed and was then warned about', async () => {
+    vi.useFakeTimers({ now: new Date('2026-11-24T10:00:00Z') });
+    try {
+      const baseline = await cycle(null, [warning('A failing')]);
+      const failing = await cycle(baseline, [warning('A failing'), warning('B failing')]);
+      await cycle(failing, []);
+      vi.advanceTimersByTime(HEALTH_CLEAR_HOLD_MS);
+      expect(await cycle(failing, [])).toBe(EMPTY_HEALTH_HASH);
+      expect(mocks.notifyAndLog.mock.calls.map(([event]) => event.eventType)).toEqual(['healthWarning', 'healthRestored']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('retries a restored push that could not be recorded on the next cycle', async () => {
     vi.useFakeTimers({ now: new Date('2026-11-24T10:00:00Z') });
     try {
-      const failing = await cycle(null, [warning('A failing')]);
+      const failing = await warned([warning('A failing')]);
       await cycle(failing, []);
       vi.advanceTimersByTime(HEALTH_CLEAR_HOLD_MS);
       mocks.notifyAndLog.mockResolvedValueOnce(null);

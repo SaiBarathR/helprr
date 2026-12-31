@@ -11,9 +11,11 @@ import { PollNotificationCollector, type NotificationEventInput, type PollNotifi
 import { qbittorrentSyncFor } from '@/lib/qbittorrent-sync';
 import { DEFAULT_TORRENT_STALLED_ALERT_MINS, formatStalledFor } from '@/lib/torrent-stalled-alert';
 import { getPollingState, instanceTitle, notifyAndLog, wantedNotices, type CycleContext } from './shared';
+import { splitMissing, TORRENT_GAP_HOLD_MS } from './list-gap';
 import { torrentProblems, type TorrentProblemMarks } from './torrent-problems';
 
-type TorrentEntry = { hash: string; progress: number; name: string } & TorrentProblemMarks;
+/** `missingSince` (epoch ms): not listed since then, but still remembered (list-gap.ts). */
+type TorrentEntry = { hash: string; progress: number; name: string; missingSince?: number } & TorrentProblemMarks;
 
 export async function pollQBittorrent(context: CycleContext) {
   let instances;
@@ -158,17 +160,22 @@ async function pollInstance(
   // notification list); the marks above are saved either way.
   for (const notice of await wantedNotices(problemNotices)) collector.add(notice.event, notice.context);
 
-  // Detect deleted (was in previous state but gone now)
-  for (const prev of prevEntries) {
-    if (!currentMap.has(prev.hash)) {
-      collector.add({
-        eventType: 'torrentDeleted',
-        title: title('Torrent Removed'),
-        body: prev.name,
-        metadata: { source: 'qbittorrent', instanceId, instanceLabel, hash: prev.hash, redirect: listUrl },
-        url: listUrl,
-      }, { service: 'qbittorrent', instanceId, reason: 'torrent-deleted', hash: prev.hash });
-    }
+  // Detect deleted (was in previous state but gone now). When the whole list
+  // became empty, only once it has stayed so for the hold.
+  const { held, gone } = splitMissing(prevEntries.filter((entry) => !currentMap.has(entry.hash)), {
+    listEmpty: torrents.length === 0,
+    holdMs: TORRENT_GAP_HOLD_MS,
+    now,
+  });
+  nextEntries.push(...held);
+  for (const prev of gone) {
+    collector.add({
+      eventType: 'torrentDeleted',
+      title: title('Torrent Removed'),
+      body: prev.name,
+      metadata: { source: 'qbittorrent', instanceId, instanceLabel, hash: prev.hash, redirect: listUrl },
+      url: listUrl,
+    }, { service: 'qbittorrent', instanceId, reason: 'torrent-deleted', hash: prev.hash });
   }
 
   await collector.flush({ enabled: groupingEnabled, notify: notifyAndLog });
