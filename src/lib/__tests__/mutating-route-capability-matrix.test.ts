@@ -483,26 +483,26 @@ const SPECIAL_POLICIES: Record<string, SpecialPolicy> = {
     marker: 'isOwner',
     capabilities: ['requests.approve'],
   },
-  // Every listed capability, plus the chosen service's add capability.
+  // Every listed capability, plus the chosen service's add and view capabilities.
   'POST /api/manual-downloads/preflight': {
     kind: 'service-capabilities',
-    marker: 'SERVICE_ADD_CAPABILITY',
+    marker: 'maySendManualDownload',
     capabilities: ['torrents.add', 'activity.manage'],
   },
   'POST /api/manual-downloads': {
     kind: 'service-capabilities',
-    marker: 'SERVICE_ADD_CAPABILITY',
+    marker: 'maySendManualDownload',
     capabilities: ['torrents.add', 'activity.manage'],
   },
   // The fallback also sets file priorities and starts the torrent.
   'POST /api/manual-downloads/fallback/check': {
     kind: 'service-capabilities',
-    marker: 'SERVICE_ADD_CAPABILITY',
+    marker: 'maySendManualDownload',
     capabilities: ['torrents.add', 'torrents.manage', 'activity.manage'],
   },
   'POST /api/manual-downloads/fallback': {
     kind: 'service-capabilities',
-    marker: 'SERVICE_ADD_CAPABILITY',
+    marker: 'maySendManualDownload',
     capabilities: ['torrents.add', 'torrents.manage', 'activity.manage'],
   },
   // Keep needs view access to the stored title's library type.
@@ -756,7 +756,7 @@ describe('mutating API route capability matrix', () => {
         for (const capability of policy.capabilities) {
           expect(hasCall(evidence, 'requireUserAllCapabilities', capability), `${route} must require ${capability}`).toBe(true);
         }
-        expect(evidence.handlerText).toContain('can(auth.user, SERVICE_ADD_CAPABILITY[');
+        expect(evidence.handlerText).toContain('!maySendManualDownload(auth.user, ');
         expect(SERVICE_ADD_CAPABILITY).toEqual({ RADARR: 'movies.add', SONARR: 'series.add' });
       } else if (policy.kind === 'any-capability') {
         for (const capability of policy.capabilities) {

@@ -260,7 +260,7 @@ describe('SearchTab', () => {
   });
 
   describe('Send to Sonarr or Radarr', () => {
-    const SEND_CAPS = ['prowlarr.manage', 'torrents.add', 'activity.manage', 'movies.add'];
+    const SEND_CAPS = ['prowlarr.manage', 'torrents.add', 'activity.manage', 'movies.add', 'movies.view'];
     async function searchFor(results: unknown[]) {
       answer({ results, total: results.length });
       const view = setup();
@@ -326,7 +326,7 @@ describe('SearchTab', () => {
   }
 
   it('lets a member who can search but not manage search, with no grab or send', async () => {
-    caps.granted = new Set(['prowlarr.search', 'torrents.add', 'activity.manage', 'movies.add']);
+    caps.granted = new Set(['prowlarr.search', 'torrents.add', 'activity.manage', 'movies.add', 'movies.view']);
     await searchBunny([result('a', 'Big Buck Bunny', '2026-01-01')]);
 
     await screen.findByText('Big Buck Bunny');

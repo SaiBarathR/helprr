@@ -94,7 +94,6 @@ const POLICY_GROUPS: Readonly<Record<string, readonly string[]>> = {
   'cap:anime.view': [
     'GET /api/anime/home',
     'GET /api/anime/schedule',
-    'GET /api/anime/[id]/sonarr',
     'GET /api/anime',
   ],
   'cap:calendar.view': [
@@ -460,6 +459,9 @@ const POLICY_GROUPS: Readonly<Record<string, readonly string[]>> = {
     'GET /api/v1/summary',
   ],
   // Releases, renames, commands and download clients act on a library's titles.
+  'all:anime.view|series.view': [
+    'GET /api/anime/[id]/sonarr',
+  ],
   'all:activity.manage|movies.view': [
     'GET /api/radarr/command/[id]',
     'GET /api/radarr/downloadclient',

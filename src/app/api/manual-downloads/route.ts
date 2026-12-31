@@ -5,7 +5,7 @@ import { requireUserAllCapabilities } from '@/lib/auth';
 import { can } from '@/lib/permissions';
 import { maySeeArrService } from '@/lib/arr-visibility';
 import { withApiLogging } from '@/lib/api-logger';
-import { ManualDownloadForbiddenError, ManualDownloadRequestError, readManualDownloadRequest, SERVICE_ADD_CAPABILITY, SERVICE_MONITOR_CAPABILITY } from '@/lib/manual-downloads/request';
+import { ManualDownloadForbiddenError, ManualDownloadRequestError, maySendManualDownload, readManualDownloadRequest, SERVICE_MONITOR_CAPABILITY } from '@/lib/manual-downloads/request';
 import { prowlarrReleaseSource } from '@/lib/manual-downloads/prowlarr-release';
 import { ManualDownloadRefusedError, sendManualDownload } from '@/lib/manual-downloads/send';
 import { serializeManualDownload } from '@/lib/manual-downloads/serialize';
@@ -44,7 +44,7 @@ async function postHandler(request: Request) {
     parsed = await readManualDownloadRequest(await request.formData(), {
       // Checked before the release is read: a Prowlarr result is fetched from Prowlarr.
       authorize: ({ service, monitorTarget, prowlarr }) => {
-        if (!can(auth.user, SERVICE_ADD_CAPABILITY[service])) throw new ManualDownloadForbiddenError();
+        if (!maySendManualDownload(auth.user, service)) throw new ManualDownloadForbiddenError();
         if (monitorTarget && !can(auth.user, SERVICE_MONITOR_CAPABILITY[service])) {
           throw new ManualDownloadForbiddenError('Changing monitoring is not allowed for this account.');
         }

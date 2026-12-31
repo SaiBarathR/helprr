@@ -18,3 +18,11 @@ export function useVisibleArr(): ReadonlySet<string> {
     [sonarr, radarr, lidarr],
   );
 }
+
+/** The apps this user may send a manual download to: a library they may see and add to. */
+export function useManualDownloadApps(): { movies: boolean; series: boolean } {
+  const visible = useVisibleArr();
+  const movies = useCan('movies.add');
+  const series = useCan('series.add');
+  return { movies: movies && visible.has('radarr'), series: series && visible.has('sonarr') };
+}

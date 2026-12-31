@@ -23,6 +23,7 @@ import {
 } from '@/components/ui/drawer';
 import { Input } from '@/components/ui/input';
 import { useCan } from '@/components/permission-provider';
+import { useManualDownloadApps } from '@/components/use-visible-arr';
 import { useIsMobile } from '@/hooks/use-is-mobile';
 import { formatBytes } from '@/lib/format';
 import { useRouteViewState } from '@/lib/hooks/use-route-view-state';
@@ -134,8 +135,7 @@ export function SearchTab() {
   // What a manual download needs; the server checks it all again, with prowlarr.manage.
   const canAddTorrents = useCan('torrents.add');
   const canManageActivity = useCan('activity.manage');
-  const canAddMovies = useCan('movies.add');
-  const canAddSeries = useCan('series.add');
+  const { movies: canAddMovies, series: canAddSeries } = useManualDownloadApps();
   const canSendToArr = canManage && canAddTorrents && canManageActivity && (canAddMovies || canAddSeries);
 
   // The same list (and cache) as the Indexers tab.

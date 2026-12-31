@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireUserCapability } from '@/lib/auth';
+import { requireUserAllCapabilities } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { resolveConnection } from '@/lib/arr-instances';
 import { getConnectionHeaders } from '@/lib/service-connection-secrets';
@@ -40,7 +40,8 @@ async function getHandler(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ): Promise<NextResponse> {
-  const auth = await requireUserCapability('anime.view');
+  // The mappings name Sonarr series, so they need that library's view too.
+  const auth = await requireUserAllCapabilities(['anime.view', 'series.view']);
   if (!auth.ok) return auth.response;
 
   try {
