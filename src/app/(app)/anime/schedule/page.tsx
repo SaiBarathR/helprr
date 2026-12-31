@@ -8,6 +8,7 @@ import Link from '@/components/ui/app-link';
 import { ChevronLeft } from 'lucide-react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { PageSpinner } from '@/components/ui/page-spinner';
+import { PageTitle } from '@/components/layout/page-title';
 import { AnimeScheduleCard } from '@/components/anime/anime-schedule-card';
 import { AnimeScheduleWeekNav } from '@/components/anime/anime-schedule-week-nav';
 import { ErrorState } from '@/components/ui/error-state';
@@ -194,6 +195,7 @@ export default function AnimeSchedulePage() {
 
   return (
     <div className="animate-content-in">
+      <PageTitle>Airing schedule</PageTitle>
       <Link
         href="/anime"
         className="inline-flex items-center gap-0.5 text-sm text-muted-foreground hover:text-foreground transition-colors pt-2 pb-1"

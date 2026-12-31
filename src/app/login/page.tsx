@@ -304,7 +304,7 @@ export default function LoginPage() {
   ) : null;
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background p-4">
+    <main className="min-h-screen flex items-center justify-center bg-background p-4">
       <Card className="w-full max-w-sm">
         <CardHeader className="text-center">
           <div className="flex justify-center mb-2">
@@ -312,7 +312,7 @@ export default function LoginPage() {
               <Clapperboard className="h-8 w-8 text-primary" />
             </div>
           </div>
-          <CardTitle className="text-2xl font-bold">Helprr</CardTitle>
+          <CardTitle className="text-2xl font-bold"><h1>Helprr</h1></CardTitle>
           <p className="text-sm text-muted-foreground">
             {mfaToken
               ? 'Two-step sign-in'
@@ -460,6 +460,6 @@ export default function LoginPage() {
           )}
         </CardContent>
       </Card>
-    </div>
+    </main>
   );
 }
