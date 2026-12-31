@@ -50,7 +50,8 @@ function buildWhere(searchParams: URLSearchParams): Prisma.NotificationHistoryWh
     }
     if (dateTo) {
       const to = new Date(dateTo);
-      if (!Number.isNaN(to.getTime())) range.lte = endOfDay(to);
+      // A bare date means that whole day; the app sends the exact end of its own day.
+      if (!Number.isNaN(to.getTime())) range.lte = dateTo.includes('T') ? to : endOfDay(to);
     }
     if (range.gte || range.lte) where.createdAt = range;
   }

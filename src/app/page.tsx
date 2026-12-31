@@ -1,34 +1,18 @@
-'use client';
+import { redirect } from 'next/navigation';
+import { getCurrentUser } from '@/lib/auth';
+import { can } from '@/lib/permissions';
+import { NAV_ITEMS, navItemAllowed } from '@/lib/nav-config';
+import { getAppShellServiceFlags } from '@/lib/app-shell-services';
+import { HomeRedirect } from './home-redirect';
 
-import { useEffect } from 'react';
-import { useRouter } from 'next/navigation';
-import { useUIStore } from '@/lib/store';
-import { resolveDefaultPageHref } from '@/lib/nav-config';
+export const dynamic = 'force-dynamic';
 
-/**
- * Client component that performs a client-side redirect to the user's configured default page.
- *
- * After persisted UI preferences hydrate, resolves the effective default route from navigation
- * settings and redirects there.
- *
- * @returns The rendered React node — always `null`.
- */
-export default function Home() {
-  const router = useRouter();
-  const navOrder = useUIStore((s) => s.navOrder);
-  const disabledNavItems = useUIStore((s) => s.disabledNavItems);
-  const defaultPage = useUIStore((s) => s.defaultPage);
-  const hydrated = useUIStore((s) => s.hasHydrated);
+export default async function Home() {
+  const [user, serviceFlags] = await Promise.all([getCurrentUser(), getAppShellServiceFlags()]);
+  if (!user) redirect('/login');
 
-  useEffect(() => {
-    if (!hydrated) return;
-    const href = resolveDefaultPageHref({
-      defaultPage,
-      navOrder,
-      disabledNavItems,
-    });
-    router.replace(href);
-  }, [defaultPage, disabledNavItems, hydrated, navOrder, router]);
-
-  return null;
+  // The default page is saved on the device, so it can name a section this
+  // person may not open (their permissions changed, or someone else signed in).
+  const allowed = NAV_ITEMS.filter((item) => navItemAllowed(item, (cap) => can(user, cap), serviceFlags));
+  return <HomeRedirect allowedNavItems={allowed.map((item) => item.id)} />;
 }

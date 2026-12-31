@@ -316,3 +316,15 @@ describe('parsePageNumber (AniList and TMDB page numbers)', () => {
     expect(parsePageNumber(new URLSearchParams('page=999999999999'), { max: maxAniListPage(20) })).toBe(250);
   });
 });
+
+describe('notification history dates', () => {
+  it("uses an exact time as it is, so a day ends when the person's own day does", async () => {
+    mocks.findMany.mockResolvedValue([]);
+    mocks.count.mockResolvedValue(0);
+    // Not the end of a day in any server's zone, so rounding would show.
+    await notifications(new NextRequest('http://helprr.test/api/notifications?dateFrom=2026-12-24T18:30:00.000Z&dateTo=2026-12-31T18:10:00.000Z'));
+    expect(mocks.findMany.mock.lastCall![0].where.createdAt).toEqual({
+      gte: new Date('2026-12-24T18:30:00.000Z'), lte: new Date('2026-12-31T18:10:00.000Z'),
+    });
+  });
+});

@@ -179,22 +179,25 @@ export interface ResolveDefaultPageHrefInput {
   defaultPage: NavItemId;
   navOrder: NavItemId[];
   disabledNavItems: NavItemId[];
+  /** Whether the person may open this item (see navItemAllowed). */
+  isAllowed: (item: NavItemDef) => boolean;
   fallbackHref?: string;
 }
 
 /**
  * Resolve the route to use for app entry (login/root/PWA launch).
  *
- * Uses the configured default page when enabled. If it is disabled or invalid, falls back to the
- * first enabled non-pinned item. If no non-pinned items are enabled, returns `fallbackHref`.
+ * Uses the configured default page when enabled and allowed. If it is not, falls back to the
+ * first enabled, allowed, non-pinned item. If there is none, returns `fallbackHref`.
  */
 export function resolveDefaultPageHref({
   defaultPage,
   navOrder,
   disabledNavItems,
+  isAllowed,
   fallbackHref = '/dashboard',
 }: ResolveDefaultPageHrefInput): string {
-  const enabledItems = getEnabledNavItems(navOrder, disabledNavItems);
+  const enabledItems = getEnabledNavItems(navOrder, disabledNavItems).filter(isAllowed);
   const defaultItem = enabledItems.find((item) => item.id === defaultPage);
   if (defaultItem) return defaultItem.href;
 

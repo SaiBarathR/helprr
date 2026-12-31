@@ -6,6 +6,7 @@ import Link from '@/components/ui/app-link';
 import { Bell, BellOff, ChevronLeft, ChevronRight, Loader2, Send, Smartphone } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import {
   Select,
   SelectContent,
@@ -17,11 +18,12 @@ import { GroupedSection } from '@/components/settings/grouped-section';
 import { Switch } from '@/components/ui/switch';
 import { hourLabel } from '@/lib/format';
 import { useAppSettings } from '@/lib/hooks/use-app-settings';
+import { useLeaveConfirm, useUnsavedChangesGuard } from '@/lib/hooks/use-unsaved-changes-guard';
 import { usePushNotifications } from '@/hooks/use-push-notifications';
 import { EventTypePrefs } from '@/components/notifications/event-type-prefs';
 import { QuietHoursSection } from '@/components/notifications/quiet-hours-section';
 import { DiskLowSpaceAlerts } from '@/components/settings/disk-low-space-alerts';
-import { useMe } from '@/components/permission-provider';
+import { useCan, useMe } from '@/components/permission-provider';
 import { jsonFetcher } from '@/lib/query-fetch';
 import { isIosDevice, pushUnavailableReason } from '@/lib/push-availability';
 import { DEFAULT_SERVICE_DOWN_ALERT_DELAY_SECS } from '@/lib/service-down-alert-delay';
@@ -105,6 +107,13 @@ export default function NotificationsSettingsPage() {
   // (admin-only). Members manage only their per-device event toggles above and
   // inherit the household's timing.
   const isAdmin = useMe()?.role === 'admin';
+  // Devices, channels, event types and the test all need this server-side.
+  // Turning push on or off here and quiet hours don't.
+  const canManage = useCan('settings.notifications');
+  // Everything else here saves by itself; the low-space alerts wait for Save.
+  const [alertsDirty, setAlertsDirty] = useState(false);
+  useUnsavedChangesGuard(alertsDirty);
+  const leave = useLeaveConfirm(alertsDirty, '/settings');
   const {
     isSupported,
     isSubscribed,
@@ -168,13 +177,15 @@ export default function NotificationsSettingsPage() {
   return (
     <div className="animate-content-in pb-12">
       <div className="px-1 pt-1 pb-2">
-        <Link
-          href="/settings"
+        {/* Guarded: unsaved low-space alerts confirm before discarding. */}
+        <button
+          type="button"
+          onClick={leave.leave}
           className="inline-flex items-center gap-1 text-sm text-primary -ml-1 min-h-[44px] px-1"
         >
           <ChevronLeft className="h-5 w-5" />
           Settings
-        </Link>
+        </button>
       </div>
 
       <div className="px-4 mb-4">
@@ -244,7 +255,7 @@ export default function NotificationsSettingsPage() {
       )}
 
       {canEnable && (
-        <GroupedSection title="This device" footer="Per-device — preferences below apply to this browser/PWA only">
+        <GroupedSection title="This device" footer={canManage ? 'Per-device — preferences below apply to this browser/PWA only' : undefined}>
           {!isSubscribed ? (
             <div className="px-4 py-4 space-y-3">
               <div className="flex items-start gap-3">
@@ -267,20 +278,22 @@ export default function NotificationsSettingsPage() {
             </div>
           ) : (
             <div className="px-4 py-3 flex flex-col sm:flex-row gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleSendTest}
-                disabled={testing}
-                className="w-full sm:flex-1 sm:min-w-[140px] h-9"
-              >
-                {testing ? (
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                ) : (
-                  <Send className="mr-2 h-4 w-4" />
-                )}
-                Send test
-              </Button>
+              {canManage && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleSendTest}
+                  disabled={testing}
+                  className="w-full sm:flex-1 sm:min-w-[140px] h-9"
+                >
+                  {testing ? (
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  ) : (
+                    <Send className="mr-2 h-4 w-4" />
+                  )}
+                  Send test
+                </Button>
+              )}
               <Button
                 variant="outline"
                 size="sm"
@@ -299,6 +312,7 @@ export default function NotificationsSettingsPage() {
       <GroupedSection>
         <Link
           href="/settings/notifications/check"
+          onNavigate={leave.onNavigate('/settings/notifications/check')}
           className="grouped-row hover:bg-foreground/[0.03] active:bg-foreground/5 transition-colors"
         >
           <div className="text-sm font-medium">Check push setup</div>
@@ -308,35 +322,41 @@ export default function NotificationsSettingsPage() {
             <ChevronRight className="h-4 w-4" />
           </div>
         </Link>
-        <Link
-          href="/settings/notifications/devices"
-          className="grouped-row hover:bg-foreground/[0.03] active:bg-foreground/5 transition-colors"
-        >
-          <div className="text-sm font-medium">Devices</div>
-          <div className="flex items-center gap-2 shrink-0 text-xs text-muted-foreground">
-            <span>Manage and revoke</span>
-            <ChevronRight className="h-4 w-4" />
-          </div>
-        </Link>
-        <Link
-          href="/settings/notifications/channels"
-          className="grouped-row hover:bg-foreground/[0.03] active:bg-foreground/5 transition-colors"
-        >
-          <div className="text-sm font-medium">Other channels</div>
-          <div className="flex items-center gap-2 shrink-0 text-xs text-muted-foreground">
-            <span>ntfy, webhook, email</span>
-            <ChevronRight className="h-4 w-4" />
-          </div>
-        </Link>
+        {canManage && (
+          <>
+            <Link
+              href="/settings/notifications/devices"
+              onNavigate={leave.onNavigate('/settings/notifications/devices')}
+              className="grouped-row hover:bg-foreground/[0.03] active:bg-foreground/5 transition-colors"
+            >
+              <div className="text-sm font-medium">Devices</div>
+              <div className="flex items-center gap-2 shrink-0 text-xs text-muted-foreground">
+                <span>Manage and revoke</span>
+                <ChevronRight className="h-4 w-4" />
+              </div>
+            </Link>
+            <Link
+              href="/settings/notifications/channels"
+              onNavigate={leave.onNavigate('/settings/notifications/channels')}
+              className="grouped-row hover:bg-foreground/[0.03] active:bg-foreground/5 transition-colors"
+            >
+              <div className="text-sm font-medium">Other channels</div>
+              <div className="flex items-center gap-2 shrink-0 text-xs text-muted-foreground">
+                <span>ntfy, webhook, email</span>
+                <ChevronRight className="h-4 w-4" />
+              </div>
+            </Link>
+          </>
+        )}
       </GroupedSection>
 
-      {isSupported && isSubscribed && subscriptionEndpoint && (
+      {canManage && isSupported && isSubscribed && subscriptionEndpoint && (
         <EventTypePrefs subscriptionEndpoint={subscriptionEndpoint} />
       )}
 
       <QuietHoursSection />
 
-      {isAdmin && <DiskLowSpaceAlerts />}
+      {isAdmin && <DiskLowSpaceAlerts onDirtyChange={setAlertsDirty} />}
 
       {isAdmin && (
       <GroupedSection title="Upcoming releases" footer="Synced across devices">
@@ -544,6 +564,15 @@ export default function NotificationsSettingsPage() {
         </div>
       </GroupedSection>
       )}
+
+      <ConfirmDialog
+        {...leave.dialog}
+        title="Discard unsaved changes?"
+        description="Your low-space alert edits haven't been saved. Leaving now will discard them."
+        confirmLabel="Discard changes"
+        cancelLabel="Keep editing"
+        destructive
+      />
     </div>
   );
 }

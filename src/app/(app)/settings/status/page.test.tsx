@@ -142,6 +142,13 @@ function renderPage() {
   );
 }
 
+it('does not call services reachable when there are none to show', async () => {
+  mocks.statuses = [];
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><ServiceStatusPage /></QueryClientProvider>);
+  expect(await screen.findByText('No services to show.')).toBeTruthy();
+  expect(screen.queryByText('All connected services are reachable')).toBeNull();
+});
+
 describe('Service status health', () => {
   it('sums up each reachable instance, and opens its checks, errors first', async () => {
     renderPage();

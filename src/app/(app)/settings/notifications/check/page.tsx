@@ -7,7 +7,7 @@ import { toast } from 'sonner';
 import Link from '@/components/ui/app-link';
 import { Button } from '@/components/ui/button';
 import { GroupedSection } from '@/components/settings/grouped-section';
-import { useMe } from '@/components/permission-provider';
+import { useCan, useMe } from '@/components/permission-provider';
 import { usePushNotifications } from '@/hooks/use-push-notifications';
 import { jsonFetcher } from '@/lib/query-fetch';
 import { isIosDevice } from '@/lib/push-availability';
@@ -60,6 +60,7 @@ function CheckRow({ check }: { check: PushCheck }) {
 
 export default function PushCheckPage() {
   const isAdmin = useMe()?.role === 'admin';
+  const canSendTest = useCan('settings.notifications');
   const { isSupported, isSubscribed, isStandalone, loading, error: deviceError } = usePushNotifications();
   const secure = useSyncExternalStore(emptySubscribe, getSecure, () => true);
   const origin = useSyncExternalStore(emptySubscribe, getOrigin, () => '');
@@ -191,7 +192,7 @@ export default function PushCheckPage() {
         </p>
       </div>
 
-      {!loading && isSubscribed && (
+      {canSendTest && !loading && isSubscribed && (
         <GroupedSection footer="Sends to every device of yours that has push on">
           <div className="px-4 py-3">
             <Button variant="outline" size="sm" onClick={sendTest} disabled={testing} className="w-full h-9">

@@ -14,7 +14,7 @@ vi.mock('@/components/permission-provider', async (importOriginal) => ({
   useMe: () => mocks.me,
 }));
 vi.mock('@/lib/widgets/use-widget-data', () => ({
-  useWidgetData: () => ({ data: { totalMovies: 10, totalSeries: 5, activeDownloads: 0, diskSpace: mocks.free === undefined ? undefined : [{ freeSpace: mocks.free }] }, loading: false }),
+  useWidgetData: () => ({ data: { totalMovies: 10, totalSeries: 5, activeDownloads: 0, jellyfin: { episodeCount: 321 }, diskSpace: mocks.free === undefined ? undefined : [{ freeSpace: mocks.free }] }, loading: false }),
 }));
 vi.mock('@/lib/widgets/use-element-size', () => ({ useElementSize: () => ({ ref: { current: null }, ...mocks.size }) }));
 vi.mock('@/components/ui/app-link', () => ({
@@ -44,6 +44,15 @@ describe('StatsGridWidget', () => {
     act(() => root.render(<StatsGridWidget refreshInterval={30_000} />));
     expect(links()).toEqual(['/movies', '/series']);
     expect(container.textContent).toContain('Downloading');
+  });
+
+  it('counts episodes only for a member who may see series', () => {
+    mocks.me = { role: 'member', capabilities: { 'movies.view': true } };
+    act(() => root.render(<StatsGridWidget refreshInterval={30_000} />));
+    expect(container.textContent).not.toContain('321 eps');
+    mocks.me = { role: 'member', capabilities: { 'series.view': true } };
+    act(() => root.render(<StatsGridWidget refreshInterval={60_000} />));
+    expect(container.textContent).toContain('321 eps');
   });
 
   it('stacks the tiles as one-line rows when a 2×2 tile would be too narrow', () => {
