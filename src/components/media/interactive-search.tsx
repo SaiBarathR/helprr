@@ -156,10 +156,13 @@ export function InteractiveSearch({
   const [fullScreen, setFullScreen] = useState(false);
   const pageScroll = useRef<number | null>(null);
 
-  const queryStringFor = (instance?: string) => new URLSearchParams(
-    Object.entries({ ...searchParams, ...(instance ? { instanceId: instance } : {}) }).map(([k, v]) => [k, String(v)]),
+  const { instanceId: searchedInstance, ...itemParams } = searchParams;
+  const instanceId = searchedInstance !== undefined ? String(searchedInstance) : undefined;
+  const searchQueryString = new URLSearchParams(
+    Object.entries(searchParams).map(([k, v]) => [k, String(v)]),
   ).toString();
-  const searchQueryString = queryStringFor();
+  // The instance apart from the item, so usePinInstance can move what is loaded.
+  const searchKey = [new URLSearchParams(Object.entries(itemParams).map(([k, v]) => [k, String(v)])).toString(), instanceId ?? 'default'];
   const releaseUrl = `/api/${service}/release?${searchQueryString}`;
 
   // searchReleases throws on !ok so a 401 (revoked session) redirects via the
@@ -167,7 +170,7 @@ export function InteractiveSearch({
   // runs only when asked: no automatic retry, and no re-run on reconnect
   // behind the user reading the results.
   const releasesQuery = useQuery({
-    queryKey: ['release-search', service, searchQueryString],
+    queryKey: ['release-search', service, ...searchKey],
     queryFn: ({ signal }) => searchReleases(releaseUrl, signal),
     staleTime: RESULTS_FRESH_MS,
     retry: false,
@@ -197,13 +200,12 @@ export function InteractiveSearch({
   const searchContext = Object.fromEntries(
     Object.entries(searchParams).filter(([k]) => k !== 'instanceId').map(([k, v]) => [k, Number(v)]),
   );
-  const instanceId = searchParams.instanceId !== undefined ? String(searchParams.instanceId) : undefined;
   // An address without an instance stays with the one it searched, also when another becomes the default.
-  usePinInstance(instanceId, releasesQuery.data?.instanceId, (id) => ['release-search', service, queryStringFor(id)]);
+  usePinInstance(instanceId, releasesQuery.data?.instanceId);
 
   // Download clients load lazily when the override sheet opens (cached after).
   const clientsQuery = useQuery({
-    queryKey: [service, 'downloadclients', searchQueryString],
+    queryKey: [service, 'downloadclients', ...searchKey],
     queryFn: jsonFetcher<DownloadClient[]>(`/api/${service}/downloadclient?${searchQueryString}`),
     enabled: overrideRelease !== null || manualOpen,
     select: (d) => (Array.isArray(d) ? d.filter((c) => c.enable) : []),
