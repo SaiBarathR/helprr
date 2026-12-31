@@ -645,7 +645,7 @@ function FileRow({
               Remaining: {formatBytes(remaining)}
             </span>
           ) : file.progress >= 1 ? (
-            <span className="text-[10px] text-green-500">Complete</span>
+            <span className="text-[10px] text-green-500 light:text-green-700">Complete</span>
           ) : null}
 
           {file.availability >= 0 && (

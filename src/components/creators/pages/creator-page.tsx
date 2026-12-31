@@ -253,7 +253,7 @@ export function CreatorPage({ params }: { params: Promise<{ id: string }> }) {
         )}
 
         {streamer?.isLive && (
-          <p className="flex items-center gap-1.5 text-sm text-red-400">
+          <p className="flex items-center gap-1.5 text-sm text-red-400 light:text-red-700">
             <Radio className="h-4 w-4 shrink-0" />
             <span className="min-w-0 truncate">{streamer.liveTitle || 'Live'}{streamer.liveCategory ? ` · ${streamer.liveCategory}` : ''}</span>
           </p>

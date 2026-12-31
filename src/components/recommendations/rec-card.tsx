@@ -185,7 +185,7 @@ export function RecCard({ item, railId, position, mode, tracker, onNotInterested
             <p className="truncate text-xs font-medium leading-tight">{item.title}</p>
             <p className="truncate text-[11px] text-muted-foreground">
               {item.matchPct != null && (
-                <span className="mr-1.5 font-semibold text-[#46d369]">{item.matchPct}% match</span>
+                <span className="mr-1.5 font-semibold text-[#46d369] light:text-green-700">{item.matchPct}% match</span>
               )}
               {item.reason ?? (item.year != null ? String(item.year) : '')}
             </p>

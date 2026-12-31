@@ -46,7 +46,7 @@ function ActionButton({ label, onClick, active, pop, children }: {
       aria-pressed={active}
       onClick={onClick}
       className={`flex h-11 w-11 items-center justify-center rounded-full bg-black/40 backdrop-blur-md transition-colors ${
-        active ? 'text-red-400' : 'text-white/90 hover:text-white'
+        active ? 'text-red-400 light:text-red-700' : 'text-white/90 hover:text-white'
       } ${pop ? 'animate-[like-pop_0.35s_ease-out]' : ''}`}
     >
       {children}

@@ -44,7 +44,7 @@ export function FieldRow({ label, hint, active, children }: FieldRowProps) {
       </div>
       {hint && (
         <p
-          className={`text-[11px] leading-tight ${active ? 'text-muted-foreground' : 'text-muted-foreground/60'}`}
+          className={`text-[11px] leading-tight ${active ? 'text-muted-foreground' : 'text-muted-foreground'}`}
         >
           {hint}
         </p>

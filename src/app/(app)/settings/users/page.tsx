@@ -166,7 +166,7 @@ export default function UsersAdminPage() {
 
       {error && (
         <GroupedSection>
-          <div className="px-4 py-3 text-sm text-red-400">{error}</div>
+          <div className="px-4 py-3 text-sm text-red-400 light:text-red-700">{error}</div>
         </GroupedSection>
       )}
 
@@ -871,7 +871,7 @@ function EditUserDialog({
               {passwordError ?? `Use at least ${LOCAL_PASSWORD_MIN_LENGTH} characters; leave blank to keep the current password.`}
             </p>
             {isSelf && (
-              <p className="text-xs text-amber-500">
+              <p className="text-xs text-amber-500 light:text-amber-700">
                 Setting your own password here signs you out everywhere, including this device.
                 {me?.hasLocalPassword && (
                   <>
@@ -1006,14 +1006,14 @@ function EditUserDialog({
                     {item.cap === 'prowlarr.search'
                       && (effective['prowlarr.search'] === true || searchInManage)
                       && effective['prowlarr.view'] !== true && (
-                      <p className="pb-1.5 text-xs text-amber-500">
+                      <p className="pb-1.5 text-xs text-amber-500 light:text-amber-700">
                         Can search, but can&apos;t open the Prowlarr page: turn on View Prowlarr too.
                       </p>
                     )}
                     {item.cap === 'requests.create'
                       && effective['requests.create'] === true
                       && effective['discover.view'] !== true && (
-                      <p className="pb-1.5 text-xs text-amber-500">
+                      <p className="pb-1.5 text-xs text-amber-500 light:text-amber-700">
                         Can request, but can&apos;t browse Discover: they can only find new titles by searching.
                       </p>
                     )}
@@ -1128,7 +1128,7 @@ function PasswordLinkSection({ user, isSelf, myTwoStep }: { user: SafeUser; isSe
                 : 'They choose a new password from the link; it signs them out everywhere.'}
         </p>
         {isSelf && purpose === 'reset' && (
-          <p className="text-xs text-amber-500">Using a reset link for yourself signs out this device too.</p>
+          <p className="text-xs text-amber-500 light:text-amber-700">Using a reset link for yourself signs out this device too.</p>
         )}
       </div>
       {needsFactors && (
@@ -1367,7 +1367,7 @@ function UserApiTokensSection({ user }: { user: SafeUser }) {
                   {token.scopes.map((scope) => API_SCOPE_LABEL.get(scope) ?? scope).join(', ')}
                 </div>
                 {tokensQuery.data.allowed && token.scopes.some((scope) => !token.activeScopes.includes(scope)) && (
-                  <div className="text-xs text-amber-500">
+                  <div className="text-xs text-amber-500 light:text-amber-700">
                     Not used now, as they no longer have access:{' '}
                     {token.scopes.filter((scope) => !token.activeScopes.includes(scope)).map((scope) => API_SCOPE_LABEL.get(scope) ?? scope).join(', ')}
                   </div>

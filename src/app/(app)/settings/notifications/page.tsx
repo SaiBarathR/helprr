@@ -250,7 +250,7 @@ export default function NotificationsSettingsPage() {
 
       {pushError && (
         <GroupedSection>
-          <div className="px-4 py-3 text-sm text-red-400">{pushError}</div>
+          <div className="px-4 py-3 text-sm text-red-400 light:text-red-700">{pushError}</div>
         </GroupedSection>
       )}
 

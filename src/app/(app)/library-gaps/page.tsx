@@ -295,7 +295,7 @@ function SectionTile({
         {meta.title}
       </p>
       {!section.available && (
-        <p className="text-[10px] text-muted-foreground/70">
+        <p className="text-[10px] text-muted-foreground">
           {section.error ? `${meta.service} unavailable` : `${meta.service} not connected`}
         </p>
       )}

@@ -462,7 +462,7 @@ export default function PersonDetailPage() {
                   onClick={() => setMediaFilter(filter)}
                   className={`px-3 py-1.5 rounded-full text-xs font-semibold ${
                     mediaFilter === filter
-                      ? 'bg-primary/20 text-primary border border-primary/40'
+                      ? 'bg-primary/10 text-primary border border-primary/40'
                       : 'bg-accent/40 text-muted-foreground'
                   }`}
                 >

@@ -160,7 +160,7 @@ function mediaStatusBadge(status: number | undefined): { label: string; classNam
   if (status === SEERR_MEDIA_STATUS.PARTIALLY_AVAILABLE) return { label: 'Partial', className: 'bg-emerald-500/15 text-emerald-400' };
   if (status === SEERR_MEDIA_STATUS.PROCESSING) return { label: 'Processing', className: 'bg-cyan-500/15 text-cyan-400' };
   if (status === SEERR_MEDIA_STATUS.PENDING) return { label: 'Queued', className: 'bg-muted text-muted-foreground' };
-  if (status === SEERR_MEDIA_STATUS.DELETED) return { label: 'Deleted', className: 'bg-muted text-muted-foreground/70' };
+  if (status === SEERR_MEDIA_STATUS.DELETED) return { label: 'Deleted', className: 'bg-muted text-muted-foreground' };
   return null;
 }
 
@@ -499,9 +499,9 @@ export function RequestsListWidget({
         {header}
         {pendingNode}
         {unbounded ? (
-          <div className="flex flex-col items-center gap-2 py-10 text-center text-sm text-rose-400">{error}</div>
+          <div className="flex flex-col items-center gap-2 py-10 text-center text-sm text-rose-400 light:text-rose-700">{error}</div>
         ) : (
-          <div className="flex flex-1 items-start overflow-hidden py-1.5 text-[11px] text-rose-400">{error}</div>
+          <div className="flex flex-1 items-start overflow-hidden py-1.5 text-[11px] text-rose-400 light:text-rose-700">{error}</div>
         )}
       </div>
     );
@@ -788,7 +788,7 @@ export function RequestsListWidget({
         ) : null}
 
         {unbounded && !hasMore && totalResults > 0 ? (
-          <div className="col-span-full py-2 text-center text-[11px] text-muted-foreground/70">
+          <div className="col-span-full py-2 text-center text-[11px] text-muted-foreground">
             All {totalResults} requests loaded
           </div>
         ) : null}

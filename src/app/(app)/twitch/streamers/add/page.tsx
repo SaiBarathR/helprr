@@ -126,7 +126,7 @@ export default function AddStreamerPage() {
                   <CreatorAvatar url={channel.profileImageUrl} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium">{channel.displayName}</span>
-                    <span className={`block truncate text-[11px] ${channel.isLive ? 'text-red-400' : 'text-muted-foreground'}`}>
+                    <span className={`block truncate text-[11px] ${channel.isLive ? 'text-red-400 light:text-red-700' : 'text-muted-foreground'}`}>
                       {channel.isLive ? `Live${channel.category ? ` · ${channel.category}` : ''}` : channel.category ?? `@${channel.login}`}
                     </span>
                   </span>

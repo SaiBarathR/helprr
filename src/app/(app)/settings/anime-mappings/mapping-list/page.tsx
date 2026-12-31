@@ -192,7 +192,7 @@ export default function AnimeMappingListPage() {
 
       {error && (
         <GroupedSection>
-          <div className="px-4 py-3 text-sm text-red-400">{error}</div>
+          <div className="px-4 py-3 text-sm text-red-400 light:text-red-700">{error}</div>
         </GroupedSection>
       )}
 
@@ -237,7 +237,7 @@ export default function AnimeMappingListPage() {
                     key={item.value}
                     onClick={() => setFilter(item.value)}
                     className={`shrink-0 rounded-full border px-3 py-1 text-xs transition-colors ${filter === item.value
-                      ? 'border-primary/50 bg-primary/15 text-primary'
+                      ? 'border-primary/50 bg-primary/10 text-primary'
                       : 'border-border/40 bg-muted/20 text-muted-foreground'
                       }`}
                   >

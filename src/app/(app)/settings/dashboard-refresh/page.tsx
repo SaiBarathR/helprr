@@ -325,7 +325,7 @@ export default function DashboardRefreshSettingsPage() {
                         </span>
                       )}
                       {dirtyLayoutIds.has(layout.id) && (
-                        <span className="text-[10px] uppercase tracking-wide text-amber-500">
+                        <span className="text-[10px] uppercase tracking-wide text-amber-500 light:text-amber-700">
                           unsaved
                         </span>
                       )}
@@ -386,12 +386,12 @@ export default function DashboardRefreshSettingsPage() {
                                     default {defaultSecs}s
                                   </div>
                                   {!valid && (
-                                    <div className="text-xs text-red-500 mt-0.5">
+                                    <div className="text-xs text-red-500 light:text-red-700 mt-0.5">
                                       Must be between {WIDGET_REFRESH_MIN_SECS} and {WIDGET_REFRESH_MAX_SECS}
                                     </div>
                                   )}
                                   {showHeavyWarning && (
-                                    <div className="text-xs text-amber-500 mt-0.5 flex items-center gap-1">
+                                    <div className="text-xs text-amber-500 light:text-amber-700 mt-0.5 flex items-center gap-1">
                                       <AlertTriangle className="h-3 w-3" />
                                       Heavy widget — short intervals may impact performance
                                     </div>
@@ -447,7 +447,7 @@ export default function DashboardRefreshSettingsPage() {
           <span className="min-w-0 flex-1 text-sm leading-tight text-muted-foreground">
             Unsaved changes
             {hasInvalid && (
-              <span className="block text-xs text-red-500">Fix invalid values first</span>
+              <span className="block text-xs text-red-500 light:text-red-700">Fix invalid values first</span>
             )}
           </span>
           <Button variant="ghost" size="sm" onClick={discardAll} disabled={saving}>

@@ -383,7 +383,7 @@ export function CustomCarouselRow({
             <ChevronRight className="h-3.5 w-3.5" />
           </button>
         )}
-        <span className="text-[10px] text-muted-foreground/50 bg-muted/40 px-1.5 py-0.5 rounded">Custom</span>
+        <span className="text-[10px] text-muted-foreground bg-muted/40 px-1.5 py-0.5 rounded">Custom</span>
       </div>
     </div>
   );

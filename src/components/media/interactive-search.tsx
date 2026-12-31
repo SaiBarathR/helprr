@@ -691,7 +691,7 @@ export function InteractiveSearch({
                           {/* Add to download queue; then, as in Sonarr's list, whether it was grabbed */}
                           <button
                             className={`min-w-[28px] min-h-[28px] flex items-center justify-center rounded hover:bg-accent disabled:opacity-50 ${
-                              rowGrab?.status === 'grabbed' ? 'text-emerald-500 disabled:opacity-100'
+                              rowGrab?.status === 'grabbed' ? 'text-emerald-500 light:text-emerald-700 disabled:opacity-100'
                                 : rowGrab?.status === 'failed' ? 'text-destructive'
                                   : 'text-muted-foreground hover:text-foreground'
                             }`}

@@ -169,7 +169,7 @@ export default function NotificationDevicesPage() {
 
       {error && (
         <GroupedSection>
-          <div className="px-4 py-3 text-sm text-red-400">{error}</div>
+          <div className="px-4 py-3 text-sm text-red-400 light:text-red-700">{error}</div>
         </GroupedSection>
       )}
 

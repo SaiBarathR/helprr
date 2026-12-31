@@ -120,7 +120,7 @@ function SortableNavItem({
         } ${isDisabled ? 'opacity-40' : ''}`}
       >
         <button
-          className="relative touch-none p-1 -m-1 text-muted-foreground/50 cursor-grab active:cursor-grabbing touch-target"
+          className="relative touch-none p-1 -m-1 text-muted-foreground cursor-grab active:cursor-grabbing touch-target"
           aria-label={`Reorder ${item.label}`}
           {...attributes}
           {...listeners}
@@ -280,7 +280,7 @@ export function NavOrderSettings() {
                   {showDivider && (
                     <div className="flex items-center gap-2 px-3 py-1.5 bg-background/50">
                       <div className="flex-1 border-t border-dashed border-muted-foreground/20" />
-                      <span className="text-[10px] uppercase tracking-wider text-muted-foreground/50 font-medium">
+                      <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium">
                         More menu
                       </span>
                       <div className="flex-1 border-t border-dashed border-muted-foreground/20" />

@@ -487,9 +487,9 @@ function PlaybackMethodBar({ entries, sortBy }: { entries: PlaybackBreakdownEntr
 
   function getColor(label: string) {
     const m = label.toLowerCase();
-    if (m.startsWith('directplay')) return { bar: 'bg-green-500', dot: 'bg-green-500', text: 'text-green-500' };
-    if (m.startsWith('directstream')) return { bar: 'bg-blue-500', dot: 'bg-blue-500', text: 'text-blue-500' };
-    if (m.startsWith('transcode')) return { bar: 'bg-orange-500', dot: 'bg-orange-500', text: 'text-orange-500' };
+    if (m.startsWith('directplay')) return { bar: 'bg-green-500', dot: 'bg-green-500', text: 'text-green-500 light:text-green-700' };
+    if (m.startsWith('directstream')) return { bar: 'bg-blue-500', dot: 'bg-blue-500', text: 'text-blue-500 light:text-blue-700' };
+    if (m.startsWith('transcode')) return { bar: 'bg-orange-500', dot: 'bg-orange-500', text: 'text-orange-500 light:text-orange-700' };
     return { bar: 'bg-muted', dot: 'bg-muted', text: 'text-muted-foreground' };
   }
 

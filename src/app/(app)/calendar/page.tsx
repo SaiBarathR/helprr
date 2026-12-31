@@ -411,7 +411,7 @@ function CompactFilters({
       <button
         onClick={() => setMonitoredOnly(!monitoredOnly)}
         className={`relative touch-target p-1.5 rounded-md transition-colors max-xl:hidden ${monitoredOnly
-          ? 'bg-primary/15 text-primary'
+          ? 'bg-primary/10 text-primary'
           : 'text-muted-foreground hover:text-foreground hover:bg-muted'
           }`}
         title={monitoredOnly ? 'Showing monitored only' : 'Showing all'}
@@ -430,7 +430,7 @@ function CompactFilters({
       <button
         onClick={() => setShowScheduled(!showScheduled)}
         className={`relative touch-target p-1.5 rounded-md transition-colors max-xl:hidden ${showScheduled
-          ? 'bg-primary/15 text-primary'
+          ? 'bg-primary/10 text-primary'
           : 'text-muted-foreground hover:text-foreground hover:bg-muted'
           }`}
         title={showScheduled ? 'Showing scheduled alerts' : 'Hiding scheduled alerts'}
@@ -870,7 +870,7 @@ function MonthEventItem({ event, showImages }: { event: CalendarEvent; showImage
                 {event.monitored ? <Eye className="h-3 w-3 text-primary" /> : <EyeOff className="h-3 w-3" />}
                 {event.monitored ? 'Monitored' : 'Not monitored'}
               </span>
-              <span className={event.hasFile ? 'text-green-500' : ''}>
+              <span className={event.hasFile ? 'text-green-500 light:text-green-700' : ''}>
                 {event.hasFile ? 'Downloaded' : 'Not downloaded'}
               </span>
             </div>
@@ -1125,7 +1125,7 @@ function MonthView({
                       ? 'text-primary font-bold'
                       : inMonth
                         ? 'text-foreground'
-                        : 'text-muted-foreground/40'
+                        : 'text-muted-foreground'
                       }`}
                   >
                     <span
@@ -1255,7 +1255,7 @@ function WeekView({
             </div>
             {dayEvents.length === 0 ? (
               <div className="px-3 py-2">
-                <p className="text-xs text-muted-foreground/40 italic">
+                <p className="text-xs text-muted-foreground italic">
                   No events
                 </p>
               </div>

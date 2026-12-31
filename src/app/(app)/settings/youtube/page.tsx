@@ -29,7 +29,7 @@ function SetupRow({ label, done, detail, optional }: { label: string; done: bool
           ? <Check className="h-4 w-4 shrink-0 text-emerald-400" aria-hidden />
           : <Circle className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />}
         <span className="min-w-0 flex-1">{label}</span>
-        <span className={cn('shrink-0 text-xs', done ? 'text-emerald-400' : 'text-muted-foreground')}>
+        <span className={cn('shrink-0 text-xs', done ? 'text-emerald-400 light:text-emerald-700' : 'text-muted-foreground')}>
           {done ? 'Ready' : optional ? 'Optional' : 'Not ready'}
         </span>
       </span>

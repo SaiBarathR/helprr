@@ -940,7 +940,7 @@ export default function WatchlistPage() {
       <div className="mt-3 space-y-3">
         {/* Below the sticky toolbar; the filter button's dot stays in view. */}
         <ActiveFilterBar filters={activeFilters} onClearAll={clearFilters} />
-        {error && <div className="text-sm text-red-400">{error}</div>}
+        {error && <div className="text-sm text-red-400 light:text-red-700">{error}</div>}
 
         {showRail && (
           <section className="space-y-2">

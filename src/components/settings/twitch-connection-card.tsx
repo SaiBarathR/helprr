@@ -100,7 +100,7 @@ export function TwitchConnectionCard() {
             <span className="text-sm font-medium truncate">Twitch</span>
           </div>
           <div className="flex items-center gap-2">
-            <span className={`text-sm ${connection ? 'text-emerald-400' : 'text-muted-foreground'}`}>
+            <span className={`text-sm ${connection ? 'text-emerald-400 light:text-emerald-700' : 'text-muted-foreground'}`}>
               {connectionQuery.isLoading ? 'Loading…' : connection ? 'Connected' : 'Not connected'}
             </span>
             <ChevronRight className={`h-4 w-4 text-muted-foreground transition-transform ${expanded ? 'rotate-90' : ''}`} />

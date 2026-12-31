@@ -177,7 +177,7 @@ export default function CharacterDetailPage() {
           {spoilerNames.length > 0 && (
             <button
               onClick={() => setSpoilerNamesVisible(!spoilerNamesVisible)}
-              className="flex items-center gap-1 text-xs text-muted-foreground/60 hover:text-muted-foreground mt-0.5 transition-colors"
+              className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground mt-0.5 transition-colors"
             >
               {spoilerNamesVisible ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
               {spoilerNamesVisible ? spoilerNames.join(', ') : 'Spoiler names'}

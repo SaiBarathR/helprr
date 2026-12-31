@@ -243,7 +243,7 @@ export function OverviewTab() {
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75" />
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-green-500" />
               </span>
-              <span className="text-green-400 tabular-nums">{sessions.length}</span>
+              <span className="text-green-400 light:text-green-700 tabular-nums">{sessions.length}</span>
             </span>
           } />
           <Carousel restorationKey="active-sessions">{sessions.map((s) => <SessionCard key={s.Id} session={s} variant="full" onInfoClick={setSelectedSession} jellyfinUrl={jellyfinUrl} />)}</Carousel>

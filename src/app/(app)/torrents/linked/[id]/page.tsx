@@ -243,7 +243,7 @@ export default function LinkedDownloadPage() {
                     {file.decision === 'IMPORT' ? ' · Imported as decided' : file.decision === 'IGNORE' ? ' · Left out' : ''}
                     {file.arr ? ` · ${app} reads: ${[file.arr.movie?.title ?? file.arr.series?.title, file.arr.episodes.map((episode) => `S${String(episode.seasonNumber).padStart(2, '0')}E${String(episode.episodeNumber).padStart(2, '0')}`).join(', '), file.arr.quality].filter(Boolean).join(' · ') || 'nothing'}` : ''}
                   </p>
-                  {file.arr && file.arr.rejections.length > 0 && <p className="text-xs text-amber-500">{file.arr.rejections.join('; ')}</p>}
+                  {file.arr && file.arr.rejections.length > 0 && <p className="text-xs text-amber-500 light:text-amber-700">{file.arr.rejections.join('; ')}</p>}
                 </li>
               ))}
             </ul>

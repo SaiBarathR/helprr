@@ -235,13 +235,12 @@ function DaySection({ bucket, now }: { bucket: DayBucket; now: number }) {
     <section
       data-schedule-today={bucket.isToday ? '' : undefined}
       style={bucket.isToday ? { scrollMarginTop: 'calc(var(--header-height, 0px) + 4rem)' } : undefined}
-      className={bucket.isPast && !bucket.isToday ? 'opacity-60' : ''}
       aria-label={`${bucket.dayName} ${monthDay}`}
     >
       <header className="flex items-baseline gap-3 pb-3 border-b border-border/40 mb-3">
         <h2
           className={`font-display text-xl sm:text-2xl font-semibold leading-none ${
-            bucket.isToday ? 'text-amber-300 light:text-amber-700' : ''
+            bucket.isToday ? 'text-amber-300 light:text-amber-700' : bucket.isPast ? 'text-muted-foreground' : ''
           }`}
         >
           {bucket.dayName}
@@ -256,14 +255,14 @@ function DaySection({ bucket, now }: { bucket: DayBucket; now: number }) {
           </span>
         )}
         {!bucket.isToday && bucket.entries.length > 0 && (
-          <span className="ml-auto font-mono tabular-nums text-[10px] text-muted-foreground/70">
+          <span className="ml-auto font-mono tabular-nums text-[10px] text-muted-foreground">
             {bucket.entries.length}
           </span>
         )}
       </header>
 
       {bucket.entries.length === 0 ? (
-        <p className="text-xs text-muted-foreground/60 italic px-1">
+        <p className="text-xs text-muted-foreground italic px-1">
           No airings
         </p>
       ) : (

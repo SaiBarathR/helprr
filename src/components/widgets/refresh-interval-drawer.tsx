@@ -144,12 +144,12 @@ export function RefreshIntervalDrawer({
                         default {defaultSecs}s
                       </div>
                       {!valid && (
-                        <div className="text-xs text-red-500 mt-0.5">
+                        <div className="text-xs text-red-500 light:text-red-700 mt-0.5">
                           Must be {WIDGET_REFRESH_MIN_SECS}–{WIDGET_REFRESH_MAX_SECS}
                         </div>
                       )}
                       {showHeavyWarning && (
-                        <div className="text-xs text-amber-500 mt-0.5 flex items-center gap-1">
+                        <div className="text-xs text-amber-500 light:text-amber-700 mt-0.5 flex items-center gap-1">
                           <AlertTriangle className="h-3 w-3" />
                           Heavy widget — short intervals may impact performance
                         </div>

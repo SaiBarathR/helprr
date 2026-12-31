@@ -200,7 +200,7 @@ export function ChannelForm({ initial, availableEvents, submitLabel, onSubmit, o
               if (types.length === 0) return null;
               return (
                 <fieldset key={group.id} className="space-y-1">
-                  <legend className="text-xs uppercase tracking-[0.08em] text-muted-foreground/80">{group.title}</legend>
+                  <legend className="text-xs uppercase tracking-[0.08em] text-muted-foreground">{group.title}</legend>
                   {types.map((eventType) => {
                     const id = `${formId}-event-${eventType}`;
                     return (

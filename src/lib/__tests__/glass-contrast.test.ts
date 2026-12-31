@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildGlassThemeStyle,
   DEFAULT_GLASS_INTENSITY,
+  PALETTES,
   type GlassScheme,
 } from '@/lib/dashboard-theme';
 
@@ -49,6 +50,14 @@ const WORST_BACKDROP: Record<GlassScheme, Rgba> = {
   dark: [255, 255, 255, 1],
 };
 const TYPICAL_BACKDROP: Rgba = [128, 128, 128, 1];
+
+describe.each(Object.entries(PALETTES))('%s palette', (_name, { tokens }) => {
+  it.each(['fg', 'fgMute', 'fgSubtle'] as const)('%s reaches AA on every page background', (token) => {
+    for (const background of ['ink', 'inkSoft', 'surface', 'surfaceHi'] as const) {
+      expect(contrast(tokens[token], parse(tokens[background])), `${token} on ${background}`).toBeGreaterThanOrEqual(AA);
+    }
+  });
+});
 
 describe.each<GlassScheme>(['light', 'dark'])('Liquid Glass %s contrast at the default intensity', (scheme) => {
   const vars = buildGlassThemeStyle(scheme, DEFAULT_GLASS_INTENSITY);

@@ -65,7 +65,7 @@ export function PersonRow({
           {role}
         </p>
         {meta.length > 0 && (
-          <p className="text-[11px] text-muted-foreground/70 leading-tight truncate mt-0.5">
+          <p className="text-[11px] text-muted-foreground leading-tight truncate mt-0.5">
             {meta.join(' \u00B7 ')}
           </p>
         )}

@@ -144,7 +144,7 @@ function SortableSection({
         } ${!section.enabled ? 'opacity-40' : ''}`}
       >
         <button
-          className="relative touch-none p-1 -m-1 text-muted-foreground/50 cursor-grab active:cursor-grabbing touch-target"
+          className="relative touch-none p-1 -m-1 text-muted-foreground cursor-grab active:cursor-grabbing touch-target"
           aria-label={`Reorder ${section.label}`}
           {...attributes}
           {...listeners}
@@ -155,14 +155,14 @@ function SortableSection({
         <div className="flex-1 min-w-0">
           <span className="text-sm font-medium block truncate">{section.label}</span>
           {section.type === 'custom' && (
-            <span className="text-[10px] text-muted-foreground/60">Custom carousel</span>
+            <span className="text-[10px] text-muted-foreground">Custom carousel</span>
           )}
         </div>
 
         {section.type === 'custom' && onEdit && (
           <button
             onClick={onEdit}
-            className="p-1 text-muted-foreground/60 hover:text-foreground"
+            className="p-1 text-muted-foreground hover:text-foreground"
             aria-label={`Edit ${section.label}`}
           >
             <Pencil className="h-3.5 w-3.5" />
@@ -172,7 +172,7 @@ function SortableSection({
         {section.type === 'custom' && onDelete && (
           <button
             onClick={onDelete}
-            className="p-1 text-muted-foreground/60 hover:text-red-400"
+            className="p-1 text-muted-foreground hover:text-red-400"
             aria-label={`Delete ${section.label}`}
           >
             <Trash2 className="h-3.5 w-3.5" />

@@ -220,7 +220,7 @@ export function AnilistConnectionCard() {
               <span className="text-sm font-medium truncate">AniList</span>
             </div>
             <div className="flex items-center gap-2">
-              <span className={`text-sm ${isConnected ? 'text-emerald-400' : requiresReauth ? 'text-amber-400 light:text-amber-700' : 'text-muted-foreground'}`}>
+              <span className={`text-sm ${isConnected ? 'text-emerald-400 light:text-emerald-700' : requiresReauth ? 'text-amber-400 light:text-amber-700' : 'text-muted-foreground'}`}>
                 {statusLabel}
               </span>
               <ChevronRight

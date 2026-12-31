@@ -158,7 +158,7 @@ export function JellyfinScheduledTasksWidget({ refreshInterval, editMode = false
                 <p className="text-[10px] text-muted-foreground">Total</p>
               </div>
               <div className="rounded-lg bg-card px-3 py-2 text-center">
-                <p className="text-lg font-semibold tabular-nums text-emerald-500">{completedCount}</p>
+                <p className="text-lg font-semibold tabular-nums text-emerald-500 light:text-emerald-700">{completedCount}</p>
                 <p className="text-[10px] text-muted-foreground">
                   <span className="@max-[239px]/cell:hidden">Completed</span>
                   <span className="hidden @max-[239px]/cell:inline">Done</span>
@@ -167,7 +167,7 @@ export function JellyfinScheduledTasksWidget({ refreshInterval, editMode = false
               <div className="rounded-lg bg-card px-3 py-2 text-center">
                 <p
                   className={`text-lg font-semibold tabular-nums ${
-                    failedCount > 0 ? 'text-red-500' : 'text-muted-foreground/50'
+                    failedCount > 0 ? 'text-red-500 light:text-red-700' : 'text-muted-foreground'
                   }`}
                 >
                   {failedCount}
@@ -224,7 +224,7 @@ export function JellyfinScheduledTasksWidget({ refreshInterval, editMode = false
                     <div className="flex-1 min-w-0">
                       <p className="text-sm truncate">{t.Name}</p>
                       <div className="flex items-center gap-2 mt-0.5">
-                        <span className="text-[10px] text-red-400">{t.LastExecutionResult?.Status}</span>
+                        <span className="text-[10px] text-red-400 light:text-red-700">{t.LastExecutionResult?.Status}</span>
                         {t.LastExecutionResult?.EndTimeUtc && (
                           <span className="text-[10px] text-muted-foreground">
                             {timeAgo(t.LastExecutionResult.EndTimeUtc)}
@@ -268,8 +268,8 @@ export function JellyfinScheduledTasksWidget({ refreshInterval, editMode = false
                         </p>
                       </div>
                       <div className="flex items-center gap-1 shrink-0">
-                        <span className="text-[10px] text-emerald-500 tabular-nums">{catCompleted}</span>
-                        <span className="text-[10px] text-muted-foreground/50">/</span>
+                        <span className="text-[10px] text-emerald-500 light:text-emerald-700 tabular-nums">{catCompleted}</span>
+                        <span className="text-[10px] text-muted-foreground">/</span>
                         <span className="text-[10px] text-muted-foreground tabular-nums">{catTasks.length}</span>
                       </div>
                     </button>
