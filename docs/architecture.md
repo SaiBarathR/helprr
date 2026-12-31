@@ -2065,6 +2065,7 @@ hourly, so its safety rules are strict. Change them only with care.
 - Only the watched rule runs automatically, so an unwatched video can never clear itself.
 - A watch from before the file was saved does not count (`watchedSinceSaved`, Twitch's cleanup
   too): Jellyfin gives a deleted video that is downloaded again its old item id and date.
+  Downloading over a saved copy counts as saving it anew (`publish()` moves `createdAt`).
 - It reads as the stored viewer on the stored connection, and checks the connection's
   fingerprint, because editing a connection keeps its id. There is no fallback to another user.
 - Any failed read stops the sweep. It does not use `loadPlayedDates`, which returns nothing on

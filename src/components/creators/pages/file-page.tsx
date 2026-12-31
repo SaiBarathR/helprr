@@ -318,7 +318,7 @@ export function CreatorFilePage({ params }: { params: Promise<{ id: string }> })
               )}
             </GroupedSection>
 
-            {file.reencodedAt && (
+            {(file.reencodedAt || file.originalKept) && (
               <GroupedSection title="Original">
                 <Row
                   label="Status"
