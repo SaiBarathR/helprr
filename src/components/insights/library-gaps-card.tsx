@@ -6,8 +6,9 @@ import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, Clock, Tv, Layers, CalendarClock, Hourglass, type LucideIcon } from 'lucide-react';
 import { jsonFetcher } from '@/lib/query-fetch';
 import { queryKeys } from '@/lib/query-keys';
+import { noGapsAnswered } from '@/lib/library-gaps';
 import { HPR, mix } from '@/components/widgets/bento-primitives';
-import { Panel, PanelLoading, PanelEmpty } from './insights-shared';
+import { insightsFailure, LOAD_FAILED, Panel, PanelLoading, PanelEmpty, PanelFailed } from './insights-shared';
 import type { LibraryGapSectionId, LibraryGapsResponse } from '@/types';
 
 // Ring colour by how complete the library is — mirrors the Download reliability gauge's
@@ -86,10 +87,16 @@ export function CountTile({ id, count }: { id: LibraryGapSectionId; count: numbe
 }
 
 export function LibraryGapsCard() {
-  const { data, isLoading } = useQuery({
+  const query = useQuery({
     queryKey: queryKeys.libraryGaps(),
     queryFn: jsonFetcher<LibraryGapsResponse>('/api/library-gaps'),
   });
+
+  const { data, isLoading } = query;
+  // The route answers 200 with the failure per section, which the Library Gaps page shows.
+  const failure = data && noGapsAnswered(data)
+    ? { message: LOAD_FAILED, onRetry: () => void query.refetch(), retrying: query.isFetching }
+    : insightsFailure(query);
 
   const byId = React.useMemo(
     () => new Map((data?.sections ?? []).map((s) => [s.id, s])),
@@ -124,6 +131,8 @@ export function LibraryGapsCard() {
     <Panel title="Library completeness" right={viewAll}>
       {isLoading && !data ? (
         <PanelLoading height={120} />
+      ) : failure ? (
+        <PanelFailed failure={failure} height={120} />
       ) : !completeness && availableCounts.length === 0 ? (
         <PanelEmpty message="No library data available." height={120} />
       ) : (

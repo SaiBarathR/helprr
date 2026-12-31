@@ -4,9 +4,12 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { DownloadSuccessCard } from './download-success-card';
+import { LibraryGapsCard } from './library-gaps-card';
 import { JellyfinLibrariesCard } from './jellyfin-libraries-card';
 import { TopIndexersCard } from './top-indexers-card';
 import { WatchStatsSection } from './watch-stats-section';
+
+vi.mock('@/components/ui/app-link', () => ({ default: ({ children, href }: { children: React.ReactNode; href: string }) => <a href={href}>{children}</a> }));
 
 let respond: () => Response;
 beforeEach(() => vi.stubGlobal('fetch', vi.fn(async () => respond())));
@@ -56,4 +59,30 @@ it('asks Prowlarr for the days of this device, not of UTC', async () => {
   await screen.findByText('No Prowlarr indexer activity for this range.');
   expect(vi.mocked(fetch).mock.calls[0][0]).toContain(encodeURIComponent('2026-11-30T18:30:00.000Z'));
   vi.unstubAllEnvs();
+});
+
+const gaps = (state: { available: boolean; error: boolean }) =>
+  Response.json({ sections: ['missingSeasons', 'overdue'].map((id) => ({ id, count: 0, items: [], ...state })) });
+
+it('says so when no app answered for the library completeness, and can ask again', async () => {
+  respond = () => gaps({ available: false, error: true });
+  show(<LibraryGapsCard />);
+  expect((await screen.findByRole('alert')).textContent).toContain("Couldn't load this.");
+  expect(screen.queryByText('No library data available.')).toBeNull();
+  respond = () => gaps({ available: true, error: false });
+  await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  expect(await screen.findByText('Missing seasons')).toBeTruthy();
+});
+
+it('says so when the library completeness itself could not be loaded', async () => {
+  respond = () => Response.json({ error: 'Failed to fetch library gaps' }, { status: 500 });
+  show(<LibraryGapsCard />);
+  expect((await screen.findByRole('alert')).textContent).toContain("Couldn't load this.");
+});
+
+it('keeps the plain empty text for a library with no app added', async () => {
+  respond = () => gaps({ available: false, error: false });
+  show(<LibraryGapsCard />);
+  expect(await screen.findByText('No library data available.')).toBeTruthy();
+  expect(screen.queryByRole('alert')).toBeNull();
 });

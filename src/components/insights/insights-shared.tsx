@@ -37,13 +37,15 @@ export interface InsightsFailure {
   retrying: boolean;
 }
 
+export const LOAD_FAILED = "Couldn't load this.";
+
 /**
  * The failure of a query that has nothing to show, or null. An app that was
  * never added has nothing to retry either, so its card keeps its empty copy.
  */
 export function insightsFailure(query: UseQueryResult<unknown>): InsightsFailure | null {
   if (query.error instanceof ApiError && query.error.code?.includes('is not configured')) return null;
-  const message = loadFailure(query, "Couldn't load this.");
+  const message = loadFailure(query, LOAD_FAILED);
   return message ? { message, onRetry: () => void query.refetch(), retrying: query.isFetching } : null;
 }
 
