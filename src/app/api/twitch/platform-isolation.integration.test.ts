@@ -152,6 +152,14 @@ describe.skipIf(!url || !url.endsWith('/helprr_migration_test'))('platform isola
     expect(await youtubeRows()).toBe(before);
   });
 
+  it('leaves only the delete on a file whose re-encode was still waiting', async () => {
+    const { file, video } = ids.twitch;
+    const waiting = await db.archiveJob.create({ data: { platform: 'TWITCH', kind: 'REENCODE', videoId: video, mediaFileId: file } });
+    expect((await deleteFile(req('/'), ctx(file))).status).toBe(202);
+    expect((await db.archiveJob.findUniqueOrThrow({ where: { id: waiting.id } })).state).toBe('CANCELLED');
+    expect(await db.archiveJob.findMany({ where: { mediaFileId: file, state: 'QUEUED' }, select: { kind: true } })).toEqual([{ kind: 'DELETE_FILES' }]);
+  });
+
   it('answers not found for a YouTube id on every Twitch read', async () => {
     const id = ids.youtube;
     expect((await getJob(req('/'), ctx(id.job))).status).toBe(404);

@@ -2,8 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireUserCapability } from '@/lib/auth';
 import { withApiLogging } from '@/lib/api-logger';
 import { prisma } from '@/lib/db';
-import { fileSelect, fileTimeline, serializerFor, setKeepForever, typicalSavingPercent } from '@/lib/archive/files';
-import { enqueueFileDelete, fileCleanupStatus } from '@/lib/archive/retention';
+import { fileSelect, fileTimeline, requestFileDelete, serializerFor, setKeepForever, typicalSavingPercent } from '@/lib/archive/files';
+import { fileCleanupStatus } from '@/lib/archive/retention';
 import { TWITCH } from '@/lib/twitch/platform';
 
 interface RouteContext {
@@ -60,7 +60,9 @@ async function deleteHandler(_request: NextRequest, { params }: RouteContext): P
   if (!auth.ok) return auth.response;
 
   const { id } = await params;
-  if (!(await enqueueFileDelete(id, auth.user, TWITCH))) return NextResponse.json({ error: 'File not found' }, { status: 404 });
+  const result = await requestFileDelete(id, auth.user, TWITCH);
+  if (result === 'missing') return NextResponse.json({ error: 'File not found' }, { status: 404 });
+  if (result === 'busy') return NextResponse.json({ error: 'Something else is working on this file' }, { status: 409 });
   return NextResponse.json({ ok: true }, { status: 202 });
 }
 

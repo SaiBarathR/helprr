@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   update: vi.fn(),
   requestReencode: vi.fn(),
   requestOriginalJob: vi.fn(),
+  requestFileDelete: vi.fn(),
 }));
 
 vi.mock('@/lib/auth', () => ({ requireUserCapability: vi.fn(async () => mocks.auth) }));
@@ -23,15 +24,16 @@ vi.mock('@/lib/db', () => ({
 vi.mock('@/lib/archive/files', () => ({
   requestReencode: mocks.requestReencode,
   requestOriginalJob: mocks.requestOriginalJob,
+  requestFileDelete: mocks.requestFileDelete,
   FILE_SELECT: { video: { select: {} } },
   fileTimeline: vi.fn(),
   serializerFor: vi.fn(),
   typicalSavingPercent: vi.fn(),
   setKeepForever: mocks.setKeepForever,
 }));
-vi.mock('@/lib/archive/retention', () => ({ enqueueFileDelete: vi.fn(), fileCleanupStatus: vi.fn() }));
+vi.mock('@/lib/archive/retention', () => ({ fileCleanupStatus: vi.fn() }));
 
-import { PATCH } from './[id]/route';
+import { DELETE, PATCH } from './[id]/route';
 import { DELETE as deleteOriginal } from './[id]/original/route';
 import { POST as restore } from './[id]/original/restore/route';
 import { POST as reencode } from './[id]/reencode/route';
@@ -92,6 +94,13 @@ describe('the original', () => {
     await restore(request(), context);
     await deleteOriginal(request(), context);
     expect(mocks.requestOriginalJob.mock.calls.map((call) => call[1])).toEqual(['RESTORE_ORIGINAL', 'DELETE_ORIGINAL']);
+  });
+});
+
+describe('DELETE a file', () => {
+  it.each([['missing', 404], ['busy', 409], ['queued', 202]])('answers %s with %i', async (result, status) => {
+    mocks.requestFileDelete.mockResolvedValue(result);
+    expect((await DELETE(request(), context)).status).toBe(status);
   });
 });
 

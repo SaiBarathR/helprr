@@ -100,7 +100,7 @@ export async function serializerFor(
 ) {
   const [played, hidden, states] = await Promise.all([
     loadPlayedDates(user, files.flatMap((file) => file.jellyfinItemId ?? [])),
-    files.length > 0 && libraryHiddenFrom(user, platform),
+    files.some((file) => file.jellyfinItemId) && libraryHiddenFrom(user, platform),
     files.length === 0 ? [] : prisma.creatorVideoState.findMany({
       where: { userId: user.id, videoId: { in: files.map((file) => file.videoId) }, seenAt: { not: null } },
       select: { videoId: true },
@@ -342,7 +342,8 @@ export function requestOriginalJob(
 
 /**
  * A person deleting a saved video. Refused while anything else is working on it, except a
- * re-encode that never started: the worker cancels that one. Asking again is not a second delete.
+ * re-encode that never started: that is cancelled, or it could start first and hold the delete
+ * up. Asking again is not a second delete.
  */
 export function requestFileDelete(fileId: string, actor: Actor, platform: ArchivePlatform): Promise<Exclude<FileJobResult, 'nothing-to-do'>> {
   return withFileLock(fileId, async (tx) => {
@@ -355,6 +356,10 @@ export function requestFileDelete(fileId: string, actor: Actor, platform: Archiv
     if (active.some((job) => job.kind === 'DELETE_FILES')) return 'queued';
     if (active.some((job) => job.kind !== 'REENCODE' || job.startedAt) || await activeDownload(tx, file.videoId)) return 'busy';
 
+    await tx.archiveJob.updateMany({
+      where: { mediaFileId: fileId, kind: 'REENCODE', state: { in: ACTIVE_JOB_STATES, not: 'RUNNING' }, startedAt: null },
+      data: { state: 'CANCELLED', stage: 'cancelled', finishedAt: new Date() },
+    });
     await tx.archiveJob.create({
       data: {
         platform,

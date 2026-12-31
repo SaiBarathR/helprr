@@ -4,7 +4,7 @@ const mocks = vi.hoisted(() => {
   const tx = {
     $executeRaw: vi.fn(),
     archiveMediaFile: { findUnique: vi.fn() },
-    archiveJob: { findFirst: vi.fn(), findMany: vi.fn(), create: vi.fn(), update: vi.fn() },
+    archiveJob: { findFirst: vi.fn(), findMany: vi.fn(), create: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
   };
   return { tx, findMany: vi.fn(), aggregate: vi.fn(), $transaction: vi.fn(async (work: (client: typeof tx) => unknown) => work(tx)) };
 });
@@ -213,10 +213,14 @@ describe('requestFileDelete', () => {
     expect(tx.archiveJob.create).not.toHaveBeenCalled();
   });
 
-  // By default every Twitch download waits for the night, and the worker cancels that for a delete.
-  it('does not wait for a re-encode that never started', async () => {
+  // By default every Twitch download waits for the night.
+  it('cancels a re-encode that never started, rather than wait for it', async () => {
     tx.archiveJob.findMany.mockResolvedValue([{ kind: 'REENCODE', startedAt: null }]);
     expect(await requestFileDelete('f', actor, 'TWITCH')).toBe('queued');
+    expect(tx.archiveJob.updateMany).toHaveBeenCalledWith({
+      where: expect.objectContaining({ mediaFileId: 'f', kind: 'REENCODE', startedAt: null }),
+      data: expect.objectContaining({ state: 'CANCELLED' }),
+    });
     expect(tx.archiveJob.create).toHaveBeenCalledOnce();
   });
 

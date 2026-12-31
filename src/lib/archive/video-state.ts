@@ -41,14 +41,17 @@ const sameJellyfinUser = (a: string | null, b: string | null) => (
   Boolean(a && b) && a!.replaceAll('-', '').toLowerCase() === b!.replaceAll('-', '').toLowerCase()
 );
 
-/** Whether this user's watching is what the platform's cleanup goes by. */
+/** Whether this user is the one YouTube's cleanup goes by, on or off. */
+async function isYoutubeCleanupViewer(user: User): Promise<boolean> {
+  const context = await getJellyfinUserContext(user).catch(() => null);
+  return sameJellyfinUser(context?.jellyfinUserId ?? null, (await getYoutubeSettings()).cleanupJellyfinUserId);
+}
+
+/** Whether marking a video watched can lead the platform's cleanup to delete it. */
 async function watchingCountsForCleanup(user: User, platform: ArchivePlatform): Promise<boolean> {
   // A person runs Twitch's cleanup, and it reads that person's own watched state.
   if (platform === 'TWITCH') return can(user, 'twitch.manage');
-  const settings = await getYoutubeSettings();
-  if (!settings.autoCleanupEnabled) return false;
-  const context = await getJellyfinUserContext(user).catch(() => null);
-  return sameJellyfinUser(context?.jellyfinUserId ?? null, settings.cleanupJellyfinUserId);
+  return (await getYoutubeSettings()).autoCleanupEnabled && isYoutubeCleanupViewer(user);
 }
 
 /** GET ?ids=a,b: what this user has seen and watched. &cleanup=1 adds what marking them watched would start. */
@@ -191,8 +194,8 @@ export async function markVideosResponse(request: NextRequest, user: User, platf
   try {
     await setSeen(user.id, toSave, value);
     saved = new Set(toSave);
-    // The date shown for automatic cleanup came from that watch. The next sweep would only clear it later.
-    if (!value && played.size > 0 && platform === 'YOUTUBE' && await watchingCountsForCleanup(user, platform)) {
+    // The date shown for automatic cleanup came from that watch, and no sweep clears it while cleanup is off.
+    if (!value && played.size > 0 && platform === 'YOUTUBE' && await isYoutubeCleanupViewer(user)) {
       await prisma.archiveMediaFile.updateMany({ where: { platform, videoId: { in: [...played] } }, data: { clearsAt: null } });
     }
   } catch (error) {

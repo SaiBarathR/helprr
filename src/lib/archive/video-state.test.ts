@@ -109,7 +109,7 @@ describe('marking watched', () => {
     await mark({ value: false, watched: ['a'] }, 'YOUTUBE');
     expect(mocks.updateFiles).not.toHaveBeenCalled();
 
-    mocks.youtubeSettings.mockResolvedValue({ autoCleanupEnabled: true, cleanupJellyfinUserId: 'viewer' });
+    mocks.youtubeSettings.mockResolvedValue({ autoCleanupEnabled: false, cleanupJellyfinUserId: 'viewer' });
     await mark({ value: false, watched: ['a'] }, 'YOUTUBE');
     expect(mocks.updateFiles).toHaveBeenCalledWith({ where: { platform: 'YOUTUBE', videoId: { in: ['a'] } }, data: { clearsAt: null } });
   });
