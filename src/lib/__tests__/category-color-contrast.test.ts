@@ -66,7 +66,7 @@ describe('category colours', () => {
   // The theme is an inline style on <html>; these surfaces stay dark on a
   // light palette, so a stylesheet rule puts the dark values back there.
   it('keep the dark values on the Cinematic Watch skin and black poster badges of a light palette', () => {
-    const rule = /html\[data-scheme='light'\]\[data-watch-skin='cinematic'\]:has\(\.hpr-watch\),\s*html\[data-scheme='light'\] \.hpr-on-dark \{([^}]*)\}/.exec(css);
+    const rule = /html\[data-scheme='light'\]\[data-watch-skin='cinematic'\]\[data-mark-watch\],\s*html\[data-scheme='light'\] \.hpr-on-dark \{([^}]*)\}/.exec(css);
     expect(rule).not.toBeNull();
     for (const [key, color] of Object.entries(CATEGORY_COLORS)) {
       expect(rule![1]).toContain(`${key}: ${color} !important;`);
@@ -77,7 +77,7 @@ describe('category colours', () => {
   });
 
   it('take the dark Glass colours on those surfaces under Liquid Glass light', () => {
-    const rule = /html\[data-glass\]\[data-scheme='light'\]\[data-watch-skin='cinematic'\]:has\(\.hpr-watch\),\s*html\[data-glass\]\[data-scheme='light'\] \.hpr-on-dark \{([^}]*)\}/.exec(css);
+    const rule = /html\[data-glass\]\[data-scheme='light'\]\[data-watch-skin='cinematic'\]\[data-mark-watch\],\s*html\[data-glass\]\[data-scheme='light'\] \.hpr-on-dark \{([^}]*)\}/.exec(css);
     expect(rule).not.toBeNull();
     const glassDark = buildGlassThemeStyle('dark', 60);
     for (const key of KEYS) expect(rule![1]).toContain(`${key}: ${glassDark[key]} !important;`);

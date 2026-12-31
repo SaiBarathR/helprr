@@ -11,7 +11,14 @@
    Helprr theme on a light-mode phone (or the reverse) styles the shared
    inputs, badges and buttons for the page they are actually on. The cinematic
    Watch skin is always dark, whatever the theme. */
-@custom-variant dark (&:where(html:not([data-scheme='light']), html:not([data-scheme='light']) *, html[data-watch-skin='cinematic']:has(.hpr-watch), html[data-watch-skin='cinematic']:has(.hpr-watch) *));
+@custom-variant dark (&:where(html:not([data-scheme='light']), html:not([data-scheme='light']) *, html[data-watch-skin='cinematic'][data-mark-watch], html[data-watch-skin='cinematic'][data-mark-watch] *));
+
+/* <root-mark> puts data-mark-* on <html> (src/lib/root-marks.ts). Rules about
+   the whole app key on that, never on `html:has(...)`: with such a rule the
+   browser restyles the whole page whenever anything is added to it. */
+root-mark {
+  display: none;
+}
 
 /* `focus-key:` — keyboard focus only. Some controls (Radix tabs) call focus()
    from their own mousedown handler, and that script focus matches
@@ -279,7 +286,7 @@
    bar; a Safari tab starts below the status bar and has no such band.
    data-ios-app is stamped pre-paint (THEME_BOOTSTRAP_SCRIPT). */
 @media (max-width: 767.98px) and (orientation: portrait) {
-  :root[data-ios-app]:not([data-nav-position="bottom"]):not([data-watch-skin='cinematic']:has(.hpr-watch)) {
+  :root[data-ios-app]:not([data-nav-position="bottom"]):not([data-watch-skin='cinematic'][data-mark-watch]) {
     --top-nav-drop: 27px;
   }
 }
@@ -302,7 +309,7 @@
 }
 
 @media (max-width: 767.98px) {
-  :root:not([data-nav-position="bottom"]):not([data-watch-skin='cinematic']:has(.hpr-watch)) .app-loading-overlay {
+  :root:not([data-nav-position="bottom"]):not([data-watch-skin='cinematic'][data-mark-watch]) .app-loading-overlay {
     top: var(--header-height);
   }
 }
@@ -373,7 +380,7 @@
   /* A full-width bar resting on the tabs (the now-playing bar, an import bar)
      needs a solid foot, so the bar's box takes its surface, and its taps, back
      while one is up. */
-  :root[data-nav-position="bottom"]:has([data-now-playing-bar], [data-footer-bar]) .app-tab-bar {
+  :root[data-nav-position="bottom"]:is([data-mark-player-bar], [data-mark-footer-bar]) .app-tab-bar {
     background: color-mix(in oklab, var(--background) 95%, transparent);
     -webkit-backdrop-filter: blur(8px);
     backdrop-filter: blur(8px);
@@ -460,7 +467,7 @@
 
 /* While the now-playing bar is up, everything else at the foot of the screen
    (floating bars, toasts, the mini player and the page's last rows) clears it. */
-:root:has([data-now-playing-bar]) {
+:root[data-mark-player-bar] {
   --player-bar-height: 3.875rem;
   --footer-cover: calc(var(--footer-height) + var(--player-bar-height));
 }
@@ -468,23 +475,23 @@
 /* The mini video player floats in the bottom corner, 0.75rem above the bars;
    its 9rem height plus that gap is the room the dashboard leaves under its last
    row, and what the offline pill rises by to sit above it, not on it. */
-:root:has([data-mini-player]) {
+:root[data-mark-mini-player] {
   --mini-player-clearance: 9.75rem;
 }
 
 /* The offline "saved data" pill sits above the bars (and the mini player);
    while it shows, the page keeps its last rows clear of both. */
-:root:has([data-browse-notice]) {
+:root[data-mark-browse-notice] {
   --browse-notice-clearance: calc(3.25rem + var(--mini-player-clearance, 0px));
 }
 
-:root:has([data-now-playing-bar]) .app-main {
+:root[data-mark-player-bar] .app-main {
   padding-bottom: calc(var(--footer-height) + var(--player-bar-height) + 1rem + var(--browse-notice-clearance, 0px));
 }
 
 /* While a FloatingActionBar is up, toasts stack above it instead of covering
    its Save / Discard / bulk buttons. */
-:root:has([data-floating-action-bar]) {
+:root[data-mark-action-bar] {
   --floating-bar-clearance: 3.5rem;
 }
 
@@ -1298,7 +1305,7 @@ html {
 
 /* Watch uses CSS arrivals and an immediate Back. Exclude its root from
    native snapshots so an interrupted navigation cannot layer two fades. */
-html[data-watch-skin='cinematic']:has(.hpr-watch) {
+html[data-watch-skin='cinematic'][data-mark-watch] {
   view-transition-name: none;
 }
 
@@ -1482,7 +1489,7 @@ video[data-fill] ~ [data-frame-hold] {
   .hpr-watch-page-enter,
   .hpr-watch-player-enter,
   .hpr-cine-modal,
-  html[data-watch-skin='cinematic']:has(.hpr-watch) [data-slot='dialog-overlay'],
+  html[data-watch-skin='cinematic'][data-mark-watch] [data-slot='dialog-overlay'],
   .animate-hero-zoom,
   .animate-spinner-in {
     animation: none !important;
@@ -1917,7 +1924,7 @@ html[data-scheme='light'] {
   --destructive-text: oklch(0.444 0.177 26.899);
 }
 html:not([data-glass]):not([data-scheme='light']),
-html[data-watch-skin='cinematic']:has(.hpr-watch) {
+html[data-watch-skin='cinematic'][data-mark-watch] {
   --destructive-text: var(--destructive-on-dark);
 }
 [class*='text-destructive']:not([class*='text-destructive-foreground']) {
@@ -1991,7 +1998,7 @@ html[data-glass][data-nav-position='bottom'] .app-tab-surface {
   }
 }
 
-html[data-glass][data-nav-position='bottom']:has([data-now-playing-bar], [data-footer-bar]) .app-tab-bar {
+html[data-glass][data-nav-position='bottom']:is([data-mark-player-bar], [data-mark-footer-bar]) .app-tab-bar {
   background: var(--hpr-glass-bg);
   -webkit-backdrop-filter: blur(var(--hpr-glass-blur)) saturate(var(--hpr-glass-saturate));
   backdrop-filter: blur(var(--hpr-glass-blur)) saturate(var(--hpr-glass-saturate));
@@ -2103,7 +2110,7 @@ html[data-glass] [data-bento-cell] {
 @media (prefers-reduced-transparency: reduce) {
   html[data-glass] .app-chrome-bar,
   html[data-glass][data-nav-position='bottom'] .app-tab-surface,
-  html[data-glass][data-nav-position='bottom']:has([data-now-playing-bar], [data-footer-bar]) .app-tab-bar,
+  html[data-glass][data-nav-position='bottom']:is([data-mark-player-bar], [data-mark-footer-bar]) .app-tab-bar,
   html[data-glass] [data-slot='dialog-content'],
   html[data-glass] [data-slot='alert-dialog-content'],
   html[data-glass] [data-slot='sheet-content'],
@@ -2133,7 +2140,7 @@ html[data-glass] [data-bento-cell] {
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   html[data-glass] .app-chrome-bar,
   html[data-glass][data-nav-position='bottom'] .app-tab-surface,
-  html[data-glass][data-nav-position='bottom']:has([data-now-playing-bar], [data-footer-bar]) .app-tab-bar,
+  html[data-glass][data-nav-position='bottom']:is([data-mark-player-bar], [data-mark-footer-bar]) .app-tab-bar,
   html[data-glass] [data-slot='dialog-content'],
   html[data-glass] [data-slot='alert-dialog-content'],
   html[data-glass] [data-slot='sheet-content'],
@@ -2211,8 +2218,8 @@ html[data-glass] [data-bento-cell] {
 /* ══ Cinematic Watch skin ═════════════════════════════════════════════════
    Opt-in streaming-service presentation for the Watch section, toggled in
    Settings → Appearance. `data-watch-skin` is stamped on <html> pre-paint by
-   THEME_BOOTSTRAP_SCRIPT; `.hpr-watch` (the Watch route layout) scopes it, so
-   the skin never leaks into the rest of Helprr.
+   THEME_BOOTSTRAP_SCRIPT; `data-mark-watch` and `.hpr-watch` (both from the
+   Watch route layout) scope it, so the skin never leaks into the rest of Helprr.
 
    The values below are measured from netflix.com at a 1440px viewport rather
    than eyeballed: ground #141414, a 48px content inset, 24px on the billboard
@@ -2222,8 +2229,9 @@ html[data-glass] [data-bento-cell] {
 
 /* The inset belongs on <main>, not inside the scope: rails cancel the shell
    padding with -mx and re-apply it, so the bleed and the padding have to be
-   the same number or rows sit crooked. :has() keeps it to Watch routes. */
-html[data-watch-skin='cinematic']:has(.hpr-watch) {
+   the same number or rows sit crooked. data-mark-watch keeps it to Watch
+   routes. */
+html[data-watch-skin='cinematic'][data-mark-watch] {
   --main-pad-x: 1rem;
   /* And *no* top inset. The shell's 24px was painting a black strip across
      the top of every Watch route above the masthead — the header is sticky
@@ -2234,7 +2242,7 @@ html[data-watch-skin='cinematic']:has(.hpr-watch) {
 }
 
 @media (min-width: 768px) {
-  html[data-watch-skin='cinematic']:has(.hpr-watch) {
+  html[data-watch-skin='cinematic'][data-mark-watch] {
     --main-pad-x: 3rem;
   }
 }
@@ -2246,7 +2254,7 @@ html[data-watch-skin='cinematic']:has(.hpr-watch) {
    inset 48px on a black page — visible on every Watch route, and most obvious
    before the artwork loaded. Applying the tokens where the shell can see them
    makes the whole viewport one ground, as the site has. */
-html[data-watch-skin='cinematic']:has(.hpr-watch) {
+html[data-watch-skin='cinematic'][data-mark-watch] {
   color-scheme: dark;
   --background: #141414;
   --foreground: #ffffff;
@@ -2303,7 +2311,7 @@ html[data-watch-skin='cinematic']:has(.hpr-watch) {
    Cinematic Watch skin's ground, and badges on a black scrim over artwork
    (.hpr-on-dark). !important for the skin, as above: the theme is an inline
    style on <html>. */
-html[data-scheme='light'][data-watch-skin='cinematic']:has(.hpr-watch),
+html[data-scheme='light'][data-watch-skin='cinematic'][data-mark-watch],
 html[data-scheme='light'] .hpr-on-dark {
   --hpr-green: #5ac893 !important;
   --hpr-rose: #e36a7a !important;
@@ -2321,7 +2329,7 @@ html[data-scheme='light'] .hpr-on-dark {
    resolve on :root, so they are set again here, and --hpr-ink (a button label
    on the accent) is the black these surfaces are. The Cinematic skin keeps its
    own white accent and red scrubber, and Liquid Glass its tint. */
-html[data-scheme='light']:not([data-glass]):not([data-watch-skin='cinematic']:has(.hpr-watch)) .hpr-on-dark {
+html[data-scheme='light']:not([data-glass]):not([data-watch-skin='cinematic'][data-mark-watch]) .hpr-on-dark {
   --hpr-amber: var(--hpr-accent-on-dark);
   --hpr-seek: var(--hpr-accent-on-dark);
   --primary: var(--hpr-accent-on-dark);
@@ -2332,7 +2340,7 @@ html[data-scheme='light']:not([data-glass]):not([data-watch-skin='cinematic']:ha
 
 /* Liquid Glass light: the same dark surfaces take Glass's dark iOS colours
    (GLASS_CHART_COLORS.dark in dashboard-theme.ts). */
-html[data-glass][data-scheme='light'][data-watch-skin='cinematic']:has(.hpr-watch),
+html[data-glass][data-scheme='light'][data-watch-skin='cinematic'][data-mark-watch],
 html[data-glass][data-scheme='light'] .hpr-on-dark {
   --hpr-green: #30D158 !important;
   --hpr-rose: #FF453A !important;
@@ -2345,15 +2353,15 @@ html[data-glass][data-scheme='light'] .hpr-on-dark {
 
 /* Matches the xl: step where the tile and its type scale up. */
 @media (min-width: 1280px) {
-  html[data-watch-skin='cinematic']:has(.hpr-watch) {
+  html[data-watch-skin='cinematic'][data-mark-watch] {
     --hpr-pop-panel: 158px;
   }
 }
 
 /* Every layer that paints a ground has to agree, or the disagreement shows as
    a panel floating on a different colour. */
-html[data-watch-skin='cinematic']:has(.hpr-watch),
-html[data-watch-skin='cinematic']:has(.hpr-watch) body {
+html[data-watch-skin='cinematic'][data-mark-watch],
+html[data-watch-skin='cinematic'][data-mark-watch] body {
   background: #141414;
   background-image: none;
 }
@@ -2377,12 +2385,12 @@ html[data-watch-skin='cinematic'] .hpr-watch:not([data-slot]) {
 
 /* Chrome recedes: on desktop and tablet the sidebar would keep the page from
    ever reaching the viewport edge, which is most of what "cinematic" means. */
-html[data-watch-skin='cinematic']:has(.hpr-watch) [data-app-sidebar] {
+html[data-watch-skin='cinematic'][data-mark-watch] [data-app-sidebar] {
   display: none;
 }
 
 /* With the sidebar gone, <main> clears the left safe area itself. */
-html[data-watch-skin='cinematic']:has(.hpr-watch) {
+html[data-watch-skin='cinematic'][data-mark-watch] {
   --main-inset-left: env(safe-area-inset-left, 0px);
 }
 
@@ -2390,26 +2398,26 @@ html[data-watch-skin='cinematic']:has(.hpr-watch) {
    mode; leaving Helprr's navigation framing a streaming home is exactly the
    "it isn't really full screen" complaint. The Watch masthead carries an Exit
    on every viewport, so there is always a way back. */
-html[data-watch-skin='cinematic']:has(.hpr-watch) [data-app-bottom-nav] {
+html[data-watch-skin='cinematic'][data-mark-watch] [data-app-bottom-nav] {
   display: none;
 }
 
 /* The shell reserves room for that tab bar; with the bar gone the reservation
    is just a dead strip at the foot of every Watch page. */
-html[data-watch-skin='cinematic']:has(.hpr-watch) .app-main {
+html[data-watch-skin='cinematic'][data-mark-watch] .app-main {
   padding-bottom: 0;
 }
 
 /* ...so the footer measures drop it too: the now-playing bar, floating bars and
    toasts sit on the screen's foot rather than above a tab bar that isn't there. */
-html[data-watch-skin='cinematic']:has(.hpr-watch) {
+html[data-watch-skin='cinematic'][data-mark-watch] {
   --footer-height: env(safe-area-inset-bottom, 0px);
   --footer-bar-bottom: 0px;
   --footer-bar-inset: env(safe-area-inset-bottom, 0px);
 }
 
 /* The now-playing bar still needs its room at the foot of a Watch page. */
-html[data-watch-skin='cinematic']:has(.hpr-watch):has([data-now-playing-bar]) .app-main {
+html[data-watch-skin='cinematic'][data-mark-watch][data-mark-player-bar] .app-main {
   padding-bottom: calc(var(--footer-height) + var(--player-bar-height) + 1rem);
 }
 
@@ -2418,7 +2426,7 @@ html[data-watch-skin='cinematic']:has(.hpr-watch):has([data-now-playing-bar]) .a
    data-nav-position any more: with --main-pad-top now 0, top-nav mode had the
    masthead sitting under the status bar. */
 @media (max-width: 767.98px) {
-  html[data-watch-skin='cinematic']:has(.hpr-watch) .app-main {
+  html[data-watch-skin='cinematic'][data-mark-watch] .app-main {
     padding-top: env(safe-area-inset-top, 0px);
   }
 }
@@ -2450,28 +2458,28 @@ html[data-watch-skin='cinematic'] .hpr-watch
    own thin scrollbar draws grey arrow buttons at both ends on Linux and
    Windows. */
 @supports not selector(::-webkit-scrollbar) {
-  html[data-watch-skin='cinematic']:has(.hpr-watch),
+  html[data-watch-skin='cinematic'][data-mark-watch],
   html[data-watch-skin='cinematic'] .hpr-cine-scroll {
     scrollbar-width: thin;
     scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
   }
 }
 
-html[data-watch-skin='cinematic']:has(.hpr-watch) ::-webkit-scrollbar,
+html[data-watch-skin='cinematic'][data-mark-watch] ::-webkit-scrollbar,
 html[data-watch-skin='cinematic'] .hpr-cine-scroll::-webkit-scrollbar {
   width: 10px;
   height: 10px;
   background: transparent;
 }
 
-html[data-watch-skin='cinematic']:has(.hpr-watch) ::-webkit-scrollbar-track,
+html[data-watch-skin='cinematic'][data-mark-watch] ::-webkit-scrollbar-track,
 html[data-watch-skin='cinematic'] .hpr-cine-scroll::-webkit-scrollbar-track {
   background: transparent;
 }
 
 /* Inset by a transparent border rather than a narrower width, so the thumb
    floats clear of the content edge the way an overlay scrollbar does. */
-html[data-watch-skin='cinematic']:has(.hpr-watch) ::-webkit-scrollbar-thumb,
+html[data-watch-skin='cinematic'][data-mark-watch] ::-webkit-scrollbar-thumb,
 html[data-watch-skin='cinematic'] .hpr-cine-scroll::-webkit-scrollbar-thumb {
   background-color: rgba(255, 255, 255, 0.22);
   background-clip: padding-box;
@@ -2479,17 +2487,17 @@ html[data-watch-skin='cinematic'] .hpr-cine-scroll::-webkit-scrollbar-thumb {
   border-radius: 999px;
 }
 
-html[data-watch-skin='cinematic']:has(.hpr-watch) ::-webkit-scrollbar-thumb:hover,
+html[data-watch-skin='cinematic'][data-mark-watch] ::-webkit-scrollbar-thumb:hover,
 html[data-watch-skin='cinematic'] .hpr-cine-scroll::-webkit-scrollbar-thumb:hover {
   background-color: rgba(255, 255, 255, 0.42);
 }
 
-html[data-watch-skin='cinematic']:has(.hpr-watch) ::-webkit-scrollbar-corner,
+html[data-watch-skin='cinematic'][data-mark-watch] ::-webkit-scrollbar-corner,
 html[data-watch-skin='cinematic'] .hpr-cine-scroll::-webkit-scrollbar-corner {
   background: transparent;
 }
 
-html[data-watch-skin='cinematic']:has(.hpr-watch) ::-webkit-scrollbar-button,
+html[data-watch-skin='cinematic'][data-mark-watch] ::-webkit-scrollbar-button,
 html[data-watch-skin='cinematic'] .hpr-cine-scroll::-webkit-scrollbar-button {
   display: none;
 }

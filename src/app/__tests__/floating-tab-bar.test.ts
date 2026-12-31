@@ -64,12 +64,12 @@ describe('floating phone tab bar (nav at the bottom)', () => {
   });
 
   it('gives the bar its surface and taps back while a full-width bar rests on it', () => {
-    const backed = ':root[data-nav-position="bottom"]:has([data-now-playing-bar], [data-footer-bar]) .app-tab-bar';
+    const backed = ':root[data-nav-position="bottom"]:is([data-mark-player-bar], [data-mark-footer-bar]) .app-tab-bar';
     expect(decls(backed)[PHONE]).toMatchObject({
       background: 'color-mix(in oklab, var(--background) 95%, transparent)',
       'pointer-events': 'auto',
     });
-    expect(decls("html[data-glass][data-nav-position='bottom']:has([data-now-playing-bar], [data-footer-bar]) .app-tab-bar")['']['background'])
+    expect(decls("html[data-glass][data-nav-position='bottom']:is([data-mark-player-bar], [data-mark-footer-bar]) .app-tab-bar")['']['background'])
       .toBe('var(--hpr-glass-bg)');
   });
 
