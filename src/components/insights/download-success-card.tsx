@@ -12,7 +12,7 @@ import {
 } from 'recharts';
 import { HPR } from '@/components/widgets/bento-primitives';
 import { ChartTooltip, fmtNum } from '@/components/widgets/prowlarr-stats-shared';
-import { Panel, PanelLoading, PanelEmpty, SuccessRing, useInsightsResource, shortDate, type InsightsRange } from './insights-shared';
+import { Panel, PanelLoading, PanelEmpty, PanelFailed, SuccessRing, useInsightsResource, shortDate, type InsightsRange } from './insights-shared';
 import type { InsightsDownloadsResponse } from '@/types/insights';
 
 function Chip({ label, value, color }: { label: string; value: number; color: string }) {
@@ -64,7 +64,7 @@ export function DownloadSuccessChart({ data }: { data: InsightsDownloadsResponse
 }
 
 export function DownloadSuccessCard({ range }: { range: InsightsRange }) {
-  const { data, loading } = useInsightsResource<InsightsDownloadsResponse>(
+  const { data, loading, failure } = useInsightsResource<InsightsDownloadsResponse>(
     `/api/insights/downloads?from=${range.from}&to=${range.to}`
   );
 
@@ -75,6 +75,8 @@ export function DownloadSuccessCard({ range }: { range: InsightsRange }) {
     <Panel title="Download reliability">
       {loading && !data ? (
         <PanelLoading height={220} />
+      ) : failure ? (
+        <PanelFailed failure={failure} height={220} />
       ) : !hasEvents ? (
         <PanelEmpty message="No download history for this range." height={220} />
       ) : (

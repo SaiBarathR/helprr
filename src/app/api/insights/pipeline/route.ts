@@ -72,12 +72,13 @@ function makeLocalParts(tz: string): (date: Date) => { day: string; hour: number
   };
 }
 
+// Null when the instance doesn't answer at all.
 async function collectEvents(
   client: HistoryClient,
   from: string,
   to: string,
   tz: string
-): Promise<PipelineEvent[]> {
+): Promise<PipelineEvent[] | null> {
   const out: PipelineEvent[] = [];
   const localParts = makeLocalParts(tz);
   for (let page = 1; page <= MAX_PAGES; page++) {
@@ -85,6 +86,7 @@ async function collectEvents(
     try {
       res = await client.getHistory(page, PAGE_SIZE, 'date', 'descending');
     } catch {
+      if (page === 1) return null;
       break;
     }
     const records = res.records ?? [];
@@ -141,7 +143,13 @@ async function getHandler(request: NextRequest): Promise<NextResponse> {
   if (can(user, 'movies.view')) clients.push(...(await getRadarrClients().catch(() => [])).map((i) => i.client));
   if (can(user, 'music.view')) clients.push(...(await getLidarrClients().catch(() => [])).map((i) => i.client));
 
-  const events = (await Promise.all(clients.map((c) => collectEvents(c, from, to, tz)))).flat();
+  const perClient = await Promise.all(clients.map((c) => collectEvents(c, from, to, tz)));
+  // One app that doesn't answer is left out. When none does, there is no
+  // history to report on, which is not the same as an empty one.
+  if (perClient.length > 0 && perClient.every((events) => events === null)) {
+    return NextResponse.json({ error: 'No app answered' }, { status: 502 });
+  }
+  const events = perClient.flatMap((list) => list ?? []);
 
   // Activity by local hour (grabs + imports — the pipeline's heartbeat).
   const hours = new Array<number>(24).fill(0);

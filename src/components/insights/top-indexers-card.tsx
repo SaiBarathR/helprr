@@ -10,7 +10,7 @@ import {
   CHART_MARGIN,
   Y_WIDTH,
 } from '@/components/widgets/prowlarr-stats-shared';
-import { Panel, PanelLoading, PanelEmpty, useInsightsResource, type InsightsRange } from './insights-shared';
+import { Panel, PanelLoading, PanelEmpty, PanelFailed, useInsightsResource, type InsightsRange } from './insights-shared';
 import type { ProwlarrStats } from '@/lib/prowlarr-client';
 
 const TOP_N = 8;
@@ -18,7 +18,7 @@ const TOP_N = 8;
 export function TopIndexersCard({ range }: { range: InsightsRange }) {
   // Prowlarr's indexerstats accepts only startDate; the range's `from` drives it.
   const startDate = `${range.from}T00:00:00.000Z`;
-  const { data, loading } = useInsightsResource<ProwlarrStats>(
+  const { data, loading, failure } = useInsightsResource<ProwlarrStats>(
     `/api/prowlarr/stats?startDate=${encodeURIComponent(startDate)}`
   );
 
@@ -40,6 +40,8 @@ export function TopIndexersCard({ range }: { range: InsightsRange }) {
     >
       {loading && !data ? (
         <PanelLoading height={240} />
+      ) : failure ? (
+        <PanelFailed failure={failure} height={240} />
       ) : rows.length === 0 ? (
         <PanelEmpty message="No Prowlarr indexer activity for this range." height={240} />
       ) : (

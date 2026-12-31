@@ -4,7 +4,7 @@ import * as React from 'react';
 import Link from '@/components/ui/app-link';
 import { HPR, mix } from '@/components/widgets/bento-primitives';
 import { formatBytes } from '@/lib/format';
-import { Panel, PanelLoading, PanelEmpty, useInsightsResource } from './insights-shared';
+import { Panel, PanelLoading, PanelEmpty, PanelFailed, useInsightsResource } from './insights-shared';
 import { kindQuery, type MediaAnalysisKindFilter } from './technical-breakdown-card';
 import type { MediaAnalysisResponse, MediaAnalysisUpgradeCandidate } from '@/types/insights';
 
@@ -94,7 +94,7 @@ export function CandidateRow({ c }: { c: MediaAnalysisUpgradeCandidate }) {
 }
 
 export function QualityScoreCard({ kind }: { kind: MediaAnalysisKindFilter }) {
-  const { data, loading } = useInsightsResource<MediaAnalysisResponse>(
+  const { data, loading, failure } = useInsightsResource<MediaAnalysisResponse>(
     `/api/insights/media-analysis${kindQuery(kind)}`
   );
 
@@ -105,8 +105,10 @@ export function QualityScoreCard({ kind }: { kind: MediaAnalysisKindFilter }) {
     <Panel title="Quality scores">
       {loading && !data ? (
         <PanelLoading height={260} />
+      ) : failure ? (
+        <PanelFailed failure={failure} height={260} />
       ) : !quality || quality.avgScore === null ? (
-        <PanelEmpty message="Not enough technical metadata to score files." height={260} />
+        <PanelEmpty message={data && !data.available.movies && !data.available.series ? 'No library data available.' : 'Not enough technical metadata to score files.'} height={260} />
       ) : (
         <div className="flex flex-col gap-4">
           <div className="flex items-center gap-4">

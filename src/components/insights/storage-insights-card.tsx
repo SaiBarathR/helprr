@@ -4,7 +4,7 @@ import * as React from 'react';
 import Link from '@/components/ui/app-link';
 import { HPR, mix } from '@/components/widgets/bento-primitives';
 import { formatBytes } from '@/lib/format';
-import { Panel, PanelLoading, PanelEmpty, Stat, useInsightsResource } from './insights-shared';
+import { Panel, PanelLoading, PanelEmpty, PanelFailed, Stat, useInsightsResource } from './insights-shared';
 import type { InsightsStorageItem, InsightsStorageResponse } from '@/types/insights';
 
 export const KIND_COLOR: Record<InsightsStorageItem['kind'], string> = {
@@ -44,7 +44,7 @@ export function StorageItemRow({ item, maxSize }: { item: InsightsStorageItem; m
 }
 
 export function StorageInsightsCard() {
-  const { data, loading } = useInsightsResource<InsightsStorageResponse>('/api/insights/storage');
+  const { data, loading, failure } = useInsightsResource<InsightsStorageResponse>('/api/insights/storage');
 
   const maxSize = data?.topItems[0]?.sizeOnDisk ?? 0;
   const hasData =
@@ -59,6 +59,8 @@ export function StorageInsightsCard() {
     <Panel title="Storage breakdown">
       {loading && !data ? (
         <PanelLoading height={220} />
+      ) : failure ? (
+        <PanelFailed failure={failure} height={220} />
       ) : !hasData ? (
         <PanelEmpty message="No library data available." height={220} />
       ) : (

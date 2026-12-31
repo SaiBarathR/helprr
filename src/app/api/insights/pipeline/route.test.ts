@@ -15,7 +15,7 @@ vi.mock('@/lib/service-helpers', () => ({
 import { GET } from './route';
 
 const load = async () => {
-  const res = await GET(new NextRequest('http://localhost/api/insights/pipeline?from=2026-12-01&to=2026-12-31'), undefined as never);
+  const res = await GET(new NextRequest('http://localhost/api/insights/pipeline?from=2026-12-01&to=2026-12-31'));
   return { status: res.status, body: await res.json() };
 };
 
@@ -33,4 +33,9 @@ it('matches a grab to its import and its failure by the record\'s download id', 
   expect(body.latency).toEqual({ medianMins: 40, p90Mins: 40, samples: 1 });
   expect(body.indexers).toContainEqual({ name: 'Beta', grabs: 1, failures: 1 });
   expect(body.releaseGroups).toEqual([{ name: 'GRP', imports: 1 }]);
+});
+
+it('says nothing answered instead of reporting an empty history', async () => {
+  mocks.getHistory.mockRejectedValue(new Error('connect ECONNREFUSED'));
+  expect((await load()).status).toBe(502);
 });
