@@ -119,7 +119,6 @@ export function DownloadCleanerTab({ onDirtyChange, active = true }: Props) {
   // whenever it arrives — mirrors the old refresh-on-mount.
   useEffect(() => {
     if (configQuery.data && configQuery.data !== serverSnapshot.current) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- seed the editable config and dirty baseline together when server data arrives
       setCfg(configQuery.data.config);
       setRules(configQuery.data.seedingRules);
       serverSnapshot.current = configQuery.data;

@@ -127,7 +127,6 @@ export function QueueCleanerTab({ onDirtyChange, active = true }: Props) {
   // Seed the editable form (and dirty-detection baseline) from server state.
   useEffect(() => {
     if (configQuery.data && configQuery.data !== serverSnapshot.current) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- seed the editable config and dirty baseline together when server data arrives
       setCfg(configQuery.data.config);
       setStallRules(configQuery.data.stallRules);
       setSlowRules(configQuery.data.slowRules);
