@@ -17,9 +17,9 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@/lib/auth', () => ({
-  requireUserCapability: async (cap: Capability) => {
+  requireUserAllCapabilities: async (caps: readonly Capability[]) => {
     if (!mocks.user) return { ok: false, response: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) };
-    return can(mocks.user as never, cap)
+    return caps.every((cap) => can(mocks.user as never, cap))
       ? { ok: true, user: mocks.user, session: {} }
       : { ok: false, response: NextResponse.json({ error: 'Forbidden' }, { status: 403 }) };
   },

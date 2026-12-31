@@ -8,6 +8,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 const route = vi.hoisted(() => ({ pathname: '/calendar', loading: false }));
 // The shared filter menus are a sheet on phones and a dropdown from md up.
 const viewport = vi.hoisted(() => ({ phone: false }));
+const access = vi.hoisted(() => ({ hidden: [] as string[] }));
 const calendar = vi.hoisted(() => ({
   events: null as null | Array<Record<string, unknown>>,
   loading: false,
@@ -23,6 +24,7 @@ vi.mock('@tanstack/react-query', () => ({
     ? { data: monitoredDefault.pending ? undefined : { calendarMonitoredOnly: monitoredDefault.value }, isPending: monitoredDefault.pending }
     : { data: arr.instances }),
 }));
+vi.mock('@/components/permission-provider', () => ({ useCan: (cap: string) => !access.hidden.includes(cap) }));
 vi.mock('next/navigation', () => ({
   usePathname: () => route.pathname,
   useSearchParams: () => new URLSearchParams(),
@@ -94,6 +96,7 @@ async function settleScroll() {
 }
 
 beforeEach(() => {
+  access.hidden = [];
   arr.instances = undefined;
   monitoredDefault.value = false;
   monitoredDefault.pending = false;
@@ -438,6 +441,20 @@ it.each(['agenda', 'week', 'month'] as const)('keeps the instance filter in the 
   useUIStore.setState({ calendarView: view });
   render(<CalendarPage />);
   expect(screen.getAllByRole('button', { name: 'Instance: All instances' }).length).toBeGreaterThan(0);
+});
+
+it('offers no type or instance of a library the user may not see, and drops a saved one', () => {
+  access.hidden = ['movies.view'];
+  arr.instances = [
+    { id: 'r1', label: 'radarr', type: 'RADARR' },
+    { id: 's1', label: 'sonarr', type: 'SONARR' },
+  ];
+  useUIStore.setState({ calendarTypeFilter: 'movie', calendarInstanceFilter: 'r1' });
+  render(<CalendarPage />);
+  expect(screen.queryAllByRole('button', { name: 'Show movies only' })).toHaveLength(0);
+  expect(screen.getAllByRole('button', { name: 'Show episodes only' }).length).toBeGreaterThan(0);
+  expect(screen.getAllByRole('button', { name: 'Show all types' })[0].getAttribute('aria-pressed')).toBe('true');
+  expect(useUIStore.getState().calendarInstanceFilter).toBe('all');
 });
 
 it('keeps a saved instance pick until the configured list has loaded', () => {

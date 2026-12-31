@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { requireUserAllCapabilities } from '@/lib/auth';
+import { maySeeArrService } from '@/lib/arr-visibility';
 import { withApiLogging } from '@/lib/api-logger';
 import { resolveConnection } from '@/lib/arr-instances';
 import { arrClientFor } from '@/lib/manual-downloads/preflight';
@@ -25,7 +26,7 @@ async function postHandler(request: Request, { params }: { params: Promise<{ id:
     return NextResponse.json({ error: error instanceof ManualDownloadRequestError ? error.message : 'Invalid request.' }, { status: 400 });
   }
   const download = await prisma.manualDownload.findUnique({ where: { id }, include: { files: true } });
-  if (!download) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  if (!download || !maySeeArrService(auth.user, download.service)) return NextResponse.json({ error: 'Not found' }, { status: 404 });
   if (download.mode !== 'QBIT_REVIEWED' || !download.instanceId || !download.arrItemId) {
     return NextResponse.json({ error: 'This download is not imported by Helprr.' }, { status: 409 });
   }

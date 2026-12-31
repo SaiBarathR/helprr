@@ -31,7 +31,7 @@ import { jsonFetcher } from '@/lib/query-fetch';
 import { queryKeys } from '@/lib/query-keys';
 import { invalidateActivity } from '@/lib/query-invalidation';
 import { useUIStore } from '@/lib/store';
-import { useCan } from '@/components/permission-provider';
+import { useVisibleArr } from '@/components/use-visible-arr';
 import { type InstanceOption, withAppName } from '@/components/instance-filter';
 import { ActiveFilterBar, FilterDot, filterButtonLabel, type ActiveFilter } from '@/components/ui/active-filter-bar';
 import { getDefaultActivitySortDirection } from '@/lib/activity-queue-sort';
@@ -74,7 +74,13 @@ export default function ActivityPage() {
     setLinkViewKey(searchParamsKey);
     setLinkView(activityLinkView(searchParams));
   }
-  const sources = useMemo(() => (linkView ? linkView.sources : savedSources), [linkView, savedSources]);
+  // The server leaves out the apps whose library the viewer may not see, so
+  // their sources and instances aren't offered, and a pick of one is ignored.
+  const visibleArr = useVisibleArr();
+  const sources = useMemo(
+    () => (linkView ? linkView.sources : savedSources).filter((source) => visibleArr.has(source)),
+    [linkView, savedSources, visibleArr],
+  );
   // Tab priority: an explicit ?tab (a widget or push-notification deep-link) wins
   // and is applied here on the first paint; otherwise we resume the last-used tab
   // from the persisted store after hydration (the nav item / a generic "view
@@ -87,9 +93,6 @@ export default function ActivityPage() {
     return t && isTabKey(t) ? t : 'queue';
   });
   const queryClient = useQueryClient();
-  // Lidarr's downloads are music: the server leaves them out without music.view,
-  // so its source and instances aren't offered as filters either.
-  const canViewMusic = useCan('music.view');
   // arr instances for the per-instance filter (shown only when >1 instance).
   const { data: arrConnections = [] } = useQuery({
     // Distinct from queryKeys.instances() (['instances','all'] → /api/services); this
@@ -98,7 +101,7 @@ export default function ActivityPage() {
     queryKey: queryKeys.arrInstances(),
     queryFn: jsonFetcher<Array<{ id: string; label: string; type: string }>>('/api/instances'),
     select: (conns) => Array.isArray(conns)
-      ? conns.filter((c) => c.type === 'SONARR' || c.type === 'RADARR' || (c.type === 'LIDARR' && canViewMusic))
+      ? conns.filter((c) => visibleArr.has(c.type.toLowerCase()))
       : [],
     staleTime: 5 * 60_000,
   });
@@ -248,7 +251,7 @@ export default function ActivityPage() {
       const headers = { 'Content-Type': 'application/json' };
       const targets = arrConnections.length > 0
         ? arrConnections.map((connection) => ({ service: connection.type.toLowerCase(), instanceId: connection.id }))
-        : ['sonarr', 'radarr', 'lidarr'].map((service) => ({ service, instanceId: undefined }));
+        : [...visibleArr].map((service) => ({ service, instanceId: undefined }));
       const results = await Promise.allSettled(targets.map(({ service, instanceId }) => {
         const url = `/api/${service}/command${instanceId ? `?instanceId=${encodeURIComponent(instanceId)}` : ''}`;
         return fetch(url, { method: 'POST', headers, body });
@@ -316,7 +319,7 @@ export default function ActivityPage() {
             >
               All
             </ResponsiveMenuCheckboxItem>
-            {FILTER_OPTIONS.filter((opt) => opt.key !== 'all' && (opt.key !== 'lidarr' || canViewMusic)).map((opt) => (
+            {FILTER_OPTIONS.filter((opt) => visibleArr.has(opt.key)).map((opt) => (
               <ResponsiveMenuCheckboxItem
                 key={opt.key}
                 checked={sources.includes(opt.key)}

@@ -24,11 +24,13 @@ const client = {
   getQueue: vi.fn(async (page: number, pageSize: number) => ({ records: queue.slice((page - 1) * pageSize, page * pageSize), totalRecords: queue.length })),
 };
 
+const ALL = ['sonarr', 'radarr', 'lidarr'] as const;
+
 describe('Activity queue reads', () => {
   it('finds downloads waiting on a manual import anywhere in the whole queue', async () => {
     mocks.radarr.mockResolvedValue([{ connection: { id: 'r1', label: 'Radarr' }, client }]);
 
-    const result = await getQueueNeedingImportCached({ includeLidarr: true });
+    const result = await getQueueNeedingImportCached({ sources: ALL });
 
     expect(result.totalRecords).toBe(1);
     expect(result.records).toEqual([expect.objectContaining({ id: 450, source: 'radarr', instanceId: 'r1' })]);
@@ -38,7 +40,7 @@ describe('Activity queue reads', () => {
   it('still serves one page of each instance for the Queue tab', async () => {
     mocks.radarr.mockResolvedValue([{ connection: { id: 'r1', label: 'Radarr' }, client }]);
 
-    const result = await getQueueCached(2, 50, { includeLidarr: true });
+    const result = await getQueueCached(2, 50, { sources: ALL });
 
     expect(result.records.map((r) => r.id)).toEqual(Array.from({ length: 50 }, (_, n) => 51 + n));
     expect(result.totalRecords).toBe(450);
@@ -51,8 +53,8 @@ describe('Activity queue reads', () => {
       { connection: { id: 'r-down', label: 'Down' }, client: down },
     ]);
 
-    await getQueueCached(1, 50, { includeLidarr: true });
-    const second = await getQueueCached(2, 50, { includeLidarr: true });
+    await getQueueCached(1, 50, { sources: ALL });
+    const second = await getQueueCached(2, 50, { sources: ALL });
 
     expect(down.getQueue).toHaveBeenCalledOnce();
     expect(second.records).toHaveLength(50);

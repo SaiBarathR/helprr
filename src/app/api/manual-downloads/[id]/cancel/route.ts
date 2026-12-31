@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { requireUserAllCapabilities } from '@/lib/auth';
 import { can } from '@/lib/permissions';
+import { maySeeArrService } from '@/lib/arr-visibility';
 import { withApiLogging } from '@/lib/api-logger';
 import { cancelManualDownload, ManualDownloadCancelError } from '@/lib/manual-downloads/cancel';
 import { TORRENT_DELETE_REFUSALS, TorrentDeleteUnconfirmedError } from '@/lib/file-audit';
@@ -23,7 +24,7 @@ async function postHandler(request: Request, { params }: { params: Promise<{ id:
     removeTitle: body?.removeTitle === true,
   };
   const download = await prisma.manualDownload.findUnique({ where: { id } });
-  if (!download) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  if (!download || !maySeeArrService(auth.user, download.service)) return NextResponse.json({ error: 'Not found' }, { status: 404 });
   // Destructive choices need their own capabilities.
   if (options.removeFromClient && !can(auth.user, 'torrents.delete')) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   if (options.removeTitle && !can(auth.user, download.service === 'RADARR' ? 'movies.delete' : 'series.delete')) {

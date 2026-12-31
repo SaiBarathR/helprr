@@ -60,16 +60,21 @@ export function RandomWatchWidget({
     'random-watch',
     { type: 'any', watch: 'all' },
   );
+  // Only from the libraries the viewer may see: a saved pick of the other means any.
+  const types = (['any', 'movie', 'series'] as FilterType[]).filter(
+    (t) => t === 'any' || hasCapability(me, t === 'movie' ? 'movies.view' : 'series.view'),
+  );
+  const type = types.includes(filters.type) ? filters.type : 'any';
   const watch = canFilterUnwatched && filters.watch === 'unwatched' ? 'unwatched' : 'all';
   const fetchFn = useCallback(
-    (signal?: AbortSignal) => fetchRandomWatch(filters.type, watch, signal),
-    [filters.type, watch],
+    (signal?: AbortSignal) => fetchRandomWatch(type, watch, signal),
+    [type, watch],
   );
   const { data, loading, refresh } = useWidgetData<RandomWatchResponse>({
     fetchFn,
     refreshInterval,
     enabled: !editMode,
-    cacheKey: `random-watch-${filters.type}-${watch}`,
+    cacheKey: `random-watch-${type}-${watch}`,
   });
   const [rolling, setRolling] = useState(false);
   const reroll = async () => {
@@ -160,10 +165,10 @@ export function RandomWatchWidget({
           role="group"
           aria-label="Random pick filters"
         >
-          {(['any', 'movie', 'series'] as FilterType[]).map((t) => (
+          {types.map((t) => (
             <FilterChip
               key={t}
-              active={filters.type === t}
+              active={type === t}
               disabled={editMode}
               onClick={() => setFilters((prev) => ({ ...prev, type: t }))}
             >
@@ -196,7 +201,7 @@ export function RandomWatchWidget({
         </EmptyState>
       ) : (
         <PickHero
-          key={`${filters.type}:${watch}:${pick.mediaType}:${pick.instanceId}:${pick.id}`}
+          key={`${type}:${watch}:${pick.mediaType}:${pick.instanceId}:${pick.id}`}
           pick={pick}
           narrow={narrow}
           editMode={editMode}

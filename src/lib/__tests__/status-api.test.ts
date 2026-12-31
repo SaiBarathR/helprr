@@ -25,7 +25,10 @@ vi.mock('@/lib/service-helpers', () => ({
   getLidarrClients: mocks.getLidarrClients,
 }));
 vi.mock('@/lib/activity-queue', () => ({ getQueueCached: mocks.getQueueCached }));
-vi.mock('@/lib/calendar-events', () => ({ fetchServiceCalendarEvents: mocks.fetchEvents }));
+vi.mock('@/lib/calendar-events', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/calendar-events')>()),
+  fetchServiceCalendarEvents: mocks.fetchEvents,
+}));
 vi.mock('@/lib/cache/json-cache', () => ({ getCachedJson: mocks.getCachedJson, setCachedJson: mocks.setCachedJson }));
 vi.mock('@/lib/db', () => ({ prisma: { notificationHistory: { count: mocks.notificationCount } } }));
 
@@ -162,12 +165,12 @@ describe('buildStatusSummary', () => {
 describe('Lidarr downloads in the status API', () => {
   it('counts them only while the owner may see the music library, under its own cache key', async () => {
     await buildStatusSummary(USER, new Set<Capability>(['activity.view']), NOW);
-    expect(mocks.getQueueCached).toHaveBeenLastCalledWith(1, 100, { includeLidarr: true });
+    expect(mocks.getQueueCached).toHaveBeenLastCalledWith(1, 100, { sources: ['sonarr', 'radarr', 'lidarr'] });
     expect(mocks.setCachedJson).toHaveBeenLastCalledWith('status-api', 'summary|activity.view', expect.any(Object), 10);
 
     await buildStatusSummary(NO_MUSIC, new Set<Capability>(['activity.view']), NOW);
-    expect(mocks.getQueueCached).toHaveBeenLastCalledWith(1, 100, { includeLidarr: false });
-    expect(mocks.setCachedJson).toHaveBeenLastCalledWith('status-api', 'summary|activity.view|no-lidarr', expect.any(Object), 10);
+    expect(mocks.getQueueCached).toHaveBeenLastCalledWith(1, 100, { sources: ['sonarr', 'radarr'] });
+    expect(mocks.setCachedJson).toHaveBeenLastCalledWith('status-api', 'summary|activity.view:no-lidarr', expect.any(Object), 10);
   });
 
   it('keeps the cache key of an owner who may see music as it was', async () => {
@@ -184,11 +187,26 @@ describe('Lidarr downloads in the status API', () => {
     expect(await titles(NO_MUSIC)).toEqual(['episode:A', 'movie:B', 'movie:D']);
   });
 
+  it('leaves out series and movies the same way, under their own cache keys', async () => {
+    for (const [hidden, sources, key, upcoming] of [
+      ['series.view', ['radarr', 'lidarr'], ':no-sonarr', ['movie:B', 'album:C', 'movie:D']],
+      ['movies.view', ['sonarr', 'lidarr'], ':no-radarr', ['episode:A', 'album:C']],
+    ] as const) {
+      const owner = { id: 'u3', role: 'member', template: 'member', permissions: { [hidden]: false } } as unknown as User;
+      const summary = await buildStatusSummary(owner, new Set<Capability>(['activity.view', 'calendar.view']), NOW);
+      expect(summary.upcoming?.map((e) => `${e.type}:${e.title}`)).toEqual(upcoming);
+      expect(mocks.getQueueCached).toHaveBeenLastCalledWith(1, 100, { sources });
+      expect(mocks.setCachedJson).toHaveBeenLastCalledWith('status-api', `summary|activity.view,calendar.view${key}`, expect.any(Object), 10);
+      await buildStatusQueue(owner, NOW);
+      expect(mocks.getQueueCached).toHaveBeenLastCalledWith(1, 100, { sources });
+    }
+  });
+
   it('lists them only while the owner may see the music library', async () => {
     await buildStatusQueue(USER, NOW);
-    expect(mocks.getQueueCached).toHaveBeenLastCalledWith(1, 100, { includeLidarr: true });
+    expect(mocks.getQueueCached).toHaveBeenLastCalledWith(1, 100, { sources: ['sonarr', 'radarr', 'lidarr'] });
     await buildStatusQueue(NO_MUSIC, NOW);
-    expect(mocks.getQueueCached).toHaveBeenLastCalledWith(1, 100, { includeLidarr: false });
+    expect(mocks.getQueueCached).toHaveBeenLastCalledWith(1, 100, { sources: ['sonarr', 'radarr'] });
   });
 });
 

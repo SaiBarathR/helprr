@@ -5,6 +5,7 @@ import { getCacheImagesEnabled, releaseCacheLock, tryAcquireCacheLock } from '@/
 import { getRedisClient } from '@/lib/redis';
 import { logger } from '@/lib/logger';
 import { getJellyfinUserContext, isJellyfinUnavailable } from '@/lib/service-helpers';
+import { hiddenArrKey, visibleArrSources } from '@/lib/arr-visibility';
 import { getAppTimeZone, normalizeTimeZone, toZonedDate } from '@/lib/timezone';
 import { arrKey } from '@/types/watch-status';
 import type { JellyfinItem } from '@/types/jellyfin';
@@ -38,7 +39,7 @@ const WAIT_DELAY_MS = 500;
 // the tail anyway, and hard-excludes also live in the profile).
 const LIVE_FEEDBACK_LIMIT = 2000;
 
-type EngineUser = Pick<User, 'id' | 'role' | 'jellyfinUserId'>;
+type EngineUser = Pick<User, 'id' | 'role' | 'jellyfinUserId' | 'template' | 'permissions'>;
 
 interface EngineSnapshot {
   response: RecommendationsResponse;
@@ -69,8 +70,9 @@ async function getGeneration(userId: string): Promise<string | null> {
   }
 }
 
-function cacheSeed(userId: string, generation: string): string {
-  return `user:${userId}:g:${generation}`;
+/** Also names the libraries hidden from the user, so losing one takes effect at once. */
+function cacheSeed(user: EngineUser, generation: string): string {
+  return `user:${user.id}:g:${generation}${hiddenArrKey(visibleArrSources(user))}`;
 }
 
 // ─── Continue watching (Jellyfin resume → in-app items) ─────────────────────
@@ -270,7 +272,7 @@ async function getSnapshot(user: EngineUser): Promise<EngineSnapshot> {
   const generation = await getGeneration(user.id);
   if (generation === null) return buildSnapshot(user);
 
-  const seed = cacheSeed(user.id, generation);
+  const seed = cacheSeed(user, generation);
   const cached = await getCachedJson<EngineSnapshot>(CACHE_SCOPE, seed);
   if (cached) return cached;
 

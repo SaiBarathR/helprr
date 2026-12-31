@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ replace: vi.fn(), jellyfin: false }));
+const mocks = vi.hoisted(() => ({ replace: vi.fn(), jellyfin: false, hidden: [] as string[] }));
 
 vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams() }));
 vi.mock('@/components/layout/navigation-provider', () => ({ useAppRouter: () => ({ replace: mocks.replace }) }));
@@ -14,7 +14,7 @@ vi.mock('@/components/ui/app-link', () => ({
 }));
 vi.mock('@/components/permission-provider', () => ({
   useMe: () => ({ id: 'sai', jellyfinLinked: mocks.jellyfin }),
-  hasCapability: () => mocks.jellyfin,
+  hasCapability: (_me: unknown, cap: string) => (cap === 'jellyfin.view' ? mocks.jellyfin : !mocks.hidden.includes(cap)),
 }));
 
 import { RandomWatchView } from './random-watch';
@@ -36,6 +36,7 @@ const defaultFetch = fetchMock.getMockImplementation()!;
 
 beforeEach(() => {
   mocks.jellyfin = false;
+  mocks.hidden = [];
   fetchMock.mockClear();
   fetchMock.mockImplementation(defaultFetch);
   vi.stubGlobal('fetch', fetchMock);
@@ -50,6 +51,28 @@ const renderView = () => render(
     <RandomWatchView />
   </QueryClientProvider>,
 );
+
+describe('Random with a hidden library', () => {
+  it('offers and rolls only the library the user may see, whatever was saved', async () => {
+    mocks.hidden = ['movies.view'];
+    useUIStore.setState({ randomFilters: { ...DEFAULT_RANDOM_WATCH_PREFS, type: 'movie', runtime: 'under90' } });
+    renderView();
+    await waitFor(() => expect(rollUrls()).toHaveLength(1));
+    expect(lastRoll().get('type')).toBe('any');
+    // The length is for movies only.
+    expect(lastRoll().get('runtime')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Movies' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Series' })).toBeDefined();
+  });
+
+  it('says why there is no pick when the user may see neither library', async () => {
+    mocks.hidden = ['movies.view', 'series.view'];
+    fetchMock.mockImplementation(async () => ({ ok: true, status: 200, json: async () => ({ pick: null, poolSize: 0 }) }) as never);
+    renderView();
+    expect(await screen.findByText(/which your account can't see/)).toBeDefined();
+    expect(screen.queryByText(/Configure Sonarr/)).toBeNull();
+  });
+});
 
 describe('Random genre and length filters', () => {
   it('lists the library genres, and rolls and remembers the chosen genre and length', async () => {

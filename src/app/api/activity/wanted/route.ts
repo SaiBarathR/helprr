@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSonarrClients, getRadarrClients, getLidarrClients } from '@/lib/service-helpers';
 import { requireUserCapability } from '@/lib/auth';
-import { can } from '@/lib/permissions';
+import { visibleArrSources, type ArrSource } from '@/lib/arr-visibility';
 import { withApiLogging } from '@/lib/api-logger';
 import { parsePageParams } from '@/lib/pagination';
 
@@ -13,7 +13,7 @@ const WANTED_CACHE_HEADERS = {
 } as const;
 
 type WantedType = 'missing' | 'cutoff';
-type WantedSource = 'sonarr' | 'radarr' | 'lidarr';
+type WantedSource = ArrSource;
 type WantedPageResponse<T> = {
   page: number;
   pageSize: number;
@@ -68,9 +68,9 @@ type WantedRecord = { id?: number; artistId?: number };
 
 // Server-side filter dimensions. `sources` (empty/undefined = all sources) and
 // `instanceId` (undefined = all instances) intersect: a bucket survives only if
-// it matches both. `includeLidarr` is false for a viewer without music.view.
+// it matches both. `visible` holds the apps whose library the viewer may see.
 // `includeUnmonitored` adds each instance's unmonitored list after the monitored ones.
-type WantedFilter = { sources?: WantedSource[]; instanceId?: string; includeLidarr: boolean; includeUnmonitored?: boolean };
+type WantedFilter = { sources?: WantedSource[]; instanceId?: string; visible: readonly WantedSource[]; includeUnmonitored?: boolean };
 
 type WantedBucket = {
   source: WantedSource;
@@ -87,12 +87,13 @@ type WantedBucket = {
 // The filter narrows which buckets exist (by source set and/or instance), so
 // totalRecords and the page slice fall out correctly with no other edits.
 async function buildWantedBuckets(type: WantedType, filter: WantedFilter): Promise<WantedBucket[]> {
-  const { sources, instanceId, includeLidarr, includeUnmonitored } = filter;
-  const want = (s: WantedSource) => !sources || sources.length === 0 || sources.includes(s);
+  const { sources, instanceId, visible, includeUnmonitored } = filter;
+  const want = (s: WantedSource) =>
+    visible.includes(s) && (!sources || sources.length === 0 || sources.includes(s));
   const [sonarrClients, radarrClients, lidarrClients] = await Promise.all([
     want('sonarr') ? getSonarrClients().catch(() => []) : Promise.resolve([]),
     want('radarr') ? getRadarrClients().catch(() => []) : Promise.resolve([]),
-    includeLidarr && want('lidarr') ? getLidarrClients().catch(() => []) : Promise.resolve([]),
+    want('lidarr') ? getLidarrClients().catch(() => []) : Promise.resolve([]),
   ]);
 
   const makeFetch = (client: WantedCapableClient<WantedRecord>, options: WantedReadOptions): WantedFetcher<WantedRecord> =>
@@ -263,8 +264,7 @@ async function getHandler(request: NextRequest) {
     const instanceIdParam = searchParams.get('instanceId')?.trim();
     const instanceId = instanceIdParam ? instanceIdParam : undefined;
 
-    // Lidarr's albums only for viewers who may see the music library.
-    const filter: WantedFilter = { sources, instanceId, includeLidarr: can(auth.user, 'music.view') };
+    const filter: WantedFilter = { sources, instanceId, visible: visibleArrSources(auth.user) };
 
     if (typeParam !== null && type === null) {
       return NextResponse.json({ error: 'Unknown wanted type' }, { status: 400 });

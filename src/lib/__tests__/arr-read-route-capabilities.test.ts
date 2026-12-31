@@ -117,7 +117,7 @@ const cases: Case[] = [
     invoke: (i) => radarrTags(req('/api/radarr/tags', i)) },
   { name: 'Lidarr tags', anyOf: ['music.view', 'music.add'], service: 'lidarr',
     invoke: (i) => lidarrTags(req('/api/lidarr/tags', i)) },
-  { name: 'Sonarr episodes', anyOf: ['series.view', 'activity.manage', 'series.manageFiles'], service: 'sonarr',
+  { name: 'Sonarr episodes', anyOf: ['series.view', 'series.manageFiles'], service: 'sonarr',
     invoke: (i) => sonarrEpisodes(req('/api/sonarr/7/episodes', i), withId('7')) },
   { name: 'dashboard layout list', anyOf: ['dashboard.view', 'settings.dashboardRefresh'], service: null,
     invoke: () => layoutsList() },

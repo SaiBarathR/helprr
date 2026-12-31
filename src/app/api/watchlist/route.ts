@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { requireUserCapability } from '@/lib/auth';
+import { can } from '@/lib/permissions';
 import { withApiLogging } from '@/lib/api-logger';
 import {
   ensureTagIds,
@@ -93,11 +94,14 @@ async function getHandler(request: NextRequest): Promise<NextResponse> {
     orderBy: { addedAt: 'desc' },
   });
 
-  // RADARR/SONARR items need the library too: their id is per instance.
+  // RADARR/SONARR items need the library too: their id is per instance. Links go
+  // to the library only for a viewer who can open it there.
+  const canViewMovies = can(auth.user, 'movies.view');
+  const canViewSeries = can(auth.user, 'series.view');
   const needed = {
-    tmdbMovie: items.some((i) => (i.source === 'TMDB' || i.source === 'RADARR') && i.mediaType === 'movie'),
-    tvdbSeries: items.some((i) => (i.source === 'TVDB' || i.source === 'SONARR') && i.mediaType === 'series'),
-    tmdbSeries: items.some((i) => i.source === 'TMDB' && i.mediaType === 'series'),
+    tmdbMovie: canViewMovies && items.some((i) => (i.source === 'TMDB' || i.source === 'RADARR') && i.mediaType === 'movie'),
+    tvdbSeries: canViewSeries && items.some((i) => (i.source === 'TVDB' || i.source === 'SONARR') && i.mediaType === 'series'),
+    tmdbSeries: canViewSeries && items.some((i) => i.source === 'TMDB' && i.mediaType === 'series'),
   };
   const lookups =
     needed.tmdbMovie || needed.tvdbSeries || needed.tmdbSeries

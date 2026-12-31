@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => ({
   occUpdateMany: vi.fn(),
   occUpsert: vi.fn(),
   region: 'US',
+  user: { id: 'u1', role: 'admin' } as Record<string, unknown>,
 }));
 
 vi.mock('@/lib/cache/arr-library', () => ({ loadCachedArrLibrary: mocks.library }));
@@ -30,7 +31,7 @@ vi.mock('@/lib/service-helpers', () => ({
   getTMDBClient: mocks.getTMDBClient,
 }));
 vi.mock('@/lib/anilist-client', () => ({ getAnimeNextAiringEpisode: vi.fn() }));
-vi.mock('@/lib/auth', () => ({ requireUserCapability: vi.fn(async () => ({ ok: true, user: { id: 'u1', role: 'admin' } })) }));
+vi.mock('@/lib/auth', () => ({ requireUserCapability: vi.fn(async () => ({ ok: true, user: mocks.user })) }));
 vi.mock('@/lib/api-logger', () => ({ withApiLogging: (fn: unknown) => fn }));
 vi.mock('@/lib/app-settings', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -47,7 +48,10 @@ vi.mock('@/lib/db', () => ({
 import { ConfigurationError } from '@/lib/config-error';
 import { createResolverContext, resolveAlertOccurrencesResult } from '@/lib/scheduled-alerts/resolver';
 import { upsertOccurrencesForAlert } from '@/lib/scheduled-alerts/delivery';
+import { POST as previewAlert } from '@/app/api/scheduled-alerts/preview/route';
 import { POST as createAlert } from '@/app/api/scheduled-alerts/route';
+
+const ADMIN = { role: 'admin', template: 'admin', permissions: {} } as const;
 
 const DAY = 24 * 60 * 60 * 1000;
 const day = (offsetDays: number) => new Date(Date.now() + offsetDays * DAY).toISOString().slice(0, 10);
@@ -69,7 +73,7 @@ const row = (source: 'TMDB' | 'TVDB', mediaType: 'movie' | 'series', externalId:
 // Every instance answered.
 const lib = (movies: unknown[], series: unknown[], failed: { movies?: string[]; series?: string[] } = {}) =>
   ({ movies, series, moviesFailedInstanceIds: failed.movies ?? [], seriesFailedInstanceIds: failed.series ?? [] });
-const resolve = (alert: ScheduledAlert) => resolveAlertOccurrencesResult(alert, createResolverContext());
+const resolve = (alert: ScheduledAlert) => resolveAlertOccurrencesResult(alert, ADMIN, createResolverContext());
 const calendarEp = (id: number, seriesId: number, offsetDays: number) => ({
   id, seriesId, seasonNumber: 2, episodeNumber: id, title: `Ep ${id}`, airDateUtc: new Date(Date.now() + offsetDays * DAY).toISOString(), series: { title: `Series ${seriesId}` },
 });
@@ -79,6 +83,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.inPost = false;
   mocks.region = 'US';
+  mocks.user = { id: 'u1', role: 'admin' };
   mocks.library.mockResolvedValue(lib([], []));
   mocks.getTMDBClient.mockResolvedValue(tmdb);
   mocks.getRadarrClients.mockResolvedValue([{ connection: { id: 'rad-1' }, client: radarr }]);
@@ -317,9 +322,9 @@ describe('the library in a refresh cycle', () => {
     tmdb.movieReleaseDates.mockResolvedValue({ id: 603, results: [] });
     tmdb.findByExternalId.mockResolvedValue({ tv_results: [], movie_results: [], person_results: [] });
     const ctx = createResolverContext();
-    await resolveAlertOccurrencesResult(row('TMDB', 'movie', '603', ['digital']), ctx);
-    await resolveAlertOccurrencesResult(row('TMDB', 'movie', '604', ['digital']), ctx);
-    await resolveAlertOccurrencesResult(row('TVDB', 'series', '81189', ['episode']), ctx);
+    await resolveAlertOccurrencesResult(row('TMDB', 'movie', '603', ['digital']), ADMIN, ctx);
+    await resolveAlertOccurrencesResult(row('TMDB', 'movie', '604', ['digital']), ADMIN, ctx);
+    await resolveAlertOccurrencesResult(row('TVDB', 'series', '81189', ['episode']), ADMIN, ctx);
     expect(mocks.library).toHaveBeenCalledTimes(1);
   });
 });
@@ -425,5 +430,56 @@ describe('a release already announced', () => {
     const tmdbSent = sent('tmdb:tv:84773:S03E05', new Date(airsAt.getTime() - 10 * HOUR), 'episode', { tmdbId: 84773, seasonNumber: 3, episodeNumber: 5 });
     expect(await upsertWith([tmdbSent], episode('sonarr:son-1:77', [3, 5]) as never)).toBe(0);
     expect(await upsertWith([tmdbSent], episode('sonarr:son-1:78', [3, 6]) as never)).toBe(1);
+  });
+});
+
+describe('an owner who may not see the library', () => {
+  const member = (permissions: Record<string, boolean>) => ({ id: 'm1', role: 'member', template: 'member', permissions });
+  const NO_MOVIES = member({ 'movies.view': false });
+  const NO_SERIES = member({ 'series.view': false });
+
+  beforeEach(() => {
+    mocks.library.mockResolvedValue(lib(
+      [{ id: 5, tmdbId: 603, instanceId: 'rad-1' }],
+      [{ id: 8, tvdbId: 81189, tmdbId: 1396, instanceId: 'son-1' }],
+    ));
+    radarr.getMovieById.mockResolvedValue({ id: 5, title: 'Film', year: 2026, digitalRelease: `${day(10)}T00:00:00Z` });
+    sonarr1.getCalendar.mockResolvedValue([calendarEp(3, 8, 4)]);
+    tmdb.movieReleaseDates.mockResolvedValue({ id: 603, results: [releaseDates('US', [[4, day(20)]])] });
+    tmdb.findByExternalId.mockResolvedValue({ tv_results: [{ id: 1396 }], movie_results: [], person_results: [] });
+    tmdb.tvDetails.mockResolvedValue({ next_episode_to_air: { air_date: day(6), season_number: 2, episode_number: 4, name: 'Next' } });
+  });
+  const keys = async (alert: ScheduledAlert, owner: Record<string, unknown>) =>
+    (await resolveAlertOccurrencesResult(alert, owner as never, createResolverContext())).candidates.map((c) => c.targetKey);
+  const readsNoApp = () => {
+    for (const read of [mocks.library, mocks.getRadarrClients, mocks.getSonarrClients]) expect(read).not.toHaveBeenCalled();
+  };
+
+  it('is reminded of a film from TMDB\'s dates, without reading Radarr', async () => {
+    expect(await keys(row('TMDB', 'movie', '603', ['digital']), NO_MOVIES)).toEqual(['tmdb:movie:603:digital']);
+    readsNoApp();
+  });
+
+  it.each([['TVDB', '81189'], ['TMDB', '1396']] as const)('is reminded of a series saved by its %s id from TMDB, without reading Sonarr', async (source, id) => {
+    expect(await keys(row(source, 'series', id, ['episode']), NO_SERIES)).toEqual(['tmdb:tv:1396:S02E04']);
+    readsNoApp();
+  });
+
+  it('changes nothing for a default member, or for the library they may still see', async () => {
+    for (const owner of [member({}), NO_SERIES]) {
+      expect(await keys(row('TMDB', 'movie', '603', ['digital']), owner)).toEqual(['radarr:rad-1:5:digital']);
+    }
+    for (const owner of [member({}), NO_MOVIES]) {
+      expect(await keys(row('TVDB', 'series', '81189', ['episode']), owner)).toEqual([expect.stringMatching(/^sonarr:son-1:/)]);
+    }
+  });
+
+  it('previews TMDB\'s dates too', async () => {
+    mocks.user = NO_MOVIES;
+    const res = await previewAlert(new NextRequest('http://helprr.test/api/scheduled-alerts/preview', { method: 'POST', body: JSON.stringify({
+      draft: { source: 'TMDB', externalId: '603', mediaType: 'movie', title: 'Film' }, scheduleMode: 'release_relative', releaseTypes: ['digital'],
+    }) }));
+    expect((await res.json()).candidates.map((c: { targetKey: string }) => c.targetKey)).toEqual(['tmdb:movie:603:digital']);
+    readsNoApp();
   });
 });

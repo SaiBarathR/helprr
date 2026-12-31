@@ -18,7 +18,9 @@ async function getHandler(request: NextRequest): Promise<NextResponse> {
 
   try {
     const client = await getJellyfinClientForUser(auth.user);
-    const lyrics = await client.getLyrics(itemId);
+    // Jellyfin's lyrics endpoint takes no user and answers to the connection's own
+    // token for any library, so the item is read as this user too: 404 when hidden.
+    const [lyrics] = await Promise.all([client.getLyrics(itemId), client.getItem(itemId, '')]);
     return NextResponse.json({ linked: true, lyrics });
   } catch (error) {
     if (error instanceof JellyfinNotLinkedError) {

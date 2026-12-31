@@ -1,5 +1,6 @@
 import { getSonarrClients, getRadarrClients, getLidarrClients } from '@/lib/service-helpers';
-import { can, type PermissionUser } from '@/lib/permissions';
+import type { PermissionUser } from '@/lib/permissions';
+import { CALENDAR_EVENT_SOURCE, visibleArrSources } from '@/lib/arr-visibility';
 import { releaseDayKey } from '@/lib/release-day';
 import { getLocalDateKey } from '@/lib/timezone';
 import type { CalendarEvent, MovieReleaseType } from '@/types';
@@ -153,10 +154,11 @@ export async function fetchServiceCalendarEvents(
 }
 
 /**
- * Album releases are music: left out for a user without music.view, as the
- * Music pages and Activity are. Applied after the shared cache, which holds
- * every event for every viewer.
+ * The apps' events a user may see: an app's releases are left out without its
+ * library's view, as the library pages and Activity are. Applied after the
+ * shared cache, which holds every event for every viewer.
  */
 export function calendarEventsFor(user: PermissionUser, events: CalendarEvent[]): CalendarEvent[] {
-  return can(user, 'music.view') ? events : events.filter((event) => event.type !== 'album');
+  const visible = visibleArrSources(user);
+  return events.filter((event) => visible.includes(CALENDAR_EVENT_SOURCE[event.type]));
 }

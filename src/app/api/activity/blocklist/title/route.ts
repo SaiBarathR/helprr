@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getRadarrClient, getSonarrClient } from '@/lib/service-helpers';
 import { listConnections } from '@/lib/arr-instances';
 import { requireUserCapability } from '@/lib/auth';
+import { activitySourceForbidden } from '@/lib/activity-arr-target';
 import { withApiLogging } from '@/lib/api-logger';
 import { upstreamErrorResponse } from '@/lib/api-error';
 import { coercePositiveInt } from '@/lib/manage-files-guard';
@@ -41,6 +42,8 @@ async function getHandler(request: NextRequest) {
     if (source !== 'sonarr' && source !== 'radarr') {
       return NextResponse.json({ error: 'source must be "sonarr" or "radarr"' }, { status: 400 });
     }
+    const forbidden = activitySourceForbidden(auth.user, source);
+    if (forbidden) return forbidden;
     const mediaId = coercePositiveInt(params.get(source === 'radarr' ? 'movieId' : 'seriesId'));
     if (!mediaId) {
       return NextResponse.json(

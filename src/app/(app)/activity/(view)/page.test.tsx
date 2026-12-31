@@ -7,13 +7,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { TooltipProvider } from '@/components/ui/tooltip';
 
-const mocks = vi.hoisted(() => ({ search: new URLSearchParams(), push: vi.fn(), phone: false }));
+const mocks = vi.hoisted(() => ({ search: new URLSearchParams(), push: vi.fn(), phone: false, hidden: [] as string[] }));
 vi.mock('next/navigation', () => ({
   useSearchParams: () => mocks.search,
   usePathname: () => '/activity',
 }));
 vi.mock('@/components/layout/navigation-provider', () => ({ useAppRouter: () => ({ push: mocks.push, back: vi.fn() }) }));
-vi.mock('@/components/permission-provider', () => ({ useCan: () => true }));
+vi.mock('@/components/permission-provider', () => ({ useCan: (cap: string) => !mocks.hidden.includes(cap) }));
 vi.mock('@/components/layout/badge-provider', () => ({ useBadgeActions: () => ({ adjustBadge: vi.fn() }) }));
 vi.mock('@/lib/client-refresh-settings', () => ({ getRefreshIntervalMs: vi.fn().mockResolvedValue(60_000) }));
 // A real (unpersisted) zustand store with just the Activity slice, so the page
@@ -77,6 +77,7 @@ const initialStore = useUIStore.getState();
 beforeEach(() => {
   (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   mocks.phone = false;
+  mocks.hidden = [];
   vi.stubGlobal('matchMedia', (query: string) => ({
     get matches() { return query === '(max-width: 767px)' && mocks.phone; },
     addEventListener() {},
@@ -168,6 +169,20 @@ describe('Activity tab view', () => {
     expect(activeTab()).toBe('Queue');
     expect(filterBar()?.textContent).toContain('Radarr');
     expect(useUIStore.getState().activityTab).toBe('queue');
+  });
+
+  it('ignores a saved or linked filter on an app whose library the user may not see', async () => {
+    mocks.hidden = ['movies.view'];
+    useUIStore.setState({ activityFilterBy: ['radarr'], activityInstanceFilter: 'rad-1' });
+    await visit('');
+    expect(filterBar()).toBeNull();
+    // Only one instance is left to choose from, so the saved pick of the other is dropped.
+    await waitFor(() => expect(useUIStore.getState().activityInstanceFilter).toBe('all'));
+
+    await visit('tab=failed&source=radarr');
+    const asked = () => vi.mocked(fetch).mock.calls.map(([url]) => String(url)).filter((url) => url.startsWith('/api/activity/history'));
+    await waitFor(() => expect(asked().length).toBeGreaterThan(0));
+    expect(asked().every((url) => url.includes('source=sonarr'))).toBe(true);
   });
 
   it('applies an explicit tab on client navigation without changing the saved tab', async () => {
