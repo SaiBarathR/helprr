@@ -646,4 +646,26 @@ describe('VAPID key rotation recovery', () => {
     await enabling;
     expect(subscribeBrowser).not.toHaveBeenCalled();
   });
+
+  // The phone's settings are another app: this one stays open behind them.
+  it('notices on return that the permission was taken away, and given back', async () => {
+    getSubscription.mockResolvedValue(newSubscription);
+    await remount(true);
+    await vi.waitFor(() => expect(latest.isSubscribed).toBe(true));
+    const comeBackWith = (permission: NotificationPermission) => act(async () => {
+      (Notification as unknown as { permission: NotificationPermission }).permission = permission;
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+
+    getSubscription.mockResolvedValue(null);
+    await comeBackWith('denied');
+    await vi.waitFor(() => expect(latest.isSubscribed).toBe(false));
+    expect(latest.permissionDenied).toBe(true);
+    expect(screen.getByText('Notifications stopped on this device')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Re-enable' })).toBeNull();
+
+    await comeBackWith('granted');
+    expect(latest.permissionDenied).toBe(false);
+    expect(screen.getByRole('button', { name: 'Re-enable' })).toBeTruthy();
+  });
 });
