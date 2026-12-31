@@ -42,7 +42,7 @@ vi.mock('@/lib/db', () => {
   return {
     prisma: {
       pendingRequest,
-      $transaction: async (run: (tx: unknown) => unknown) => run({ $executeRaw: vi.fn(), pendingRequest }),
+      $transaction: async (run: (tx: unknown) => unknown) => run({ $executeRaw: vi.fn(), $queryRaw: async () => rows, pendingRequest }),
       user: { findMany: async () => [{ id: 'admin-1' }] },
     },
   };

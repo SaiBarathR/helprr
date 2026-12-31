@@ -35,6 +35,9 @@ function choose<T>(sent: unknown, isValue: (value: unknown) => value is T, store
 const isNumber = (value: unknown): value is number => typeof value === 'number';
 const isText = (value: unknown): value is string => typeof value === 'string' && value !== '';
 
+// Longer than the Seerr client's own 30 seconds.
+const APPROVE_TIMEOUT_MS = 40_000;
+
 // Approve a Helprr-pending request: create it in Seerr (with optional admin
 // override edits) attributed to the original member, then drop the local row.
 async function postHandler(
@@ -99,20 +102,33 @@ async function postHandler(
 
   try {
     const client = await getSeerrClient();
-    const created = await client.createRequest({
-      mediaType,
-      mediaId: pending.tmdbId,
-      is4k: pending.is4k,
-      seasons,
-      userId: Number.isInteger(attributeUserId) ? attributeUserId : undefined,
-      serverId,
-      profileId,
-      rootFolder,
-      languageProfileId,
-      tags,
+    let created = null as Awaited<ReturnType<typeof client.createRequest>> | null;
+    // The row stays locked until Seerr has answered, so a second approval or a decline at the
+    // same moment finds it taken. When Seerr refuses, the row is still there for another try.
+    await prisma.$transaction(async (tx) => {
+      const locked = await tx.$queryRaw<unknown[]>`SELECT 1 AS "found" FROM "PendingRequest" WHERE "id" = ${id} FOR UPDATE SKIP LOCKED`;
+      if (locked.length === 0) return;
+      created = await client.createRequest({
+        mediaType,
+        mediaId: pending.tmdbId,
+        is4k: pending.is4k,
+        seasons,
+        userId: Number.isInteger(attributeUserId) ? attributeUserId : undefined,
+        serverId,
+        profileId,
+        rootFolder,
+        languageProfileId,
+        tags,
+      });
+      await tx.pendingRequest.delete({ where: { id } });
+    }, { timeout: APPROVE_TIMEOUT_MS }).catch(async (error: unknown) => {
+      if (!created) throw error;
+      // Seerr has the request, so it is approved whatever happened to the row.
+      await prisma.pendingRequest.deleteMany({ where: { id } }).catch(() => {});
     });
-
-    await prisma.pendingRequest.delete({ where: { id } }).catch(() => {});
+    if (!created) {
+      return NextResponse.json({ error: 'This request is being handled right now. Reload to see it.' }, { status: 409 });
+    }
 
     if (pending.userId) {
       await notifyEvent({
