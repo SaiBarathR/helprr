@@ -21,7 +21,42 @@ env:
   WORKER_IMAGE: ghcr.io/saibarathr/helprr-twitch-worker
 
 jobs:
+  # The publish scan is as old as the version's build. Scan the exact digests again, both
+  # platforms, with the same gate (docker-publish.yml), so an image is not promoted on a
+  # .trivyignore exception that has expired since. The exceptions are those of the branch
+  # this runs from (main).
+  scan:
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [helprr, helprr-twitch-worker]
+        platform: [linux/amd64, linux/arm64]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Scan image for fixable high/critical vulnerabilities
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_EXIT_ON_EOL: '1'
+          TRIVY_PLATFORM: ${{ matrix.platform }}
+        with:
+          version: v0.70.0
+          image-ref: ghcr.io/saibarathr/${{ matrix.image }}@${{ matrix.image == 'helprr' && inputs.source_digest || inputs.worker_digest }}
+          scanners: vuln
+          vuln-type: os,library
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          trivyignores: .trivyignore
+          format: table
+          exit-code: '1'
+          timeout: 10m0s
+
   promote:
+    needs: scan
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

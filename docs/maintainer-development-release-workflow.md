@@ -117,7 +117,7 @@ external updater they configured themselves. For the maintainer stack, use the s
 | CI (`image-scan` job) | Any PR only | Validates both Compose files with generated env files (each scope on its own), then builds the amd64 image without pushing, starts it with the stable Compose file (its own database and Redis) until `/api/health` and `/api/ready` return 200, and runs the same pinned, blocking Trivy gate as publishes, so vulnerabilities surface at review time |
 | [Docker publish](../.github/workflows/docker-publish.yml) | Push to `development` | Builds and scans native amd64/arm64 images, then updates `edge` |
 | Docker publish | Push of a `vX.Y.Z` tag | Builds exact `X.Y.Z` image and creates a draft GitHub release with deployment assets (re-running on an existing tag skips creation instead of failing) |
-| [Docker promote](../.github/workflows/docker-promote.yml) | Manual workflow dispatch | Verifies a qualified digest, then moves minor, major, and `stable` aliases to it |
+| [Docker promote](../.github/workflows/docker-promote.yml) | Manual workflow dispatch | Scans the qualified digests again with the publish gate, verifies them, then moves minor, major, and `stable` aliases to them |
 | [Docs](../.github/workflows/docs.yml) | PRs and `main` pushes touching `docs-site/`; manual dispatch | Installs, audits, builds and link-checks the guides site; on `main` only, and only when the repository variable `DOCS_PAGES_ENABLED` is `true`, publishes it to GitHub Pages |
 
 Every action is pinned to a commit SHA with its version in a comment, and the
@@ -127,7 +127,11 @@ Dockerfile's Node base image to an exact version and multi-arch digest.
 a manual change. It reads its configuration from `main`, so it starts once that file is
 released. Base-image fixes now arrive only through those PRs: if the image-scan gate
 reports a fixable finding in the base image, merge the pending base-image PR or bump
-the pin by hand. While the pin does not move, the builds reuse their cached
+the pin by hand. The app image's tag names its Alpine branch (`-alpine3.24`), so Dependabot
+stays on that branch: Alpine 3.25 has no `postgresql16-client`, and the client must match
+the bundled PostgreSQL 16. Node stops publishing a branch some time after newer ones
+appear, and those PRs then stop without a message; move the branch and the client together
+by hand, after a dump and restore test. While the pin does not move, the builds reuse their cached
 `apk upgrade` layer, so a fix that reaches the Alpine mirror before a new Node image
 needs a build without that cache. The Compose files keep major-line `postgres:16-alpine` and
 `redis:8-alpine` tags; an installation picks up their patch releases only when it
@@ -1009,8 +1013,12 @@ PROMOTION_RUN_ID=${PROMOTION_URL##*/}
 gh run watch "$PROMOTION_RUN_ID" --exit-status --compact
 ```
 
-The workflow first verifies that the exact version tag resolves
-to the supplied digest. It then moves these aliases to that exact manifest:
+The workflow first scans both supplied digests again on both platforms, with the publish
+gate and the `.trivyignore` of the branch it runs from (`main`). A `.trivyignore`
+exception that has expired since the build, or a fixable high or critical finding
+published since, stops it before any alias moves: fix it in a patch release and promote
+that one. It then verifies that the exact version tag resolves
+to the supplied digest, and moves these aliases to that exact manifest:
 
 - the matching minor alias, such as `1.2`
 - the matching major alias, such as `1`
