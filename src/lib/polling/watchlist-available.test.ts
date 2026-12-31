@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   historyFindFirst: vi.fn(async (): Promise<{ id: string } | null> => null),
   notify: vi.fn(async () => 1),
   noteJobFailure: vi.fn(),
+  wasDeleted: vi.fn(async () => false),
 }));
 
 vi.mock('@/lib/db', () => ({
@@ -19,6 +20,7 @@ vi.mock('@/lib/db', () => ({
 vi.mock('@/lib/logger', () => ({ logger: { warn: vi.fn() } }));
 vi.mock('@/lib/polling-job-report', () => ({ noteJobFailure: mocks.noteJobFailure }));
 vi.mock('./shared', () => ({ notifyAndLog: mocks.notify }));
+vi.mock('@/lib/deleted-notices', () => ({ wasDeleted: mocks.wasDeleted }));
 
 import type { HistoryItem } from '@/types';
 import { movieArrivals, notifyWatchlistArrivals, seriesArrivals, type LibraryArrival } from './watchlist-available';
@@ -166,6 +168,15 @@ describe('alerting the people who have it on their watchlist', () => {
       where: { eventType: 'watchlistAvailable', dedupeKey: 'series-tvdb-371980-u-member' },
       select: { id: true },
     });
+    expect(mocks.claimEpisodes).not.toHaveBeenCalled();
+    expect(mocks.notify).not.toHaveBeenCalled();
+  });
+
+  it('claims no episodes either when the person deleted that alert, which is not sent again', async () => {
+    mocks.findMany.mockResolvedValue([watchlistRow({ id: 'w2', source: 'TVDB', externalId: '371980', mediaType: 'series', title: 'Severance' })]);
+    mocks.historyFindFirst.mockResolvedValue(null);
+    mocks.wasDeleted.mockResolvedValueOnce(true);
+    await notifyWatchlistArrivals([severance]);
     expect(mocks.claimEpisodes).not.toHaveBeenCalled();
     expect(mocks.notify).not.toHaveBeenCalled();
   });

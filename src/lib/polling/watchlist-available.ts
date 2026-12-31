@@ -7,6 +7,7 @@
 // already ("New episode") is given back and alerts on a later episode.
 import { prisma } from '@/lib/db';
 import { can } from '@/lib/permissions';
+import { wasDeleted } from '@/lib/deleted-notices';
 import { logger } from '@/lib/logger';
 import { noteJobFailure } from '@/lib/polling-job-report';
 import type { Prisma } from '@prisma/client';
@@ -252,13 +253,14 @@ export async function notifyWatchlistArrivals(arrivals: LibraryArrival[]): Promi
       if (arrival.episodes?.length) {
         // An earlier alert for this title (another saved copy, or before it was
         // removed and re-added) makes this send a silent duplicate: claiming
-        // the episodes then would also swallow their "New episode" alert.
+        // the episodes then would also swallow their "New episode" alert. One
+        // the person deleted counts too: notifyEvent does not send it again.
         try {
           const sent = await prisma.notificationHistory.findFirst({
             where: { eventType: 'watchlistAvailable', dedupeKey },
             select: { id: true },
           });
-          if (sent) continue;
+          if (sent || await wasDeleted('watchlistAvailable', dedupeKey)) continue;
         } catch (error) {
           reportFailure(error);
           continue;
