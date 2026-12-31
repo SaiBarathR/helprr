@@ -368,7 +368,8 @@ export async function deleteLayout(id: string, scope: LayoutScope): Promise<void
     );
   }
 
-  await prisma.dashboardLayout.delete({ where: { id } });
+  const { count } = await prisma.dashboardLayout.deleteMany({ where: { id } });
+  if (count === 0) throw new ServiceError('Layout not found', 404);
   await invalidateLayoutCache();
 }
 

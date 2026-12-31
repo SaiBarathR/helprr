@@ -60,7 +60,8 @@ async function deleteHandler(_req: NextRequest, ctx: { params: Promise<{ id: str
   if (existing.isSystem) {
     return NextResponse.json({ error: 'system seeding rule cannot be deleted. Disable autoRemoveImportedEnabled instead.' }, { status: 400 });
   }
-  await prisma.seedingRule.delete({ where: { id } });
+  const { count } = await prisma.seedingRule.deleteMany({ where: { id } });
+  if (count === 0) return NextResponse.json({ error: 'not found' }, { status: 404 });
   return NextResponse.json({ ok: true });
 }
 
