@@ -862,6 +862,31 @@ describe('saving details on a page that is out of date', () => {
     expect(sent).toEqual([{ displayName: 'Isolde' }]);
   });
 
+  it('locks the fields while a save runs, so putting one back is not lost', async () => {
+    openPage(other);
+    await openDialog();
+    const answer = fetch;
+    let finish = () => {};
+    const waiting = new Promise<void>((resolve) => { finish = resolve; });
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === 'PATCH') await waiting;
+      return answer(url, init);
+    }));
+    await type('Display name', 'Isolde');
+    await userEvent.click(screen.getByRole('button', { name: 'Save details' }));
+    await userEvent.type(screen.getByLabelText('Display name'), 'x');
+    for (const name of ['Role', 'Status', 'Jellyfin account', 'Seerr account']) {
+      await userEvent.click(screen.getByRole('combobox', { name }));
+      expect(screen.queryAllByRole('option')).toEqual([]);
+    }
+    expect((screen.getByLabelText('Display name') as HTMLInputElement).value).toBe('Isolde');
+    finish();
+    await waitFor(() => expect(screen.getByLabelText('Display name').matches(':disabled')).toBe(false));
+    await type('Display name', 'Iso');
+    await save();
+    expect(sent).toEqual([{ displayName: 'Isolde' }, { displayName: 'Iso' }]);
+  });
+
   it('a second save sends only the second change', async () => {
     openPage(other);
     await openDialog();

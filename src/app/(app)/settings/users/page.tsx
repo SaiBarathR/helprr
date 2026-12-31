@@ -309,11 +309,13 @@ function ExternalLinkFields({
   seerrUserId,
   onJellyfin,
   onSeerr,
+  disabled,
 }: {
   jellyfinUserId: string | null;
   seerrUserId: string | null;
   onJellyfin: (v: string | null) => void;
   onSeerr: (v: string | null) => void;
+  disabled?: boolean;
 }) {
   const { jellyfin, seerr } = useExternalUsers(true);
   return (
@@ -323,6 +325,7 @@ function ExternalLinkFields({
         <Select
           value={jellyfinUserId ?? NONE}
           onValueChange={(v) => onJellyfin(v === NONE ? null : v)}
+          disabled={disabled}
         >
           <SelectTrigger aria-label="Jellyfin account">
             <SelectValue placeholder="Not linked" />
@@ -345,7 +348,7 @@ function ExternalLinkFields({
       </div>
       <div className="space-y-2">
         <Label>Seerr account</Label>
-        <Select value={seerrUserId ?? NONE} onValueChange={(v) => onSeerr(v === NONE ? null : v)}>
+        <Select value={seerrUserId ?? NONE} onValueChange={(v) => onSeerr(v === NONE ? null : v)} disabled={disabled}>
           <SelectTrigger aria-label="Seerr account">
             <SelectValue placeholder="Not linked" />
           </SelectTrigger>
@@ -721,9 +724,7 @@ function EditUserDialog({
       setPassword('');
       // What was saved is the list's copy now, so it is no longer a change.
       queryClient.setQueryData<SafeUser[]>(queryKeys.users(), (list) => list?.map((u) => (u.id === user.id ? { ...u, ...saved } : u)));
-      setEdits((current) => Object.fromEntries(
-        Object.entries(current).filter(([key, value]) => value !== sent[key as keyof UserDetails]),
-      ));
+      setEdits({});
       onSaved();
       // Role change realigns template/overrides server-side; reload the editor.
       queryClient.invalidateQueries({
@@ -824,7 +825,9 @@ function EditUserDialog({
           </DialogTitle>
         </DialogHeader>
 
-        <div className="space-y-4">
+        {/* Locked while a save runs: a field put back meanwhile would look unchanged.
+            A Radix select does not follow the fieldset, so each gets its own. */}
+        <fieldset disabled={busy} className="min-w-0 space-y-4">
           <div className="space-y-2">
             <Label htmlFor="eu-username">Username</Label>
             <Input id="eu-username" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={username} onChange={(e) => edit('username', e.target.value)} />
@@ -836,7 +839,7 @@ function EditUserDialog({
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-2">
               <Label>Role</Label>
-              <Select value={role} onValueChange={(v) => edit('role', v as typeof role)}>
+              <Select value={role} onValueChange={(v) => edit('role', v as typeof role)} disabled={busy}>
                 <SelectTrigger aria-label="Role">
                   <SelectValue />
                 </SelectTrigger>
@@ -848,7 +851,7 @@ function EditUserDialog({
             </div>
             <div className="space-y-2">
               <Label>Status</Label>
-              <Select value={status} onValueChange={(v) => edit('status', v as typeof status)}>
+              <Select value={status} onValueChange={(v) => edit('status', v as typeof status)} disabled={busy}>
                 <SelectTrigger aria-label="Status">
                   <SelectValue />
                 </SelectTrigger>
@@ -894,6 +897,7 @@ function EditUserDialog({
             seerrUserId={seerrUserId}
             onJellyfin={(v) => edit('jellyfinUserId', v)}
             onSeerr={(v) => edit('seerrUserId', v)}
+            disabled={busy}
           />
           {needsStepUp && (
             <StepUpFields
@@ -909,7 +913,7 @@ function EditUserDialog({
             {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             Save details
           </Button>
-        </div>
+        </fieldset>
 
         <PasswordLinkSection key={linkSectionKey} user={user} isSelf={isSelf} myTwoStep={myTwoStep} />
 
