@@ -852,11 +852,11 @@ export async function addManualEntry(
     ? await resolveSeasonSiblingDescriptors(detail, { seedRelations: detail.relations?.edges ?? [] })
     : [];
 
-  // Re-read inside the transaction: the pre-read spans AniList calls, so two
-  // concurrent adds could both observe an empty mapping. Recomputing isFirst
-  // here (and demoting any primary a racer committed meanwhile) keeps the
-  // "exactly one primary" invariant.
+  // Re-read inside the transaction, with the mapping locked: the pre-read spans
+  // AniList calls, so two concurrent adds could both observe an empty mapping,
+  // and without the lock both would still make their entry the primary one.
   await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT 1 FROM "AniListSeriesMapping" WHERE "id" = ${record.id} FOR UPDATE`;
     const existing = await tx.aniListSeriesMappingEntry.findMany({
       where: { mappingId: record.id },
       orderBy: { order: 'asc' },
