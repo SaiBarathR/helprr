@@ -325,3 +325,77 @@ describe('Queue tab: files other torrents use', () => {
     expect(checks()).toHaveLength(0);
   });
 });
+
+describe('Queue tab: a blocklist that keeps the data', () => {
+  const both = { removeCompletedDownloads: true, removeFailedDownloads: true };
+  const torrent = { ...base, protocol: 'torrent', status: 'downloading' };
+  const TORRENTS = [
+    { ...torrent, id: 1, title: 'Movie.One', source: 'radarr', instanceId: 'rad-1', instanceLabel: 'HD', downloadId: 'A'.repeat(40), downloadClient: 'qbit' },
+    { ...torrent, id: 2, title: 'Movie.Two', source: 'radarr', instanceId: 'rad-2', instanceLabel: '4K', downloadId: 'B'.repeat(40), downloadClient: 'qbit' },
+    { ...torrent, id: 3, title: 'Show.One', source: 'sonarr', instanceId: 'son-1', downloadId: 'C'.repeat(40), downloadClient: 'qbit' },
+    { ...torrent, id: 4, title: 'Album.One', source: 'lidarr', instanceId: 'lid-1', downloadId: 'D'.repeat(40), downloadClient: 'qbit' },
+  ];
+  const settingsReads = () => fetchMock.mock.calls.map(([url]) => url).filter((url) => url.includes('/downloadclient')).sort();
+  let settings: Record<string, object | null>;
+  beforeEach(() => {
+    // What Radix's Select calls and jsdom lacks.
+    Object.assign(Element.prototype, { hasPointerCapture: () => false, scrollIntoView: () => {} });
+    settings = { 'rad-1': both, 'rad-2': both, 'son-1': { ...both, removeFailedDownloads: false } };
+    fetchMock.mockImplementation(async (url: string) => {
+      if (url.startsWith('/api/activity/queue?')) return Response.json({ records: TORRENTS, totalRecords: TORRENTS.length });
+      if (url.startsWith('/api/qbittorrent/shared-files')) return Response.json({ names: [], complete: true });
+      const instance = /downloadclient\?instanceId=(.*)$/.exec(url)?.[1];
+      if (instance) return settings[instance] ? Response.json([{ id: 1, name: 'qbit', ...settings[instance] }]) : new Response('{}', { status: 500 });
+      return Response.json({ success: true });
+    });
+  });
+  async function choose(dialog: HTMLElement, field: string, option: string) {
+    await userEvent.click(within(dialog).getByRole('combobox', { name: field }));
+    await userEvent.click(await screen.findByRole('option', { name: option }));
+  }
+  async function openFor(...titles: string[]) {
+    renderTab();
+    if (titles.length > 1) await userEvent.click(await screen.findByRole('button', { name: /Select/ }));
+    for (const title of titles) await userEvent.click(await screen.findByText(title));
+    await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
+    const dialog = await screen.findByRole('dialog');
+    await choose(dialog, 'Removal Method', 'Ignore Download');
+    expect(settingsReads()).toEqual([]);
+    await choose(dialog, 'Blocklist Release', 'Blocklist Only');
+    await waitFor(() => expect((within(dialog).getByRole('button', { name: 'Remove' }) as HTMLButtonElement).disabled).toBe(false));
+    return dialog;
+  }
+
+  it('warns that Radarr deletes it by itself, and still sends what was chosen', async () => {
+    const dialog = await openFor('Movie.One');
+    expect(within(dialog).getByRole('alert').textContent).toBe('If the torrent has finished seeding, Radarr deletes it and its data when it blocklists the release: Remove Completed and Remove Failed are both on for qbit.');
+    expect(settingsReads()).toEqual(['/api/radarr/downloadclient?instanceId=rad-1']);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));
+    await waitFor(() => expect(fetchMock.mock.calls.find(([, init]) => init?.method === 'DELETE')?.[0]).toMatch(/removeFromClient=false&blocklist=true/));
+  });
+
+  it('is quiet when one of the settings is off, and once the data is not kept', async () => {
+    const dialog = await openFor('Show.One');
+    expect(within(dialog).queryByRole('alert')).toBeNull();
+    expect(within(dialog).queryByText(/couldn't check/)).toBeNull();
+    settings['son-1'] = both;
+    await choose(dialog, 'Removal Method', 'Remove from Download Client');
+    expect(within(dialog).queryByRole('alert')).toBeNull();
+    await choose(dialog, 'Removal Method', 'Ignore Download');
+    expect(await within(dialog).findByRole('alert')).toBeTruthy();
+  });
+
+  it('says which instance it is about when two call their clients the same', async () => {
+    settings['rad-2'] = { ...both, removeCompletedDownloads: false };
+    const dialog = await openFor('Movie.One', 'Movie.Two');
+    expect(within(dialog).getByRole('alert').textContent).toMatch(/are both on for qbit \(HD\)\.$/);
+  });
+
+  it('covers every torrent of a bulk removal, and says which settings it could not read', async () => {
+    settings['son-1'] = null;
+    const dialog = await openFor('Movie.One', 'Movie.Two', 'Show.One', 'Album.One');
+    expect(settingsReads()).toEqual(['/api/radarr/downloadclient?instanceId=rad-1', '/api/radarr/downloadclient?instanceId=rad-2', '/api/sonarr/downloadclient?instanceId=son-1']);
+    expect(within(dialog).getByRole('alert').textContent).toMatch(/^If a torrent has finished seeding, Radarr deletes .* both on for (qbit \(HD\) and qbit \(4K\)|qbit \(4K\) and qbit \(HD\))\.$/);
+    expect(within(dialog).getByText(/couldn't check whether Sonarr deletes the data itself/)).toBeTruthy();
+  });
+});

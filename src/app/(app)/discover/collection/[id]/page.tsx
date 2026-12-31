@@ -7,7 +7,8 @@ import { Badge } from '@/components/ui/badge';
 import { Star, Film } from 'lucide-react';
 import { isProtectedApiImageSrc, toCachedImageSrc } from '@/lib/image';
 import { TMDB_TITLE_PAGE_CAPABILITIES } from '@/lib/capabilities';
-import { ConfigurationError } from '@/lib/config-error';
+import { getCurrentUser } from '@/lib/auth';
+import { ConfigurationError, TmdbNotConfiguredError, tmdbMissingMessage } from '@/lib/config-error';
 import { getDiscoverCollectionDetail } from '@/lib/discover-collection';
 import { assertPageAnyCapability } from '@/lib/page-guard';
 import { TmdbRateLimitError } from '@/lib/tmdb-client';
@@ -21,10 +22,11 @@ async function loadCollection(collectionId: number): Promise<DiscoverCollectionD
   try {
     return await getDiscoverCollectionDetail(collectionId);
   } catch (error) {
-    // Same messages the collection API route gives for these failures.
+    // Same messages the collection API route gives for these failures, TMDB not connected apart.
     if (error instanceof TmdbRateLimitError) throw new Error('TMDB rate limit reached');
     console.error('[discover] Failed to load collection:', error instanceof Error ? error.message : error);
     if (isAxiosError(error) && error.response?.status === 404) throw new Error('Not found');
+    if (error instanceof TmdbNotConfiguredError) throw new Error(tmdbMissingMessage((await getCurrentUser())?.role === 'admin'));
     if (error instanceof ConfigurationError) throw new Error(error.message);
     throw new Error('Failed to load collection');
   }

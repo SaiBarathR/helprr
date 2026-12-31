@@ -22,6 +22,7 @@ import { loadFailure } from '@/lib/network-error';
 import { isFinalClientError } from '@/lib/query-client';
 import { jsonFetcher } from '@/lib/query-fetch';
 import { queryKeys } from '@/lib/query-keys';
+import { useTmdbMissing } from '@/hooks/use-tmdb-missing';
 import { tvSeasonKey } from '@/lib/series-query-cache';
 import { isProtectedApiImageSrc, toCachedImageSrc } from '@/lib/image';
 import { ChevronDown, ChevronUp, Star, Loader2 } from 'lucide-react';
@@ -42,7 +43,8 @@ export default function DiscoverTvDetailPage() {
 
   const show = detailQuery.data ?? null;
   const loading = validId && detailQuery.isLoading;
-  const error = validId ? loadFailure(detailQuery, 'Failed to load show') : 'Invalid TV show ID';
+  const tmdbMissing = useTmdbMissing(detailQuery.error);
+  const error = validId ? loadFailure(detailQuery, tmdbMissing ?? 'Failed to load show') : 'Invalid TV show ID';
 
   // Lazily fetch the expanded season; the query cache retains previously-opened
   // seasons so toggling back is instant (no error screen on failure — tolerated).

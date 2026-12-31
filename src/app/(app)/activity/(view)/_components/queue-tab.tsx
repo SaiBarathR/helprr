@@ -43,7 +43,7 @@ import { RemoveQueueDialog, type RemoveQueueOptions } from '../../_components/re
 import { compareActivityQueueItems } from '@/lib/activity-queue-sort';
 import { queueTimeLeftLabel } from '@/lib/media-download-progress';
 import type { ActivitySortDirectionPreference } from '@/lib/store';
-import { QUEUE_PAGE_SIZE, QUEUE_QUERY_KEY, QueuePage, QueueRecord, RemoveTarget, appNameFor, bulkGrabOutcome, canManualImport, downloadSiblings, episodeLabel, formatBytes, getQueueCustomFormats, getQueueItemQuality, getQueueMediaHref, groupQueueByDownload, isPendingRelease, manualImportHref, packNoun, queueRecordKey, queueRemovalBatches, queueRemovalDelta, statusColor, statusLabel, torrentHashes, uniqueQueueRecords } from './queue-records';
+import { QUEUE_PAGE_SIZE, QUEUE_QUERY_KEY, QueuePage, QueueRecord, RemoveTarget, appNameFor, arrTorrents, bulkGrabOutcome, canManualImport, downloadSiblings, episodeLabel, formatBytes, getQueueCustomFormats, getQueueItemQuality, getQueueMediaHref, groupQueueByDownload, isPendingRelease, manualImportHref, packNoun, queueRecordKey, queueRemovalBatches, queueRemovalDelta, statusColor, statusLabel, torrentHashes, uniqueQueueRecords } from './queue-records';
 import { ManualImportStrip, TabErrorState, useSourceChipLabel } from './shared';
 import { SortKey } from './view-state';
 
@@ -972,6 +972,7 @@ export function QueueTab({
         appName={appNameFor(removeRep?.source)}
         canChangeCategory={!!removeRep?.downloadClientHasPostImportCategory}
         hashes={removeRep ? torrentHashes([removeRep]) : []}
+        arrDownloads={removeRep ? arrTorrents([removeRep]) : []}
         busy={removing}
         onConfirm={executeRemoval}
       />
@@ -1017,6 +1018,7 @@ export function QueueTab({
         )}
         canChangeCategory={selectedGroups.length > 0 && selectedGroups.every((group) => !!group.rep.downloadClientHasPostImportCategory)}
         hashes={torrentHashes(selectedGroups.map((group) => group.rep))}
+        arrDownloads={arrTorrents(selectedGroups.map((group) => group.rep))}
         busy={removing}
         onConfirm={executeBulkRemoval}
       />

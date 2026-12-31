@@ -81,6 +81,11 @@ export function reportBulk(
   else toast.success(`${verb} ${ok} ${word}`);
 }
 
+/** Monitoring switched on or off for a selection: said once it is done, so not as if it were still running. */
+export function reportBulkMonitoring(monitored: boolean, ok: number, fail: number, opts: Parameters<typeof reportBulk>[3]) {
+  reportBulk(monitored ? 'Now monitoring' : 'Stopped monitoring', ok, fail, opts);
+}
+
 /** `done` starts what worked ("Stopped 2 torrents"), `verb` what didn't ("Failed to stop 2 torrents"). */
 export function reportBulkTorrent({ done, verb }: { done: string; verb: string }, ok: number, fail: number) {
   const word = ok + fail === 1 ? 'torrent' : 'torrents';
