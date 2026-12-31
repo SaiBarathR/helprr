@@ -40,6 +40,8 @@ const LOCAL_DEBOUNCE_MS = 280;
 const MIN_LOCAL_QUERY = 2;
 
 const couldNotSearch = (labels: string[]) => `Couldn't search all of ${new Intl.ListFormat('en').format(labels)}.`;
+// A library can be missing one of its apps; any other place answers or it doesn't.
+const couldNotSearchScope = ({ id, label }: SearchProviderUiDef) => (isSearchModuleProvider(id) ? couldNotSearch([label]) : `Couldn't search ${label}.`);
 
 function providerAvailable(me: ReturnType<typeof useMe>, def: SearchProviderUiDef): boolean {
   if (!me || !canUseSearchProvider(def, (cap) => hasCapability(me, cap), me.seerrConfigured)) return false;
@@ -144,13 +146,13 @@ export function CommandPaletteDialog() {
           if (!controller.signal.aborted) {
             setProviderResults(data.results ?? []);
             setRateLimited(data.rateLimited);
-            setIncomplete(data.degraded?.length && !data.rateLimited ? couldNotSearch([activeScope.label]) : null);
+            setIncomplete(data.degraded?.length && !data.rateLimited ? couldNotSearchScope(activeScope) : null);
           }
         } catch {
           if (!controller.signal.aborted) {
             setProviderResults([]);
             setRateLimited(undefined);
-            setIncomplete(couldNotSearch([activeScope.label]));
+            setIncomplete(couldNotSearchScope(activeScope));
           }
         } finally {
           if (!controller.signal.aborted) setLoading(false);

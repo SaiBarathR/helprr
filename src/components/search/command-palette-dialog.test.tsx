@@ -293,5 +293,7 @@ describe('CommandPaletteDialog when an app is down', () => {
     renderPalette(ADMIN);
     await typeQuery('dune');
     expect(await screen.findByText('Search failed.')).toBeTruthy();
+    await userEvent.click(screen.getByRole('option', { name: /Search TMDB for “dune”/ }));
+    expect(await screen.findByText("Couldn't search TMDB.")).toBeTruthy();
   });
 });
