@@ -18,6 +18,7 @@ import {
 } from 'serwist';
 import { cacheBrowseSnapshot, READONLY_API_NETWORK_FIRST, SNAPSHOT_REVALIDATE, staleBrowseSnapshot } from '@/lib/offline-snapshot';
 import { cacheShellResponse, hasMatchingShellNonce, matchingShellResponse } from '@/lib/shell-cache';
+import { CANCEL_IMAGE_MESSAGE_TYPE, createImageLoadCancels } from '@/lib/image-load-cancel';
 import { isImageResponseCacheable } from '@/lib/image-response-cache-policy';
 import { NOTIFICATION_SUBSCRIPTIONS_CHANGED } from '@/lib/notification-subscriptions';
 import { pushFetch, pushSubscribe, withPushLock } from '@/lib/push-lock';
@@ -44,6 +45,8 @@ const cacheValidatedImageResponses: SerwistPlugin = {
 // that has since ended is not written into the caches cleared for the next
 // one. First in each user-scoped cache's plugins.
 const userCacheFence = createUserCacheFence();
+
+const imageLoads = createImageLoadCancels();
 
 // Pages this worker run has already kept (see warmPage), so in-app navigation
 // does not fetch and scan them again. Forgotten with the user-scoped caches.
@@ -199,6 +202,7 @@ const runtimeCaching: RuntimeCaching[] =
             cacheName: 'api-images',
             plugins: [
               userCacheFence.plugin,
+              imageLoads.plugin,
               // A Redis/accounting bypass is returned with no-store and must
               // remain uncached even though the image bytes were validated.
               cacheValidatedImageResponses,
@@ -647,6 +651,10 @@ self.addEventListener('message', (event) => {
   if (type === 'helprr-fence-user-caches') {
     fenceUserCaches();
     event.ports[0]?.postMessage({ ok: true });
+    return;
+  }
+  if (type === CANCEL_IMAGE_MESSAGE_TYPE) {
+    imageLoads.cancel((event.source as Client | null)?.id, (event.data as { urls?: unknown }).urls);
     return;
   }
   if (type === CACHE_PAGE_MESSAGE_TYPE) {

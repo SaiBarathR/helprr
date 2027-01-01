@@ -3,6 +3,7 @@
 import Image, { type ImageProps } from 'next/image';
 import { ImageOff } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { cancelImageLoad } from '@/lib/image-load-cancel';
 import { isProtectedApiImageSrc, setProtectedImageWidth, toProtectedImageSrcSet } from '@/lib/image';
 import { cn } from '@/lib/utils';
 
@@ -73,7 +74,11 @@ function RetryableImage({
   const imageRef = useCallback((node: HTMLImageElement | null) => {
     // `complete` is also true for terminally broken images. Only decoded bytes
     // have a positive natural width and may enter the remount fast path.
-    if (node?.complete && node.naturalWidth > 0) markLoaded();
+    if (!node) return;
+    if (node.complete && node.naturalWidth > 0) markLoaded();
+    // React calls this before it takes the node out, and in development also
+    // for a node that stays, so look again once it is done.
+    return () => queueMicrotask(() => { if (!node.isConnected) cancelImageLoad(node); });
   }, [markLoaded]);
 
   const advanceRetry = useCallback(() => {
