@@ -15,10 +15,11 @@ import { jsonFetcher, backoffRefetchInterval } from '@/lib/query-fetch';
 import { queryKeys } from '@/lib/query-keys';
 import { applyPendingImports, usePendingImports } from '@/lib/manual-import-tracker';
 import { MissingInstancesNote } from '@/components/missing-instances-note';
+import { useSourceChipLabel } from '@/components/use-instance-labels';
 import { useCan } from '@/components/permission-provider';
 import { useVisibleArr } from '@/components/use-visible-arr';
 import { canManualImport, getQueueMediaHref, manualImportHref, needsManualImport, statusLabel } from './queue-records';
-import { TabErrorState, useSourceChipLabel } from './shared';
+import { TabErrorState } from './shared';
 import { HistoryEventDrawer, HistoryEventRow, type HistoryRecord } from './history-event';
 
 const RECENT_FAILURE_DAYS = 7;

@@ -36,6 +36,7 @@ import { invalidateActivity } from '@/lib/query-invalidation';
 import { classifyQueueIssue } from '@/lib/queue-state';
 import { applyPendingImports, pendingImportKey, usePendingImports } from '@/lib/manual-import-tracker';
 import { MissingInstancesNote } from '@/components/missing-instances-note';
+import { useSourceChipLabel } from '@/components/use-instance-labels';
 import { useCan } from '@/components/permission-provider';
 import { cn } from '@/lib/utils';
 import { formatDownloadProtocol } from '@/lib/format';
@@ -46,7 +47,7 @@ import { queueTimeLeftLabel } from '@/lib/media-download-progress';
 import { useCloseOnBack } from '@/lib/overlay-history';
 import type { ActivitySortDirectionPreference } from '@/lib/store';
 import { QUEUE_PAGE_SIZE, QUEUE_QUERY_KEY, QueuePage, QueueRecord, RemoveTarget, appNameFor, arrTorrents, bulkGrabOutcome, canManualImport, downloadSiblings, episodeLabel, formatBytes, getQueueCustomFormats, getQueueItemQuality, getQueueMediaHref, groupQueueByDownload, isPendingRelease, manualImportHref, packNoun, queueRecordKey, queueRemovalBatches, queueRemovalDelta, statusColor, statusLabel, torrentHashes, uniqueQueueRecords } from './queue-records';
-import { ManualImportStrip, TabErrorState, useSourceChipLabel } from './shared';
+import { ManualImportStrip, TabErrorState } from './shared';
 import { SortKey } from './view-state';
 
 /**

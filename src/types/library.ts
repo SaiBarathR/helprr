@@ -44,6 +44,7 @@ export type LibraryGapSearchTarget =
 
 export interface LibraryGapItem {
   key: string;
+  instanceId?: string; // the instance that misses it; absent for a collection film no instance has
   title: string;
   subtitle?: string;
   date?: string; // ISO; rendered as relative time client-side

@@ -29,10 +29,11 @@ import { ApiError, jsonFetcher } from '@/lib/query-fetch';
 import { useCloseOnBack } from '@/lib/overlay-history';
 import { queryKeys } from '@/lib/query-keys';
 import { MissingInstancesNote } from '@/components/missing-instances-note';
+import { useSourceChipLabel } from '@/components/use-instance-labels';
 import { useCan } from '@/components/permission-provider';
 import { useVisibleArr } from '@/components/use-visible-arr';
 import { cn } from '@/lib/utils';
-import { TabErrorState, useSourceChipLabel } from './shared';
+import { TabErrorState } from './shared';
 import {
   isNotReleased,
   searchAllOutcome,

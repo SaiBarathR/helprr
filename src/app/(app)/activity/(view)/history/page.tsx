@@ -20,7 +20,7 @@ import { InstanceFilter, type InstanceOption, withAppName } from '@/components/i
 import { useVisibleArr } from '@/components/use-visible-arr';
 import { ActiveFilterBar, FilterDot, filterButtonLabel, type ActiveFilter } from '@/components/ui/active-filter-bar';
 import { HistoryEventDrawer, HistoryEventRow, type HistoryRecord } from '../_components/history-event';
-import { useSourceChipLabel } from '../_components/shared';
+import { useSourceChipLabel } from '@/components/use-instance-labels';
 
 // --- Event type config ---
 

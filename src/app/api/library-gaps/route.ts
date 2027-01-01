@@ -115,6 +115,7 @@ function classifySeasons(series: SonarrSeries[] | null, instanceId: string) {
       const single = missingSeasons.length === 1 ? missingSeasons[0] : null;
       missing.push({
         key: `seasons-${instanceId}-${show.id}`,
+        instanceId,
         title: show.title,
         subtitle: single
           ? `Season ${single.seasonNumber} · ${episodeTotal} ep${episodeTotal === 1 ? '' : 's'}`
@@ -146,6 +147,7 @@ function classifySeasons(series: SonarrSeries[] | null, instanceId: string) {
       ) {
         upcoming.push({
           key: `upcoming-${instanceId}-${show.id}-${newest.seasonNumber}`,
+          instanceId,
           title: show.title,
           subtitle: `Season ${newest.seasonNumber}`,
           date: show.nextAiring,
@@ -317,6 +319,7 @@ async function buildOverdue(
         .at(-1);
       overdueSonarr.push({
         key: `overdue-series-${instanceId}-${seriesId}`,
+        instanceId,
         title: single
           ? `${first.series?.title ?? 'Unknown'} — S${pad(single.seasonNumber)}E${pad(single.episodeNumber)}`
           : first.series?.title ?? 'Unknown',
@@ -339,6 +342,7 @@ async function buildOverdue(
         .at(0); // soonest upcoming air date
       notReleasedSonarr.push({
         key: `notreleased-series-${instanceId}-${seriesId}`,
+        instanceId,
         title: single
           ? `${first.series?.title ?? 'Unknown'} — S${pad(single.seasonNumber)}E${pad(single.episodeNumber)}`
           : first.series?.title ?? 'Unknown',
@@ -363,6 +367,7 @@ async function buildOverdue(
       if (released) {
         overdueRadarr.push({
           key: `overdue-movie-${instanceId}-${movie.id}`,
+          instanceId,
           title: movie.title,
           subtitle: movie.year ? String(movie.year) : undefined,
           date: movie.digitalRelease || movie.physicalRelease || movie.inCinemas || movie.added,
@@ -381,6 +386,7 @@ async function buildOverdue(
           .at(0);
         notReleasedRadarr.push({
           key: `notreleased-movie-${instanceId}-${movie.id}`,
+          instanceId,
           title: movie.title,
           subtitle: movie.year ? String(movie.year) : undefined,
           date: upcomingDate,

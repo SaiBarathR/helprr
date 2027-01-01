@@ -70,8 +70,10 @@ beforeEach(() => {
 
 describe('cancelling a manual download', () => {
   it("removes only this release from Arr's queue, keeping the torrent unless asked", async () => {
-    const message = await cancelManualDownload(download(), none, actor);
+    const message = await cancelManualDownload(download({ instanceLabel: 'Anime' }), none, actor);
 
+    // Which of two Radarrs it was.
+    expect(message).toContain("removed from Anime's queue");
     expect(mocks.client.deleteQueueItem).toHaveBeenCalledExactlyOnceWith(101, { removeFromClient: false, blocklist: false, skipRedownload: true });
     expect(message).toContain('the torrent stays in the download client');
     expect(mocks.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ status: 'CANCELLED' }) }));

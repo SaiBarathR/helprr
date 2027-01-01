@@ -66,11 +66,14 @@ export function SeriesMonitorDrawer({ title, seriesMonitored, actions }: { title
 /** Delete the series from Sonarr, and its files only when asked. */
 export function SeriesDeleteDrawer({
   title,
+  appLabel,
   open,
   onOpenChange,
   actions,
 }: {
   title: string;
+  /** "Sonarr", or the instance's name when there are several. */
+  appLabel: string | undefined;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   actions: SeriesActions;
@@ -92,7 +95,7 @@ export function SeriesDeleteDrawer({
         <DrawerHeader className="text-center">
           <DrawerTitle>Delete {title}?</DrawerTitle>
           <DrawerDescription>
-            This removes the series from Sonarr. Optionally delete the files on disk too. This action cannot be undone.
+            This removes the series from {appLabel}. Optionally delete the files on disk too. This action cannot be undone.
           </DrawerDescription>
         </DrawerHeader>
         <div className="px-4">
