@@ -4,6 +4,7 @@ import { requireUserCapability } from '@/lib/auth';
 import { withApiLogging } from '@/lib/api-logger';
 import { upstreamErrorResponse } from '@/lib/api-error';
 import { seerrRequestFor } from '@/lib/seerr-own-request';
+import { settleWaitingRequests } from '@/lib/seerr-waiting-requests';
 
 function parseTags(value: unknown): number[] | undefined {
   if (!Array.isArray(value)) return undefined;
@@ -69,6 +70,16 @@ async function postHandler(
     }
 
     const data = await client.approveRequest(id);
+    // Others may have asked for it in Helprr meanwhile.
+    if (data.media?.tmdbId) {
+      await settleWaitingRequests({
+        mediaType: data.type,
+        tmdbId: data.media.tmdbId,
+        is4k: data.is4k,
+        seasons: (data.seasons ?? []).map((season) => season.seasonNumber),
+        allSeasons: false,
+      });
+    }
     return NextResponse.json(seerrRequestFor(auth.user, data));
   } catch (error) {
     return upstreamErrorResponse(error, 'Failed to approve request');
