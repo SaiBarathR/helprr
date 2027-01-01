@@ -34,7 +34,7 @@ export async function checkGeneratedSecretsAtStartup(now = Date.now()): Promise<
   if (older === 0) return;
   state.__helprrLostSecret = true;
   console.warn(
-    '[Helprr] The session secret was just created, but users already existed. The helprr-secrets volume that held the old one was removed or replaced: stored service tokens cannot be read and everyone must sign in again. Restore the volume from a backup (scripts/backup.sh saves it beside each dump) to undo this.',
+    '[Helprr] The session secret was just created, but users already existed. The old one was lost (the helprr-secrets volume was removed or replaced, or JWT_SECRET is no longer in .env): stored service tokens cannot be read and everyone must sign in again. To undo this, restore the volume from a backup (scripts/backup.sh saves it beside each dump), or put the old JWT_SECRET back in .env.',
   );
 }
 
