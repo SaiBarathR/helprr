@@ -4,7 +4,8 @@ import { withApiLogging } from '@/lib/api-logger';
 import { getOrCreateAppSettings } from '@/lib/app-settings';
 import { startOfLocalDay, toZonedDate, getLocalDateKey, isValidTimeZone } from '@/lib/timezone';
 import { getCachedJson, setCachedJson } from '@/lib/cache/json-cache';
-import { calendarEventsFor, fetchServiceCalendarEvents } from '@/lib/calendar-events';
+import { visibleArrSources } from '@/lib/arr-visibility';
+import { calendarEventsFor, fetchServiceCalendarEvents, type ServiceCalendarResult } from '@/lib/calendar-events';
 import {
   fetchScheduledCalendarEvents,
   mergeCalendarWithScheduled,
@@ -17,6 +18,14 @@ const CALENDAR_CACHE_HEADERS = {
   // replayed from the browser cache to a different (or logged-out) user within the TTL.
   'Vary': 'Cookie',
 } as const;
+
+/** The answer is a bare list, so a header says when an instance's events are missing from it. */
+function calendarHeaders(user: Parameters<typeof visibleArrSources>[0], failed: ServiceCalendarResult['failed']): Record<string, string> {
+  const visible = visibleArrSources(user);
+  return failed.some((source) => visible.includes(source))
+    ? { 'Cache-Control': 'private, no-cache', 'X-Helprr-Partial': '1' }
+    : CALENDAR_CACHE_HEADERS;
+}
 
 async function getHandler(request: NextRequest): Promise<NextResponse> {
   const auth = await requireUserCapability('calendar.view');
@@ -66,15 +75,15 @@ async function getHandler(request: NextRequest): Promise<NextResponse> {
       ? new Intl.DateTimeFormat('en', { timeZone: requestedTimeZone }).resolvedOptions().timeZone
       : (await getOrCreateAppSettings()).timeZone;
     const anchorKey = explicitWindow ? '' : getLocalDateKey(new Date(), releaseTimeZone);
-    const cacheKeySeed = `${start ?? ''}|${end ?? ''}|${days ?? ''}|${fullDay}|${anchorKey}|${releaseTimeZone}|${includeUnmonitored}`;
-    const cachedEvents = !includeScheduled
-      ? await getCachedJson<CalendarEvent[]>('calendar', cacheKeySeed)
+    const cacheKeySeed = `${start ?? ''}|${end ?? ''}|${days ?? ''}|${fullDay}|${anchorKey}|${releaseTimeZone}|${includeUnmonitored}|v2`;
+    const cached = !includeScheduled
+      ? await getCachedJson<Pick<ServiceCalendarResult, 'events' | 'failed'>>('calendar', cacheKeySeed)
       : null;
-    if (cachedEvents) {
-      const visible = calendarEventsFor(auth.user, cachedEvents);
+    if (cached) {
+      const visible = calendarEventsFor(auth.user, cached.events);
       const filtered =
         type && type !== 'all' ? visible.filter((e) => e.type === type) : visible;
-      return NextResponse.json(filtered, { headers: CALENDAR_CACHE_HEADERS });
+      return NextResponse.json(filtered, { headers: calendarHeaders(auth.user, cached.failed) });
     }
 
     // If days provided without start/end, allow opting into full local day boundaries.
@@ -132,9 +141,9 @@ async function getHandler(request: NextRequest): Promise<NextResponse> {
       end = endDate.toISOString();
     }
 
-    const { events, cacheable } = await fetchServiceCalendarEvents(start!, end!, releaseTimeZone, { includeUnmonitored });
+    const { events, cacheable, failed } = await fetchServiceCalendarEvents(start!, end!, releaseTimeZone, { includeUnmonitored });
     if (cacheable) {
-      await setCachedJson('calendar', cacheKeySeed, events, 120);
+      await setCachedJson('calendar', cacheKeySeed, { events, failed }, 120);
     }
 
     // Filter by type if specified
@@ -156,7 +165,7 @@ async function getHandler(request: NextRequest): Promise<NextResponse> {
       }
     }
 
-    return NextResponse.json(filtered, { headers: CALENDAR_CACHE_HEADERS });
+    return NextResponse.json(filtered, { headers: calendarHeaders(auth.user, failed) });
   } catch (error) {
     console.error('Failed to fetch calendar:', error);
     return NextResponse.json(

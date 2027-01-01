@@ -33,6 +33,7 @@ import type {
 } from '@/types';
 import { searchUnits } from '@/lib/library-gaps';
 import { QuickContextMenu, type ContextAction } from '@/components/ui/quick-context-menu';
+import { MissingInstancesNote } from '@/components/missing-instances-note';
 import { PageTitle } from '@/components/layout/page-title';
 
 const SECTION_META: Record<LibraryGapSectionId, { title: string; icon: LucideIcon; service: string }> = {
@@ -434,7 +435,7 @@ export default function LibraryGapsPage() {
     );
   }
 
-  const allComplete = data.sections.every((s) => s.available && s.count === 0);
+  const allComplete = !data.partial && data.sections.every((s) => s.available && s.count === 0);
 
   if (allComplete) {
     return (
@@ -470,6 +471,8 @@ export default function LibraryGapsPage() {
           ))}
         </div>
       </div>
+
+      <MissingInstancesNote show={data.partial} />
 
       {/* Not allComplete (an unavailable service keeps that false) yet nothing
           selectable — every connected service reports zero gaps. */}

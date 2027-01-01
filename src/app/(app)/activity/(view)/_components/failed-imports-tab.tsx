@@ -14,6 +14,7 @@ import { useQuery } from '@tanstack/react-query';
 import { jsonFetcher, backoffRefetchInterval } from '@/lib/query-fetch';
 import { queryKeys } from '@/lib/query-keys';
 import { applyPendingImports, usePendingImports } from '@/lib/manual-import-tracker';
+import { MissingInstancesNote } from '@/components/missing-instances-note';
 import { useCan } from '@/components/permission-provider';
 import { useVisibleArr } from '@/components/use-visible-arr';
 import { canManualImport, getQueueMediaHref, manualImportHref, needsManualImport, statusLabel } from './queue-records';
@@ -190,8 +191,7 @@ function NeedsImportList({ filterBy, instanceFilter }: { filterBy: string[]; ins
   // on a manual import, however far past the Queue tab's first pages they sit.
   const queueQuery = useQuery({
     queryKey: ['activity', 'queue', 'needs-import'],
-    queryFn: jsonFetcher<{ records?: (QueueItem & { source?: string })[] }>('/api/activity/queue?view=needs-import'),
-    select: (d) => d.records ?? [],
+    queryFn: jsonFetcher<{ records?: (QueueItem & { source?: string })[]; partial?: boolean }>('/api/activity/queue?view=needs-import'),
     refetchInterval: backoffRefetchInterval(refreshIntervalMs),
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,
@@ -201,7 +201,7 @@ function NeedsImportList({ filterBy, instanceFilter }: { filterBy: string[]; ins
   // Only import-blocked/stuck items, narrowed to the selected sources/instance.
   const queue = useMemo(() => {
     // An import in progress isn't a failure to act on any more.
-    let failed = applyPendingImports(queueQuery.data ?? [], pendingImports).filter(needsManualImport);
+    let failed = applyPendingImports(queueQuery.data?.records ?? [], pendingImports).filter(needsManualImport);
     if (filterBy.length > 0) {
       failed = failed.filter((r) => r.source !== undefined && filterBy.includes(r.source));
     }
@@ -210,6 +210,7 @@ function NeedsImportList({ filterBy, instanceFilter }: { filterBy: string[]; ins
     }
     return failed;
   }, [queueQuery.data, pendingImports, filterBy, instanceFilter]);
+  const missingNote = <MissingInstancesNote show={queueQuery.data?.partial} />;
 
 
   if (loading) {
@@ -221,15 +222,19 @@ function NeedsImportList({ filterBy, instanceFilter }: { filterBy: string[]; ins
       return <TabErrorState message="Couldn't load failed imports" onRetry={() => queueQuery.refetch()} />;
     }
     return (
-      <div className="text-center py-8 text-muted-foreground">
-        <FileWarning className="h-8 w-8 mx-auto mb-2 opacity-40" />
-        <p className="text-sm">Nothing needs a manual import</p>
-      </div>
+      <>
+        {missingNote}
+        <div className="text-center py-8 text-muted-foreground">
+          <FileWarning className="h-8 w-8 mx-auto mb-2 opacity-40" />
+          <p className="text-sm">Nothing needs a manual import</p>
+        </div>
+      </>
     );
   }
 
   return (
     <div className="space-y-2 animate-list-in">
+      {missingNote}
       {queue.map((item) => {
         const mediaHref = getQueueMediaHref(item);
         return (

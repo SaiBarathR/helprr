@@ -169,7 +169,7 @@ export const QUEUE_QUERY_KEY = ['activity', 'queue', 'pages'] as const;
 
 export const QUEUE_PAGE_SIZE = 50;
 
-export type QueuePage = { records?: QueueRecord[]; totalRecords: number };
+export type QueuePage = { records?: QueueRecord[]; totalRecords: number; partial?: boolean };
 
 /** Queue ids are only unique per *arr instance, so a record's identity includes its source and instance. */
 export function queueRecordKey(rec: { source?: string; instanceId?: string; id: number }): string {

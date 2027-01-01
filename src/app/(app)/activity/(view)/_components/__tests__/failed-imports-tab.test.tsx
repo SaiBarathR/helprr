@@ -171,3 +171,12 @@ describe('Needs import tab: Recent failures', () => {
     expect(await screen.findByText(/this list may be incomplete/)).toBeTruthy();
   });
 });
+
+it('says that an instance did not answer when nothing else needs an import', async () => {
+  const answer = fetchMock.getMockImplementation()!;
+  fetchMock.mockImplementation(async (url: string) => (url.startsWith('/api/activity/queue?') ? Response.json({ records: [], partial: true }) : answer(url)));
+  renderTab();
+  expect(await screen.findByText('Some instances could not be reached; their entries are missing.')).toBeTruthy();
+  expect(screen.getByText('Nothing needs a manual import')).toBeTruthy();
+  fetchMock.mockImplementation(answer);
+});

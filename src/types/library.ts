@@ -83,6 +83,7 @@ export interface LibraryCompleteness {
 export interface LibraryGapsResponse {
   sections: LibraryGapSection[];
   completeness?: LibraryCompleteness; // omitted when no monitored units exist
+  partial?: true; // an instance did not answer, so its gaps are missing
 }
 
 // Random watch — one downloaded movie/series drawn from the Radarr/Sonarr

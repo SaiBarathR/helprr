@@ -28,6 +28,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { ApiError, jsonFetcher } from '@/lib/query-fetch';
 import { useCloseOnBack } from '@/lib/overlay-history';
 import { queryKeys } from '@/lib/query-keys';
+import { MissingInstancesNote } from '@/components/missing-instances-note';
 import { useCan } from '@/components/permission-provider';
 import { useVisibleArr } from '@/components/use-visible-arr';
 import { cn } from '@/lib/utils';
@@ -123,7 +124,7 @@ export function WantedTab({ type, filterBy, instanceFilter, showUnmonitored = fa
       if (showUnmonitored) params.set('unmonitored', '1');
       const res = await fetch(`/api/activity/wanted?${params}`, { signal });
       if (!res.ok) throw new ApiError(res.status, `GET /api/activity/wanted → ${res.status}`);
-      return (await res.json()) as { records: WantedRecord[]; totalRecords: number; unmonitoredTotal?: number };
+      return (await res.json()) as { records: WantedRecord[]; totalRecords: number; unmonitoredTotal?: number; partial?: boolean };
     },
     initialPageParam: 1,
     getNextPageParam: (lastPage, allPages) =>
@@ -145,6 +146,7 @@ export function WantedTab({ type, filterBy, instanceFilter, showUnmonitored = fa
     });
   }, [wantedQuery.data]);
   const totalRecords = wantedQuery.data?.pages.at(-1)?.totalRecords ?? 0;
+  const missingNote = <MissingInstancesNote show={wantedQuery.data?.pages.some((page) => page.partial)} />;
   // Search all searches only the monitored items, so its confirm counts only those.
   const monitoredTotal = Math.max(0, totalRecords - (wantedQuery.data?.pages.at(-1)?.unmonitoredTotal ?? 0));
   // Films that are not out anywhere yet sit in their own group on Missing,
@@ -243,19 +245,22 @@ export function WantedTab({ type, filterBy, instanceFilter, showUnmonitored = fa
       return <TabErrorState message="Couldn't load wanted items" onRetry={() => wantedQuery.refetch()} />;
     }
     return (
-      <div className="text-center py-16 text-muted-foreground">
-        {type === 'missing' ? (
-          <>
-            <Download className="h-8 w-8 mx-auto mb-2 opacity-40" />
-            <p className="text-sm">No missing items</p>
-          </>
-        ) : (
-          <>
-            <Scissors className="h-8 w-8 mx-auto mb-2 opacity-40" />
-            <p className="text-sm">No cutoff unmet items</p>
-          </>
-        )}
-      </div>
+      <>
+        {missingNote}
+        <div className="text-center py-16 text-muted-foreground">
+          {type === 'missing' ? (
+            <>
+              <Download className="h-8 w-8 mx-auto mb-2 opacity-40" />
+              <p className="text-sm">No missing items</p>
+            </>
+          ) : (
+            <>
+              <Scissors className="h-8 w-8 mx-auto mb-2 opacity-40" />
+              <p className="text-sm">No cutoff unmet items</p>
+            </>
+          )}
+        </div>
+      </>
     );
   }
 
@@ -388,6 +393,7 @@ export function WantedTab({ type, filterBy, instanceFilter, showUnmonitored = fa
 
   return (
     <div className="space-y-1 animate-list-in">
+      {missingNote}
       {canManageActivity && (
         <div className="flex items-center gap-2 px-3 pt-2 pb-1">
           <span className="flex-1 text-xs text-muted-foreground">

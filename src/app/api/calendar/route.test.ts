@@ -42,7 +42,7 @@ beforeEach(() => {
   mocks.user.permissions = {};
   mocks.fetchScheduled.mockResolvedValue([]);
   mocks.getCachedJson.mockResolvedValue(null);
-  mocks.fetchEvents.mockResolvedValue({ events: EVENTS, cacheable: true });
+  mocks.fetchEvents.mockResolvedValue({ events: EVENTS, cacheable: true, failed: [] });
 });
 
 describe('GET /api/calendar and library access', () => {
@@ -53,9 +53,9 @@ describe('GET /api/calendar and library access', () => {
   it('leaves them out without it, fresh or from the shared cache', async () => {
     mocks.user.permissions = { 'music.view': false };
     expect(await ids(await get())).toEqual(['ep', 'film']);
-    expect(mocks.setCachedJson).toHaveBeenCalledWith('calendar', expect.any(String), EVENTS, 120);
+    expect(mocks.setCachedJson).toHaveBeenCalledWith('calendar', expect.any(String), { events: EVENTS, failed: [] }, 120);
 
-    mocks.getCachedJson.mockResolvedValue(EVENTS);
+    mocks.getCachedJson.mockResolvedValue({ events: EVENTS, failed: [] });
     expect(await ids(await get())).toEqual(['ep', 'film']);
     expect(await ids(await get('?start=2026-11-01T00:00:00Z&end=2026-12-01T00:00:00Z&type=album'))).toEqual([]);
   });
@@ -66,8 +66,8 @@ describe('GET /api/calendar and library access', () => {
       mocks.user.permissions = { [cap]: false };
       expect(await ids(await get())).toEqual(shown);
       // The shared cache still holds every event.
-      expect(mocks.setCachedJson).toHaveBeenCalledWith('calendar', expect.any(String), EVENTS, 120);
-      mocks.getCachedJson.mockResolvedValue(EVENTS);
+      expect(mocks.setCachedJson).toHaveBeenCalledWith('calendar', expect.any(String), { events: EVENTS, failed: [] }, 120);
+      mocks.getCachedJson.mockResolvedValue({ events: EVENTS, failed: [] });
       expect(await ids(await get())).toEqual(shown);
     },
   );
@@ -146,4 +146,18 @@ describe("GET /api/calendar today (the Today widget's days=1&fullDay=true)", () 
     }
     expect(mocks.getCachedJson.mock.calls[1][1]).not.toContain('Not/AZone');
   });
+});
+
+it('says when an instance did not answer, fresh or cached, to a user who may see its library', async () => {
+  const partial = async () => {
+    const { headers } = await get();
+    return [headers.get('X-Helprr-Partial'), headers.get('Cache-Control')];
+  };
+  expect(await partial()).toEqual([null, expect.stringContaining('max-age=120')]);
+  mocks.fetchEvents.mockResolvedValue({ events: EVENTS, cacheable: true, failed: ['sonarr'] });
+  expect(await partial()).toEqual(['1', 'private, no-cache']);
+  mocks.getCachedJson.mockResolvedValue({ events: EVENTS, failed: ['sonarr'] });
+  expect(await partial()).toEqual(['1', 'private, no-cache']);
+  mocks.user.permissions = { 'series.view': false };
+  expect((await partial())[0]).toBeNull();
 });
