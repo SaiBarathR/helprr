@@ -158,6 +158,13 @@ describe('runtime startup configuration', () => {
     expect(error.issues).toContainEqual(expect.objectContaining({ variable }));
   });
 
+  it('says that an existing database needs its new password too', () => {
+    const error = configurationError({ ...VALID_ENV, DATABASE_URL: 'postgresql://helprr:change-me-postgres@db.internal/helprr' });
+    const message = error.issues.find((issue) => issue.variable === 'DATABASE_URL')?.message;
+    expect(message).toContain('keeps its old password until you change it there too');
+    expect(message).toContain('/troubleshooting/#helprr-restarts-again-and-again-after-an-update');
+  });
+
   it.each([
     'password-add-here',
     'use-a-long-unique-password',

@@ -154,6 +154,35 @@ describe.skipIf(!url)('settings import against PostgreSQL', () => {
     expect(await prisma.aniListSeriesMappingEntry.count()).toBe(2);
   });
 
+  it('keeps both of two shared layouts with the same name, also when imported again', async () => {
+    const widget = (widgetId: string) => ({ id: widgetId, widgetId, x: 0, y: 0, colSpan: 2, rowSpan: 1 });
+    const doc = {
+      dashboardLayouts: {
+        layouts: ['stats-grid', 'upcoming'].map((id) => ({ name: 'Wall', isBuiltIn: false, slug: null, widgets: [widget(id)] })),
+        defaultDesktopLayoutName: null, defaultMobileLayoutName: null,
+      },
+    };
+    const stored = async () => (await prisma.dashboardLayout.findMany({ where: { name: 'Wall' } }))
+      .map((row) => (row.widgets as { id: string }[]).map((w) => w.id).join()).sort();
+    for (let run = 0; run < 2; run++) {
+      await runImport.applySettingsImport(doc as never, IMPORTER_ID);
+      expect(await stored()).toEqual(['stats-grid', 'upcoming']);
+    }
+  });
+
+  it('writes same-named shared layouts to their own rows next to a built-in or a damaged one', async () => {
+    const layout = (name: string, widgetId: string) => ({ name, isBuiltIn: false, slug: null, widgets: [{ id: widgetId, widgetId, x: 0, y: 0, colSpan: 2, rowSpan: 1 }] });
+    await prisma.dashboardLayout.create({ data: { name: 'Desktop', slug: 'desktop', isBuiltIn: true, widgets: [] } });
+    for (const [name, id] of [['Desktop', 'a'], ['Desktop', 'b'], ['Wall', 'c'], ['Wall', 'd']]) {
+      await prisma.dashboardLayout.create({ data: { id, name, widgets: [] } });
+    }
+    const layouts = [layout('Desktop', 'stats-grid'), layout('Desktop', 'upcoming'), { ...layout('Wall', ''), widgets: 'damaged' }, layout('Wall', 'for-you')];
+    await runImport.applySettingsImport({ dashboardLayouts: { layouts, defaultDesktopLayoutName: null, defaultMobileLayoutName: null } } as never, IMPORTER_ID);
+    const rows = await prisma.dashboardLayout.findMany({ where: { isBuiltIn: false }, orderBy: { id: 'asc' } });
+    expect(rows.map((row) => [row.id, (row.widgets as { id: string }[]).map((w) => w.id).join()]))
+      .toEqual([['a', 'stats-grid'], ['b', 'upcoming'], ['c', ''], ['d', 'for-you']]);
+  });
+
   it('restores Twitch settings, rules and subscriptions, and refuses a bad channel or a plain token', async () => {
     const doc = {
       twitch: {

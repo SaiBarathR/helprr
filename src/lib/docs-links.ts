@@ -27,6 +27,9 @@ export const WHICH_ADDRESS_URL = 'https://saibarathr.github.io/helprr/connect/#w
 /** How to get back in: ask an admin, or recover the admin account from the server. */
 export const SIGN_IN_HELP_URL = 'https://saibarathr.github.io/helprr/troubleshooting/#signing-in';
 
+/** Helprr does not start after an update: a cut-off update, or a database password that does not match. */
+export const RESTART_LOOP_HELP_URL = 'https://saibarathr.github.io/helprr/troubleshooting/#helprr-restarts-again-and-again-after-an-update';
+
 /** Backing up the database (backup.sh), keeping a copy off the host, and restoring. */
 export const BACKUP_GUIDE_URL = 'https://saibarathr.github.io/helprr/maintain/backup/';
 

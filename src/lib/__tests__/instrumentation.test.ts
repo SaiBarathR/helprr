@@ -27,6 +27,7 @@ const mocks = vi.hoisted(() => {
     startCleanupJobs: vi.fn(async () => void events.push('cleanup')),
     getSettings: vi.fn(),
     checkStoredSecrets: vi.fn(),
+    warnIfDatabaseIsNewer: vi.fn(async () => {}),
   };
 });
 
@@ -61,6 +62,7 @@ vi.mock('@/lib/generated-secrets', () => ({
   checkGeneratedSecretsAtStartup: vi.fn(async () => {}),
   checkStoredSecretsAtStartup: mocks.checkStoredSecrets,
 }));
+vi.mock('@/lib/readiness', () => ({ warnIfDatabaseIsNewer: mocks.warnIfDatabaseIsNewer }));
 vi.mock('@/lib/api-logger', () => ({ configureApiLogging: mocks.configureApiLogging }));
 vi.mock('@/lib/timezone', () => ({ setAppTimeZone: mocks.setAppTimeZone }));
 vi.mock('@/lib/notification-service', () => ({ initVapid: mocks.initVapid }));
@@ -115,6 +117,15 @@ describe('server startup ordering', () => {
     }
     expect(mocks.pollingStart).toHaveBeenCalledWith(30_000);
     expect(mocks.startCleanupJobs).toHaveBeenCalledOnce();
+  });
+
+  it('checks whether a newer Helprr already updated the database, also when the settings cannot be read', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.useFakeTimers();
+    mocks.getSettings.mockRejectedValueOnce(new Error('column is gone'));
+    await register();
+    vi.useRealTimers();
+    await vi.waitFor(() => expect(mocks.warnIfDatabaseIsNewer).toHaveBeenCalledOnce());
   });
 
   it('never waits for the stored-secrets check', async () => {
