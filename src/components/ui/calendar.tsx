@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { isSameDay } from "date-fns"
 import {
   ChevronDownIcon,
   ChevronLeftIcon,
@@ -9,6 +10,7 @@ import {
 import {
   DayPicker,
   getDefaultClassNames,
+  type DateRange,
   type DayButton,
 } from "react-day-picker"
 
@@ -218,4 +220,16 @@ function CalendarDayButton({
   )
 }
 
-export { Calendar, CalendarDayButton }
+/**
+ * The range after a tap on `day`: the first tap starts a new range of that one day, the next
+ * one sets its other end and finishes it. Left to itself the calendar stretches the old range.
+ */
+function pickRange(current: DateRange | undefined, day: Date): { from: Date; to: Date; finished: boolean } {
+  const start = current?.from
+  if (!start || (current.to && !isSameDay(start, current.to)) || isSameDay(start, day)) {
+    return { from: day, to: day, finished: false }
+  }
+  return day < start ? { from: day, to: start, finished: true } : { from: start, to: day, finished: true }
+}
+
+export { Calendar, CalendarDayButton, pickRange }
