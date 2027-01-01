@@ -62,9 +62,10 @@ fi
 # workflow must be baselined once:
 #   ./node_modules/.bin/prisma migrate resolve --applied 0001_init
 # After a migration that was cut off (a kill, a full disk) Prisma refuses every later
-# start, and Docker restarts the container in a loop: say what to do about it.
+# start, and with a password the database was not made with it cannot sign in. Docker
+# then restarts the container in a loop: say what to do about it.
 if ! ./node_modules/.bin/prisma migrate deploy; then
-  echo 'Helprr: the database could not be updated, so Helprr did not start (see the message above). If it stays that way: https://saibarathr.github.io/helprr/maintain/update/#if-an-update-is-cut-off' >&2
+  echo 'Helprr: the database could not be updated, so Helprr did not start (see the message above). If it stays that way: https://saibarathr.github.io/helprr/troubleshooting/#helprr-restarts-again-and-again-after-an-update' >&2
   exit 1
 fi
 

@@ -22,7 +22,7 @@ describe('checkGeneratedSecretsAtStartup', () => {
     await checkGeneratedSecretsAtStartup(NOW);
     expect(secretsStatus().lostSecret).toBe(true);
     expect(mocks.count).toHaveBeenCalledWith({ where: { createdAt: { lt: new Date(Number(createdAt(60_000)) * 1000) } } });
-    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('Restore the volume from a backup'));
+    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('restore the volume from a backup'));
   });
 
   it('stays quiet on a fresh install, whose users come after the secret', async () => {

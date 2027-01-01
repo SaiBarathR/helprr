@@ -168,7 +168,22 @@ main() {
   fi
 
   if [ -e "$dir/.env" ] || [ -e "$dir/docker-compose.yml" ]; then
-    fail "Helprr is already installed in $dir. To update it: cd \"$dir\" && ./scripts/update.sh. If an earlier run stopped before Helprr started, fix .env there and run: cd \"$dir\" && docker compose up -d (or remove the folder to start over)."
+    # Only for Helprr's own Compose file: in another app's folder it would delete that app's data.
+    start_over=
+    ! grep -q 'saibarathr/helprr' "$dir/docker-compose.yml" 2>/dev/null ||
+      start_over=" (or, to start over, delete all it saved with: cd \"$dir\" && docker compose down -v, then remove the folder)"
+    fail "Helprr is already installed in $dir. To update it: cd \"$dir\" && ./scripts/update.sh. If an earlier run stopped before Helprr started, fix .env there and run: cd \"$dir\" && docker compose up -d$start_over."
+  fi
+  # Docker keeps the database when only the folder is removed, and PostgreSQL keeps the
+  # password it was made with: with the new one from here Helprr would never start.
+  # Compose names the volume after the folder: lower case, only a-z, 0-9, _ and -.
+  project=${COMPOSE_PROJECT_NAME:-$(if [ -d "$dir" ]; then CDPATH= cd -- "$dir" && pwd; else printf '%s\n' "$dir"; fi | sed 's:/*$::; s:.*/::' | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9_-' | sed 's/^[_-]*//')}
+  if docker volume inspect "${project}_helprr-db-data" >/dev/null 2>&1; then
+    installed=$(docker container inspect -f '{{ index .Config.Labels "com.docker.compose.project.working_dir" }}' helprr 2>/dev/null) || installed=
+    if [ -n "$installed" ] && [ -e "$installed/docker-compose.yml" ]; then
+      fail "Helprr is already installed in $installed. To update it: cd \"$installed\" && ./scripts/update.sh"
+    fi
+    fail "Docker still has the database of an earlier Helprr from a folder of this name (the volume ${project}_helprr-db-data). If that Helprr is still in another folder, use it there. To go on with it here, put its docker-compose.yml, and its .env if it had one, back in $dir and run: cd \"$dir\" && docker compose up -d. If they are gone, see https://saibarathr.github.io/helprr/troubleshooting/#helprr-restarts-again-and-again-after-an-update. To start over, first delete everything it saved, backups made in Helprr included: docker compose -p $project down -v"
   fi
   if port_in_use "$port"; then
     fail "Port $port is already in use. Choose another with --port."
@@ -218,8 +233,9 @@ main() {
     cat "$staging/setup.log"
     fail 'Creating .env failed.'
   }
-  # setup-env.sh checks the default port; this checks the one chosen here.
-  grep -E '^(Timezone|Note):|^      Fix it' "$staging/setup.log" | grep -v '^Note: port ' | sed 's/, from HELPRR_SETUP_TZ\./, as you chose./' || true
+  # setup-env.sh checks the default port and for an earlier install; this checked the
+  # chosen port and that install's database above.
+  grep -E '^(Timezone|Note):|^      Fix it' "$staging/setup.log" | grep -v -e '^Note: port ' -e '^Note: Helprr has run ' | sed 's/, from HELPRR_SETUP_TZ\./, as you chose./' || true
   [ "$port" = 3050 ] || printf 'HELPRR_PORT=%s\n' "$port" >> "$dir/.env"
   [ -z "$version" ] || printf 'HELPRR_VERSION=%s\n' "$version" >> "$dir/.env"
 
