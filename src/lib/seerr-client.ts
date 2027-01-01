@@ -2,12 +2,14 @@ import axios, { AxiosInstance } from 'axios';
 import { refuseRedirectToAnotherHost } from '@/lib/redirect-guard';
 import type {
   SeerrMediaDetail,
+  SeerrMediaStatus,
   SeerrMediaType,
   SeerrPaginated,
   SeerrRequest,
   SeerrRequestCount,
   SeerrRequestFilter,
   SeerrRequestSort,
+  SeerrRequestStatus,
   SeerrSortDirection,
   SeerrStatus,
   SeerrUserQuota,
@@ -40,6 +42,16 @@ interface RawServiceDetail {
   rootFolders?: { id: number; path: string; freeSpace?: number }[];
   languageProfiles?: { id: number; name: string }[] | null;
   tags?: { id: number; label: string }[];
+}
+/** What GET /movie/{id} and /tv/{id} say of the title's requests; `mediaInfo` is missing until Seerr knows the title. */
+interface RawRequestState {
+  seasons?: { seasonNumber: number; episodeCount: number }[];
+  mediaInfo?: {
+    status?: SeerrMediaStatus;
+    status4k?: SeerrMediaStatus;
+    seasons?: { seasonNumber: number; status?: SeerrMediaStatus; status4k?: SeerrMediaStatus }[];
+    requests?: { status: SeerrRequestStatus; is4k: boolean; seasons?: { seasonNumber: number }[] }[];
+  } | null;
 }
 interface RawTvDetail {
   seasons?: { seasonNumber: number; episodeCount?: number; name?: string }[];
@@ -180,8 +192,14 @@ export class SeerrClient {
     return this.get<SeerrMediaDetail>(`/${mediaType}/${tmdbId}`);
   }
 
+  /** Short timeout: an approval waits for it while it holds its row. */
+  async getRequestState(mediaType: 'movie' | 'tv', tmdbId: number): Promise<RawRequestState> {
+    return this.get<RawRequestState>(`/${mediaType}/${tmdbId}`, undefined, 8_000);
+  }
+
   /**
-   * Create a new Overseerr/Jellyseerr request.
+   * Create a new Overseerr/Jellyseerr request. When Seerr has every season asked for
+   * already, it answers 202 with only a message: the result then has no `id`.
    *
    * For TV requests, callers may pass an array of season numbers, the literal
    * string `'all'`, or omit `seasons` entirely. Seerr's POST /request rejects a

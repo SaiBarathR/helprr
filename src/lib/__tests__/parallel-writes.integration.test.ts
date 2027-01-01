@@ -71,6 +71,8 @@ describe.skipIf(!enabled)('writes that arrive at the same moment', () => {
   let server: Server;
   let seerrStatus = 201;
   let sentToSeerr = 0;
+  /** Seerr takes the title once, as the real one does. */
+  let takesOnce = false;
 
   const clear = async () => {
     await db.user.deleteMany({ where: { username: { startsWith: 'parallel-' } } });
@@ -86,6 +88,11 @@ describe.skipIf(!enabled)('writes that arrive at the same moment', () => {
     server = createServer((req, res) => {
       if (req.method === 'POST') sentToSeerr += 1;
       req.resume();
+      if (takesOnce && (req.method === 'GET' || sentToSeerr > 1)) {
+        res.writeHead(req.method === 'GET' ? 200 : 409, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify(req.method === 'GET' ? { mediaInfo: { status: 3, requests: [{ status: 2, is4k: false }] } } : { message: 'Exists' }));
+        return;
+      }
       setTimeout(() => {
         res.writeHead(seerrStatus, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify(seerrStatus < 400 ? { id: sentToSeerr, status: 2, media: {} } : { message: 'No' }));
@@ -104,6 +111,7 @@ describe.skipIf(!enabled)('writes that arrive at the same moment', () => {
     mocks.notify.mockReset().mockImplementation(async (event) => event);
     seerrStatus = 201;
     sentToSeerr = 0;
+    takesOnce = false;
   });
   afterAll(async () => {
     await clear();
@@ -123,6 +131,23 @@ describe.skipIf(!enabled)('writes that arrive at the same moment', () => {
       expect(statuses(await times(2, () => approveRequest(request({}), withId(id))))).toEqual([200, 409]);
       expect(sentToSeerr).toBe(1);
       expect(notified()).toEqual(['requestApproved']);
+    });
+
+    it("settles another member's for the same title, and answers each member once when both are approved at once", async () => {
+      await park();
+      const { id } = await park();
+      expect((await approveRequest(request({}), withId(id))).status).toBe(200);
+      expect(await db.pendingRequest.count()).toBe(0);
+      expect(notified()).toEqual(['requestApproved', 'requestApproved']);
+
+      mocks.notify.mockClear();
+      sentToSeerr = 0;
+      takesOnce = true;
+      const both = [await park(), await park()];
+      expect((await Promise.all(both.map((row) => approveRequest(request({}), withId(row.id))))).map((res) => res.status)).toEqual([200, 200]);
+      expect(sentToSeerr).toBe(2);
+      expect(await db.pendingRequest.count()).toBe(0);
+      expect(mocks.notify.mock.calls.map(([event]) => (event as unknown as { ownerUserId: string }).ownerUserId).sort()).toEqual(both.map((row) => row.userId).sort());
     });
 
     it('is approved or declined, never both', async () => {

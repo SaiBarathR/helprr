@@ -58,10 +58,13 @@ case " $* " in
   " inspect -f {{.RestartCount}} cid123 ") printf '0\\n' ;;
   " inspect -f {{.Config.Image}} cid123 ") printf 'ghcr.io/saibarathr/helprr:1.2.3\\n' ;;
   " inspect -f "*)
-    polls=$(cat "$POLLS" 2>/dev/null || echo 0)
-    polls=$((polls + 1))
-    printf '%s' "$polls" > "$POLLS"
-    printf '%s\\n' "\${FAKE_HEALTH:-healthy}" | awk -v n="$polls" '{ t = (n <= NF ? $n : $NF); if (t !~ /:/) t = "0:" t; sub(":", " ", t); print t }'
+    # One more character per poll. Rewriting a counter instead makes ext4 flush it each time,
+    # which on a busy disk takes the 60 polls of a timeout past the test's limit.
+    printf x >> "$POLLS"
+    read -r polls < "$POLLS" || :
+    set -- \${FAKE_HEALTH:-healthy}
+    while [ "\${#polls}" -gt 1 ] && [ "$#" -gt 1 ]; do polls=\${polls#x}; shift; done
+    case $1 in *:*) printf '%s %s\\n' "\${1%%:*}" "\${1#*:}" ;; *) printf '0 %s\\n' "$1" ;; esac
     ;;
   *" exec -T helprr wget -qO- http://127.0.0.1:3050/api/ready "*)
     [ "\${FAKE_READY_FAILURE:-}" != 1 ] || exit 8
