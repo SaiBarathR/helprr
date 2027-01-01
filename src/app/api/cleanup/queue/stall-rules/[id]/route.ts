@@ -3,6 +3,7 @@ import { prisma } from '@/lib/db';
 import { requireUserCapability } from '@/lib/auth';
 import { withApiLogging } from '@/lib/api-logger';
 import { validateStallRulePayload } from '../../_validators';
+import { nullWhenGone } from '../../../_gone';
 import { capStrikesToThreshold } from '@/lib/cleanup/strikes';
 
 async function putHandler(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
@@ -28,7 +29,8 @@ async function putHandler(req: NextRequest, ctx: { params: Promise<{ id: string 
       ...v.value,
       minimumProgressBytes: v.value.minimumProgressBytes != null ? BigInt(v.value.minimumProgressBytes) : null,
     },
-  });
+  }).catch(nullWhenGone);
+  if (!updated) return NextResponse.json({ error: 'not found' }, { status: 404 });
   return NextResponse.json({
     ...updated,
     minimumProgressBytes: updated.minimumProgressBytes != null ? Number(updated.minimumProgressBytes) : null,

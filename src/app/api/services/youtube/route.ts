@@ -32,7 +32,12 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
   const existing = await prisma.serviceConnection.findFirst({ where: { type: 'YOUTUBE' } });
   const saved = existing
     ? await prisma.serviceConnection.update({ where: { id: existing.id }, data })
-    : await prisma.serviceConnection.create({ data: { type: 'YOUTUBE', label: 'YouTube', ...data } });
+    // An upsert: another tab can have made it since that read.
+    : await prisma.serviceConnection.upsert({
+        where: { type_label: { type: 'YOUTUBE', label: 'YouTube' } },
+        update: data,
+        create: { type: 'YOUTUBE', label: 'YouTube', ...data },
+      });
   if (!existing || keyChanged) {
     await recordSecurityEvent(request, {
       actor: auth.user,
