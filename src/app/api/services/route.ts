@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { invalidateReferenceLabels } from '@/lib/cache/reference-labels';
 import { prisma } from '@/lib/db';
 import { JellyfinClient } from '@/lib/jellyfin-client';
+import { TmdbClient } from '@/lib/tmdb-client';
 import { requireUserCapability } from '@/lib/auth';
 import {
   customHeadersEnabled,
@@ -280,6 +281,19 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
       }
 
       username = selectedUserId;
+    }
+
+    // A refused key is not saved, as with Jellyfin, Twitch and YouTube: the page would
+    // say "Connected" and Discover would only show gaps. Any other failure says nothing
+    // about the key, so TMDB being out of reach does not stop a save.
+    if (type === 'TMDB') {
+      try {
+        await new TmdbClient(url, apiKeyToStore).testAddress();
+      } catch (error) {
+        if (getErrorInfo(error).responseStatus === 401) {
+          return NextResponse.json({ error: 'TMDB refused this API key, so it was not saved' }, { status: 400 });
+        }
+      }
     }
 
     const otherQbits = type === 'QBITTORRENT'
