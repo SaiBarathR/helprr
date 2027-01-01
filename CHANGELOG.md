@@ -403,9 +403,10 @@ VoiceOver on an iPhone.
 - **Keep a copy of `.env` with your backups.** Without the `JWT_SECRET` in it, a restore
   signs everyone out and loses stored sign-ins. The
   [backup guide](https://saibarathr.github.io/helprr/maintain/backup/) says what to keep. If
-  Helprr can't start because of its database, its log now links to what to do,
-  also when `.env` still has the example passwords of an early release. Helprr also warns, in the log and on **Settings → Service status**, when `JWT_SECRET` is not the
-  one its stored sign-ins were saved with.
+  Helprr can't start because of its database, its log now links to what to do, also when
+  `.env` still has the example passwords of an early release. Helprr also warns, in the log
+  and on **Settings → Service status**, when `JWT_SECRET` is not the one its stored sign-ins
+  were saved with.
 - **The database changes add four columns** and take a moment. Going back to 1.19.1 means
   restoring the backup made before the update. From this version on, the log says so when a
   newer version has already changed the database. If the update is cut off and Helprr keeps
