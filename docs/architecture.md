@@ -625,7 +625,13 @@ provide the values, as before. `update.sh` runs the init (it never regenerates) 
 replacing the app, and `backup.sh` saves the volume beside each dump as
 `<dump>.secrets.tar`. When the generated JWT secret is younger than some user (the
 volume was lost), the app warns at startup and on **Settings -> Status** for 14 days:
-stored tokens are unreadable and every session ended.
+stored tokens are unreadable and every session ended. The same warning shows, wherever the
+secret comes from, when a start cannot decrypt the stored `enc:v1:` values
+(`checkStoredSecretsAtStartup`, run in the background once the database answers). One
+readable value keeps it quiet, except that a Jellyfin or AniList token, which a new sign-in
+stores under any secret, does not outvote two or more other values that all fail. An
+unreadable AniList token alone says nothing (a settings import can bring one from another
+install), and Twitch's app token does not count: it renews itself.
 
 Start with no `.env`: `POSTGRES_PASSWORD` and `REDIS_PASSWORD` are generated the same
 way when unset, so `docker compose up -d` with only the Compose file runs Helprr.
