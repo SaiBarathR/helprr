@@ -125,6 +125,20 @@ describe.skipIf(!enabled)('writes that arrive at the same moment', () => {
       expect(notified()).toEqual(['requestApproved']);
     });
 
+    it("settles another member's for the same title, and answers each member once when both are approved at once", async () => {
+      await park();
+      const { id } = await park();
+      expect((await approveRequest(request({}), withId(id))).status).toBe(200);
+      expect(await db.pendingRequest.count()).toBe(0);
+      expect(notified()).toEqual(['requestApproved', 'requestApproved']);
+
+      mocks.notify.mockClear();
+      const both = [await park(), await park()];
+      await Promise.all(both.map((row) => approveRequest(request({}), withId(row.id))));
+      expect(await db.pendingRequest.count()).toBe(0);
+      expect(mocks.notify.mock.calls.map(([event]) => (event as unknown as { ownerUserId: string }).ownerUserId).sort()).toEqual(both.map((row) => row.userId).sort());
+    });
+
     it('is approved or declined, never both', async () => {
       const { id } = await park();
       const approving = approveRequest(request({}), withId(id));
