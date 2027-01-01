@@ -128,6 +128,11 @@ export async function register() {
         console.warn('[Helprr] Could not start cleanup jobs:', cleanupErr);
       }
 
+      // Here, where the database has answered; startup never waits on it.
+      void import('@/lib/generated-secrets')
+        .then(({ checkStoredSecretsAtStartup }) => checkStoredSecretsAtStartup())
+        .catch((secretsErr) => console.warn('[Helprr] Could not check the stored secrets:', secretsErr));
+
       // Only a hint, so startup never waits on it.
       void import('@/lib/startup-guide')
         .then(({ logStartupGuide }) => logStartupGuide())
