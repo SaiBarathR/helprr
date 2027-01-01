@@ -329,7 +329,7 @@ export async function applyUsersInTxn(
       await applyPreparedWatchlist(tx, prepared.watchlist, userId);
     }
     if (prepared?.alerts) {
-      await applyPreparedScheduledAlerts(tx, prepared.alerts, userId, createdReleaseRelative);
+      await applyPreparedScheduledAlerts(tx, prepared.alerts, userId, createdReleaseRelative, skipped);
     }
     if (Array.isArray(acc.dashboardLayouts)) {
       await applyUserDashboardLayoutsInTxn(tx, acc.dashboardLayouts, skipped, userId, ownerLabel);
