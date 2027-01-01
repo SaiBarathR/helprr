@@ -193,7 +193,7 @@ export async function applySettingsImport(
       }
 
       if (alerts) {
-        appliedScheduledAlerts = await applyPreparedScheduledAlerts(tx, alerts, importerId, createdReleaseRelative);
+        appliedScheduledAlerts = await applyPreparedScheduledAlerts(tx, alerts, importerId, createdReleaseRelative, skipped);
       }
 
       if (watchlist) {

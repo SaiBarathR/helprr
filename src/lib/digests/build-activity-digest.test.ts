@@ -32,4 +32,10 @@ describe('activity digest', () => {
     expect(digest.body).toContain('fulfilled. Dune (2021) is now available');
     expect(digest.body).not.toMatch(/Ann|Ben|available · Dune/);
   });
+
+  it('names where the notices came from in words', () => {
+    const from = (source: string) => ({ ...row('healthWarning', `Notice of ${source}`), metadata: { source } });
+    const digest = buildActivityDigest({ period: 'daily', rows: ['service-health', 'helprr-pending', 'security', 'prowlarr', 'twitch'].map(from) });
+    expect(digest.body).toContain('via 1 Service status, 1 Requests, 1 Security, 1 Prowlarr, 1 Twitch');
+  });
 });

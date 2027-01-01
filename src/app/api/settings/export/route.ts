@@ -78,7 +78,11 @@ function mapWatchlistTags(tags: WatchlistTag[]): ExportedWatchlistTag[] {
 
 type ScheduledAlertWithPending = ScheduledAlert & { occurrences: ScheduledAlertOccurrence[] };
 
-function toExportedScheduledAlert(alert: ScheduledAlertWithPending): ExportedScheduledAlert | null {
+function toExportedScheduledAlert(
+  alert: ScheduledAlertWithPending,
+  instance: { type: ServiceType; label: string } | undefined,
+  oneOfSeveral: boolean,
+): ExportedScheduledAlert | null {
   const pending = alert.occurrences[0] ?? null;
   // An absolute alert whose single occurrence already fired is spent — there is
   // nothing left to restore on the other side.
@@ -88,6 +92,9 @@ function toExportedScheduledAlert(alert: ScheduledAlertWithPending): ExportedSch
     externalId: alert.externalId,
     mediaType: alert.mediaType,
     instanceId: alert.instanceId ?? null,
+    instanceType: instance?.type ?? null,
+    instanceLabel: instance?.label ?? null,
+    oneOfSeveral,
     title: alert.title,
     subtitle: alert.subtitle ?? null,
     posterUrl: alert.posterUrl ?? null,
@@ -117,9 +124,12 @@ async function loadScheduledAlertsByUser(userId?: string): Promise<Map<string, E
     },
     orderBy: { createdAt: 'asc' },
   });
+  const connections = await prisma.serviceConnection.findMany({ select: { id: true, type: true, label: true } });
+  const instanceById = new Map(connections.map((c) => [c.id, c] as const));
   const byUser = new Map<string, ExportedScheduledAlert[]>();
   for (const row of rows) {
-    const exported = toExportedScheduledAlert(row);
+    const instance = row.instanceId ? instanceById.get(row.instanceId) : undefined;
+    const exported = toExportedScheduledAlert(row, instance, connections.filter((c) => c.type === instance?.type).length > 1);
     if (!exported) continue;
     const list = byUser.get(row.userId) ?? [];
     list.push(exported);

@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   cached: null as unknown,
   setCached: vi.fn(),
   sonarrDown: false,
+  secondSonarrDown: false,
   lidarrArtists: [] as Array<() => Promise<unknown>>,
 }));
 
@@ -25,7 +26,10 @@ vi.mock('@/lib/service-helpers', () => ({
       getSeries: async () => mocks.sonarrDown ? Promise.reject(new Error('down')) : [{ id: 1, tvdbId: 11, title: 'Show', monitored: true, seasons: [], images: [], statistics: { episodeFileCount: 8, episodeCount: 10 } }],
       getWantedMissing: async () => mocks.sonarrDown ? Promise.reject(new Error('down')) : { records: [] },
     },
-  }],
+  }, ...(mocks.secondSonarrDown ? [{
+    connection: { id: 'son-2' },
+    client: { getSeries: () => Promise.reject(new Error('down')), getWantedMissing: () => Promise.reject(new Error('down')) },
+  }] : [])],
   getRadarrClients: async () => [],
   getLidarrClients: async () => mocks.lidarrArtists.map((getArtists, i) => ({ connection: { id: `lid-${i}` }, client: { getArtists } })),
 }));
@@ -46,6 +50,7 @@ beforeEach(() => {
   mocks.cached = null;
   mocks.lidarrArtists = [];
   mocks.sonarrDown = false;
+  mocks.secondSonarrDown = false;
 });
 
 it('lets the browser keep an answer, but not one without any app in it, so Retry asks again', async () => {
@@ -53,6 +58,16 @@ it('lets the browser keep an answer, but not one without any app in it, so Retry
   mocks.sonarrDown = true;
   expect((await GET()).headers.get('Cache-Control')).toBe('private, no-store');
   expect(mocks.setCached).toHaveBeenCalledTimes(1);
+});
+
+it('says when one of two instances did not answer, and does not keep that answer', async () => {
+  expect((await load()).partial).toBeUndefined();
+  mocks.setCached.mockClear();
+  mocks.secondSonarrDown = true;
+  const res = await GET();
+  expect(res.headers.get('Cache-Control')).toBe('private, no-cache');
+  expect((await res.json()).partial).toBe(true);
+  expect(mocks.setCached).not.toHaveBeenCalled();
 });
 
 describe('GET /api/library-gaps — music completeness', () => {

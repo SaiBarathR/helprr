@@ -34,12 +34,32 @@ interface PreparedAlert {
   timeZone: string;
   metadata: Record<string, number>;
   instanceId: string | null;
+  instanceType: string | null;
+  instanceLabel: string | null;
+  oneOfSeveral: boolean;
   absoluteNotifyAt: Date | null;
 }
 
+/** These apps count their titles themselves: the same id is another title in another instance. */
+const hasOwnIds = (source: string) => source === 'SONARR' || source === 'RADARR' || source === 'LIDARR';
+
 /** An active alert with the same key already covers the target; re-imports skip it. */
-const alertKey = (a: Pick<PreparedAlert, 'source' | 'externalId' | 'mediaType' | 'scope' | 'scheduleMode'>) =>
-  [a.source, a.externalId, a.mediaType, a.scope, a.scheduleMode].join('\u0000');
+const alertKey = (a: Pick<PreparedAlert, 'source' | 'externalId' | 'mediaType' | 'scope' | 'scheduleMode' | 'instanceId'>) =>
+  [a.source, a.externalId, a.mediaType, a.scope, a.scheduleMode, hasOwnIds(a.source) ? a.instanceId ?? '' : ''].join('\u0000');
+
+/** An earlier import could not say which instance a reminder is for; then its title tells it is the same one. */
+const unnamedKey = (a: Parameters<typeof alertKey>[0] & { title: string }) =>
+  [alertKey({ ...a, instanceId: null }), a.title].join('\u0000');
+
+/** The alert's page link, opening the instance as this install knows it. */
+function withInstance(href: string | null, from: string, to: string | null): string | null {
+  if (!href?.includes('instance=')) return href;
+  const url = new URL(href, 'http://helprr');
+  if (url.searchParams.get('instance') !== from) return href;
+  if (to) url.searchParams.set('instance', to);
+  else url.searchParams.delete('instance');
+  return `${url.pathname}${url.search}${url.hash}`;
+}
 
 /** Validate and normalize one owner's alerts, keeping the first of any duplicates. */
 export function prepareScheduledAlerts(alerts: unknown[], skipped: string[], ownerLabel: string): PreparedAlert[] {
@@ -116,6 +136,9 @@ export function prepareScheduledAlerts(alerts: unknown[], skipped: string[], own
       timeZone,
       metadata,
       instanceId: typeof a.instanceId === 'string' && a.instanceId ? a.instanceId : null,
+      instanceType: typeof a.instanceType === 'string' ? a.instanceType : null,
+      instanceLabel: typeof a.instanceLabel === 'string' ? a.instanceLabel : null,
+      oneOfSeveral: a.oneOfSeveral === true,
       absoluteNotifyAt,
     };
     if (!prepared.has(alertKey(alert))) prepared.set(alertKey(alert), alert);
@@ -133,18 +156,32 @@ export function prepareScheduledAlerts(alerts: unknown[], skipped: string[], own
  */
 export async function applyPreparedScheduledAlerts(
   tx: Prisma.TransactionClient,
-  alerts: PreparedAlert[],
+  fileAlerts: PreparedAlert[],
   ownerUserId: string,
   createdReleaseRelative: ScheduledAlert[],
+  skipped: string[],
 ): Promise<number> {
-  if (alerts.length === 0) return 0;
+  if (fileAlerts.length === 0) return 0;
 
-  // Instance ids are install-local; keep only those that still exist.
-  const instanceIds = [...new Set(alerts.map((a) => a.instanceId).filter((id): id is string => id !== null))];
-  const liveInstances = new Set(instanceIds.length === 0 ? [] : (await tx.serviceConnection.findMany({
-    where: { id: { in: instanceIds } },
-    select: { id: true },
-  })).map((row) => row.id));
+  // Instance ids are install-local: one that is unknown here is found again by its type and name.
+  const connections = fileAlerts.some((a) => a.instanceId !== null)
+    ? await tx.serviceConnection.findMany({ select: { id: true, type: true, label: true } })
+    : [];
+  const alerts: PreparedAlert[] = [];
+  for (const alert of fileAlerts) {
+    const from = alert.instanceId;
+    if (from === null || connections.some((c) => c.id === from)) {
+      alerts.push(alert);
+      continue;
+    }
+    const to = connections.find((c) => c.type === alert.instanceType && c.label === alert.instanceLabel)?.id ?? null;
+    // With several there or here, its id could be another title's in the one it would get.
+    if (!to && hasOwnIds(alert.source) && (alert.oneOfSeveral || connections.filter((c) => c.type === alert.source).length > 1)) {
+      skipped.push(`Alert "${alert.title}" skipped: the ${alert.source} instance${alert.instanceLabel ? ` "${alert.instanceLabel}"` : ''} it belongs to is not connected here`);
+      continue;
+    }
+    alerts.push({ ...alert, instanceId: to, href: withInstance(alert.href, from, to) });
+  }
 
   // Idempotent re-import: an equivalent active rule already covers this target.
   const covered = new Set<string>();
@@ -152,11 +189,19 @@ export async function applyPreparedScheduledAlerts(
   for (let i = 0; i < externalIds.length; i += BATCH) {
     const rows = await tx.scheduledAlert.findMany({
       where: { userId: ownerUserId, status: 'active', externalId: { in: externalIds.slice(i, i + BATCH) } },
-      select: { source: true, externalId: true, mediaType: true, scope: true, scheduleMode: true },
+      select: { source: true, externalId: true, mediaType: true, scope: true, scheduleMode: true, instanceId: true, title: true },
     });
-    for (const row of rows) covered.add(alertKey(row));
+    for (const row of rows) {
+      covered.add(alertKey(row));
+      if (row.instanceId === null) covered.add(unnamedKey(row));
+    }
   }
-  const toCreate = alerts.filter((a) => !covered.has(alertKey(a)));
+  const toCreate = alerts.filter((a) => {
+    const key = alertKey(a);
+    if (covered.has(key) || covered.has(unnamedKey(a))) return false;
+    covered.add(key);
+    return true;
+  });
 
   const created: ScheduledAlert[] = [];
   for (let i = 0; i < toCreate.length; i += BATCH) {
@@ -166,7 +211,7 @@ export async function applyPreparedScheduledAlerts(
         source: a.source,
         externalId: a.externalId,
         mediaType: a.mediaType,
-        instanceId: a.instanceId && liveInstances.has(a.instanceId) ? a.instanceId : null,
+        instanceId: a.instanceId,
         title: a.title,
         subtitle: a.subtitle,
         posterUrl: a.posterUrl,

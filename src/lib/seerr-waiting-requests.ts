@@ -2,6 +2,7 @@ import { prisma } from '@/lib/db';
 import { logger } from '@/lib/logger';
 import { notifyEvent } from '@/lib/notification-service';
 import type { SeerrClient } from '@/lib/seerr-client';
+import { withVersion } from '@/lib/seerr-helpers';
 import { SEERR_MEDIA_STATUS, SEERR_REQUEST_STATUS, type SeerrMediaStatus, type SeerrRequestStatus } from '@/types/seerr';
 
 // Requests waiting in Helprr for a title that Seerr has approved.
@@ -20,6 +21,7 @@ interface WaitingRequest {
   userId: string | null;
   title: string | null;
   mediaType: string;
+  is4k: boolean;
   user: { displayName: string } | null;
 }
 
@@ -30,7 +32,7 @@ export async function notifyRequestApproved(row: WaitingRequest): Promise<void> 
     eventType: 'requestApproved',
     title: 'Request approved',
     // Admins read it too, among everyone's notices.
-    body: `${row.user.displayName}'s request for ${row.title ?? (row.mediaType === 'tv' ? 'a series' : 'a movie')} was approved`,
+    body: `${row.user.displayName}'s request for ${withVersion(row.title ?? (row.mediaType === 'tv' ? 'a series' : 'a movie'), row.is4k)} was approved`,
     url: '/requests',
     userIds: [row.userId],
     ownerUserId: row.userId,

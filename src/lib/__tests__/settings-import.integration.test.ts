@@ -517,6 +517,53 @@ describe.skipIf(!url)('settings import against PostgreSQL', () => {
     expect(await pins()).toEqual({ ytdlp: '2026.10.21' });
   });
 
+  it('brings reminders back to the same Radarr on an install that gave it another id', async () => {
+    const { POST: exportSettings } = await import('@/app/api/settings/export/route');
+    const radarr = (id: string, label: string) => prisma.serviceConnection.create({ data: { id, type: 'RADARR', label, url: `http://${label.toLowerCase()}:7878`, apiKey: 'k', isDefault: label === 'Films' } });
+    await radarr('old-films', 'Films');
+    await radarr('old-anime', 'Anime');
+    // Each Radarr counts its films itself, so both have a film 5.
+    for (const [instanceId, title] of [['old-films', 'Shrek 5'], ['old-anime', 'Akira']]) {
+      await prisma.scheduledAlert.create({ data: {
+        userId: IMPORTER_ID, source: 'RADARR', externalId: '5', mediaType: 'movie', instanceId, title, href: `/movies/5?instance=${instanceId}`,
+        scheduleMode: 'release_relative', scope: 'movie', releaseTypes: ['digital'], timeZone: 'UTC',
+      } });
+    }
+    const exported = await (await exportSettings(new NextRequest('http://localhost/api/settings/export', {
+      method: 'POST', body: JSON.stringify({ scheduledAlerts: true }),
+    }))).json();
+
+    await prisma.scheduledAlert.deleteMany();
+    await prisma.serviceConnection.deleteMany();
+    await radarr('new-films', 'Films');
+    await radarr('new-anime', 'Anime');
+    const restored = async () => (await prisma.scheduledAlert.findMany({ orderBy: { title: 'asc' } })).map((a) => [a.title, a.instanceId, a.href]);
+    await runImport.applySettingsImport(exported, IMPORTER_ID);
+    await runImport.applySettingsImport(exported, IMPORTER_ID);
+    expect(await restored()).toEqual([
+      ['Akira', 'new-anime', '/movies/5?instance=new-anime'],
+      ['Shrek 5', 'new-films', '/movies/5?instance=new-films'],
+    ]);
+
+    // Without that Radarr, film 5 could be another film's reminder.
+    await prisma.scheduledAlert.deleteMany();
+    await prisma.serviceConnection.update({ where: { id: 'new-anime' }, data: { label: 'Kids' } });
+    const outcome = await runImport.applySettingsImport(exported, IMPORTER_ID);
+    expect((await restored()).map(([title]) => title)).toEqual(['Shrek 5']);
+    expect(outcome.skipped.join()).toContain('Alert "Akira" skipped: the RADARR instance "Anime"');
+
+    // Nor may it go to the only Radarr here, whose film 5 is another one.
+    await prisma.scheduledAlert.deleteMany();
+    await prisma.serviceConnection.delete({ where: { id: 'new-anime' } });
+    await runImport.applySettingsImport(exported, IMPORTER_ID);
+    expect((await restored()).map(([title]) => title)).toEqual(['Shrek 5']);
+
+    // One that an earlier Helprr restored without its Radarr is the same reminder, not a second one.
+    await prisma.scheduledAlert.updateMany({ data: { instanceId: null } });
+    await runImport.applySettingsImport(exported, IMPORTER_ID);
+    expect((await restored()).map(([title, instanceId]) => [title, instanceId])).toEqual([['Shrek 5', null]]);
+  });
+
   it('leaves YouTube alone when an older export without the section is imported', async () => {
     const { validateImportFile } = await import('@/lib/settings-export');
     await prisma.youtubeSettings.create({ data: { id: 'singleton', autoDownloadEnabled: true, pollVideosSecs: 1200, cleanupGeneration: 2 } });

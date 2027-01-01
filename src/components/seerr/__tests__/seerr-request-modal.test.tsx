@@ -371,3 +371,10 @@ it('drops what Seerr stopped offering when a new request is refused for it, so t
   mocks.posts = [];
   expect((await submitAndRead()).body).toMatchObject({ profileId: 6, rootFolder: '/movies', tags: [] });
 });
+
+it("asks for the 4K version's season status for a 4K series request", async () => {
+  await render('approve', { mediaType: 'tv', tmdbId: 1399, is4k: true, initialServerId: 2 });
+  await settle();
+  expect(mocks.gets).toContain('/api/seerr/tv/1399?is4k=true');
+  expect(mocks.gets).toContain('/api/seerr/service/sonarr?is4k=true&serverId=2');
+});

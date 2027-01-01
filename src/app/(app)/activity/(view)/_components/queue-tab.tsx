@@ -35,6 +35,8 @@ import { ApiError, backoffRefetchInterval } from '@/lib/query-fetch';
 import { invalidateActivity } from '@/lib/query-invalidation';
 import { classifyQueueIssue } from '@/lib/queue-state';
 import { applyPendingImports, pendingImportKey, usePendingImports } from '@/lib/manual-import-tracker';
+import { MissingInstancesNote } from '@/components/missing-instances-note';
+import { useSourceChipLabel } from '@/components/use-instance-labels';
 import { useCan } from '@/components/permission-provider';
 import { cn } from '@/lib/utils';
 import { formatDownloadProtocol } from '@/lib/format';
@@ -45,7 +47,7 @@ import { queueTimeLeftLabel } from '@/lib/media-download-progress';
 import { useCloseOnBack } from '@/lib/overlay-history';
 import type { ActivitySortDirectionPreference } from '@/lib/store';
 import { QUEUE_PAGE_SIZE, QUEUE_QUERY_KEY, QueuePage, QueueRecord, RemoveTarget, appNameFor, arrTorrents, bulkGrabOutcome, canManualImport, downloadSiblings, episodeLabel, formatBytes, getQueueCustomFormats, getQueueItemQuality, getQueueMediaHref, groupQueueByDownload, isPendingRelease, manualImportHref, packNoun, queueRecordKey, queueRemovalBatches, queueRemovalDelta, statusColor, statusLabel, torrentHashes, uniqueQueueRecords } from './queue-records';
-import { ManualImportStrip, TabErrorState, useSourceChipLabel } from './shared';
+import { ManualImportStrip, TabErrorState } from './shared';
 import { SortKey } from './view-state';
 
 /**
@@ -128,6 +130,7 @@ export function QueueTab({
     staleTime: 0,
   });
   const queueTotal = queueQuery.data?.pages[0]?.totalRecords ?? 0;
+  const missingNote = <MissingInstancesNote show={queueQuery.data?.pages.some((page) => page.partial)} />;
   // Imports started from the import page read as importing until the *arr's
   // queue says how they went. A download that moved between pages while they
   // were fetched would otherwise show twice.
@@ -392,14 +395,17 @@ export function QueueTab({
       return <TabErrorState message="Couldn't load the queue" onRetry={() => queueQuery.refetch()} />;
     }
     return (
-      <div className="text-center py-16 text-muted-foreground">
-        <Download className="h-8 w-8 mx-auto mb-2 opacity-40" />
-        <p className="text-sm">No items in queue</p>
-        {/* History sits behind the same activity.view gate as the queue. */}
-        <Button asChild variant="outline" size="sm" className="mt-3">
-          <Link href="/activity/history">See recent history</Link>
-        </Button>
-      </div>
+      <>
+        {missingNote}
+        <div className="text-center py-16 text-muted-foreground">
+          <Download className="h-8 w-8 mx-auto mb-2 opacity-40" />
+          <p className="text-sm">No items in queue</p>
+          {/* History sits behind the same activity.view gate as the queue. */}
+          <Button asChild variant="outline" size="sm" className="mt-3">
+            <Link href="/activity/history">See recent history</Link>
+          </Button>
+        </div>
+      </>
     );
   }
 
@@ -412,6 +418,7 @@ export function QueueTab({
           Live updates paused — retrying…
         </div>
       )}
+      {missingNote}
       {/* The count and Select share one row, so the list starts right under the toolbar. */}
       <div className="flex min-h-8 items-center justify-between gap-2 pb-2">
         <p className="text-xs text-muted-foreground">

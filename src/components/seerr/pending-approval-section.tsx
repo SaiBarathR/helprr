@@ -226,7 +226,7 @@ export function PendingApprovalSection({
                 <div className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
                   <Clock className="h-3 w-3" />
                   {canApprove && r.requester ? `${r.requester.displayName} · ` : ''}
-                  {r.mediaType === 'tv' ? 'Series' : 'Movie'}
+                  {r.is4k ? '4K · ' : ''}{r.mediaType === 'tv' ? 'Series' : 'Movie'}
                   {r.seasons && r.seasons.length
                     ? ` · ${r.seasons.length} season${r.seasons.length === 1 ? '' : 's'}`
                     : ''}

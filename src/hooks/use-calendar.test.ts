@@ -58,3 +58,14 @@ it('reports an offline snapshot from the service worker to the shared saved-data
   reloadBrowsePages();
   expect(live).toHaveBeenCalledOnce();
 });
+
+it('tells when an instance did not answer, until it is back', async () => {
+  const answer = (partial: boolean) => vi.fn(async () => Response.json([], partial ? { headers: { 'X-Helprr-Partial': '1' } } : {}));
+  vi.stubGlobal('fetch', answer(true));
+  const range = { start: new Date('2026-09-01'), end: new Date('2026-09-30') };
+  const { result } = renderHook(() => useCalendar(range));
+  await waitFor(() => expect(result.current.partial).toBe(true));
+  vi.stubGlobal('fetch', answer(false));
+  await act(async () => { await result.current.refetch(); });
+  expect(result.current.partial).toBe(false);
+});

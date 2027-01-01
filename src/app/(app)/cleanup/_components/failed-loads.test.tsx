@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, expect, it, vi } from 'vitest';
 
@@ -43,4 +43,19 @@ it('library: a failed load is not "nothing is leaving soon"', async () => {
   show(<LibraryCleanupTab />);
   expect(await screen.findByText("Couldn't load the titles that are leaving soon.")).toBeTruthy();
   expect(screen.queryByText('No titles are leaving soon.')).toBeNull();
+});
+
+it('library: names the instance of a title that is leaving, in the list and before deleting it', async () => {
+  const two = [{ id: 'r1', label: 'Films', type: 'RADARR' }, { id: 'r2', label: 'Anime', type: 'RADARR' }];
+  const item = { id: 'ls1', mediaType: 'movie', instanceId: 'r2', arrId: 1, title: 'Akira', year: 1988, posterUrl: null, sizeBytes: 1024, markedAt: '2026-01-01T00:00:00Z', deleteAfter: '2026-01-02T00:00:00Z' };
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    if (url === '/api/cleanup/library/config') return Response.json(DEFAULT_LIBRARY_CLEANUP_SETTINGS);
+    if (url === '/api/instances') return Response.json(two);
+    if (url === '/api/leaving-soon') return Response.json({ items: [item] });
+    return Response.json({ previewToken: 't', items: [{ id: 'ls1', title: 'Akira', sizeBytes: 1024, status: 'ready', exclusions: [] }], readyCount: 1, warnings: [] });
+  }));
+  show(<LibraryCleanupTab />);
+  expect(await screen.findByText(/^Anime \(Radarr\) · /)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Delete now…' }));
+  expect(within(await screen.findByRole('dialog')).getByText('Anime (Radarr)')).toBeTruthy();
 });

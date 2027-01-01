@@ -44,6 +44,7 @@ export type LibraryGapSearchTarget =
 
 export interface LibraryGapItem {
   key: string;
+  instanceId?: string; // the instance that misses it; absent for a collection film no instance has
   title: string;
   subtitle?: string;
   date?: string; // ISO; rendered as relative time client-side
@@ -83,6 +84,7 @@ export interface LibraryCompleteness {
 export interface LibraryGapsResponse {
   sections: LibraryGapSection[];
   completeness?: LibraryCompleteness; // omitted when no monitored units exist
+  partial?: true; // an instance did not answer, so its gaps are missing
 }
 
 // Random watch — one downloaded movie/series drawn from the Radarr/Sonarr

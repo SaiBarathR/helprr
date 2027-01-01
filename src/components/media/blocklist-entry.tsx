@@ -11,6 +11,7 @@ import { formatDateTime } from '@/lib/date-format';
 import { formatDownloadProtocol } from '@/lib/format';
 import { toast } from 'sonner';
 import { withAppName } from '@/components/instance-filter';
+import { useSourceChipLabel } from '@/components/use-instance-labels';
 import type { BlocklistItem } from '@/types';
 
 // A blocklist entry's row and detail sheet, and its removal: shared by Activity →
@@ -77,6 +78,7 @@ export function BlocklistRow({
   onRemove?: () => void;
 }) {
   const title = mediaTitle(item);
+  const sourceChipLabel = useSourceChipLabel();
   return (
     <QuickContextMenu
       label={`Actions for ${item.sourceTitle}`}
@@ -139,7 +141,7 @@ export function BlocklistRow({
             {item.protocol && item.protocol !== 'unknown' && (
               <Badge variant="outline" className="text-[9px] px-1.5 py-0">{formatDownloadProtocol(item.protocol)}</Badge>
             )}
-            <Badge variant="outline" className="text-[9px] px-1.5 py-0">{item.source}</Badge>
+            <Badge variant="outline" className="text-[9px] px-1.5 py-0">{sourceChipLabel(item)}</Badge>
           </div>
         </div>
 

@@ -32,11 +32,12 @@ function normalizeWantedType(value: string | null): WantedType | null {
   return value === 'missing' || value === 'cutoff' ? value : null;
 }
 
-async function getWantedTotal<T>(fetchPage: WantedFetcher<T>): Promise<number> {
+/** Null when the instance did not answer. */
+async function getWantedTotal<T>(fetchPage: WantedFetcher<T>): Promise<number | null> {
   try {
     return (await fetchPage(1, 1)).totalRecords ?? 0;
   } catch {
-    return 0;
+    return null;
   }
 }
 
@@ -45,7 +46,7 @@ async function getWantedSlice<T>(
   startOffset: number,
   endOffset: number,
   fetchPageSize: number
-): Promise<T[]> {
+): Promise<T[] | null> {
   if (endOffset <= startOffset) return [];
 
   try {
@@ -60,7 +61,7 @@ async function getWantedSlice<T>(
     const trimStart = startOffset % fetchPageSize;
     return combined.slice(trimStart, trimStart + (endOffset - startOffset));
   } catch {
-    return [];
+    return null;
   }
 }
 
@@ -163,13 +164,15 @@ async function fetchWantedPage(type: WantedType, page: number, pageSize: number,
         pageSize,
         totalRecords: upstream.totalRecords ?? 0,
         records: upstream.records.map(bucket.tag),
+        partial: false,
       };
     } catch {
-      return { page, pageSize, totalRecords: 0, records: [] };
+      return { page, pageSize, totalRecords: 0, records: [], partial: true };
     }
   }
 
-  const totals = await Promise.all(buckets.map((bucket) => getWantedTotal(bucket.fetchPage)));
+  const answers = await Promise.all(buckets.map((bucket) => getWantedTotal(bucket.fetchPage)));
+  const totals = answers.map((total) => total ?? 0);
 
   // Carve the global [startIndex, endIndex) window across the concatenated buckets.
   let cumulative = 0;
@@ -183,7 +186,7 @@ async function fetchWantedPage(type: WantedType, page: number, pageSize: number,
 
   const slices = await Promise.all(
     specs.map(({ bucket, sliceStart, sliceEnd }) =>
-      getWantedSlice(bucket.fetchPage, sliceStart, sliceEnd, pageSize).then((records) => records.map(bucket.tag))
+      getWantedSlice(bucket.fetchPage, sliceStart, sliceEnd, pageSize).then((records) => records?.map(bucket.tag) ?? null)
     )
   );
 
@@ -195,7 +198,8 @@ async function fetchWantedPage(type: WantedType, page: number, pageSize: number,
     ...(filter.includeUnmonitored
       ? { unmonitoredTotal: totals.reduce((sum, n, index) => (buckets[index].unmonitored ? sum + n : sum), 0) }
       : {}),
-    records: slices.flat(),
+    records: slices.flatMap((slice) => slice ?? []),
+    partial: [...answers, ...slices].includes(null),
   };
 }
 
@@ -203,7 +207,7 @@ async function fetchWantedCounts(filter: Omit<WantedFilter, 'includeUnmonitored'
   const totalFor = async (type: WantedType) => {
     const buckets = await buildWantedBuckets(type, filter);
     const totals = await Promise.all(buckets.map((bucket) => getWantedTotal(bucket.fetchPage)));
-    return totals.reduce((sum, n) => sum + n, 0);
+    return totals.reduce<number>((sum, n) => sum + (n ?? 0), 0);
   };
 
   const [missingTotal, cutoffTotal] = await Promise.all([
@@ -232,7 +236,7 @@ async function fetchWantedCounts(filter: Omit<WantedFilter, 'includeUnmonitored'
  * When `type` is omitted the response contains `{ missingTotal, cutoffTotal }`.
  * When `type` is present the response merges records from both services, adds `source`
  * ("sonarr" | "radarr") and `mediaType` ("episode" | "movie") to each record, and returns
- * the requested page slice.
+ * the requested page slice. `partial: true` says an instance did not answer, so its items are missing.
  *
  * @returns Count totals or a paginated records payload. On failure returns a 500 JSON error object.
  */
@@ -285,7 +289,9 @@ async function getHandler(request: NextRequest) {
       totalRecords: wantedPage.totalRecords,
       ...('unmonitoredTotal' in wantedPage ? { unmonitoredTotal: wantedPage.unmonitoredTotal } : {}),
       records: wantedPage.records,
-    }, { headers: WANTED_CACHE_HEADERS });
+      ...(wantedPage.partial ? { partial: true } : {}),
+      // Asked again each time, or the list stays short after the instance is back.
+    }, { headers: wantedPage.partial ? { 'Cache-Control': 'private, no-cache' } : WANTED_CACHE_HEADERS });
   } catch (error) {
     console.error('Failed to fetch wanted:', error);
     return NextResponse.json(

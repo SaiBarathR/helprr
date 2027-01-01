@@ -456,6 +456,17 @@ describe('series detail page (characterization)', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it.each([
+    [[{ id: 'son-1', label: 'Anime', type: 'SONARR' }, { id: 'son-2', label: 'Main', type: 'SONARR' }], 'This removes the series from Anime (Sonarr).'],
+    [[{ id: 'son-1', label: 'Anime', type: 'SONARR' }], 'This removes the series from Sonarr.'],
+  ])('says before a delete which Sonarr it is, when there are several', async (instances, text) => {
+    mocks.routes['GET /api/instances'] = () => Response.json(instances);
+    const user = renderPage();
+    await screen.findAllByRole('heading', { level: 1, name: 'Severance' });
+    await user.click(menu().getByRole('menuitem', { name: 'Delete' }));
+    expect(screen.getByRole('dialog').textContent).toContain(text);
+  });
+
   it('refreshes, searches, and deletes with the files only when asked', async () => {
     const user = renderPage();
     await screen.findAllByRole('heading', { level: 1, name: 'Severance' });

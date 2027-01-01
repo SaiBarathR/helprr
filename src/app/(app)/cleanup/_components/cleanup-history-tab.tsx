@@ -11,7 +11,7 @@ import { ActiveFilterBar, multiSelectFilters, type ActiveFilter } from '@/compon
 import { ErrorState } from '@/components/ui/error-state';
 import { NumberInput } from '@/components/ui/number-input';
 import { Label } from '@/components/ui/label';
-import { Calendar } from '@/components/ui/calendar';
+import { Calendar, pickRange } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Separator } from '@/components/ui/separator';
 import {
@@ -449,12 +449,10 @@ export function CleanupHistoryTab() {
                   <Calendar
                     mode="range"
                     selected={dateRangeForCalendar}
-                    onSelect={(range) => {
-                      setDateRange(
-                        range?.from ? toIsoDate(range.from) : null,
-                        range?.to ? toIsoDate(range.to) : null,
-                      );
-                      if (range?.to) setCalendarOpen(false);
+                    onSelect={(_, day) => {
+                      const { from, to, finished } = pickRange(dateRangeForCalendar, day);
+                      setDateRange(toIsoDate(from), toIsoDate(to));
+                      if (finished) setCalendarOpen(false);
                     }}
                     disabled={{ after: new Date() }}
                     numberOfMonths={1}

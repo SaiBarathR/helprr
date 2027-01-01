@@ -38,6 +38,29 @@ beforeEach(() => {
   row = { ...stored };
 });
 
+describe('importing a connection that was renamed since the export', () => {
+  it.each([
+    ['Anime films', 'Anime films'],
+    // An export from before there could be several names none.
+    ['', 'Main'],
+  ])('updates the one at the same address instead of adding the app again (name in the file: %j)', async (inFile, label) => {
+    findFirst.mockResolvedValueOnce(null as unknown as ServiceConnection);
+    findMany.mockResolvedValueOnce([row]);
+    const skipped: string[] = [];
+    await applyServiceConnectionInTxn(tx, connection({ label: inFile, url: `${stored.url}/` }), skipped);
+    expect(create).not.toHaveBeenCalled();
+    expect(row).toEqual({ ...stored, label });
+    expect(skipped).toEqual([]);
+  });
+
+  it('still adds another app of the same type at another address', async () => {
+    findFirst.mockResolvedValueOnce(null as unknown as ServiceConnection);
+    findMany.mockResolvedValueOnce([row]);
+    await applyServiceConnectionInTxn(tx, connection({ label: 'Second', url: 'https://second.example.invalid', apiKey: 'k' }), []);
+    expect(create).toHaveBeenCalledWith({ data: expect.objectContaining({ label: 'Second' }) });
+  });
+});
+
 describe('importing service connection secrets', () => {
   it.each([null, '', '   '])('skips a changed URL without a fresh key (%j), naming the instance that needs it', async (apiKey) => {
     const skipped: string[] = [];

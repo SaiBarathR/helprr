@@ -55,7 +55,7 @@ interface RawRequestState {
 }
 interface RawTvDetail {
   seasons?: { seasonNumber: number; episodeCount?: number; name?: string }[];
-  mediaInfo?: { seasons?: { seasonNumber: number; status: number }[] } | null;
+  mediaInfo?: { seasons?: { seasonNumber: number; status: number; status4k?: number }[] } | null;
 }
 
 export interface SeerrListRequestParams {
@@ -300,12 +300,13 @@ export class SeerrClient {
     };
   }
 
-  /** TV season list (numbers + episode counts) merged with per-season Seerr status. */
-  async getTvSeasons(tmdbId: number): Promise<SeerrSeasonInfo[]> {
+  /** TV season list (numbers + episode counts) merged with per-season Seerr status, that of the 4K version when asked. */
+  async getTvSeasons(tmdbId: number, is4k = false): Promise<SeerrSeasonInfo[]> {
     const detail = await this.get<RawTvDetail>(`/tv/${tmdbId}`);
     const statusBySeason = new Map<number, number>();
     for (const s of detail.mediaInfo?.seasons ?? []) {
-      statusBySeason.set(s.seasonNumber, s.status);
+      const status = is4k ? s.status4k : s.status;
+      if (status != null) statusBySeason.set(s.seasonNumber, status);
     }
     return (detail.seasons ?? [])
       // Season 0 is "Specials" — Seerr's modal hides it from the request table.

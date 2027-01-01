@@ -20,7 +20,7 @@ import {
 } from '@/components/ui/active-filter-bar';
 import { PageSpinner } from '@/components/ui/page-spinner';
 import { ErrorState } from '@/components/ui/error-state';
-import { Calendar } from '@/components/ui/calendar';
+import { Calendar, pickRange } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Separator } from '@/components/ui/separator';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -1030,12 +1030,10 @@ export default function NotificationsPage() {
                   <Calendar
                     mode="range"
                     selected={dateRangeForCalendar}
-                    onSelect={(range) => {
-                      setDateRange(
-                        range?.from ? toIsoDate(range.from) : null,
-                        range?.to ? toIsoDate(range.to) : null,
-                      );
-                      if (range?.to) setCalendarOpen(false);
+                    onSelect={(_, day) => {
+                      const { from, to, finished } = pickRange(dateRangeForCalendar, day);
+                      setDateRange(toIsoDate(from), toIsoDate(to));
+                      if (finished) setCalendarOpen(false);
                     }}
                     disabled={{ after: new Date() }}
                     numberOfMonths={1}

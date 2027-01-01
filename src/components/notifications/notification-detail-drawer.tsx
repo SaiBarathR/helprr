@@ -9,6 +9,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ArrowUpRight } from 'lucide-react';
+import { notificationSourceLabel } from '@/lib/notification-sources';
 import { formatDistanceToNowSafe } from '@/lib/format';
 import { FONT_MONO, HPR } from '@/components/widgets/bento-primitives';
 import { EventIcon, getEventLabel, getEventHprColor } from './event-visuals';
@@ -45,13 +46,6 @@ interface Props {
   onNavigateItem?: (href: string) => void;
 }
 
-const SOURCE_LABELS: Record<string, string> = {
-  sonarr: 'Sonarr',
-  radarr: 'Radarr',
-  qbittorrent: 'qBittorrent',
-  jellyfin: 'Jellyfin',
-};
-
 function Field({ label, value }: { label: string; value: string | null | undefined }) {
   if (value === null || value === undefined || value === '') return null;
   return (
@@ -74,7 +68,7 @@ export function NotificationDetailDrawer({ notification, onClose, onGoTo, canGoT
   const color = notification ? getEventHprColor(notification.eventType) : HPR.fgMute;
   const label = notification ? getEventLabel(notification.eventType) : '';
   const sourceKey = notification?.metadata?.source;
-  const sourceLabel = sourceKey ? (SOURCE_LABELS[sourceKey] ?? sourceKey) : null;
+  const sourceLabel = sourceKey ? notificationSourceLabel(sourceKey) : null;
   const groupedItems =
     notification?.metadata?.grouped && Array.isArray(notification.metadata.items)
       ? notification.metadata.items

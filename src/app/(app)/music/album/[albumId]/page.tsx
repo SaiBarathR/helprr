@@ -47,6 +47,7 @@ import { useExternalUrlResolver } from '@/lib/hooks/use-external-urls';
 import { formatBytes } from '@/lib/format';
 import { arrInteractiveSearchHref } from '@/lib/arr-edit-href';
 import { useCan } from '@/components/permission-provider';
+import { useSourceChipLabel } from '@/components/use-instance-labels';
 import { ScheduledAlertDialog, type ScheduledAlertDraft } from '@/components/scheduled-alerts/scheduled-alert-dialog';
 import {
   AlertDialog,
@@ -115,6 +116,7 @@ export default function AlbumDetailPage() {
   const [deleteTrack, setDeleteTrack] = useState<{ track: LidarrTrack; file: LidarrTrackFile } | null>(null);
   const lidarrExternalUrl = useExternalUrlResolver()('LIDARR', instance);
 
+  const sourceChipLabel = useSourceChipLabel();
   const canEditMonitoring = useCan('music.editMonitoring');
   const canManageActivity = useCan('activity.manage');
   const canDelete = useCan('music.delete');
@@ -667,7 +669,7 @@ export default function AlbumDetailPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>Delete {album.title}?</AlertDialogTitle>
             <AlertDialogDescription>
-              This removes the album from Lidarr. Choose whether its downloaded track files should also be deleted from disk.
+              This removes the album from {sourceChipLabel({ source: 'lidarr', instanceId: instance ?? album.instanceId })}. Choose whether its downloaded track files should also be deleted from disk.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <label className="flex items-start gap-2 text-sm">
