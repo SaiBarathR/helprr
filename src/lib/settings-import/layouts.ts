@@ -117,31 +117,38 @@ export async function applyDashboardLayoutsInTxn(
   const remainingSlots = Math.max(0, MAX_LAYOUTS - builtInCount - userCountBefore);
 
   let createdUser = 0;
+  // Two shared layouts can have the same name: the second one in the file is the second one here.
+  const sameName = new Map<string, number>();
   for (const layout of userLayouts) {
     if (typeof layout.name !== 'string' || layout.name.trim().length === 0) {
       skipped.push('Dashboard layout skipped: missing name');
       continue;
     }
     const name = layout.name.trim().slice(0, MAX_LAYOUT_NAME_LENGTH);
+    const skip = sameName.get(name) ?? 0;
+    sameName.set(name, skip + 1);
     const widgets = validateLayoutWidgets(layout.widgets);
     if (!widgets) {
       skipped.push(`Dashboard layout "${name}" skipped: invalid widgets`);
       continue;
     }
     const sanitized = sanitizeDashboardLayout(widgets, discoverLayout);
-    const existing = await tx.dashboardLayout.findFirst({ where: { name, userId: null } });
+    const existing = await tx.dashboardLayout.findFirst({
+      where: { name, userId: null, isBuiltIn: false },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      skip,
+    });
     if (existing) {
-      // Don't downgrade an existing built-in to a user layout — skip and warn.
-      if (existing.isBuiltIn) {
-        skipped.push(`Dashboard layout "${name}" skipped: collides with a built-in name`);
-        continue;
-      }
       await tx.dashboardLayout.update({
         where: { id: existing.id },
         data: { widgets: sanitized as unknown as Prisma.InputJsonValue },
       });
       applied += 1;
     } else {
+      if (await tx.dashboardLayout.findFirst({ where: { name, userId: null, isBuiltIn: true }, select: { id: true } })) {
+        skipped.push(`Dashboard layout "${name}" skipped: collides with a built-in name`);
+        continue;
+      }
       if (createdUser >= remainingSlots) {
         skipped.push(`Dashboard layout "${name}" skipped: max ${MAX_LAYOUTS} layouts reached`);
         continue;
