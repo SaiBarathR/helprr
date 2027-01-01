@@ -1,9 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+
+const mocks = vi.hoisted(() => ({ queryRaw: vi.fn() }));
+vi.mock('@/lib/db', () => ({ prisma: { $queryRaw: mocks.queryRaw } }));
+
 import { markShuttingDown } from '@/lib/shutdown-state';
 import {
   assessReadiness,
   isMigrationHistoryCurrent,
   readExpectedMigrationNames,
+  warnIfDatabaseIsNewer,
   type ReadinessDependencies,
 } from '@/lib/readiness';
 
@@ -71,6 +76,32 @@ describe('readiness assessment', () => {
 
     expect(report.checks.redis).toBe('error');
     expect(Date.now() - startedAt).toBeLessThan(250);
+  });
+});
+
+describe('an older Helprr on a newer database', () => {
+  async function warnings(extra: ReturnType<typeof migration>[], leaveOut = 0) {
+    const names = await readExpectedMigrationNames();
+    mocks.queryRaw.mockResolvedValue([...names.slice(leaveOut).map((name) => migration(name)), ...extra]);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await warnIfDatabaseIsNewer();
+    const lines = warn.mock.calls.map(([line]) => String(line));
+    warn.mockRestore();
+    return lines;
+  }
+
+  it('names the reason and the two ways out at startup', async () => {
+    const [line, ...rest] = await warnings([migration('20990101000000_from_a_newer_release')]);
+    expect(rest).toEqual([]);
+    expect(line).toContain('A newer Helprr has already updated this database');
+    expect(line).toContain('HELPRR_VERSION');
+    expect(line).toContain('/maintain/backup/');
+  });
+
+  it('says nothing on a database that is current, behind, or had the newer migration rolled back', async () => {
+    expect(await warnings([])).toEqual([]);
+    expect(await warnings([], 1)).toEqual([]);
+    expect(await warnings([migration('20990101000000_from_a_newer_release', 'rolled_back')])).toEqual([]);
   });
 });
 
