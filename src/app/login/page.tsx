@@ -9,6 +9,7 @@ import { ChevronDown, Clapperboard, Loader2 } from 'lucide-react';
 import {
   ACCOUNT_DELETED_KEY,
   clearUserScopedBrowserCaches,
+  finishPendingSignOut,
   subscribeToAuthenticationBoundaries,
   userScopedCachesMayRemain,
 } from '@/lib/client-cache';
@@ -198,6 +199,7 @@ export default function LoginPage() {
   useEffect(() => {
     let active = true;
     void (async () => {
+      await finishPendingSignOut();
       const state = await fetch('/api/auth/trusted', { cache: 'no-store' })
         .then((res) => (res.ok ? res.json() : null))
         .then((body: { enabled?: unknown; signedOut?: unknown } | null) => body)
@@ -243,6 +245,8 @@ export default function LoginPage() {
     setRetryAt(null);
 
     try {
+      // Before the sign-in: its answer clears the cookie.
+      await finishPendingSignOut();
       const res = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

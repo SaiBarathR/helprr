@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   endSession: vi.fn(),
+  rememberPendingSignOut: vi.fn(),
   revokeResponse: null as null | (() => void),
   revokeFailure: null as null | 'network' | 'refused' | 'gateway' | 'stall',
   groups: [] as unknown[],
@@ -15,6 +16,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/lib/client-cache', () => ({
   endSessionInThisBrowser: mocks.endSession,
+  rememberPendingSignOut: mocks.rememberPendingSignOut,
 }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('@/components/ui/app-link', () => ({
@@ -81,6 +83,7 @@ async function confirmRevoke(rowButton: 'Sign out this device' | 'Revoke Phone')
 
 beforeEach(() => {
   mocks.endSession.mockReset();
+  mocks.rememberPendingSignOut.mockReset();
   mocks.revokeResponse = null;
   mocks.revokeFailure = null;
   mocks.groups = [OWN_GROUP];
@@ -132,6 +135,7 @@ describe('Settings → Sessions revoke', () => {
     await flush();
 
     expect(mocks.endSession).toHaveBeenCalledOnce();
+    expect(mocks.rememberPendingSignOut).not.toHaveBeenCalled();
   });
 
   it('still ends this browser session when the page was left before the response', async () => {
@@ -161,6 +165,8 @@ describe('Settings → Sessions revoke', () => {
     await flush();
 
     expect(mocks.endSession).toHaveBeenCalledOnce();
+    // The server may not have heard: Login signs out again.
+    expect(mocks.rememberPendingSignOut).toHaveBeenCalledOnce();
   });
 
   it('keeps this browser session when the server refuses the revoke', async () => {

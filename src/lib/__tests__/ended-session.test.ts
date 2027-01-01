@@ -8,13 +8,13 @@ const { warning, dismiss } = vi.hoisted(() => ({ warning: vi.fn(), dismiss: vi.f
 vi.mock('sonner', () => ({ toast: { warning, dismiss } }));
 
 const assign = vi.fn();
-let answer: () => Promise<Response>;
+let answer: (...args: unknown[]) => Promise<Response>;
 
 // A fresh page: the watch is installed once per load.
 async function load(pathname = '/twitch') {
   vi.resetModules();
   vi.stubGlobal('location', { pathname, search: '?tab=clips', hash: '', assign });
-  window.fetch = vi.fn(() => answer());
+  window.fetch = vi.fn((...args) => answer(...args));
   const client = await import('@/lib/query-client');
   client.watchForEndedSession();
   client.watchForEndedSession();
@@ -67,6 +67,51 @@ describe('watchForEndedSession', () => {
     answer = async () => { throw new TypeError('Failed to fetch'); };
     await expect(fetch('/api/x')).rejects.toThrow('Failed to fetch');
     expect(assign).not.toHaveBeenCalled();
+  });
+
+  describe('a write that is never answered', () => {
+    const LIMIT = 6 * 60_000;
+    // Like the browser: nothing until the request is called off.
+    const neverAnswers = (_url: string, init?: RequestInit) => new Promise<Response>((_resolve, reject) => {
+      init?.signal?.addEventListener('abort', () => reject(init.signal!.reason));
+    });
+    const sendAfterLimit = async (init?: RequestInit) => {
+      await load();
+      vi.useFakeTimers();
+      const settled = vi.fn();
+      answer = (...args: unknown[]) => neverAnswers(...args as [string, RequestInit?]);
+      fetch('/api/x', init).then(settled, settled);
+      await vi.advanceTimersByTimeAsync(LIMIT - 1);
+      expect(settled).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      return settled;
+    };
+    afterEach(() => { vi.useRealTimers(); });
+
+    it('fails after the limit, and says it may have gone through', async () => {
+      const settled = await sendAfterLimit({ method: 'DELETE' });
+      expect(settled).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+        message: 'No answer from Helprr. It may still have gone through: check before you try again.',
+      }));
+    });
+
+    it.each([
+      ['a read', undefined],
+      ['an upload', { method: 'POST', body: new FormData() }],
+      ['a caller with its own limit', { method: 'POST', signal: new AbortController().signal }],
+    ])('leaves %s alone', async (_what, init) => {
+      expect(await sendAfterLimit(init)).not.toHaveBeenCalled();
+    });
+
+    it('does not cut off an answer that has begun', async () => {
+      await load();
+      vi.useFakeTimers();
+      let signal: AbortSignal | null | undefined;
+      answer = async (...args: unknown[]) => { signal = (args[1] as RequestInit).signal; return new Response('ok'); };
+      await fetch('/api/x', { method: 'POST' });
+      await vi.advanceTimersByTimeAsync(LIMIT);
+      expect(signal?.aborted).toBe(false);
+    });
   });
 
   describe('a proxy in front that asks for its own sign-in', () => {

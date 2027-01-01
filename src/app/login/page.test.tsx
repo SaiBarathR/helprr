@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   replace: vi.fn(),
   clearUserScopedBrowserCaches: vi.fn(),
+  finishPendingSignOut: vi.fn(async () => {}),
   cachesMayBeInUse: true,
   boundaryListeners: new Set<() => void>(),
 }));
@@ -18,6 +19,8 @@ vi.mock('@/lib/hooks/use-external-urls', () => ({ invalidateExternalUrls: vi.fn(
 vi.mock('@/lib/client-cache', () => ({
   broadcastAuthenticationBoundary: vi.fn(),
   clearUserScopedBrowserCaches: mocks.clearUserScopedBrowserCaches,
+  finishPendingSignOut: mocks.finishPendingSignOut,
+  forgetPendingSignOut: vi.fn(),
   requestSessionLogout: vi.fn(),
   userScopedCachesMayRemain: async () => mocks.cachesMayBeInUse,
   subscribeToAuthenticationBoundaries: (onBoundary: () => void) => {
@@ -172,6 +175,18 @@ describe('Login page', () => {
       type(password, 'correct horse battery');
       await act(async () => container.querySelector('form')!.requestSubmit());
     }
+
+    it('ends a session that outlived its sign-out before it signs the next person in', async () => {
+      let signedOut!: () => void;
+      const fetchMock = answers({ '/api/auth/login': () => Response.json({ success: true }) });
+      mocks.finishPendingSignOut.mockImplementation(() => new Promise<void>((resolve) => { signedOut = resolve; }));
+      await signInWithPassword();
+      const asked = () => fetchMock.mock.calls.map(([url]) => url).filter((url) => url.startsWith('/api/auth/'));
+      expect(asked()).toEqual([]);
+      await act(async () => signedOut());
+      expect(asked()).toEqual(['/api/auth/login']);
+      mocks.finishPendingSignOut.mockImplementation(async () => {});
+    });
 
     it('asks for the code after a right password, and signs in with it', async () => {
       const fetchMock = answers({

@@ -32,6 +32,8 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
+      # See docker-compose.yml: a slow disk needs more than 25 s the first time.
+      start_period: 180s
 
   helprr-dev-redis:
     image: redis:8-alpine
@@ -52,6 +54,7 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
+      start_period: 180s
 
   helprr-dev:
     # Leave HELPRR_DEV_IMAGE=helprr-dev:local and use --build for source work.
