@@ -15,6 +15,15 @@ export async function refreshAfterRestart(client: QueryClient, pathname: string)
   await refreshAfterReconnect(client, pathname, new AbortController().signal);
 }
 
+/**
+ * "Retry" on the saved-data notice: reads everything on screen again. Not a query marked
+ * meta.refetchOnReconnect: false: that is a form with unsaved changes, which new data would
+ * replace, or an interactive search, which asks every indexer.
+ */
+export async function retrySavedData(client: QueryClient): Promise<void> {
+  await client.invalidateQueries({ refetchType: 'active', predicate: (query) => query.meta?.refetchOnReconnect !== false });
+}
+
 export async function refreshAfterReconnect(client: QueryClient, pathname: string, signal: AbortSignal): Promise<void> {
   const route = pathname.split('/')[1];
   const foreground = ({ movies: 'radarr', series: 'sonarr', music: 'lidarr', torrents: 'torrents', jellyfin: 'jellyfin', anime: 'anime' } as Record<string, string>)[route] ?? route;

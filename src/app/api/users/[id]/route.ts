@@ -13,7 +13,7 @@ import { parsePermissions } from '@/lib/permissions';
 import { withApiLogging } from '@/lib/api-logger';
 import { refreshRecommendationsAfterLink } from '@/lib/recommendations/engine';
 import { changedFieldNames, recordSecurityEvent } from '@/lib/security-audit';
-import { deleteUserUnlessLastAdmin, lockActiveAdminGuard } from '@/lib/user-deletion';
+import { deleteUserUnlessLastAdmin, lockActiveAdminGuard, lockRequestsOf, USER_DELETION_TIMEOUT } from '@/lib/user-deletion';
 import { confirmAdminStepUp } from '@/lib/server/confirm-password';
 
 const ROLES = new Set(['admin', 'member']);
@@ -287,7 +287,10 @@ async function deleteHandler(
   const existing = await prisma.user.findUnique({ where: { id } });
   if (!existing) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
-  const ok = await prisma.$transaction((tx) => deleteUserUnlessLastAdmin(tx, existing));
+  const ok = await prisma.$transaction(async (tx) => {
+    await lockRequestsOf(tx, id);
+    return deleteUserUnlessLastAdmin(tx, existing);
+  }, USER_DELETION_TIMEOUT);
   if (!ok) {
     return NextResponse.json({ error: 'Cannot delete the last active admin' }, { status: 409 });
   }

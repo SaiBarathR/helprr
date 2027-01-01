@@ -52,28 +52,16 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: 'Enter the client secret again' }, { status: 400 });
   }
 
+  const data = { url: ANILIST_GRAPHQL_URL, apiKey: resolvedSecret, externalUrl: trimmedClientId };
   const existingAniList = await prisma.serviceConnection.findFirst({ where: { type: 'ANILIST' } });
-  let saved;
-  if (existingAniList) {
-    saved = await prisma.serviceConnection.update({
-      where: { id: existingAniList.id },
-      data: {
-        url: ANILIST_GRAPHQL_URL,
-        apiKey: resolvedSecret,
-        externalUrl: trimmedClientId,
-      },
-    });
-  } else {
-    saved = await prisma.serviceConnection.create({
-      data: {
-        type: 'ANILIST',
-        label: 'AniList',
-        url: ANILIST_GRAPHQL_URL,
-        apiKey: resolvedSecret,
-        externalUrl: trimmedClientId,
-      },
-    });
-  }
+  const saved = existingAniList
+    ? await prisma.serviceConnection.update({ where: { id: existingAniList.id }, data })
+    // An upsert: another tab can have made it since that read.
+    : await prisma.serviceConnection.upsert({
+        where: { type_label: { type: 'ANILIST', label: 'AniList' } },
+        update: data,
+        create: { type: 'ANILIST', label: 'AniList', ...data },
+      });
 
   const fields = existingAniList
     ? [

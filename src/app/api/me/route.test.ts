@@ -41,7 +41,10 @@ vi.mock('@/lib/db', () => {
     return fn(...args);
   };
   const tx = {
-    $executeRaw: inTx((...args: unknown[]) => (mocks.order.push('guard-lock'), mocks.executeRaw(...args))),
+    $executeRaw: inTx((...args: unknown[]) => {
+      mocks.order.push(String(args[0]).includes('"PendingRequest"') ? 'requests-lock' : 'guard-lock');
+      return mocks.executeRaw(...args);
+    }),
     $queryRaw: inTx(() => (mocks.order.push('row-lock'), mocks.queryRaw())),
     user: {
       updateMany: inTx((args: unknown) => (mocks.order.push('user-lock'), mocks.userUpdateMany(args))),
@@ -180,7 +183,7 @@ describe('DELETE /api/me', () => {
       data: { updatedAt: expect.any(Date) },
     });
     // A member takes no admin guard lock.
-    expect(mocks.order).toEqual(['user-lock', 'guard-lock', 'row-lock', 'delete']);
+    expect(mocks.order).toEqual(['requests-lock', 'user-lock', 'guard-lock', 'row-lock', 'delete']);
     // The same delete Settings -> Users makes; the schema cascades the rest.
     expect(mocks.userDelete).toHaveBeenCalledWith({ where: { id: 'user-1' } });
     expect(mocks.recordSecurityEvent).toHaveBeenCalledWith(expect.anything(), {
@@ -259,7 +262,7 @@ describe('DELETE /api/me', () => {
     expect(res.status).toBe(409);
     expect(mocks.userCount).toHaveBeenCalledWith({ where: { role: 'admin', status: 'active', NOT: { id: 'user-1' } } });
     // The guard lock before the row lock, the order Settings -> Users takes them.
-    expect(mocks.order).toEqual(['guard-lock', 'user-lock', 'guard-lock', 'row-lock']);
+    expect(mocks.order).toEqual(['requests-lock', 'guard-lock', 'user-lock', 'guard-lock', 'row-lock']);
     expect(mocks.userDelete).not.toHaveBeenCalled();
     expect(mocks.recordSecurityEvent).not.toHaveBeenCalled();
     expect(res.headers.get('set-cookie')).toBeNull();
@@ -457,7 +460,7 @@ describe('DELETE /api/me', () => {
       mocks.requireUser.mockResolvedValue(signedIn({ ...TWO_STEP, role: 'admin' }));
       mocks.userCount.mockResolvedValue(1);
       expect((await del({ currentPassword: PASSWORD, code: '123456' })).status).toBe(200);
-      expect(mocks.order).toEqual(['admin-precheck', 'guard-lock', 'user-lock', 'guard-lock', 'row-lock', 'delete']);
+      expect(mocks.order).toEqual(['admin-precheck', 'requests-lock', 'guard-lock', 'user-lock', 'guard-lock', 'row-lock', 'delete']);
     });
 
     it('deletes nothing when two-step changed after the check', async () => {

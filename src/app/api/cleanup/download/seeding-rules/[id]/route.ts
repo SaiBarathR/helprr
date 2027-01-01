@@ -3,6 +3,7 @@ import { prisma } from '@/lib/db';
 import { requireUserCapability } from '@/lib/auth';
 import { withApiLogging } from '@/lib/api-logger';
 import { validateSeedingRulePayload } from '../_validator';
+import { nullWhenGone } from '../../../_gone';
 import { disableGlobalIfRuleClaimsConfirmationTx } from '../_mutual-exclusion';
 import { restartDownloadCleaner } from '@/lib/cleanup/scheduler';
 
@@ -25,7 +26,7 @@ async function putHandler(req: NextRequest, ctx: { params: Promise<{ id: string 
   // Wrap the rule update and the mutual-exclusion global flip in one
   // transaction. A failure in the second step rolls back the first so we
   // never end up with a rule-level rule enabled while the global is still on.
-  const { updated, globalAutoRemoveDisabled } = await prisma.$transaction(async (tx) => {
+  const saved = await prisma.$transaction(async (tx) => {
     const row = await tx.seedingRule.update({
       where: { id },
       data: {
@@ -46,7 +47,9 @@ async function putHandler(req: NextRequest, ctx: { params: Promise<{ id: string 
     });
     const flipped = await disableGlobalIfRuleClaimsConfirmationTx(tx, v.value);
     return { updated: row, globalAutoRemoveDisabled: flipped };
-  });
+  }).catch(nullWhenGone);
+  if (!saved) return NextResponse.json({ error: 'not found' }, { status: 404 });
+  const { updated, globalAutoRemoveDisabled } = saved;
   if (globalAutoRemoveDisabled) await restartDownloadCleaner();
   return NextResponse.json({ ...updated, globalAutoRemoveDisabled });
 }

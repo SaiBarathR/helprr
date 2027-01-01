@@ -51,7 +51,7 @@ interface SeerrRequestModalProps {
   initialRootFolder?: string | null;
   /** The request's own server, whose options are shown. */
   initialServerId?: number | null;
-  /** 'approve-pending' only: a member can have sent it past the sheet. */
+  /** Shown only when it can need a choice: a member can have sent it past the sheet. */
   initialLanguageProfileId?: number | null;
   initialTags?: number[];
   initialRequestedById?: number | null;
@@ -85,7 +85,8 @@ const TITLES: Record<RequestModalMode, (mt: 'movie' | 'tv') => string> = {
   'approve-pending': () => 'Pending Request',
 };
 
-// The Select value for "whatever Seerr uses itself", sent as null.
+// The Select value for "whatever Seerr uses itself", sent as null. Not for a request
+// already in Seerr: an edit cannot empty a choice there, it would keep the old one.
 const SEERR_DEFAULT = 'default';
 
 /** Under a choice Seerr does not offer: what the member chose, and what to do about it. */
@@ -158,9 +159,13 @@ export function SeerrRequestModal({
   });
 
   const serviceData = serviceQuery.data ?? null;
-  // The member's choices that Seerr does not offer (any more). Each stays on
-  // screen until the admin replaces it; the server refuses them too.
-  const unoffered = mode === 'approve-pending' && serviceData
+  // Sends a request already in Seerr to another server than it has: its own is gone
+  // there, or none was stored. What it has belongs to the old one.
+  const movesServer = (mode === 'approve' || mode === 'edit')
+    && serviceData?.serverId != null && serviceData.serverId !== (initialServerId ?? null);
+  // The request's choices that Seerr does not offer (any more). Each stays on
+  // screen until the approver replaces it; the server refuses them too.
+  const unoffered = (mode === 'approve-pending' || movesServer) && serviceData
     ? unofferedChoices(serviceData, {
         serverId: initialServerId,
         profileId: initialProfileId,
@@ -172,7 +177,10 @@ export function SeerrRequestModal({
   const serverGone = unoffered.serverId != null;
   const profileOpen = unoffered.profileId != null && !replaced.has('profile');
   const folderOpen = !!unoffered.rootFolder && !replaced.has('folder');
-  const languageOpen = unoffered.languageProfileId != null && !replaced.has('language');
+  // Sonarr 4 has no language profiles, so a request moved to one has nothing to choose.
+  const languageShown = serviceData != null && initialLanguageProfileId != null
+    && (mode === 'approve-pending' || (unoffered.languageProfileId != null && serviceData.languageProfiles.length > 0));
+  const languageOpen = languageShown && unoffered.languageProfileId != null && !replaced.has('language');
   const openTags = (unoffered.tags ?? []).filter((id) => tags.includes(id) && !replaced.has(`tag-${id}`));
   const markReplaced = (choice: string) => setReplaced((prev) => new Set(prev).add(choice));
   const seasonsInfo = useMemo(() => seasonsQuery.data?.seasons ?? [], [seasonsQuery.data]);
@@ -206,8 +214,8 @@ export function SeerrRequestModal({
   if (!open && fittedTo) setFittedTo(null);
   if (open && serviceData && fittedTo !== serviceData) {
     const first = fittedTo === null;
-    // The requests already in Seerr keep what they have there.
-    const fits = mode === 'create' || mode === 'approve-pending';
+    // The requests already in Seerr keep what they have there, on the server they have.
+    const fits = mode === 'create' || mode === 'approve-pending' || movesServer;
     const moved = fits && !first && fittedTo.serverId !== serviceData.serverId;
     const gone = fits ? unofferedChoices(serviceData, { profileId, rootFolder, languageProfileId, tags }) : {};
     const remembered = mode === 'create'
@@ -307,6 +315,7 @@ export function SeerrRequestModal({
         ...(serviceData?.serverId != null ? { serverId: serviceData.serverId } : {}),
         ...(profileId != null ? { profileId } : {}),
         ...(rootFolder ? { rootFolder } : {}),
+        ...(movesServer && languageShown ? { languageProfileId } : {}),
         tags,
         ...(isAdmin && requestAs != null ? { requestAs } : {}),
       };
@@ -348,7 +357,7 @@ export function SeerrRequestModal({
         const data = (await res.json().catch(() => ({}))) as { error?: string };
         toast.error(data.error ?? 'Request failed');
         // Seerr may have stopped offering a choice since this sheet opened: load what it offers now.
-        if ((mode === 'approve-pending' && res.status === 409) || (mode === 'create' && res.status === 400)) {
+        if (res.status === (mode === 'approve-pending' ? 409 : 400)) {
           void serviceQuery.refetch();
         }
         return;
@@ -437,7 +446,7 @@ export function SeerrRequestModal({
 
         {serverGone && (
           <p className="text-xs text-muted-foreground">
-            Requested on a server Seerr does not offer. Approving sends it to the default server.
+            Requested on a server Seerr does not offer. {mode === 'edit' ? 'Saving' : 'Approving'} sends it to the default server.
           </p>
         )}
 
@@ -459,7 +468,7 @@ export function SeerrRequestModal({
                 <SelectValue placeholder={profileOpen ? 'Choose a profile' : 'Default'} />
               </SelectTrigger>
               <SelectContent>
-                {unoffered.profileId != null && <SelectItem value={SEERR_DEFAULT}>Seerr&apos;s default</SelectItem>}
+                {unoffered.profileId != null && !movesServer && <SelectItem value={SEERR_DEFAULT}>Seerr&apos;s default</SelectItem>}
                 {serviceData?.profiles.map((p) => (
                   <SelectItem key={p.id} value={String(p.id)}>
                     {p.name}
@@ -491,7 +500,7 @@ export function SeerrRequestModal({
                 <SelectValue placeholder={folderOpen ? 'Choose a folder' : 'Default'} />
               </SelectTrigger>
               <SelectContent>
-                {unoffered.rootFolder && <SelectItem value={SEERR_DEFAULT}>Seerr&apos;s default</SelectItem>}
+                {unoffered.rootFolder && !movesServer && <SelectItem value={SEERR_DEFAULT}>Seerr&apos;s default</SelectItem>}
                 {serviceData?.rootFolders.map((r) => (
                   <SelectItem key={r.id} value={r.path}>
                     {r.path}
@@ -506,7 +515,7 @@ export function SeerrRequestModal({
         )}
 
         {/* The request sheet offers no language profile, so this one was sent past it. */}
-        {initialLanguageProfileId != null && serviceData && (
+        {languageShown && (
           <div className="space-y-1.5">
             <Label>Language Profile</Label>
             <Select
@@ -524,7 +533,7 @@ export function SeerrRequestModal({
                 <SelectValue placeholder="Choose a language profile" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={SEERR_DEFAULT}>Seerr&apos;s default</SelectItem>
+                {!movesServer && <SelectItem value={SEERR_DEFAULT}>Seerr&apos;s default</SelectItem>}
                 {serviceData.languageProfiles.map((p) => (
                   <SelectItem key={p.id} value={String(p.id)}>
                     {p.name}

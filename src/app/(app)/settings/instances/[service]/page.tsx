@@ -23,9 +23,10 @@ import {
 } from '@/components/ui/select';
 import { GroupedSection } from '@/components/settings/grouped-section';
 import { StepUpFields, StepUpRefusal, isStepUpRefusal, useStepUp } from '@/components/settings/step-up-fields';
-import { findServiceBySlug, type ServiceConfigType } from '@/lib/settings/service-config';
+import { findServiceBySlug, keyRefusedLabel, type ServiceConfigType } from '@/lib/settings/service-config';
 import { invalidateExternalUrls } from '@/lib/hooks/use-external-urls';
 import { invalidateInstances } from '@/lib/query-invalidation';
+import { queryKeys } from '@/lib/query-keys';
 import { isTroubleshootingSection, troubleshootingUrl, WHICH_ADDRESS_URL } from '@/lib/docs-links';
 import { normalizeServiceUrl, servicePageUrl, withDefaultScheme } from '@/lib/service-url';
 import {
@@ -54,6 +55,8 @@ interface ServiceRecord {
   username?: string | null;
   externalUrl?: string | null;
   customHeaders?: Record<string, string> | null;
+  /** What the app last said about the saved key, when it was asked. */
+  keyAnswer?: 'accepted' | 'refused';
 }
 
 interface JellyfinApiUser {
@@ -178,6 +181,7 @@ export default function ServiceDetailPage({ params }: { params: Promise<{ servic
   const [jellyfinValidated, setJellyfinValidated] = useState<{ userId: string } | null>(null);
   const [jellyfinUsers, setJellyfinUsers] = useState<JellyfinUserOption[]>([]);
   const [configured, setConfigured] = useState(false);
+  const [savedHere, setSavedHere] = useState(false);
   const [editingConnId, setEditingConnId] = useState<string | null>(null);
   const [label, setLabel] = useState('');
   const [isDefault, setIsDefault] = useState(false);
@@ -260,6 +264,7 @@ export default function ServiceDetailPage({ params }: { params: Promise<{ servic
     setUsername(existingConn?.username ?? '');
     setExternalUrl(existingConn?.externalUrl ?? '');
     setConfigured(Boolean(existingConn));
+    setSavedHere(false);
     setJellyfinValidated(
       isJellyfin && existingConn?.username ? { userId: existingConn.username } : null
     );
@@ -303,6 +308,11 @@ export default function ServiceDetailPage({ params }: { params: Promise<{ servic
       }
     })();
   }, [isJellyfin, jfUrl, jfApiKey, jfSavedUser]);
+
+  const refreshConnections = () => {
+    void queryClient.invalidateQueries({ queryKey: ['services'], exact: true });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.instances() });
+  };
 
   // A new test replaces the last one's answer, which can stay up for 15 seconds.
   const testToast = useRef<string | number | undefined>(undefined);
@@ -373,6 +383,8 @@ export default function ServiceDetailPage({ params }: { params: Promise<{ servic
       }
       toast.error('Failed to test connection');
     },
+    // The app's answer counts for the saved connection too, when it was tested as it is.
+    onSettled: refreshConnections,
   });
   const testing = testMutation.isPending;
 
@@ -396,7 +408,9 @@ export default function ServiceDetailPage({ params }: { params: Promise<{ servic
       const wasNew = !body.id;
       if (saved?.id) setEditingConnId(saved.id);
       setConfigured(true);
+      setSavedHere(true);
       invalidateExternalUrls();
+      refreshConnections();
       invalidateInstances(queryClient);
       toast.success('Connection saved');
       if (isMultiInstance && wasNew) {
@@ -572,6 +586,14 @@ export default function ServiceDetailPage({ params }: { params: Promise<{ servic
   }
 
   const Icon = config.icon;
+  const keyRefused = configured && existingConn?.keyAnswer === 'refused';
+  const connectionState = loading
+    ? 'Loading…'
+    : !configured
+      ? 'Not configured'
+      : keyRefused
+        ? keyRefusedLabel(type)
+        : savedHere && !existingConn?.keyAnswer ? 'Saved, not tested' : 'Connected';
 
   return (
     <div className="animate-content-in pb-12">
@@ -591,9 +613,7 @@ export default function ServiceDetailPage({ params }: { params: Promise<{ servic
         </span>
         <div>
           <h1 className="text-2xl font-semibold">{config.label}</h1>
-          <p className="text-xs text-muted-foreground">
-            {loading ? 'Loading…' : configured ? 'Connected' : 'Not configured'}
-          </p>
+          <p className={`text-xs ${keyRefused ? 'text-destructive' : 'text-muted-foreground'}`}>{connectionState}</p>
         </div>
       </div>
 

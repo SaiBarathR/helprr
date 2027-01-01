@@ -18,6 +18,7 @@ import {
 import { withApiLogging } from '@/lib/api-logger';
 import { isRefusedRedirect, REDIRECT_REFUSED_MESSAGE } from '@/lib/redirect-guard';
 import { clearConnectionMemo, ensureDefaultForType, isArrType, isMultiInstanceType } from '@/lib/arr-instances';
+import { rememberKeyAnswer } from '@/lib/key-answers';
 import { findServiceByType } from '@/lib/settings/service-config';
 import { withDefaultScheme } from '@/lib/service-url';
 import { changedFieldNames, recordSecurityEvent, serviceTargetLabel } from '@/lib/security-audit';
@@ -289,6 +290,7 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
     if (type === 'TMDB') {
       try {
         await new TmdbClient(url, apiKeyToStore).testAddress();
+        rememberKeyAnswer({ type, url, apiKey: apiKeyToStore, headers: customHeaders }, 'accepted');
       } catch (error) {
         if (getErrorInfo(error).responseStatus === 401) {
           return NextResponse.json({ error: 'TMDB refused this API key, so it was not saved' }, { status: 400 });

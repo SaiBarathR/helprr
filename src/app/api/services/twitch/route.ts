@@ -43,7 +43,12 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
   const existing = await prisma.serviceConnection.findFirst({ where: { type: 'TWITCH' } });
   const saved = existing
     ? await prisma.serviceConnection.update({ where: { id: existing.id }, data })
-    : await prisma.serviceConnection.create({ data: { type: 'TWITCH', label: 'Twitch', ...data } });
+    // An upsert: another tab can have made it since that read.
+    : await prisma.serviceConnection.upsert({
+        where: { type_label: { type: 'TWITCH', label: 'Twitch' } },
+        update: data,
+        create: { type: 'TWITCH', label: 'Twitch', ...data },
+      });
   // The app token is refreshed on every save; only the credentials typed in count.
   const fields = existing
     ? [...(existing.externalUrl !== clientId ? ['clientId'] : []), ...(existing.apiKey !== clientSecret ? ['clientSecret'] : [])]
