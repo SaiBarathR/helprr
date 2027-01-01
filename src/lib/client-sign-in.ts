@@ -6,6 +6,7 @@ import { invalidateExternalUrls } from '@/lib/hooks/use-external-urls';
 import {
   broadcastAuthenticationBoundary,
   clearUserScopedBrowserCaches,
+  forgetPendingSignOut,
   requestSessionLogout,
 } from '@/lib/client-cache';
 
@@ -33,6 +34,7 @@ export function setDeviceCookieFromMatchMedia(): void {
  * data could not be cleared.
  */
 export async function completeBrowserSignIn(): Promise<void> {
+  forgetPendingSignOut();
   // Re-read device class right before redirect in case the user resized
   // the window between mount and login.
   setDeviceCookieFromMatchMedia();

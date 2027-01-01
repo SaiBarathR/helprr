@@ -1690,7 +1690,10 @@ The `pages`, `api-readonly`, and `api-images` caches belong to one signed-in
 session (`src/lib/client-cache.ts`). Login clears them when it opens and
 `/api/me` answers 401, which covers sign-out, expiry, and a session revoked from
 another device; a signed-in or offline visitor keeps them. Sign-in clears them
-again before it completes and refuses to sign in if it cannot.
+again before it completes and refuses to sign in if it cannot. A sign-out the
+server did not confirm (no connection) is remembered in `localStorage`
+(`helprr:sign-out-pending`), since scripts cannot drop the session cookie: the next
+signed-in shell goes straight to Login, and Login signs out before anything else.
 
 The `pages` cache stores HTML shells stamped with the current build version;
 older or unstamped shells are cache misses because they can reference removed
@@ -1717,7 +1720,14 @@ cached document answers. Calendar, Library Gaps and History reads revalidate pas
 the browser HTTP cache (`SNAPSHOT_REVALIDATE`: their routes send a `max-age`
 and their screens show the saved-data notice), so offline they come from the
 labelled `api-readonly` snapshot (at most five minutes old) rather than an
-unlabelled browser copy. Reference data keeps its browser cache.
+unlabelled browser copy. Reference data keeps its browser cache. The start page
+(`HomeRedirect`) loads its target in full, so from the saved copy, when the in-app
+redirect has had no answer for 3 seconds.
+The browser does not tell a worker that a page dropped a picture it is fetching, so
+`FadeInImage` posts `helprr-cancel-image` when an unfinished one leaves the page
+(`src/lib/image-load-cancel.ts`); otherwise cards scrolled past load before those on
+screen. A write with no answer after 6 minutes fails (`limitWrite` in
+`src/lib/query-client.ts`).
 `/offline.html` (also the fallback for a never-visited route) reloads itself
 every 10 seconds with a meta refresh so it leaves on its own once the connection
 returns; it cannot use a script because it is served with the nonce CSP.

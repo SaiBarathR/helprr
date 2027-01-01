@@ -20,7 +20,7 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { endSessionInThisBrowser } from '@/lib/client-cache';
+import { endSessionInThisBrowser, rememberPendingSignOut } from '@/lib/client-cache';
 import { Label } from '@/components/ui/label';
 import { formatDate, formatDateTime } from '@/lib/date-format';
 
@@ -263,7 +263,10 @@ export default function SessionsPage() {
         // A lost or unreadable response is indeterminate: the server may have
         // revoked this browser's session already. As with Account sign-out,
         // end it here too rather than keep a possibly dead session's data.
-        if (session.isCurrent && !(error instanceof RevokeRefusedError)) return { wasCurrent: true };
+        if (session.isCurrent && !(error instanceof RevokeRefusedError)) {
+          rememberPendingSignOut();
+          return { wasCurrent: true };
+        }
         throw error;
       }
     },

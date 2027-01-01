@@ -328,6 +328,52 @@ describe('routine fetch failures', () => {
   });
 });
 
+describe('a picture the page no longer wants', () => {
+  const url = 'https://helprr.test/api/image?src=poster&v=1';
+  const images = () => recorded.options!.runtimeCaching.map((entry) => entry.handler)
+    .find((handler) => handler.cacheName === 'api-images')!;
+  const cancel = (data: unknown, id = 'this tab') => recorded.listeners.get('message')!({ data, ports: [], source: { id } });
+  const start = () => {
+    const event = new NavigationEvent();
+    event.request = new Request(url);
+    Object.assign(event, { clientId: 'this tab' });
+    const [response, done] = images().handleAll({ request: event.request, event: event as never });
+    return { response, done };
+  };
+
+  it('stops its request, and only that one', async () => {
+    const signals: AbortSignal[] = [];
+    vi.mocked(fetch).mockImplementation((request) => new Promise((_resolve, reject) => {
+      const { signal } = request as Request;
+      signals.push(signal);
+      signal.addEventListener('abort', () => reject(signal.reason));
+    }));
+    const { response, done } = start();
+    await vi.waitFor(() => expect(signals).toHaveLength(1));
+
+    cancel({ type: 'helprr-cancel-image', urls: [`${url}0`] });
+    cancel({ type: 'helprr-cancel-image', urls: [url] }, 'another tab');
+    expect(signals[0].aborted).toBe(false);
+    cancel({ type: 'helprr-cancel-image', urls: [`${url}0`, url] });
+    expect(signals[0].aborted).toBe(true);
+    expect((await response).type).toBe('error');
+    await done;
+  });
+
+  it('forgets a request that is finished', async () => {
+    let signal!: AbortSignal;
+    vi.mocked(fetch).mockImplementation(async (request) => {
+      signal = (request as Request).signal;
+      return new Response('picture', { headers: { 'content-type': 'image/webp' } });
+    });
+    const { response, done } = start();
+    expect(await (await response).text()).toBe('picture');
+    await done;
+    cancel({ type: 'helprr-cancel-image', urls: [`${url}0`, url] });
+    expect(signal.aborted).toBe(false);
+  });
+});
+
 describe('unhandled rejection logging', () => {
   it.each([
     ['no-response', Object.assign(new Error('no-response'), { name: 'no-response' }), 'debug'],

@@ -25,6 +25,10 @@ describe('rejectionLogLevel', () => {
     expect(rejectionLogLevel(reason)).toBe('debug');
   });
 
+  it('logs a picture the page no longer wants at debug', () => {
+    expect(rejectionLogLevel(AbortSignal.abort().reason)).toBe('debug');
+  });
+
   it.each([
     ['a TypeError', new TypeError('Failed to fetch')],
     ['another Serwist error', Object.assign(new Error('x'), { name: 'invalid-value' })],

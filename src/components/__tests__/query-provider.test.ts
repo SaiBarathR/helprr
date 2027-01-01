@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   cancelQueries: vi.fn(),
   clearBrowserCaches: vi.fn(),
   markCachesInUse: vi.fn(),
+  signOutPending: vi.fn(() => false),
   clearQueryClient: vi.fn(),
   invalidateQueries: vi.fn(),
   invalidateExternalUrls: vi.fn(),
@@ -50,6 +51,7 @@ vi.mock('@/lib/hooks/use-external-urls', () => ({
 vi.mock('@/lib/client-cache', () => ({
   clearUserScopedBrowserCaches: mocks.clearBrowserCaches,
   markUserScopedCachesInUse: mocks.markCachesInUse,
+  signOutPending: mocks.signOutPending,
   subscribeToAuthenticationBoundaries: mocks.subscribe,
   subscribeToSessionEnd: mocks.subscribeSessionEnd,
 }));
@@ -123,6 +125,19 @@ describe('QueryProvider service-worker synchronization', () => {
 });
 
 describe('QueryProvider authentication boundaries', () => {
+  it('goes to Login, and shows nothing, when this browser signed out but the session lived on', async () => {
+    const replace = vi.fn();
+    vi.stubGlobal('location', { ...window.location, reload: vi.fn(), replace });
+    mocks.signOutPending.mockReturnValueOnce(true);
+    mocks.clearBrowserCaches.mockResolvedValueOnce(undefined);
+    await act(async () => {
+      root.render(createElement(QueryProvider, null, 'Private content'));
+    });
+    expect(document.body.textContent).not.toContain('Private content');
+    expect(mocks.clearBrowserCaches).toHaveBeenCalledOnce();
+    expect(replace).toHaveBeenCalledExactlyOnceWith('/login');
+  });
+
   // Login asks the server whether a session ended only after a signed-in shell ran here.
   it('marks the user-scoped caches as in use when the signed-in shell mounts', async () => {
     mocks.markCachesInUse.mockClear();

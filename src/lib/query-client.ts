@@ -1,5 +1,6 @@
 import { QueryClient, QueryCache, MutationCache, isServer } from '@tanstack/react-query';
 import { toast } from 'sonner';
+import { ARR_RELEASE_TIMEOUT_MS } from '@/lib/arr-release-timeout';
 import { OFFLINE_MESSAGE, OfflineError } from '@/lib/network-error';
 import { afterOverlayHistory } from '@/lib/overlay-history';
 import { ApiError } from '@/lib/query-fetch';
@@ -99,13 +100,30 @@ export function handleAuthError(error: unknown) {
 
 let watchingForEndedSession = false;
 
+// Past the longest wait the server allows an app, a grab's. Without a limit a
+// connection that takes the request and never answers left the button busy, or
+// the row changed, until the app was closed (an iPhone gives up by itself).
+const WRITE_ANSWER_LIMIT_MS = ARR_RELEASE_TIMEOUT_MS + 60_000;
+
+/** A time limit for a write's answer. Not for an upload, or a caller with its own. */
+function limitWrite(init: RequestInit | undefined): { init: RequestInit; done: () => void } | null {
+  if (!init?.method || init.method.toUpperCase() === 'GET' || init.signal || init.body instanceof FormData) return null;
+  const limit = new AbortController();
+  const timer = setTimeout(
+    () => limit.abort(new Error('No answer from Helprr. It may still have gone through: check before you try again.')),
+    WRITE_ANSWER_LIMIT_MS,
+  );
+  return { init: { ...init, signal: limit.signal }, done: () => clearTimeout(timer) };
+}
+
 /**
  * Every fetch from the signed-in app, in React Query or not, leads to Login when
  * the server says the session has ended. The server marks that 401
  * (sessionEndedResponse), so a wrong password or another app's refusal is left to
  * the caller, and an outage, which never carries the mark, ends nothing. The
  * caller still gets the response. A fetch that fails because a proxy in front of
- * Helprr wants its own sign-in leads there. Called by QueryProvider, before any page fetches.
+ * Helprr wants its own sign-in leads there. A write that is never answered fails
+ * after WRITE_ANSWER_LIMIT_MS. Called by QueryProvider, before any page fetches.
  */
 export function watchForEndedSession(): void {
   if (watchingForEndedSession || typeof window === 'undefined') return;
@@ -114,8 +132,9 @@ export function watchForEndedSession(): void {
   const send = window.fetch;
   window.fetch = async (...args) => {
     let response: Response;
+    const limited = limitWrite(args[1]);
     try {
-      response = await send.apply(window, args);
+      response = await send.apply(window, limited ? [args[0], limited.init] : args);
     } catch (error) {
       if (error instanceof TypeError) {
         void signInProxyAsks(send.bind(window)).then((asks) => {
@@ -123,6 +142,8 @@ export function watchForEndedSession(): void {
         });
       }
       throw error;
+    } finally {
+      limited?.done();
     }
     if (response.status === 401 && response.headers.has(SESSION_ENDED_HEADER)) {
       handleAuthError(new ApiError(401, 'Session ended'));

@@ -177,4 +177,51 @@ describe('FadeInImage', () => {
     expect(image.getAttribute('srcset')).not.toContain('&w=600');
     expect(image.getAttribute('loading')).toBe('lazy');
   });
+
+  describe('a card that leaves the page', () => {
+    const postMessage = vi.fn();
+    const load = async (state: { complete: boolean }) => {
+      act(() => root.render(<FadeInImage src="/api/image?src=poster" alt="Poster" fill responsiveProxy />));
+      const image = currentImage(container);
+      Object.defineProperty(image, 'complete', { value: state.complete });
+      return image;
+    };
+
+    beforeEach(() => {
+      postMessage.mockClear();
+      Object.defineProperty(window.navigator, 'serviceWorker', { configurable: true, value: { controller: { postMessage } } });
+    });
+    afterEach(() => { Reflect.deleteProperty(window.navigator, 'serviceWorker'); });
+
+    it('stops loading its picture, in the page and in the service worker', async () => {
+      const image = await load({ complete: false });
+      await act(async () => root.render(null));
+      expect(image.hasAttribute('src')).toBe(false);
+      expect(postMessage).toHaveBeenCalledExactlyOnceWith({
+        type: 'helprr-cancel-image',
+        // The page cannot know which size the browser picked: `currentSrc` is empty until data arrives.
+        urls: expect.arrayContaining([160, 320, 640].map((w) => `${window.location.origin}/api/image?src=poster&w=${w}`)),
+      });
+    });
+
+    it('does not stop it while another card shows the same one', async () => {
+      const cards = (ids: number[]) => ids.map((id) => <FadeInImage key={id} src="/api/image?src=poster" alt={`${id}`} fill responsiveProxy />);
+      act(() => root.render(cards([1, 2])));
+      for (const image of container.querySelectorAll('img')) Object.defineProperty(image, 'complete', { value: false });
+      await act(async () => root.render(cards([2])));
+      expect(postMessage).not.toHaveBeenCalled();
+      await act(async () => root.render(cards([])));
+      expect(postMessage).toHaveBeenCalledOnce();
+    });
+
+    it('leaves a finished picture, and one that is still shown, alone', async () => {
+      const image = await load({ complete: true });
+      await act(async () => root.render(null));
+      expect(image.hasAttribute('src')).toBe(true);
+      await load({ complete: false });
+      await act(async () => root.render(<FadeInImage src="/api/image?src=poster" alt="Poster again" fill responsiveProxy />));
+      expect(currentImage(container).hasAttribute('src')).toBe(true);
+      expect(postMessage).not.toHaveBeenCalled();
+    });
+  });
 });

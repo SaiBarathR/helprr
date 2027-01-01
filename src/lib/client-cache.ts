@@ -1,3 +1,5 @@
+import { SESSION_ENDED_HEADER } from '@/lib/session-policy';
+
 const USER_SCOPED_CACHE_NAMES = ['pages', 'api-readonly', 'api-images'] as const;
 const CLEAR_USER_CACHES_MESSAGE = { type: 'helprr-clear-user-caches' } as const;
 const FENCE_USER_CACHES_MESSAGE = { type: 'helprr-fence-user-caches' } as const;
@@ -149,7 +151,59 @@ export function endSessionInThisBrowser(): void {
   for (const listener of [...sessionEndListeners]) listener();
 }
 
+// Set when signing out could not be confirmed. The cookie is out of reach of
+// scripts, so without this the browser shows Login, and the next person to open
+// Helprr with a connection is signed in as the one who left.
+const SIGN_OUT_PENDING_KEY = 'helprr:sign-out-pending';
+
+export function signOutPending(): boolean {
+  try {
+    return window.localStorage.getItem(SIGN_OUT_PENDING_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
+export function rememberPendingSignOut(): void {
+  try {
+    window.localStorage.setItem(SIGN_OUT_PENDING_KEY, '1');
+  } catch {
+    // Private mode: the session then ends when it expires.
+  }
+}
+
+/** Signed out for certain, or a new session took the old one's place. */
+export function forgetPendingSignOut(): void {
+  try {
+    window.localStorage.removeItem(SIGN_OUT_PENDING_KEY);
+  } catch {
+    // Unreadable storage never held it.
+  }
+}
+
+let finishingSignOut: Promise<void> | null = null;
+
+/**
+ * Login signs out again first when the last attempt could not be confirmed. A
+ * retry only ever forgets: by its end another tab may have signed someone in.
+ */
+export function finishPendingSignOut(): Promise<void> {
+  if (!signOutPending()) return Promise.resolve();
+  finishingSignOut ??= sendSessionLogout().then((result) => {
+    if (result === 'success') forgetPendingSignOut();
+    finishingSignOut = null;
+  });
+  return finishingSignOut;
+}
+
 export async function requestSessionLogout(): Promise<SessionLogoutResult> {
+  const result = await sendSessionLogout();
+  if (result === 'success') forgetPendingSignOut();
+  if (result === 'indeterminate') rememberPendingSignOut();
+  return result;
+}
+
+async function sendSessionLogout(): Promise<SessionLogoutResult> {
   if (typeof window === 'undefined') return 'failed';
 
   const controller = new AbortController();
@@ -161,7 +215,8 @@ export async function requestSessionLogout(): Promise<SessionLogoutResult> {
         signal: controller.signal,
       })
         .then((response): SessionLogoutResult => (
-          response.ok ? 'success' : 'failed'
+          // The second: there was no session left to end.
+          response.ok || response.headers.has(SESSION_ENDED_HEADER) ? 'success' : 'failed'
         ))
         // A network error cannot prove whether the server revoked the session.
         .catch((): SessionLogoutResult => 'indeterminate'),
