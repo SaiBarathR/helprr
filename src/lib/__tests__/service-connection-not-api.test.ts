@@ -20,7 +20,7 @@ vi.mock('@/lib/sonarr-client', () => ({ SonarrClient: class { getSystemStatus = 
 vi.mock('@/lib/radarr-client', () => ({ RadarrClient: class { getSystemStatus = mocks.status; } }));
 vi.mock('@/lib/lidarr-client', () => ({ LidarrClient: class { getSystemStatus = mocks.status; } }));
 vi.mock('@/lib/prowlarr-client', () => ({ ProwlarrClient: class { getSystemStatus = mocks.status; } }));
-vi.mock('@/lib/qbittorrent-client', () => ({ QBittorrentClient: class { getVersion = mocks.version; } }));
+vi.mock('@/lib/qbittorrent-client', () => ({ QBittorrentLoginError: class extends Error {}, QBittorrentClient: class { getVersion = mocks.version; } }));
 vi.mock('@/lib/tmdb-client', () => ({ TmdbClient: class { testAddress = mocks.tmdb; } }));
 vi.mock('@/lib/seerr-client', () => ({
   SeerrClient: class { verify = vi.fn().mockResolvedValue({ id: 1, displayName: 'me' }); getStatus = mocks.status; },

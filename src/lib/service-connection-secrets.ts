@@ -1,6 +1,7 @@
 import type { ServiceConnection, ServiceType } from '@prisma/client';
 import { prisma } from '@/lib/db';
 import { normalizeServiceUrl } from '@/lib/service-url';
+import { lastKeyAnswer } from '@/lib/key-answers';
 
 export { normalizeServiceUrl };
 
@@ -131,6 +132,8 @@ export function serializeConnection(conn: ServiceConnection) {
     username: conn.username,
     apiKey: maskApiKey(conn.apiKey),
     customHeaders: maskCustomHeaders(parseCustomHeaders(conn.customHeaders)),
+    /** What the app last said about this key; undefined when it was not asked yet. */
+    keyAnswer: lastKeyAnswer({ ...conn, headers: getConnectionHeaders(conn) }),
     tokenExpiresAt: conn.tokenExpiresAt,
     createdAt: conn.createdAt,
     updatedAt: conn.updatedAt,

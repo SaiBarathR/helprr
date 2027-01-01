@@ -183,6 +183,8 @@ export class QBittorrentClient {
   private username: string;
   private password: string;
   private cookie: string | null = null;
+  /** When qBittorrent last took the username and password; later reads only use the session. */
+  signedInAt = 0;
   private authPromise: Promise<void> | null = null;
   private torrentControlMode: 'unknown' | 'startStop' | 'pauseResume' = 'unknown';
   /** One per connection setting, hashed so the password isn't in it (src/lib/qbittorrent-sync.ts). */
@@ -259,7 +261,10 @@ export class QBittorrentClient {
     });
 
     const session = sessionCookie(response.headers['set-cookie']);
-    if (session) this.cookie = session;
+    if (session) {
+      this.cookie = session;
+      this.signedInAt = Date.now();
+    }
 
     if (!this.cookie) {
       // "Fails." is qBittorrent refusing the username or password. Anything else with no

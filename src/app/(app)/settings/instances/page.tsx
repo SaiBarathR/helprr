@@ -15,7 +15,7 @@ import { YoutubeConnectionCard } from '@/components/settings/youtube-connection-
 import { ImportFoundApps } from '@/components/settings/import-found-apps';
 import { FindAppsOnNetwork } from '@/components/settings/find-apps-on-network';
 import { useMe } from '@/components/permission-provider';
-import { SERVICE_CONFIG } from '@/lib/settings/service-config';
+import { keyRefusedLabel, SERVICE_CONFIG, type ServiceConfigType } from '@/lib/settings/service-config';
 import { QuickContextMenu } from '@/components/ui/quick-context-menu';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import {
@@ -28,6 +28,16 @@ interface LoadedConnection {
   type: string;
   label: string;
   isDefault: boolean;
+  keyAnswer?: 'accepted' | 'refused';
+}
+
+function KeyRefused({ type }: { type: ServiceConfigType }) {
+  return (
+    <span className="flex items-center gap-1.5 text-xs text-destructive">
+      <span className="h-2 w-2 rounded-full bg-red-500" />
+      {keyRefusedLabel(type)}
+    </span>
+  );
 }
 
 export default function InstancesIndexPage() {
@@ -152,7 +162,7 @@ export default function InstancesIndexPage() {
                     )}
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
-                    <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                    {inst.keyAnswer === 'refused' ? <KeyRefused type={config.type} /> : <span className="h-2 w-2 rounded-full bg-emerald-500" />}
                     <ChevronRight className="h-4 w-4 text-muted-foreground" />
                   </div>
                 </Link>
@@ -189,10 +199,12 @@ export default function InstancesIndexPage() {
                 <span className="text-[15px] font-medium truncate">{config.label}</span>
               </div>
               <div className="flex items-center gap-2 shrink-0">
-                <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                  <span className={`h-2 w-2 rounded-full ${isConnected ? 'bg-emerald-500' : 'bg-muted-foreground/30'}`} />
-                  {loaded ? (isConnected ? 'Connected' : 'Not configured') : '…'}
-                </span>
+                {connection?.keyAnswer === 'refused' ? <KeyRefused type={config.type} /> : (
+                  <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                    <span className={`h-2 w-2 rounded-full ${isConnected ? 'bg-emerald-500' : 'bg-muted-foreground/30'}`} />
+                    {loaded ? (isConnected ? 'Connected' : 'Not configured') : '…'}
+                  </span>
+                )}
                 <ChevronRight className="h-4 w-4 text-muted-foreground" />
               </div>
             </Link>
