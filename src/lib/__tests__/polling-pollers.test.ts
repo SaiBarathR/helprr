@@ -138,6 +138,7 @@ vi.mock('@/lib/activity-queue', () => ({ fetchAllQueueRecords: vi.fn(async (clie
 vi.mock('@/lib/cache/badge-counts', () => ({ writeBadgeSlice: vi.fn(async (...args: unknown[]) => record('badge', ...args)) }));
 vi.mock('@/lib/cache/tagged-library', () => ({
   invalidateTaggedLibrary: vi.fn(async (...args: unknown[]) => record('invalidateLibrary', ...args)),
+  invalidateLibraryWithout: vi.fn(),
   getCachedTaggedLibrary: vi.fn(),
 }));
 vi.mock('@/lib/disk-space', async (importOriginal) => ({

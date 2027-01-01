@@ -284,6 +284,34 @@ export async function invalidateOnCommandComplete(
   }
 }
 
+/**
+ * Drops an instance's library when a cached copy of it lacks one of these titles: one added outside
+ * Helprr (by Seerr, or in the app itself) would stay unseen until the copy expires. Each copy is
+ * looked at, as a list built from an older read outlives it.
+ */
+export async function invalidateLibraryWithout(scope: string, instanceId: string, ids: number[]): Promise<void> {
+  if (ids.length === 0) return;
+  const lacksOne = (items: Array<{ id: number; instanceId: string }>) => {
+    const known = new Set(items.filter((item) => item.instanceId === instanceId).map((item) => item.id));
+    return ids.some((id) => !known.has(id));
+  };
+  try {
+    for (const cacheKeySeed of ['all', instanceId]) {
+      const seed = await revisionSeed(scope, cacheKeySeed);
+      const copies = await Promise.all([
+        getCachedJson<Tagged<{ id: number }>[]>(scope, seed),
+        ...PROJECTED_CACHE_KEYS.map(async (key) => {
+          const projection = await getCachedJson<SerializedJsonProjection>(projectionScope(scope), projectionSeed(seed, key));
+          return projection && (JSON.parse(projection.body) as Tagged<{ id: number }>[]);
+        }),
+      ]);
+      if (copies.some((items) => items && lacksOne(items))) return await invalidateTaggedLibrary(scope, instanceId);
+    }
+  } catch {
+    // Best-effort: the copies expire by themselves.
+  }
+}
+
 // Bust every cache derived from a service's raw library after a mutation: the library list
 // itself, its global-search index module, and (Radarr only) the collections view — so none
 // of them replays a deleted/added item for the rest of its TTL. Drops the instance's own seed
