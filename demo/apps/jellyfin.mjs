@@ -164,10 +164,14 @@ function openPlays(rows) {
   const dir = mkdtempSync(join(tmpdir(), 'helprr-demo-'));
   const file = join(dir, 'playback.db');
   const writer = new DatabaseSync(file);
+  // Rebuilt at every start, so nothing waits for the disk: a commit per row, each flushed, was
+  // about 900 waits, and on a busy disk the demo answered nobody for many seconds.
+  writer.exec('PRAGMA synchronous = OFF; BEGIN');
   writer.exec(`CREATE TABLE PlaybackActivity (DateCreated DATETIME NOT NULL, UserId TEXT, ItemId TEXT, ItemType TEXT, ItemName TEXT,
     PlaybackMethod TEXT, ClientName TEXT, DeviceName TEXT, PlayDuration INT)`);
   const insert = writer.prepare('INSERT INTO PlaybackActivity (rowid, DateCreated, UserId, ItemId, ItemType, ItemName, PlaybackMethod, ClientName, DeviceName, PlayDuration) VALUES (?,?,?,?,?,?,?,?,?,?)');
   for (const r of rows) insert.run(r.rowid, r.DateCreated, r.UserId, r.ItemId, r.ItemType, r.ItemName, r.PlaybackMethod, r.ClientName, r.DeviceName, r.PlayDuration);
+  writer.exec('COMMIT');
   writer.close();
   // Queries run on a read-only connection: nothing they say can change the table.
   playDb = { dir, db: new DatabaseSync(file, { readOnly: true }) };
