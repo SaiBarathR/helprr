@@ -17,6 +17,7 @@ import { ListChecks, Loader2, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { InstanceFilter, type InstanceOption, withAppName } from '@/components/instance-filter';
 import { ActiveFilterBar, type ActiveFilter } from '@/components/ui/active-filter-bar';
+import { MissingInstancesNote } from '@/components/missing-instances-note';
 import { useCan } from '@/components/permission-provider';
 import { useVisibleArr } from '@/components/use-visible-arr';
 import {
@@ -191,9 +192,7 @@ export default function BlocklistPage() {
 
       <ActiveFilterBar filters={activeFilters} onClearAll={() => setInstanceFilter('all')} className="pb-2" />
 
-      {partial && (
-        <p className="pb-2 text-xs text-amber-400 light:text-amber-700">Some instances could not be reached; their entries are missing.</p>
-      )}
+      <MissingInstancesNote show={partial} />
 
       <div data-scroll-restoration-key="activity-blocklist" className="page-bleed flex-1 pb-4">
         {loading ? (

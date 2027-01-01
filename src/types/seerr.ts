@@ -109,6 +109,11 @@ export interface SeerrRequest {
   seasonCount?: number;
 }
 
+/** The status of the version a request asks for: Seerr keeps the 4K one apart from the normal one. */
+export function requestedMediaStatus(req: Pick<SeerrRequest, 'is4k' | 'media'>): number {
+  return Number((req.is4k ? req.media?.status4k : req.media?.status) ?? 0);
+}
+
 export interface SeerrRequestCount {
   total: number;
   movie: number;

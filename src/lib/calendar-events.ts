@@ -1,6 +1,6 @@
 import { getSonarrClients, getRadarrClients, getLidarrClients } from '@/lib/service-helpers';
 import type { PermissionUser } from '@/lib/permissions';
-import { CALENDAR_EVENT_SOURCE, visibleArrSources } from '@/lib/arr-visibility';
+import { CALENDAR_EVENT_SOURCE, visibleArrSources, type ArrSource } from '@/lib/arr-visibility';
 import { releaseDayKey } from '@/lib/release-day';
 import { getLocalDateKey } from '@/lib/timezone';
 import type { CalendarEvent, MovieReleaseType } from '@/types';
@@ -13,6 +13,8 @@ export interface ServiceCalendarResult {
    * transient all-instances-failed fetch must not blank the calendar for the TTL.
    */
   cacheable: boolean;
+  /** The apps with an instance that did not answer: its events are missing. */
+  failed: ArrSource[];
 }
 
 const DAY_MS = 86_400_000;
@@ -51,10 +53,15 @@ export async function fetchServiceCalendarEvents(
   const releaseStart = new Date(new Date(start).getTime() - DAY_MS).toISOString();
   const releaseEnd = new Date(new Date(end).getTime() + DAY_MS).toISOString();
 
+  const failed = new Set<ArrSource>();
+  const missed = (source: ArrSource) => {
+    failed.add(source);
+    return [];
+  };
   const [sonarrClients, radarrClients, lidarrClients] = await Promise.all([
-    getSonarrClients().catch(() => []),
-    getRadarrClients().catch(() => []),
-    getLidarrClients().catch(() => []),
+    getSonarrClients().catch(() => missed('sonarr')),
+    getRadarrClients().catch(() => missed('radarr')),
+    getLidarrClients().catch(() => missed('lidarr')),
   ]);
 
   let anyOk = false;
@@ -81,7 +88,7 @@ export async function fetchServiceCalendarEvents(
           });
         }
       } catch {
-        // Skip unreachable instance.
+        missed('sonarr');
       }
     }),
     ...radarrClients.map(async ({ connection, client }) => {
@@ -114,7 +121,7 @@ export async function fetchServiceCalendarEvents(
           }
         }
       } catch {
-        // Skip unreachable instance.
+        missed('radarr');
       }
     }),
     ...lidarrClients.map(async ({ connection, client }) => {
@@ -141,7 +148,7 @@ export async function fetchServiceCalendarEvents(
           });
         }
       } catch {
-        // Skip unreachable instance.
+        missed('lidarr');
       }
     }),
   ]);
@@ -150,7 +157,7 @@ export async function fetchServiceCalendarEvents(
   events.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
 
   const totalInstances = sonarrClients.length + radarrClients.length + lidarrClients.length;
-  return { events, cacheable: anyOk || totalInstances === 0 };
+  return { events, cacheable: anyOk || totalInstances === 0, failed: [...failed] };
 }
 
 /**

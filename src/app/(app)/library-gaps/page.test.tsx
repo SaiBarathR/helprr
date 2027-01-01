@@ -13,6 +13,7 @@ vi.mock('@/components/ui/pull-to-refresh', () => ({
     return null;
   },
 }));
+vi.mock('next/navigation', async (original) => ({ ...await original<object>(), useRouter: () => ({}) }));
 vi.mock('@/components/permission-provider', () => ({ useCan: () => true, useMe: () => ({ role: 'admin' }) }));
 
 import LibraryGapsPage from './page';
@@ -36,4 +37,16 @@ it('pull to refresh refetches the gaps, even when none are left', async () => {
   expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.libraryGaps() });
   expect(fetchMock).toHaveBeenCalledTimes(2);
   expect(mocks.pullToRefresh!.disabled).toBe(false);
+});
+
+it('names the instance on a card when its app has several', async () => {
+  const card = (instanceId: string) => ({
+    key: instanceId, instanceId, title: 'Pioneer One', subtitle: '1 season', poster: null, href: `/series/1?instance=${instanceId}`, search: { kind: 'none' },
+  });
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => Response.json(url === '/api/instances'
+    ? [{ id: 's1', label: 'Main', type: 'SONARR' }, { id: 's2', label: 'Anime', type: 'SONARR' }]
+    : { sections: [{ id: 'missingSeasons', available: true, count: 2, items: [card('s1'), card('s2')] }] })));
+  render(<QueryClientProvider client={new QueryClient()}><LibraryGapsPage /></QueryClientProvider>);
+  expect(await screen.findByText('Main (Sonarr)')).toBeTruthy();
+  expect(screen.getByText('Anime (Sonarr)')).toBeTruthy();
 });

@@ -76,3 +76,13 @@ describe("a title's blocklist", () => {
     expect(screen.queryByText('Blocklist')).toBeNull();
   });
 });
+
+it('names the instance on an entry when its app has several', async () => {
+  const answer = fetchMock.getMockImplementation()!;
+  fetchMock.mockImplementation(async (url, init) => (url === '/api/instances'
+    ? Response.json([{ id: 'son-1', label: 'Anime', type: 'SONARR' }, { id: 'son-2', label: 'Main', type: 'SONARR' }])
+    : answer(url, init)));
+  renderList('son-1');
+  expect(await screen.findByText('Anime (Sonarr)')).toBeTruthy();
+  fetchMock.mockImplementation(answer);
+});

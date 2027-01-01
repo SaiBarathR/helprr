@@ -406,3 +406,12 @@ describe('Queue tab: a blocklist that keeps the data', () => {
     expect(within(dialog).getByText(/couldn't check whether Sonarr deletes the data itself/)).toBeTruthy();
   });
 });
+
+it('says that an instance did not answer, also when nothing else is queued', async () => {
+  for (const records of [QUEUE, []]) {
+    fetchMock.mockImplementation(async () => Response.json({ records, totalRecords: records.length, partial: true }));
+    const { unmount } = renderTab();
+    expect(await screen.findByText('Some instances could not be reached; their entries are missing.')).toBeTruthy();
+    unmount();
+  }
+});

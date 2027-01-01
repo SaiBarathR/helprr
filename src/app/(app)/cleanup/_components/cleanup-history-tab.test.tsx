@@ -7,6 +7,10 @@ import { beforeEach, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({ manage: true }));
 vi.mock('@/components/permission-provider', () => ({ useCan: (cap: string) => cap === 'cleanup.manage' && mocks.manage }));
 
+// The drawer's library asks for these on every press; jsdom has neither.
+Element.prototype.setPointerCapture ??= () => {};
+Element.prototype.releasePointerCapture ??= () => {};
+
 import { useUIStore } from '@/lib/store';
 import { CleanupHistoryTab } from './cleanup-history-tab';
 
@@ -50,5 +54,28 @@ it('says how many records a filtered delete removes', async () => {
   await show();
   await userEvent.click(screen.getByRole('button', { name: /Delete/ }));
   expect(screen.getByText('This will delete the 3 history records matching the current filters. This cannot be undone.')).toBeTruthy();
+  useUIStore.getState().resetCleanupHistoryFilters();
+});
+
+it('keeps the calendar open until both ends of the range are picked', async () => {
+  await show();
+  await userEvent.click(screen.getByRole('button', { name: /^Filters/ }));
+  await userEvent.click(screen.getByRole('button', { name: 'Any time' }));
+  await userEvent.click(screen.getByRole('button', { name: /Previous Month/ }));
+  const day = (n: string) => screen.getAllByRole('button', { name: new RegExp(`, \\w+ ${n}th`) })[0];
+  await userEvent.click(day('10'));
+  await userEvent.click(day('14'));
+  const picked = () => [useUIStore.getState().cleanupHistoryFilters.dateFrom, useUIStore.getState().cleanupHistoryFilters.dateTo].map((date) => date?.slice(-2));
+  expect(picked()).toEqual(['10', '14']);
+  expect(screen.queryByRole('grid')).toBeNull();
+
+  // A new range starts at the day tapped, whatever range was there, and may be picked backwards.
+  await userEvent.click(screen.getByRole('button', { name: /→/ }));
+  await userEvent.click(screen.getByRole('button', { name: /Previous Month/ }));
+  await userEvent.click(day('12'));
+  expect(picked()).toEqual(['12', '12']);
+  await userEvent.click(day('6'));
+  expect(picked()).toEqual(['06', '12']);
+  expect(screen.queryByRole('grid')).toBeNull();
   useUIStore.getState().resetCleanupHistoryFilters();
 });

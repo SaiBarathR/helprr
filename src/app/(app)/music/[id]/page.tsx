@@ -66,6 +66,7 @@ import { useRemoveQueriesOnUnmount } from '@/lib/hooks/use-remove-queries-on-unm
 import { formatBytes } from '@/lib/format';
 import { arrInteractiveSearchHref } from '@/lib/arr-edit-href';
 import { useCan } from '@/components/permission-provider';
+import { useSourceChipLabel } from '@/components/use-instance-labels';
 import { ScheduledAlertDialog, type ScheduledAlertDraft } from '@/components/scheduled-alerts/scheduled-alert-dialog';
 import { QuickContextMenu, type ContextActionGroup } from '@/components/ui/quick-context-menu';
 
@@ -153,6 +154,7 @@ export default function ArtistDetailPage() {
   const [albumMonitorPending, setAlbumMonitorPending] = useState<ReadonlySet<number>>(new Set());
   const lidarrExternalUrl = useExternalUrlResolver()('LIDARR', instance);
 
+  const sourceChipLabel = useSourceChipLabel();
   const canEditMonitoring = useCan('music.editMonitoring');
   const canEditTags = useCan('music.editTags');
   const canChangePath = useCan('music.changePath');
@@ -777,7 +779,7 @@ export default function ArtistDetailPage() {
           <DrawerHeader>
             <DrawerTitle>Delete {artist.artistName}?</DrawerTitle>
             <DrawerDescription>
-              This removes the artist from Lidarr. Optionally delete the files on disk too. This action cannot be undone.
+              This removes the artist from {sourceChipLabel({ source: 'lidarr', instanceId: instance ?? artist.instanceId })}. Optionally delete the files on disk too. This action cannot be undone.
             </DrawerDescription>
           </DrawerHeader>
           <div className="px-4">

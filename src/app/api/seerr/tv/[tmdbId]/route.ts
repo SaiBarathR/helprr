@@ -7,7 +7,7 @@ import { upstreamErrorResponse } from '@/lib/api-error';
 // Season list (numbers + episode counts + per-season Seerr status) for the
 // series request/approve modal's season-selection table.
 async function getHandler(
-  _request: NextRequest,
+  request: NextRequest,
   { params }: { params: Promise<{ tmdbId: string }> }
 ): Promise<NextResponse> {
   const auth = await requireUserCapability('requests.view');
@@ -21,7 +21,7 @@ async function getHandler(
 
   try {
     const client = await getSeerrClient();
-    const seasons = await client.getTvSeasons(tmdbId);
+    const seasons = await client.getTvSeasons(tmdbId, request.nextUrl.searchParams.get('is4k') === 'true');
     return NextResponse.json({ seasons });
   } catch (error) {
     return upstreamErrorResponse(error, 'Failed to load seasons');

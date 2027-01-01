@@ -14,6 +14,8 @@ interface UseCalendarReturn {
   events: CalendarEvent[];
   loading: boolean;
   error: string | null;
+  /** An instance did not answer, so its events are missing. */
+  partial: boolean;
   /** Reloads the current range without flagging `loading`, so the views stay up, past the browser cache. */
   refetch: () => Promise<void>;
 }
@@ -22,6 +24,7 @@ export function useCalendar({ start, end, type, includeScheduled }: UseCalendarP
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [partial, setPartial] = useState(false);
 
   const startISO = start.toISOString();
   const endISO = end.toISOString();
@@ -69,11 +72,13 @@ export function useCalendar({ start, end, type, includeScheduled }: UseCalendarP
       const data: CalendarEvent[] = await res.json();
       if (signal.aborted) return; // superseded while the body was streaming
       setEvents(data);
+      setPartial(res.headers.get('X-Helprr-Partial') === '1');
     } catch (err) {
       // Aborted = superseded by a newer range/type; that request owns the state now.
       if (signal.aborted) return;
       setError(err instanceof Error ? err.message : 'An error occurred');
       setEvents([]);
+      setPartial(false);
     } finally {
       if (!signal.aborted) setLoading(false);
     }
@@ -89,5 +94,5 @@ export function useCalendar({ start, end, type, includeScheduled }: UseCalendarP
   // The saved-data notice's Try again, and its own check once the server is back.
   useEffect(() => onBrowseReload(() => void refetch()), [refetch]);
 
-  return { events, loading, error, refetch };
+  return { events, loading, error, partial, refetch };
 }

@@ -64,6 +64,7 @@ import {
   ReleaseTypeBadge,
   getMonthBorderClass,
 } from '@/components/calendar/release-badges';
+import { MissingInstancesNote } from '@/components/missing-instances-note';
 import { useCalendar } from '@/hooks/use-calendar';
 import { useIsMobile } from '@/hooks/use-is-mobile';
 import { useUIStore } from '@/lib/store';
@@ -1518,7 +1519,7 @@ function Calendar() {
     }
   }, [calendarView, currentDate]);
 
-  const { events: fetchedEvents, loading: eventsLoading, error, refetch } = useCalendar({
+  const { events: fetchedEvents, loading: eventsLoading, error, partial, refetch } = useCalendar({
     start,
     end,
     type: typeFilter !== 'all' ? typeFilter : undefined,
@@ -1792,6 +1793,8 @@ function Calendar() {
           </CardContent>
         </Card>
       )}
+
+      <MissingInstancesNote show={partial} />
 
       {/* Loading state — only on the true first load; a range/type change keeps
           the previous grid up (events stay in state) while the new range loads. */}

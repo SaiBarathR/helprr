@@ -200,3 +200,17 @@ describe.each<[string, Record<string, unknown>, App[]]>([
     } else expect(mocks.getLibraryLookups).not.toHaveBeenCalled();
   });
 });
+
+it('Missing and Cutoff say when an instance did not answer, with and without a filter on it', async () => {
+  mocks.user = { id: 'a', role: 'admin', template: 'admin', permissions: {} };
+  const wanted = async (query: string) => {
+    const res = await getWanted(get(`/api/activity/wanted?type=missing${query}`));
+    const body = await res.json();
+    return [body.partial, body.totalRecords, res.headers.get('Cache-Control')];
+  };
+  expect(await wanted('')).toEqual([undefined, 3, expect.stringContaining('max-age=60')]);
+  mocks.apps.radarr.getWantedMissing.mockRejectedValue(new Error('down'));
+  expect(await wanted('')).toEqual([true, 2, 'private, no-cache']);
+  expect(await wanted('&instanceId=radarr-1')).toEqual([true, 0, 'private, no-cache']);
+  expect((await wanted('&instanceId=sonarr-1'))[0]).toBeUndefined();
+});

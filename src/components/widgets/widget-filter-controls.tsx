@@ -22,7 +22,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Calendar } from '@/components/ui/calendar';
+import { Calendar, pickRange } from '@/components/ui/calendar';
 import { Pill, HPR } from './bento-primitives';
 
 // ─── Days select ───
@@ -199,9 +199,10 @@ export function DateRangeSelect({
         <Calendar
           mode="range"
           selected={value}
-          onSelect={(range) => {
-            if (range) onChange(range);
-            if (range?.to) setOpen(false);
+          onSelect={(_, day) => {
+            const { finished, ...range } = pickRange(value, day);
+            onChange(range);
+            if (finished) setOpen(false);
           }}
           disabled={{ after: new Date() }}
           numberOfMonths={1}

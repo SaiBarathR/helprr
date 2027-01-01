@@ -12,6 +12,7 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { useSeveralInstanceLabels } from '@/components/use-instance-labels';
 import { formatBytes } from '@/lib/format';
 import { jsonOk } from '@/lib/http';
 import { toastSaveError } from '@/lib/toast-save-error';
@@ -165,7 +166,9 @@ export function LibraryCleanupTab({ onDirtyChange }: { onDirtyChange?: (dirty: b
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [marking, setMarking] = useState(false);
 
+  const instanceLabels = useSeveralInstanceLabels();
   const leaving = useQuery({ queryKey: leavingSoonQueryKey(), queryFn: () => fetchLeavingSoon(), refetchInterval: 60_000 });
+  const instanceOf = (id: string) => instanceLabels?.get(leaving.data?.find((item) => item.id === id)?.instanceId ?? '');
   const keep = useKeepLeavingSoon();
   // Countdowns and "Delete now" go by when the list was last read, so a title
   // that becomes due while the page is open shows up on the next read.
@@ -462,7 +465,7 @@ export function LibraryCleanupTab({ onDirtyChange }: { onDirtyChange?: (dirty: b
                 <p className="text-sm font-medium truncate">{item.title}{item.year ? ` (${item.year})` : ''}</p>
                 <p className="text-xs text-amber-400 light:text-amber-700">{countdownLabel(item.deleteAfter, now)} · {formatDate(item.deleteAfter)}</p>
                 <p className="text-xs text-muted-foreground">
-                  {[formatBytes(item.sizeBytes), ...(item.reasons ?? []),
+                  {[instanceLabels?.get(item.instanceId), formatBytes(item.sizeBytes), ...(item.reasons ?? []),
                     item.requestedBy?.length ? `Requested by ${item.requestedBy.join(', ')}` : null,
                     item.markedByUsername ? `Marked by ${item.markedByUsername}` : null].filter(Boolean).join(' · ')}
                 </p>
@@ -501,6 +504,7 @@ export function LibraryCleanupTab({ onDirtyChange }: { onDirtyChange?: (dirty: b
               <li key={item.id} className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className={`truncate ${item.status === 'ready' ? '' : 'text-muted-foreground'}`}>{item.title}</p>
+                  {instanceOf(item.id) && <p className="text-xs text-muted-foreground">{instanceOf(item.id)}</p>}
                   {item.status === 'protected' && <p className="text-xs text-muted-foreground">Kept: {item.exclusions.join(', ')}</p>}
                   {item.status === 'gone' && <p className="text-xs text-muted-foreground">Already removed from Sonarr/Radarr</p>}
                 </div>
