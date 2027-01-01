@@ -202,8 +202,9 @@ take this release's scripts before you update (see **For admins**).
   once". An empty field now goes back to its last number, and `-1` (off) can be typed. If
   you ever cleared one of these fields, check your rules: see **For admins**.
 - **Cleanup keeps unsaved changes** when you open another of its tabs or the connection comes
-  back, and Back or a reload asks first. Its totals include what Library cleanup deleted, a list that couldn't be
-  loaded says so with Retry, and deleting filtered history says how many records go. The
+  back, or you tap Retry on the saved-data notice, and Back or a reload asks first. Its
+  totals include what Library cleanup deleted, a list that couldn't be loaded says so with
+  Retry, and deleting filtered history says how many records go. The
   "24h" filter is now called Today, which is what it showed.
 - A scheduled Queue or Download Cleaner run is no longer lost when a preview is open at that
   moment.
@@ -281,6 +282,8 @@ take this release's scripts before you update (see **For admins**).
 - **4K requests are told apart from normal ones** in lists, notices and status.
 - Approving or editing a 4K request, or one on a second server, from the requests list shows
   that server's options and keeps the request on it.
+- Approving or editing a request whose server was removed from Seerr shows which choices to
+  make again.
 - The choices made while approving or editing a request are checked the same way as in a new
   request.
 - "1 album", "1 track", "1 episode", "1 movie" and "1 vote" are no longer plural.
@@ -300,6 +303,9 @@ take this release's scripts before you update (see **For admins**).
   first admin says when an admin already exists.
 - **Test names the wrong app**, such as Radarr's address in the Sonarr form, which used to
   pass, and a new test clears the last failure message.
+- **Settings → Instances says "Key refused"** (qBittorrent: "Sign-in refused") instead of
+  "Connected" when an app refused the saved key, and "Saved, not tested" after a save without
+  a test.
 - A TMDB key that TMDB refuses is no longer saved and shown as "Connected".
 - The demo's Torrents page lists its torrents.
 
@@ -332,7 +338,9 @@ VoiceOver on an iPhone.
   a settings import no longer clashes with a Download Cleaner save at the same moment.
 - Copy buttons say so when the browser can't copy, as over plain `http://`.
 - Adding a title to the watchlist twice, or deleting the same rule, layout or connection
-  twice, no longer shows an error although it worked. The limits on calendar links, API
+  twice, no longer shows an error although it worked. Saving a connection, an AniList title or
+  a cleanup rule from two places at once no longer fails, and a member can be deleted while
+  their request is being approved. The limits on calendar links, API
   tokens, notification channels and dashboard layouts also hold when many are made at once.
 - Members no longer see pages, buttons, settings or a default page they can't use, and
   messages no longer send them to settings they can't open.
