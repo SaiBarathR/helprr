@@ -38,7 +38,7 @@ vi.mock('@/lib/activity-queue', () => ({
   fetchAllQueueRecords: vi.fn(async () => ({ totalRecords: mocks.queue.length, records: mocks.queue })),
 }));
 vi.mock('@/lib/cache/badge-counts', () => ({ writeBadgeSlice: vi.fn() }));
-vi.mock('@/lib/cache/tagged-library', () => ({ invalidateTaggedLibrary: vi.fn() }));
+vi.mock('@/lib/cache/tagged-library', () => ({ invalidateTaggedLibrary: vi.fn(), invalidateLibraryWithout: vi.fn() }));
 vi.mock('@/lib/logger', () => ({ logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 vi.mock('./watchlist-available', () => ({ notifyWatchlistArrivals: vi.fn(), seriesArrivals: () => [], movieArrivals: () => [] }));
 vi.mock('./watching-episodes', () => ({ notifyWatchingEpisodes: vi.fn() }));

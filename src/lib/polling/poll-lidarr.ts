@@ -5,7 +5,7 @@ import { logger } from '@/lib/logger';
 import { noteJobFailure } from '@/lib/polling-job-report';
 import { classifyQueueIssue, isHeldRelease } from '@/lib/queue-state';
 import { writeBadgeSlice } from '@/lib/cache/badge-counts';
-import { invalidateTaggedLibrary } from '@/lib/cache/tagged-library';
+import { invalidateLibraryWithout, invalidateTaggedLibrary } from '@/lib/cache/tagged-library';
 import { PollNotificationCollector } from '@/lib/notification-grouping';
 import { fetchAllQueueRecords } from '@/lib/activity-queue';
 import { getMediaHrefFromIds } from '@/lib/media-href';
@@ -202,6 +202,9 @@ export async function pollLidarr(context: CycleContext) {
       // to completion. warmCaches re-populates fresh data next cycle.
       if (newHistory.some(isImport)) {
         await invalidateTaggedLibrary('lidarr', instanceId);
+      } else {
+        // A download for a title the cached library does not know: it was added elsewhere, as Seerr does.
+        await invalidateLibraryWithout('lidarr', instanceId, sentRecords.flatMap((r) => (!prevMap.has(r.id) && r.artistId ? [r.artistId] : [])));
       }
 
       const health = await client.getHealth();
