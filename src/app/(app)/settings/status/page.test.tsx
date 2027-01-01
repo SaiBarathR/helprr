@@ -17,12 +17,13 @@ const mocks = vi.hoisted(() => ({
   posts: [] as Array<{ url: string; body: unknown }>,
   sent: [] as Array<{ url: string; method: string; body: unknown }>,
   refusePassword: false,
-  taskStatus: 'completed',
 }));
 vi.mock('@/components/permission-provider', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/components/permission-provider')>()),
   useMe: () => mocks.me,
 }));
+// A run that never ends: one followed for real asks after 2 s, when the file can be over and its window gone.
+vi.mock('@/lib/arr-command', () => ({ pollCommandAt: () => new Promise(() => {}) }));
 vi.mock('next/navigation', () => ({ useSearchParams: () => mocks.search }));
 vi.mock('@/lib/hooks/use-app-settings', () => ({ useAppSettings: () => ({ settings: null, update: vi.fn() }) }));
 vi.mock('@/components/settings/polling-health-section', () => ({ PollingHealthSection: () => null }));
@@ -58,7 +59,6 @@ beforeEach(() => {
   mocks.posts = [];
   mocks.sent = [];
   mocks.refusePassword = false;
-  mocks.taskStatus = 'completed';
   // vaul captures the pointer on a press inside the sheet; jsdom has no pointer capture.
   Element.prototype.setPointerCapture ??= () => {};
   Element.prototype.releasePointerCapture ??= () => {};
@@ -113,9 +113,6 @@ function systemResponse(url: string, init?: RequestInit): Response {
   }
   if (url.startsWith('/api/admin/arr-system/backups')) return new Response(JSON.stringify(BACKUPS));
   if (url.startsWith('/api/admin/arr-system/status')) return new Response(JSON.stringify(SYSTEM[instance] ?? {}));
-  if (url.startsWith('/api/admin/arr-system/tasks/')) {
-    return new Response(JSON.stringify({ id: 9, name: 'CheckHealth', status: mocks.taskStatus }));
-  }
   if (url.startsWith('/api/admin/arr-system/tasks')) {
     if (init?.method === 'POST') {
       mocks.posts.push({ url, body: JSON.parse(String(init.body)) });
@@ -251,8 +248,6 @@ describe('Service status, for admins: versions, tasks and logs', () => {
 
   it('keeps a run going across tabs, so it cannot be started twice', async () => {
     mocks.statuses = withProwlarr;
-    // Still going when the first poll asks: a slow test would find it finished, and the button enabled again.
-    mocks.taskStatus = 'started';
     renderPage();
     await userEvent.click(await screen.findByRole('button', { name: /Prowlarr.*update available/ }));
     const sheet = await screen.findByRole('dialog');
@@ -264,7 +259,6 @@ describe('Service status, for admins: versions, tasks and logs', () => {
     expect((button as HTMLButtonElement).disabled).toBe(true);
     await userEvent.click(button);
     expect(mocks.posts).toHaveLength(1);
-    mocks.taskStatus = 'completed';
   });
 
   it('pages through the log, and asks for errors only when switched', async () => {

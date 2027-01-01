@@ -2,6 +2,9 @@
 // `// @vitest-environment jsdom`; nothing here changes that.
 import { afterEach } from 'vitest';
 
+// The real one, whatever fake timers a test leaves on.
+const { setTimeout } = globalThis;
+
 // findBy*/waitFor give up after 1 s by default. A component's first query
 // compiles Testing Library's accessibility code from cold (tens of ms idle),
 // and with several full suites sharing the CPU that alone can pass 1 s. Keep
@@ -23,4 +26,8 @@ afterEach(async () => {
   if (typeof document === 'undefined') return;
   const { cleanup } = await import('@testing-library/react');
   cleanup();
+  // React Query tells components about new data from a setTimeout(0). One queued just
+  // before the unmount still runs, and after the file's last test there is no window
+  // left for React: "window is not defined" fails the whole run. So it runs here first.
+  await new Promise((resolve) => setTimeout(resolve, 0));
 });
