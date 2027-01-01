@@ -18,8 +18,8 @@ Downloads, history, calendar entries, random picks, recommendations and notifica
 the library they belong to: without **View series**, **View movies** or **View music** a
 person sees and hears nothing there from Sonarr, Radarr or Lidarr. Discover, Anime and
 requests still say whether a title is already in the library. Renaming files
-and **Organize** need the title's **Manage files** permission, and for music the **Manage music files**
-permission. Polling, refresh intervals, Region and the server time zone in
+and **Organize** need **Manage movie files**, **Manage episode files** or **Manage music files**.
+Polling, refresh intervals, Region and the server time zone in
 **Settings → Preferences** are shown only to admins. The Jellyfin connection's default user
 and custom headers are admin-only too, like its address and key.
 **Search Prowlarr indexers** lets a member search from Prowlarr's **Search** tab (it needs

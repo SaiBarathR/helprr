@@ -100,17 +100,17 @@ Helprr never sends email without encryption.
 
 Admins can also get these, by push or on a channel:
 
-- **Helprr update available**, once per new release. Helprr checks GitHub's releases
+- **Helprr Update Available**, once per new release. Helprr checks GitHub's releases
   every six hours for it.
-- **Security alert**: an admin signed in from a browser or device not seen before
+- **Security Alert**: an admin signed in from a browser or device not seen before
   (judged by the browser's name, so treat it as a hint, not proof),
   10 or more failed sign-ins within 10 minutes, or two-step sign-in turned off for an
   account. Each one links to **Settings → Operation audit → Security**.
-- **Database backup**: a scheduled backup failed, or the last backup (from Helprr or
+- **Database Backup**: a scheduled backup failed, or the last backup (from Helprr or
   `backup.sh`) is older than **Alert when older than** in **Settings → Backup &
   Restore** (7 days by default, at most once a day; **Never** turns it off). An install
   with no backup recorded gets one reminder.
-- **Playback started**: someone started watching or listening in Jellyfin. You don't
+- **Playback Started**: someone started watching or listening in Jellyfin. You don't
   get it for your own playback once your Jellyfin account is linked in
   **Settings → Account**.
 
@@ -119,7 +119,7 @@ and don't see them in their notification list or activity digest.
 
 ## Backups
 
-**Settings → Backup** exports each person's channels with their account. Secrets are
+**Settings → Backup & Restore** exports each person's channels with their account. Secrets are
 included only when **Include API keys / tokens** is on, and then only for your own
 channels: never another person's. Importing a file without them keeps the secrets
 already saved for the same address; a channel that has none yet is skipped, and the

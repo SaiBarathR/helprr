@@ -54,8 +54,27 @@ go on.
 
 If it shows `P1000` or "Authentication failed against database server", the
 `POSTGRES_PASSWORD` in `.env` is not the one the database was made with; changing it
-there does not change the database. Put the old one back, or, if you started without a
-`.env` and added one later, take that line out. Then run `docker compose up -d`.
+there does not change the database. This also happens when Helprr is installed again
+after only its folder was deleted: Docker keeps the database. Put the old `.env` back,
+or, if you started without a `.env` and added one later, take that line out. Then run
+`docker compose up -d`.
+
+If the old `.env` is gone, you can still keep your data. In the Helprr folder (if that is
+gone too, do steps 1 and 2 of [Step by step](/helprr/install/manual/) first), start
+Helprr and give the database the password that is in `.env` now:
+
+```bash
+docker compose up -d
+docker compose exec -T helprr-db sh -c 'psql -q -U postgres -v pw="${POSTGRES_PASSWORD:?is empty in .env}"' <<'SQL'
+ALTER USER postgres PASSWORD :'pw';
+SQL
+docker compose restart helprr
+```
+
+Accounts, settings and history are kept. The old session secret is lost, so everyone signs
+in again, and stored sign-ins (Jellyfin and AniList links, notification channel secrets,
+two-step sign-in) must be set up again. An account with two-step sign-in on needs one of
+its [recovery codes](/helprr/people/#two-step-sign-in) to get in.
 
 ## Connecting an app
 
@@ -66,8 +85,8 @@ here with **How to fix this**. The address in each example is yours to change.
 
 ### Not a valid address
 
-The address must start with `http://` or `https://`, then a name or IP address, then the
-port: `http://192.168.1.10:8989`.
+Write the address as `http://` or `https://`, then a name or IP address, then the port:
+`http://192.168.1.10:8989`.
 
 ### localhost does not reach your server
 

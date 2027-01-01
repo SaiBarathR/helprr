@@ -3,11 +3,18 @@ title: Back up and restore
 description: Back up Helprr, keep a copy elsewhere, restore it, or move it to a new machine.
 ---
 
-Everything Helprr needs to recover lives in PostgreSQL, plus the `helprr-secrets`
-volume when Helprr made its own session secret and push keys (no `JWT_SECRET` or VAPID
-values in `.env`): without it, stored service sign-ins cannot be read and everyone must
-sign in again. `backup.sh` saves both; [backups made in Helprr](#back-up-from-helprr)
-save the database. Redis holds only
+To recover, Helprr needs three things:
+
+- **its database**, in every backup;
+- **its session secret**: `JWT_SECRET` in `.env` when the installer or `setup-env.sh`
+  made that file, otherwise in the `helprr-secrets` volume. Without it, stored service
+  sign-ins cannot be read and everyone must sign in again;
+- **its push keys**, in the `helprr-secrets` volume unless you put your own in `.env`.
+  Without them, every device must turn push on again.
+
+`backup.sh` saves the database and the volume, but not `.env`: **keep a copy of `.env`
+with your backups.** It does not change unless you change it.
+[Backups made in Helprr](#back-up-from-helprr) save the database only. Redis holds only
 cache, rate-limit, and other short-lived state and never needs to be backed up. The
 in-app settings export (**Settings → Backup & Restore**) is a *portable* subset —
 connections, preferences, rules, watchlists — useful for moving settings
@@ -38,15 +45,21 @@ made in Helprr are recorded there too; backups made any other way are not.
 
 To run it on a schedule, add a line like this to the crontab of the user that runs
 Docker (`crontab -e`), with your Helprr folder in place of the example; it backs up every
-night at 03:00:
+night at 03:00 (the `PATH` lets cron find `docker` on a Mac too):
 
 ```bash
-0 3 * * * cd /path/to/helprr && ./scripts/backup.sh >> backup.log 2>&1
+0 3 * * * cd /path/to/helprr && PATH=/usr/local/bin:/usr/bin:/bin ./scripts/backup.sh >> backup.log 2>&1
 ```
 
 The no-clone quick start installs this helper under `scripts/` with mode `0700`.
-If it is missing from an older installation, download `backup.sh` from the exact
-target release as shown in [Update](/helprr/maintain/update/).
+If it is missing (an install from only the Compose file, or an older one), download it:
+
+```bash
+mkdir -p scripts
+curl -fsSL -o scripts/backup.sh https://github.com/SaiBarathR/helprr/releases/latest/download/backup.sh
+chmod 700 scripts/backup.sh
+```
+
 Stable backups default to `backups/stable/`. Use
 `./scripts/backup.sh --output-dir /path/to/protected/storage` for a different local or
 mounted destination. Use `./scripts/backup.sh --dev` only for the standalone
@@ -95,10 +108,9 @@ starts at the next scheduled time, not at once. If the server was down at the ho
 backup still runs once it is back, later that day.
 
 :::note
-A backup made in Helprr holds the database only. If Helprr made its own secrets (no
-`JWT_SECRET` or VAPID keys in `.env`), keep a copy of them too: run `backup.sh` once,
-which saves them beside its dump as a `.secrets.tar`. They are made once and never
-change, so that one copy stays good.
+A backup made in Helprr holds the database only. Keep a copy of `.env` too, and of the
+secrets Helprr made itself: run `backup.sh` once, which saves them beside its dump as a
+`.secrets.tar`. They are made once and never change, so that one copy stays good.
 :::
 
 The PostgreSQL client in Helprr's image is version 16, like the bundled database. With
@@ -160,12 +172,15 @@ there after it is written:
 
   ```bash
   dump=backups/stable/helprr-pre-upgrade-YYYYMMDD-HHMMSS.dump
-  age -r "$BACKUP_RECIPIENT" -o "$dump.age" "$dump" &&
-    scp "$dump.age" backup-host:/srv/backups/helprr/
+  for file in "$dump" "${dump%.dump}.secrets.tar" .env; do
+    age -r "$BACKUP_RECIPIENT" -o "$file.age" "$file" &&
+      scp "$file.age" backup-host:/srv/backups/helprr/
+  done
   ```
 
-  Each encrypted copy keeps its dump's timestamped name, so a new one never
-  replaces an older one, and it is copied only once encryption has succeeded.
+  The dump and its secrets keep their timestamped names, so a new one never replaces
+  an older one; `.env.age` holds the latest `.env`. Each is copied only once encryption
+  has succeeded.
 
 The helper prunes only the directory it writes to, so prune copies made elsewhere
 yourself. Before relying on an off-host copy, restore one into an isolated
@@ -242,15 +257,17 @@ made in Helprr; never run it on an install you want to keep): restored under a r
 and the new install's own passwords no longer match the restored ones.
 
 ```bash
-# 1. Set up the deployment files and .env, as above. Reuse the old
-#    install's JWT_SECRET (or sessions are invalidated and stored tokens are
-#    unreadable), VAPID keys (or devices must re-subscribe), and
-#    HELPRR_ADMIN_USERNAME if it was set — on boot the bootstrap admin is renamed
-#    to it. Passwords are safe either way: APP_PASSWORD never overwrites an
-#    existing password hash. If Helprr made those secrets itself, restore the
-#    dump's .secrets.tar instead, and leave JWT_SECRET, VAPID_PUBLIC_KEY and
-#    VAPID_PRIVATE_KEY empty in .env (setup-env.sh writes a new JWT_SECRET: empty
-#    it), since a value in .env wins over the restored one:
+# 1. Set up the deployment files and .env, as above. Then, in the new .env:
+#    - JWT_SECRET: the value from the old install's .env. Only if the old install had
+#      none there, leave it empty (setup-env.sh writes a new one: delete it); the
+#      .secrets.tar then holds it. With any other value everyone is signed out and
+#      stored sign-ins and tokens cannot be read.
+#    - VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY: as in the old .env, empty if empty there.
+#    - HELPRR_ADMIN_USERNAME: as in the old .env if it was set; at the start the first
+#      admin is renamed to it.
+#    - POSTGRES_PASSWORD and REDIS_PASSWORD: keep the new ones.
+#    APP_PASSWORD never overwrites an existing password.
+# 2. Put back the secrets Helprr made itself, if the dump has a .secrets.tar beside it:
 docker compose run --rm --no-deps -T --entrypoint tar helprr-init -C /secrets -xf - < backups/stable/helprr-pre-upgrade-YYYYMMDD-HHMMSS.secrets.tar
 docker compose run --rm --no-deps helprr-init
 docker compose up -d --wait helprr-db

@@ -20,7 +20,12 @@ curl -fsSL -o scripts/setup-env.sh "$HELPRR_ASSET_BASE/setup-env.sh"
 curl -fsSL -o scripts/backup.sh "$HELPRR_ASSET_BASE/backup.sh"
 curl -fsSL -o scripts/update.sh "$HELPRR_ASSET_BASE/update.sh"
 chmod 700 scripts/setup-env.sh scripts/backup.sh scripts/update.sh
-# Set HELPRR_VERSION=X.Y.Z in .env after reviewing the release notes.
+```
+
+Read the release notes and set `HELPRR_VERSION=X.Y.Z` in `.env`. If an older version
+stays there, the update keeps that version. Then:
+
+```bash
 ./scripts/update.sh
 ```
 

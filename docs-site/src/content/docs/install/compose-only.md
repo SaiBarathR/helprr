@@ -21,7 +21,8 @@ or name) and [create the admin in the browser](/helprr/first-run/).
 - The timezone is UTC and the port 3050 until you set `TZ` and `HELPRR_PORT`, in `.env`
   or the stack's environment.
 - Back the `helprr-secrets` volume up with the database:
-  [Back up and restore](/helprr/maintain/backup/) shows how.
+  [Back up and restore](/helprr/maintain/backup/#back-up) shows how, and where to get
+  `backup.sh`, which this install does not have yet.
 - If you add a `.env` later, leave its passwords out: the database already uses the
   generated one.
 - With the Twitch or YouTube worker, a library folder Docker has just created is given

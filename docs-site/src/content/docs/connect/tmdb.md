@@ -7,8 +7,9 @@ description: Connect TMDB to Helprr for Discover and the For You page.
 access token, from your TMDB account's
 [Settings → API](https://www.themoviedb.org/settings/api) page.
 
-**What it adds:** Discover, the For You page, collections, people and credits, and
-artwork for films and series. Without it, those pages ask for it.
+**What it adds:** Discover, titles from outside your library on the For You page,
+collections, people and credits, and artwork for films and series. Without it, Discover
+asks for it.
 
 A TMDB account and its API key are free. In **Settings → Instances**, open **TMDB** under
 **Services**, enter the address above and the key, then **Test**, and **Save** once it

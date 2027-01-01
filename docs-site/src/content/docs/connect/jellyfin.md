@@ -16,7 +16,8 @@ Helprr shows for admins.
 
 Each person who watches in Helprr connects their own Jellyfin account, so what they
 watch is saved to their account: signing in with **Sign in with Jellyfin** does it, and
-anyone with a Helprr password can do it in **Settings → Account**. See
+anyone with a Helprr password can do it in **Settings → Account**, which asks for that
+password as well as the Jellyfin one. See
 [People and permissions](/helprr/people/).
 
 Statistics need Jellyfin's **Playback Reporting** plugin. **History** and **Stats** on the
