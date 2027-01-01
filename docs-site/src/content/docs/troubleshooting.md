@@ -60,11 +60,15 @@ or, if you started without a `.env` and added one later, take that line out. The
 `docker compose up -d`.
 
 If the log says that `DATABASE_URL` contains an example password, `.env` still has the
-passwords of an early release's example file. Put new values in `.env` for every variable the
-log names, then run the commands below.
+passwords of an early release's example file. The one to change is `POSTGRES_PASSWORD`: give
+it a new value of letters and digits only, because it becomes part of an address. If `.env`
+also sets `DATABASE_URL`, put the same password there. Give any other variable the log names a
+new value too, then run the commands below.
 
 If the old `.env` is gone, you can still keep your data. If the Helprr folder is gone too, do
-steps 1 and 2 of [Step by step](/helprr/install/manual/) first.
+steps 1 and 2 of [Step by step](/helprr/install/manual/) first, in a folder with the same
+name as before. Docker Compose names the database's volume after the folder: under another
+name Helprr starts with a new, empty database, and your data stays in the old volume.
 
 In both cases, run this in the Helprr folder. It starts Helprr and gives the database the
 password that is in `.env` now:

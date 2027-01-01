@@ -200,9 +200,10 @@ take this release's scripts before you update (see **For admins**).
 
 **Torrents and cleanup**
 
-- **Clearing Max ratio or Max seed time in a seeding rule saved 0**, which means "remove at
-  once". An empty field now goes back to its last number, and `-1` (off) can be typed. If
-  you ever cleared one of these fields, check your rules: see **For admins**.
+- **Clearing Max ratio, Min seed time or Max seed time in a seeding rule saved 0.** For the
+  two maximums that means "remove at once", for the minimum "no minimum". An empty field now
+  goes back to its last number, and `-1` (off) can be typed for the maximums. If you ever
+  cleared one of these fields, check your rules: see **For admins**.
 - **Cleanup keeps unsaved changes** when you open another of its tabs or the connection comes
   back, or you tap Retry on the saved-data notice, and Back or a reload asks first. Its
   totals include what Library cleanup deleted, a list that couldn't be loaded says so with
@@ -270,8 +271,9 @@ take this release's scripts before you update (see **For admins**).
 - Calendar, Insights and the anime schedule open without an error when the server's day is
   not your device's. The schedule, the Jellyfin charts and New & Hot follow your date format.
 - **Approving a request also approves the other members' waiting requests for the same
-  title.** One for a title that Seerr already approved can be approved too, and a series
-  request is no longer called approved when Seerr took no season from it.
+  title** in the same version, normal or 4K. One for a title that Seerr already approved can
+  be approved too, and a series request is no longer called approved when Seerr took no
+  season from it.
 - **After scrolling fast through a big library, the posters on screen load first**, not those
   you already passed.
 - The app no longer stays blank when you open it on a connection that never answers. It shows
@@ -367,14 +369,9 @@ VoiceOver on an iPhone.
   Searching, grabbing and renaming in Sonarr or Radarr need that permission now too, besides
   Manage queue. Members have both unless you turned one off. Discover, Anime and requests
   still say whether a title is in the library.
-- **A member who may add titles could place one outside the root folders**, in any folder
-  Sonarr, Radarr or Lidarr can write to; deleting it with its files then removed that
-  folder. Only admins can send a folder of their own now.
-- A member who can only view the library could reset admin-only settings of a movie,
-  series or artist (series type, season folders, minimum availability), unmonitor its
-  seasons or point it at another title by leaving fields out of an edit request. A
-  member's edit now changes only monitoring, tags and the folder, each with its own
-  permission. An album edit changes only what is monitored.
+- Members add titles only inside the root folders. Only admins can choose another folder.
+- A member's edit of a movie, series or artist changes only monitoring, tags and the folder,
+  each with its own permission. An album edit changes only what is monitored.
 - Members no longer receive the server's disk paths and bandwidth rules through the
   settings API, the apps' addresses in health errors, the Seerr admin's account and other
   people's requests in answers about requests, or lyrics from a Jellyfin library hidden
@@ -404,9 +401,11 @@ VoiceOver on an iPhone.
   download the image while Helprr is running, and shows the reason.
 - **Have about 3 GB free** where Docker keeps its images, or 5 GB with the Twitch or YouTube
   worker.
-- **Open your seeding rules once** (Cleanup → Download) if you ever cleared **Max ratio** or
-  **Max seed time** there, and look at the numbers: 0 removes torrents at once, `-1` turns
-  the check off. The update does not change numbers that are already saved.
+- **Open your seeding rules once** (Cleanup → Download) if you ever cleared **Max ratio**,
+  **Min seed time** or **Max seed time** there, and look at the numbers. For the two maximums,
+  0 removes torrents at once and `-1` turns the check off. A minimum of 0 means no minimum, so
+  a torrent goes as soon as its ratio is met; 0 is also the default, so check it if you had
+  set one. The update does not change numbers that are already saved.
 - **Keep a copy of `.env` with your backups.** Without the `JWT_SECRET` in it, a restore
   signs everyone out and loses stored sign-ins. The
   [backup guide](https://saibarathr.github.io/helprr/maintain/backup/) says what to keep. If
@@ -430,7 +429,7 @@ VoiceOver on an iPhone.
   you touch it. Reload it.
 - **You may see more "Download Failed" alerts than before**, because they now arrive. Each
   person can turn them off for each device or channel in **Settings → Notifications**.
-- Helprr needs about 30 MB more memory, to stay fast while the name service is down.
+- Helprr may use a little more memory, to stay fast while the name service is down.
 - If your spare YouTube account was wrongly marked "Needs signing in again", add its
   `cookies.txt` once more to clear that.
 - If Seerr has never answered since you connected it, up to 50 older requests may be
