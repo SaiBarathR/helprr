@@ -101,6 +101,10 @@ export function DownloadCleanerTab({ onDirtyChange, active = true }: Props) {
     lastReportedDirty.current = isDirty;
     onDirtyChange?.(isDirty);
   }, [isDirty, onDirtyChange]);
+  // A read already on its way, or waiting for the connection, may not replace unsaved changes.
+  useEffect(() => {
+    if (isDirty) void queryClient.cancelQueries({ queryKey: CONFIG_KEY });
+  }, [isDirty, queryClient]);
 
   const configQuery = useQuery({
     queryKey: CONFIG_KEY,
@@ -115,7 +119,7 @@ export function DownloadCleanerTab({ onDirtyChange, active = true }: Props) {
     // Don't let a focus/reconnect refetch re-seed the form mid-edit and wipe
     // unsaved changes (the seed effect below resets the dirty baseline).
     refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
+    meta: { refetchOnReconnect: !isDirty },
   });
   const loading = configQuery.isLoading;
 
