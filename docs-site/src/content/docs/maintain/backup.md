@@ -13,7 +13,10 @@ To recover, Helprr needs three things:
   Without them, every device must turn push on again.
 
 `backup.sh` saves the database and the volume, but not `.env`: **keep a copy of `.env`
-with your backups.** It does not change unless you change it.
+with your backups.** It does not change unless you change it. When `JWT_SECRET` is not the
+one the stored sign-ins were saved with, for example after a restore on a new machine, Helprr
+warns in its log and, for admins, on **Settings → Service status**. Put the old value back and
+run `docker compose up -d` to undo it.
 [Backups made in Helprr](#back-up-from-helprr) save the database only. Redis holds only
 cache, rate-limit, and other short-lived state and never needs to be backed up. The
 in-app settings export (**Settings → Backup & Restore**) is a *portable* subset —

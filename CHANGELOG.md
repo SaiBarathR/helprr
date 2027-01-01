@@ -88,6 +88,7 @@ take this release's scripts before you update (see **For admins**).
   people who can change those settings.
 - Sign-in limits count checks as they start, and invite links are checked first.
 - **Seen** is shown on the thumbnail in the Twitch and YouTube Library.
+- Shorter, consistent error texts in cleanup history, manual downloads and notifications.
 - **`backup.sh` reminds you to keep a copy of `.env`**, which holds the session secret of a
   default install and is in no backup. `update.sh` says which image runs after the update.
 - The support bundle downloads like the other files, with the share sheet on an iPhone.
@@ -268,7 +269,10 @@ take this release's scripts before you update (see **For admins**).
 - A page that failed to load part of the app reloads itself once instead of staying stuck.
 - The in-library tick no longer covers the rating on dashboard posters.
 - An open page refreshes itself soon after Helprr restarts, and Try again works on Calendar.
-- Approving a member's 4K request that waits in Helprr shows the 4K server's options.
+- Approving or editing a 4K request, or one on a second server, from the requests list shows
+  that server's options and keeps the request on it.
+- The choices made while approving or editing a request are checked the same way as in a new
+  request.
 - "1 album", "1 track", "1 episode", "1 movie" and "1 vote" are no longer plural.
 
 **Sign-in and connections**
@@ -286,6 +290,7 @@ take this release's scripts before you update (see **For admins**).
   first admin says when an admin already exists.
 - **Test names the wrong app**, such as Radarr's address in the Sonarr form, which used to
   pass, and a new test clears the last failure message.
+- A TMDB key that TMDB refuses is no longer saved and shown as "Connected".
 - The demo's Torrents page lists its torrents.
 
 **Screen readers, keyboard and large text**
@@ -378,8 +383,9 @@ VoiceOver on an iPhone.
 - **Keep a copy of `.env` with your backups.** Without the `JWT_SECRET` in it, a restore
   signs everyone out and loses stored sign-ins. The
   [backup guide](https://saibarathr.github.io/helprr/maintain/backup/) says what to keep. If
-  Helprr can't start because of its database, its log now links to what to do, and Service
-  status explains a lost `JWT_SECRET`.
+  Helprr can't start because of its database, its log now links to what to do. Helprr
+  also warns, in the log and on **Settings → Service status**, when `JWT_SECRET` is not the
+  one its stored sign-ins were saved with.
 - **The database changes add four columns** and take a moment. Going back to 1.19.1 means
   restoring the backup made before the update. If the update is cut off and Helprr keeps
   restarting, its log links to
