@@ -61,6 +61,8 @@ describe('usePullToRefresh gesture', () => {
   let row: HTMLElement;
 
   beforeEach(() => {
+    // The spinner's minimum time would end after the file, when there is no window for React.
+    vi.useFakeTimers();
     vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
     document.body.innerHTML = '<div id="list" style="overflow-y: auto"><div id="row">row</div></div>';
     row = document.getElementById('row')!;
@@ -69,6 +71,7 @@ describe('usePullToRefresh gesture', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
   });
 

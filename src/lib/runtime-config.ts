@@ -1,3 +1,4 @@
+import { RESTART_LOOP_HELP_URL } from '@/lib/docs-links';
 import { localPasswordValidationError } from '@/lib/password-policy';
 
 type RuntimeEnvironment = Readonly<Record<string, string | undefined>>;
@@ -144,7 +145,8 @@ export function validateRuntimeConfig(env: RuntimeEnvironment = process.env): vo
     issues.push({
       variable: 'DATABASE_URL',
       message:
-        'contains an example or change-me database password (replace POSTGRES_PASSWORD when using Compose)',
+        'contains an example or change-me database password (replace POSTGRES_PASSWORD when using Compose). '
+        + `A database that already exists keeps its old password until you change it there too: ${RESTART_LOOP_HELP_URL}`,
     });
   }
 

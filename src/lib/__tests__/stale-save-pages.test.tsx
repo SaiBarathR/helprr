@@ -20,7 +20,7 @@ import TwitchRules from '@/app/(app)/settings/twitch/rules/page';
 import YoutubeRules from '@/app/(app)/settings/youtube/rules/page';
 import { DiskLowSpaceAlerts } from '@/components/settings/disk-low-space-alerts';
 import { DEFAULT_LIBRARY_CLEANUP_SETTINGS } from '@/lib/library-cleanup/config';
-import { refreshAfterReconnect } from '@/lib/reconnect-queries';
+import { refreshAfterReconnect, retrySavedData } from '@/lib/reconnect-queries';
 import { YOUTUBE_BUILT_IN_POLICY } from '@/lib/youtube/policy';
 import { toast } from 'sonner';
 
@@ -120,6 +120,10 @@ describe.each([
     expect(field.value).toBe('20');
     await retype(label, '30');
     await reconnect(25);
+    expect(field.value).toBe('30');
+    // "Retry" on the saved-data notice is not about this form either.
+    await act(() => retrySavedData(client));
+    await settle();
     expect(field.value).toBe('30');
     await act(refresh);
     await settle();

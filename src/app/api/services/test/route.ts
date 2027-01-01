@@ -25,6 +25,7 @@ import { expectArrVersion, expectServiceVersion, NotServiceApiError, OtherArrApp
 import { findServiceByType } from '@/lib/settings/service-config';
 import { connectionFailure, currentHintContext } from '@/lib/connection-hints';
 import type { TroubleshootingSection } from '@/lib/docs-links';
+import { isKeyRefusal, rememberKeyAnswer, type AskedConnection } from '@/lib/key-answers';
 import { normalizeServiceUrl, withDefaultScheme } from '@/lib/service-url';
 import { prisma } from '@/lib/db';
 import { arrInstanceBackoff } from '@/lib/polling-cycle';
@@ -81,6 +82,7 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
 
   let attemptedType: ServiceType | null = null;
   let attemptedUrl = '';
+  let asked: AskedConnection | null = null;
 
   try {
     let rawBody: unknown;
@@ -147,12 +149,15 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
     }
     const cleanUrl = url.replace(/\/+$/, '');
 
+    asked = { type, url, apiKey: resolvedApiKey, username, headers: customHeaders };
+
     switch (type) {
       case 'SONARR': {
         const client = new SonarrClient(cleanUrl, resolvedApiKey, customHeaders);
         const status = await client.getSystemStatus();
         const version = expectArrVersion('Sonarr', status);
         await endPollingSkip(type, instanceId, url, resolvedApiKey, customHeaders);
+        rememberKeyAnswer(asked, 'accepted');
         return NextResponse.json({
           success: true,
           version,
@@ -164,6 +169,7 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
         const status = await client.getSystemStatus();
         const version = expectArrVersion('Radarr', status);
         await endPollingSkip(type, instanceId, url, resolvedApiKey, customHeaders);
+        rememberKeyAnswer(asked, 'accepted');
         return NextResponse.json({
           success: true,
           version,
@@ -175,6 +181,7 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
         const status = await client.getSystemStatus();
         const version = expectArrVersion('Lidarr', status);
         await endPollingSkip(type, instanceId, url, resolvedApiKey, customHeaders);
+        rememberKeyAnswer(asked, 'accepted');
         return NextResponse.json({
           success: true,
           version,
@@ -184,6 +191,7 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
       case 'QBITTORRENT': {
         const client = new QBittorrentClient(cleanUrl, resolvedApiKey, username || 'admin', customHeaders);
         const version = expectServiceVersion(await client.getVersion());
+        rememberKeyAnswer(asked, 'accepted');
         return NextResponse.json({
           success: true,
           version,
@@ -193,6 +201,7 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
       case 'PROWLARR': {
         const client = new ProwlarrClient(cleanUrl, resolvedApiKey, customHeaders);
         const status = await client.getSystemStatus();
+        rememberKeyAnswer(asked, 'accepted');
         return NextResponse.json({
           success: true,
           version: expectArrVersion('Prowlarr', status),
@@ -242,6 +251,7 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
           users = [{ id: user.Id, name: user.Name }];
         }
 
+        rememberKeyAnswer(asked, 'accepted');
         return NextResponse.json({
           success: true,
           version,
@@ -254,6 +264,7 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
       case 'TMDB': {
         const client = new TmdbClient(cleanUrl, resolvedApiKey);
         await client.testAddress();
+        rememberKeyAnswer(asked, 'accepted');
         return NextResponse.json({
           success: true,
           version: 'API reachable',
@@ -263,6 +274,7 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
       case 'SEERR': {
         const client = new SeerrClient(cleanUrl, resolvedApiKey, customHeaders);
         const [me, status] = await Promise.all([client.verify(), client.getStatus()]);
+        rememberKeyAnswer(asked, 'accepted');
         return NextResponse.json({
           success: true,
           version: expectServiceVersion(status?.version),
@@ -287,6 +299,8 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
       code,
       responseStatus,
     });
+
+    if (asked && isKeyRefusal(attemptedType, error)) rememberKeyAnswer(asked, 'refused');
 
     // A failed probe answers 200 with { success: false }, as the form expects: Helprr
     // itself is fine, and a reverse proxy such as Cloudflare Tunnel swaps a 502 from
@@ -329,7 +343,7 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
     const hint = async () => connectionFailure(error, attemptedUrl, await currentHintContext(attemptedUrl));
 
     if (typeof responseStatus === 'number' && responseStatus >= 400 && responseStatus < 500) {
-      const rejectedKey = responseStatus === 401;
+      const rejectedKey = isKeyRefusal(attemptedType, error);
       const found = rejectedKey ? null : await hint();
       const message = !rejectedKey
         ? found?.message ?? 'Connection test failed'

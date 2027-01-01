@@ -124,6 +124,11 @@ export function findServiceBySlug(slug: string): ServiceConfig | undefined {
   return SERVICE_CONFIG.find((c) => c.slug === slug);
 }
 
+/** The words for a key the app turned down; qBittorrent has a username and password instead. */
+export function keyRefusedLabel(type: ServiceConfigType): string {
+  return type === 'QBITTORRENT' ? 'Sign-in refused' : 'Key refused';
+}
+
 export function findServiceByType(type: string): ServiceConfig | undefined {
   return SERVICE_CONFIG.find((c) => c.type === type);
 }

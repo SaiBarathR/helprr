@@ -821,6 +821,7 @@ export function RequestsListWidget({
           initialSeasons={modal.req.seasons?.map((s) => s.seasonNumber)}
           initialProfileId={modal.req.profileId ?? null}
           initialRootFolder={modal.req.rootFolder ?? null}
+          initialLanguageProfileId={modal.req.languageProfileId}
           initialTags={modal.req.tags}
           initialRequestedById={modal.req.requestedBy?.id ?? null}
           onDone={() => {

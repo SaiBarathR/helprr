@@ -24,7 +24,7 @@ vi.mock('@/lib/auth', () => {
   return { requireUser: allowed, requireAdmin: allowed, requireUserCapability: allowed, currentSessionIsTrusted: async () => false };
 });
 vi.mock('@/lib/api-logger', () => ({ withApiLogging: (handler: unknown) => handler }));
-vi.mock('@/lib/security-audit', () => ({ recordSecurityEvent: vi.fn() }));
+vi.mock('@/lib/security-audit', async (original) => ({ ...(await original<object>()), recordSecurityEvent: vi.fn() }));
 vi.mock('@/lib/notification-service', () => ({ notifyEvent: mocks.notify }));
 vi.mock('@/lib/cache/dashboard-layout-cache', () => ({ invalidateLayoutCache: vi.fn(), getActiveLayoutCached: vi.fn() }));
 vi.mock('@/lib/service-helpers', async () => {
@@ -34,18 +34,29 @@ vi.mock('@/lib/service-helpers', async () => {
 vi.mock('@/lib/anilist-client', async (original) => ({
   ...(await original<object>()),
   getAnimeDetail: async (id: number) => ({ id, format: 'TV', title: { romaji: `Show ${id}` }, coverImage: {}, relations: { edges: [] } }),
+  searchAnime: async () => ({ media: [] }),
+  getAnimeNextAiringEpisode: async () => null,
 }));
+vi.mock('@/lib/twitch/helix', async (original) => ({
+  ...(await original<object>()),
+  requestTwitchAppToken: async () => ({ accessToken: 'app-token', expiresAt: new Date() }),
+}));
+vi.mock('@/lib/youtube/api', async (original) => ({ ...(await original<object>()), verifyYoutubeKey: async () => undefined }));
 
 import { POST as createFeedLink } from '@/app/api/calendar/feed-token/route';
-import { DELETE as deleteSeedingRule } from '@/app/api/cleanup/download/seeding-rules/[id]/route';
-import { DELETE as deleteSlowRule } from '@/app/api/cleanup/queue/slow-rules/[id]/route';
-import { DELETE as deleteStallRule } from '@/app/api/cleanup/queue/stall-rules/[id]/route';
+import { DELETE as deleteSeedingRule, PUT as editSeedingRule } from '@/app/api/cleanup/download/seeding-rules/[id]/route';
+import { DELETE as deleteSlowRule, PUT as editSlowRule } from '@/app/api/cleanup/queue/slow-rules/[id]/route';
+import { DELETE as deleteStallRule, PUT as editStallRule } from '@/app/api/cleanup/queue/stall-rules/[id]/route';
 import { POST as createApiToken } from '@/app/api/me/api-tokens/route';
 import { POST as createChannel } from '@/app/api/notifications/channels/route';
 import { DELETE as declineRequest } from '@/app/api/seerr/pending-requests/[id]/route';
 import { POST as approveRequest } from '@/app/api/seerr/pending-requests/[id]/approve/route';
+import { POST as saveAnilist } from '@/app/api/services/anilist/authorize/route';
+import { POST as saveTwitch } from '@/app/api/services/twitch/route';
+import { POST as saveYoutube } from '@/app/api/services/youtube/route';
+import { DELETE as deleteUser } from '@/app/api/users/[id]/route';
 import { POST as addToWatchlist } from '@/app/api/watchlist/route';
-import { addManualEntry } from '@/lib/anilist-series-mapping';
+import { addManualEntry, removeManualEntry, setPrimaryEntry } from '@/lib/anilist-series-mapping';
 import { MAX_API_TOKENS } from '@/lib/api-tokens';
 import { MAX_FEED_LINKS } from '@/lib/calendar-feed/token';
 import { loadDownloadCleanerConfig, loadSeedingRules, runDownloadCleanerCycle, saveDownloadCleanerConfig } from '@/lib/cleanup/download-cleaner';
@@ -70,6 +81,7 @@ describe.skipIf(!enabled)('writes that arrive at the same moment', () => {
   let user: User;
   let server: Server;
   let seerrStatus = 201;
+  let seerrDelay = 50;
   let sentToSeerr = 0;
   /** Seerr takes the title once, as the real one does. */
   let takesOnce = false;
@@ -96,7 +108,7 @@ describe.skipIf(!enabled)('writes that arrive at the same moment', () => {
       setTimeout(() => {
         res.writeHead(seerrStatus, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify(seerrStatus < 400 ? { id: sentToSeerr, status: 2, media: {} } : { message: 'No' }));
-      }, 50);
+      }, seerrDelay);
     });
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     mocks.seerrUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -110,6 +122,7 @@ describe.skipIf(!enabled)('writes that arrive at the same moment', () => {
     mocks.session = await db.session.create({ data: { userId: user.id } });
     mocks.notify.mockReset().mockImplementation(async (event) => event);
     seerrStatus = 201;
+    seerrDelay = 50;
     sentToSeerr = 0;
     takesOnce = false;
   });
@@ -277,6 +290,87 @@ describe.skipIf(!enabled)('writes that arrive at the same moment', () => {
     expect(entries.filter((entry) => entry.isPrimary)).toHaveLength(1);
     expect(entries.map((entry) => entry.order).sort()).toEqual([0, 1, 2]);
   });
+
+  it.each([
+    ['Twitch', 'TWITCH', () => saveTwitch(request({ clientId: 'id', clientSecret: 'secret' }))],
+    ['YouTube', 'YOUTUBE', () => saveYoutube(request({ apiKey: 'key' }))],
+    ['AniList', 'ANILIST', () => saveAnilist(request({ clientId: 'id', clientSecret: 'secret' }))],
+  ] as const)('saves the first %s connection from two tabs', async (_name, type, save) => {
+    for (let round = 0; round < 5; round += 1) {
+      await db.serviceConnection.deleteMany({ where: { type } });
+      expect(statuses(await times(2, save))).toEqual([200, 200]);
+      expect(await db.serviceConnection.count({ where: { type } })).toBe(1);
+    }
+    await db.serviceConnection.deleteMany({ where: { type } });
+  });
+
+  it('answers the edit of a rule deleted at that moment with "not found"', async () => {
+    const stall = { name: 'r', maxStrikes: 5, resetStrikesOnProgress: true };
+    const slow = { name: 'r', maxStrikes: 5, minSpeedKbps: 10 };
+    for (let round = 0; round < 15; round += 1) {
+      const rows = await Promise.all([
+        db.seedingRule.create({ data: { name: 'r' } }), db.stallRule.create({ data: { name: 'r' } }), db.slowRule.create({ data: { name: 'r' } }),
+      ]);
+      const edits = await Promise.all([
+        editSeedingRule(request({ name: 'r', categories: ['tv'], maxRatio: 2 }, 'PUT'), withId(rows[0].id)),
+        editStallRule(request(stall, 'PUT'), withId(rows[1].id)),
+        editSlowRule(request(slow, 'PUT'), withId(rows[2].id)),
+        new Promise((resolve) => setTimeout(resolve, round % 5)).then(() => Promise.all([
+          deleteSeedingRule(request(undefined, 'DELETE'), withId(rows[0].id)),
+          deleteStallRule(request(undefined, 'DELETE'), withId(rows[1].id)),
+          deleteSlowRule(request(undefined, 'DELETE'), withId(rows[2].id)),
+        ])).then(() => null),
+      ]);
+      for (const res of edits) if (res) expect([200, 404], res.status === 400 ? await res.text() : undefined).toContain(res.status);
+    }
+  });
+
+  describe('the AniList titles of one series', () => {
+    const series = { id: 8, title: 'Show', year: 2020, seriesType: 'anime' } as SonarrSeries;
+    const link = async () => {
+      await db.aniListSeriesMapping.deleteMany({ where: { sonarrInstanceId: 'parallel' } });
+      for (const id of [101, 102, 103]) await addManualEntry(series, 'parallel', id);
+    };
+    const entries = () => db.aniListSeriesMappingEntry.findMany({ where: { mapping: { sonarrInstanceId: 'parallel' } }, orderBy: { order: 'asc' } });
+    const oneFirst = async () => expect((await entries()).filter((entry) => entry.isPrimary)).toHaveLength(1);
+
+    it('removes one title once, and keeps a first one when two are removed', async () => {
+      for (let round = 0; round < 5; round += 1) {
+        await link();
+        await times(2, () => removeManualEntry(series, 'parallel', 101));
+        expect((await entries()).map((entry) => entry.anilistMediaId)).toEqual([102, 103]);
+        await oneFirst();
+        await link();
+        await Promise.all([101, 102].map((id) => removeManualEntry(series, 'parallel', id)));
+        expect((await entries()).map((entry) => entry.anilistMediaId)).toEqual([103]);
+        await oneFirst();
+      }
+    });
+
+    it('has one first title after two are made the first, or one is removed meanwhile', async () => {
+      for (let round = 0; round < 5; round += 1) {
+        await link();
+        await Promise.all([102, 103].map((id) => setPrimaryEntry(series, 'parallel', id)));
+        expect(await entries()).toHaveLength(3);
+        await oneFirst();
+        await link();
+        await Promise.all([setPrimaryEntry(series, 'parallel', 103), removeManualEntry(series, 'parallel', 102)]);
+        expect((await entries()).map((entry) => entry.anilistMediaId)).toEqual([103, 101]);
+        await oneFirst();
+      }
+    });
+  });
+
+  it('deletes a member whose request Seerr is slow to take', async () => {
+    const member = await db.user.create({ data: { username: 'parallel-leaving', displayName: 'M' } });
+    const { id } = await db.pendingRequest.create({ data: { userId: member.id, mediaType: 'movie', tmdbId: 5, title: 'T' } });
+    seerrDelay = 6_000;
+    const approving = approveRequest(request({}), withId(id));
+    await vi.waitFor(() => expect(sentToSeerr).toBe(1), { interval: 2 });
+    expect((await deleteUser(request(undefined, 'DELETE'), withId(member.id))).status).toBe(200);
+    expect((await approving).status).toBe(200);
+    expect(await db.user.count({ where: { id: member.id } })).toBe(0);
+  }, 15_000);
 
   it('sends the other reminders when an alert is deleted while its own goes out', async () => {
     const remind = async (name: string, minutesAgo: number) => {

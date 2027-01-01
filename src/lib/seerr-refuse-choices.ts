@@ -35,7 +35,8 @@ export async function refuseUnofferedEdit(
   const choices = {
     profileId: check(sent.profileId, stored.profileId),
     rootFolder: check(sent.rootFolder, stored.rootFolder),
-    languageProfileId: check(sent.languageProfileId, stored.languageProfileId),
+    // One it has may stay on a move too: Sonarr 4 offers none to choose instead. The sheet asks where there are some.
+    languageProfileId: sent.languageProfileId === stored.languageProfileId && !moved ? null : sent.languageProfileId,
     tags: moved ? sent.tags ?? stored.tags : sent.tags?.filter((tag) => !stored.tags?.includes(tag)),
   };
   const changed = moved || choices.profileId != null || !!choices.rootFolder

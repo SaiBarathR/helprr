@@ -154,6 +154,10 @@ export async function register() {
         setTimeout(() => void startWithRetry(attempt + 1), delayMs).unref();
       }
     };
+    // Before the settings load, which a newer database could make fail.
+    void import('@/lib/readiness')
+      .then(({ warnIfDatabaseIsNewer }) => warnIfDatabaseIsNewer())
+      .catch((newerErr) => console.warn('[Helprr] Could not check the database version:', newerErr));
     await startWithRetry(0);
   }
 }

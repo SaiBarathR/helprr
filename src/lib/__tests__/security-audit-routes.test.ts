@@ -26,6 +26,7 @@ const mocks = vi.hoisted(() => {
       findUnique: vi.fn(),
       create: vi.fn(),
       update: vi.fn(),
+      upsert: vi.fn(),
       deleteMany: vi.fn(),
     },
     securityAuditEvent: { create: vi.fn(), upsert: vi.fn(), findMany: vi.fn(), count: vi.fn() },
@@ -496,7 +497,7 @@ describe('service connections', () => {
   it('records Twitch credentials by name, and nothing when only the app token renews', async () => {
     let stored: Record<string, unknown> | null = null;
     mocks.db.serviceConnection.findFirst.mockImplementation(async () => stored);
-    mocks.db.serviceConnection.create.mockResolvedValue({ id: 'tw-1' });
+    mocks.db.serviceConnection.upsert.mockResolvedValue({ id: 'tw-1' });
     mocks.db.serviceConnection.update.mockResolvedValue({ id: 'tw-1' });
     await saveTwitch(req('/api/services/twitch', 'POST', { clientId: 'client-a', clientSecret: API_KEY }));
     stored = { id: 'tw-1', url: 'https://api.twitch.tv/helix', externalUrl: 'client-a', apiKey: API_KEY };

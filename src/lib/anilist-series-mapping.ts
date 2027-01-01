@@ -1,6 +1,7 @@
 import type {
   AniListSeriesMapping as PrismaAniListSeriesMapping,
   AniListSeriesMappingEntry as PrismaEntry,
+  Prisma,
 } from '@prisma/client';
 import { prisma } from '@/lib/db';
 import {
@@ -217,6 +218,25 @@ async function loadRecord(sonarrInstanceId: string, seriesId: number): Promise<M
   return prisma.aniListSeriesMapping.findUnique({
     where: { sonarrInstanceId_sonarrSeriesId: { sonarrInstanceId, sonarrSeriesId: seriesId } },
     include: { entries: { orderBy: { order: 'asc' } } },
+  });
+}
+
+/**
+ * Runs `change` on a mapping as it is once no one else is changing it. Two changes of one
+ * series at the same moment would otherwise both work from the same read: an error for the
+ * slower one, a deadlock, or two titles that are both the first.
+ */
+async function changeLockedRecord(
+  mappingId: string,
+  change: (tx: Prisma.TransactionClient, record: MappingWithEntries) => Promise<void>,
+): Promise<void> {
+  await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT 1 FROM "AniListSeriesMapping" WHERE "id" = ${mappingId} FOR UPDATE`;
+    const record = await tx.aniListSeriesMapping.findUnique({
+      where: { id: mappingId },
+      include: { entries: { orderBy: { order: 'asc' } } },
+    });
+    if (record) await change(tx, record);
   });
 }
 
@@ -903,44 +923,34 @@ export async function removeManualEntry(
   sonarrInstanceId: string,
   anilistMediaId: number
 ): Promise<SeriesAniListResponse> {
-  const record = await loadRecord(sonarrInstanceId, series.id);
-  const target = record?.entries.find((entry) => entry.anilistMediaId === anilistMediaId);
-  if (record && target) {
-    const remaining = record.entries
-      .filter((entry) => entry.id !== target.id)
-      .sort((a, b) => a.order - b.order);
+  const mapping = await loadRecord(sonarrInstanceId, series.id);
+  if (mapping) {
     // One transaction so the delete and its follow-ups (promote / state pin)
     // land together — readers never see a primary-less mapping.
-    await prisma.$transaction([
-      prisma.aniListSeriesMappingEntry.delete({ where: { id: target.id } }),
-      ...(remaining.length === 0
-        ? [
-            prisma.aniListSeriesMapping.update({
-              where: { id: record.id },
-              data: { state: 'MANUAL_NONE', matchMethod: 'manual_clear', confidence: null, resolvedAt: new Date() },
-            }),
-          ]
-        : [
-            ...(target.isPrimary
-              ? [
-                  prisma.aniListSeriesMappingEntry.update({
-                    where: { id: remaining[0].id },
-                    data: { isPrimary: true },
-                  }),
-                ]
-              : []),
-            // Removing an entry is curation — pin the mapping as MANUAL_MATCH so a
-            // later snapshot-triggered auto re-resolve can't re-add the removed one.
-            ...(record.state !== 'MANUAL_MATCH'
-              ? [
-                  prisma.aniListSeriesMapping.update({
-                    where: { id: record.id },
-                    data: { state: 'MANUAL_MATCH', matchMethod: 'manual', confidence: null, resolvedAt: new Date() },
-                  }),
-                ]
-              : []),
-          ]),
-    ]);
+    await changeLockedRecord(mapping.id, async (tx, record) => {
+      const target = record.entries.find((entry) => entry.anilistMediaId === anilistMediaId);
+      if (!target) return;
+      const remaining = record.entries.filter((entry) => entry.id !== target.id);
+      await tx.aniListSeriesMappingEntry.delete({ where: { id: target.id } });
+      if (remaining.length === 0) {
+        await tx.aniListSeriesMapping.update({
+          where: { id: record.id },
+          data: { state: 'MANUAL_NONE', matchMethod: 'manual_clear', confidence: null, resolvedAt: new Date() },
+        });
+        return;
+      }
+      if (target.isPrimary) {
+        await tx.aniListSeriesMappingEntry.update({ where: { id: remaining[0].id }, data: { isPrimary: true } });
+      }
+      // Removing an entry is curation — pin the mapping as MANUAL_MATCH so a
+      // later snapshot-triggered auto re-resolve can't re-add the removed one.
+      if (record.state !== 'MANUAL_MATCH') {
+        await tx.aniListSeriesMapping.update({
+          where: { id: record.id },
+          data: { state: 'MANUAL_MATCH', matchMethod: 'manual', confidence: null, resolvedAt: new Date() },
+        });
+      }
+    });
   }
 
   return getSeriesAniListResponse(series, sonarrInstanceId);
@@ -956,78 +966,80 @@ export async function setPrimaryEntry(
   sonarrInstanceId: string,
   anilistMediaId: number
 ): Promise<SeriesAniListResponse> {
-  const record = await loadRecord(sonarrInstanceId, series.id);
-  const target = record?.entries.find((entry) => entry.anilistMediaId === anilistMediaId);
-  if (record && target) {
-    const linkedIds = new Set(record.entries.map((entry) => entry.anilistMediaId));
+  const mapping = await loadRecord(sonarrInstanceId, series.id);
+  if (mapping?.entries.some((entry) => entry.anilistMediaId === anilistMediaId)) {
     // Discover up front (reads only) so reorder + append land in one transaction.
-    let additions: EntryDescriptor[] = [];
+    let discovered: EntryDescriptor[] = [];
     try {
       const detail = await getAnimeDetail(anilistMediaId);
-      additions = (
-        await resolveSeasonSiblingDescriptors(detail, {
-          seedRelations: detail.relations?.edges ?? [],
-          excludeIds: linkedIds,
-        })
-      ).filter((sibling) => !linkedIds.has(sibling.anilistMediaId));
+      discovered = await resolveSeasonSiblingDescriptors(detail, {
+        seedRelations: detail.relations?.edges ?? [],
+        excludeIds: new Set(mapping.entries.map((entry) => entry.anilistMediaId)),
+      });
     } catch {
       // Best-effort: changing the primary must not fail on discovery errors.
     }
 
-    // Primary pinned first; existing tail and discovered additions merge into
-    // season order (Season 1 … Season 3 Part 2 … Final Season Part 2).
-    type TailItem =
-      | { kind: 'existing'; key: number; tiebreak: number; entry: PrismaEntry }
-      | { kind: 'new'; key: number; tiebreak: number; descriptor: EntryDescriptor };
-    const tail: TailItem[] = [
-      ...record.entries
-        .filter((entry) => entry.id !== target.id)
-        .map((entry): TailItem => ({ kind: 'existing', key: seasonSortKey(entry.titleSnapshot), tiebreak: entry.order, entry })),
-      ...additions.map(
-        (descriptor, index): TailItem => ({
-          kind: 'new',
-          key: seasonSortKey(descriptor.titleSnapshot),
-          tiebreak: Number.MAX_SAFE_INTEGER - additions.length + index,
-          descriptor,
-        })
-      ),
-    ].sort((a, b) => {
-      const keyDiff = a.key - b.key;
-      if (keyDiff !== 0 && !Number.isNaN(keyDiff)) return keyDiff;
-      return a.tiebreak - b.tiebreak;
-    });
+    await changeLockedRecord(mapping.id, async (tx, record) => {
+      const target = record.entries.find((entry) => entry.anilistMediaId === anilistMediaId);
+      if (!target) return;
+      // Not one linked meanwhile.
+      const linkedIds = new Set(record.entries.map((entry) => entry.anilistMediaId));
+      const additions = discovered.filter((sibling) => !linkedIds.has(sibling.anilistMediaId));
 
-    await prisma.$transaction([
-      prisma.aniListSeriesMappingEntry.update({
+      // Primary pinned first; existing tail and discovered additions merge into
+      // season order (Season 1 … Season 3 Part 2 … Final Season Part 2).
+      type TailItem =
+        | { kind: 'existing'; key: number; tiebreak: number; entry: PrismaEntry }
+        | { kind: 'new'; key: number; tiebreak: number; descriptor: EntryDescriptor };
+      const tail: TailItem[] = [
+        ...record.entries
+          .filter((entry) => entry.id !== target.id)
+          .map((entry): TailItem => ({ kind: 'existing', key: seasonSortKey(entry.titleSnapshot), tiebreak: entry.order, entry })),
+        ...additions.map(
+          (descriptor, index): TailItem => ({
+            kind: 'new',
+            key: seasonSortKey(descriptor.titleSnapshot),
+            tiebreak: Number.MAX_SAFE_INTEGER - additions.length + index,
+            descriptor,
+          })
+        ),
+      ].sort((a, b) => {
+        const keyDiff = a.key - b.key;
+        if (keyDiff !== 0 && !Number.isNaN(keyDiff)) return keyDiff;
+        return a.tiebreak - b.tiebreak;
+      });
+
+      await tx.aniListSeriesMappingEntry.update({
         where: { id: target.id },
         data: { isPrimary: true, order: 0 },
-      }),
-      ...tail.map((item, index) =>
-        item.kind === 'existing'
-          ? prisma.aniListSeriesMappingEntry.update({
-              where: { id: item.entry.id },
-              data: { isPrimary: false, order: index + 1 },
-            })
-          : prisma.aniListSeriesMappingEntry.create({
-              data: {
-                mappingId: record.id,
-                anilistMediaId: item.descriptor.anilistMediaId,
-                isPrimary: false,
-                order: index + 1,
-                source: item.descriptor.source,
-                titleSnapshot: item.descriptor.titleSnapshot,
-              },
-            })
-      ),
-      ...(record.state !== 'MANUAL_MATCH'
-        ? [
-            prisma.aniListSeriesMapping.update({
-              where: { id: record.id },
-              data: { state: 'MANUAL_MATCH', matchMethod: 'manual', confidence: null, resolvedAt: new Date() },
-            }),
-          ]
-        : []),
-    ]);
+      });
+      for (const [index, item] of tail.entries()) {
+        if (item.kind === 'existing') {
+          await tx.aniListSeriesMappingEntry.update({
+            where: { id: item.entry.id },
+            data: { isPrimary: false, order: index + 1 },
+          });
+        } else {
+          await tx.aniListSeriesMappingEntry.create({
+            data: {
+              mappingId: record.id,
+              anilistMediaId: item.descriptor.anilistMediaId,
+              isPrimary: false,
+              order: index + 1,
+              source: item.descriptor.source,
+              titleSnapshot: item.descriptor.titleSnapshot,
+            },
+          });
+        }
+      }
+      if (record.state !== 'MANUAL_MATCH') {
+        await tx.aniListSeriesMapping.update({
+          where: { id: record.id },
+          data: { state: 'MANUAL_MATCH', matchMethod: 'manual', confidence: null, resolvedAt: new Date() },
+        });
+      }
+    });
   }
 
   return getSeriesAniListResponse(series, sonarrInstanceId);

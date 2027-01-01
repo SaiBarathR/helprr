@@ -9,7 +9,7 @@ import { NavigationLoading } from '@/components/layout/navigation-loading';
 import { BrowseFreshnessNotice } from '@/components/browse-freshness-notice';
 import { reloadBrowsePages } from '@/lib/browse-freshness';
 import { getQueryClient } from '@/lib/query-client';
-import { refreshAfterRestart } from '@/lib/reconnect-queries';
+import { refreshAfterRestart, retrySavedData } from '@/lib/reconnect-queries';
 import { RouteScrollRestoration } from '@/components/layout/route-scroll-restoration';
 import { PageAnnouncer } from '@/components/layout/page-announcer';
 import { DemoBanner } from '@/components/layout/demo-banner';
@@ -83,7 +83,7 @@ export function AppShell({ children, demo = false }: { children: React.ReactNode
         className="app-main flex-1 [overflow-x:clip] pb-[calc(var(--footer-height)+1rem+var(--browse-notice-clearance,0px))] outline-none"
       >
         <BrowseFreshnessNotice
-          onRetry={() => { void getQueryClient().invalidateQueries({ refetchType: 'active' }); reloadBrowsePages(); }}
+          onRetry={() => { void retrySavedData(getQueryClient()); reloadBrowsePages(); }}
           onRecovered={() => { void refreshAfterRestart(getQueryClient(), window.location.pathname); reloadBrowsePages(); }}
         />
         {demo && <DemoBanner />}

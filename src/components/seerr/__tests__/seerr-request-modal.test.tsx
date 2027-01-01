@@ -180,11 +180,11 @@ describe("approving a member's waiting request", () => {
       item.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     });
   }
-  const show = async (props: Partial<ComponentProps<typeof SeerrRequestModal>>) => {
-    mocks.me = { role: 'admin', seerrUserId: '7' };
+  const show = async (props: Partial<ComponentProps<typeof SeerrRequestModal>>, role = 'admin') => {
+    mocks.me = { role, seerrUserId: '7' };
     await render('approve-pending', { pendingId: 'p1', ...props });
     await vi.waitFor(() => expect(approveButton()).toBeTruthy());
-    await vi.waitFor(() => expect(document.body.textContent).toContain('Request As'));
+    if (role === 'admin') await vi.waitFor(() => expect(document.body.textContent).toContain('Request As'));
     await settle();
   };
   const approveAndRead = async () => {
@@ -244,6 +244,57 @@ describe("approving a member's waiting request", () => {
     expect(approveButton().disabled).toBe(true);
     await pick('Quality Profile', 'HD');
     expect((await approveAndRead()).body).toMatchObject({ serverId: 1, profileId: 6 });
+  });
+
+  describe('already in Seerr', () => {
+    const options = async (name: string) => {
+      await act(async () => {
+        field(name)!.focus();
+        field(name)!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      });
+      await vi.waitFor(() => expect(document.querySelector('[role="option"]')).toBeTruthy());
+      return [...document.querySelectorAll('[role="option"]')].map((o) => o.textContent);
+    };
+
+    it('marks what it has when its server is gone, and offers only what can be sent instead', async () => {
+      mocks.service = { ...servers, rootFolders: [{ id: 1, path: '/movies' }], languageProfiles: [{ id: 2, name: 'English' }], tags: [{ id: 5, label: 'anime' }] };
+      await show({
+        mode: 'approve', initialServerId: 9, initialProfileId: 6, initialRootFolder: '/old', initialLanguageProfileId: 3, initialTags: [5],
+      }, 'member');
+      expect(document.body.textContent).toContain('Requested on a server Seerr does not offer. Approving sends it to the default server.');
+      expect(noteOf('Quality Profile')).toBe('Requested with profile 6 on that server. Choose again.');
+      expect(noteOf('Root Folder')).toBe('Requested with /old on that server. Choose again.');
+      expect(approveButton().disabled).toBe(true);
+
+      // An edit cannot empty a choice in Seerr, so there is no default to send.
+      expect(await options('Root Folder')).toEqual(['/movies']);
+      const folder = document.querySelector<HTMLElement>('[role="option"]')!;
+      await act(async () => {
+        folder.focus();
+        folder.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      });
+      await pick('Quality Profile', 'HD');
+      await pick('Language Profile', 'English');
+      await act(async () => document.querySelector<HTMLElement>('[aria-label^="Remove tag 5"]')!.click());
+      const sent = await approveAndRead();
+      expect(sent.url).toBe('/api/seerr/requests/11/approve');
+      expect(sent.body).toMatchObject({ serverId: 1, profileId: 6, rootFolder: '/movies', languageProfileId: 2, tags: [] });
+    });
+
+    it('asks for no language profile where the new server has none', async () => {
+      mocks.service = servers;
+      await show({ mode: 'approve', initialServerId: 9, initialLanguageProfileId: 3, initialTags: [] });
+      expect(field('Language Profile')).toBeNull();
+      expect((await approveAndRead()).body).not.toHaveProperty('languageProfileId');
+    });
+
+    it('leaves what it has alone on its own server, offered or not', async () => {
+      mocks.service = servers;
+      await show({ mode: 'approve', initialServerId: 1, initialProfileId: 99, initialRootFolder: '/old', initialLanguageProfileId: 3, initialTags: [77] });
+      expect(document.body.textContent).not.toContain('Requested with');
+      expect(field('Language Profile')).toBeNull();
+      expect((await approveAndRead()).body).toMatchObject({ serverId: 1, profileId: 99, rootFolder: '/old', tags: [77] });
+    });
   });
 
   it('loads the options of a 4K server for a 4K request', async () => {

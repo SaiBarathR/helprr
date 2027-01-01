@@ -1,5 +1,6 @@
 import { readdir } from 'fs/promises';
 import path from 'path';
+import { BACKUP_GUIDE_URL } from '@/lib/docs-links';
 import { isShuttingDown } from '@/lib/shutdown-state';
 
 export type ReadinessCheckName = 'database' | 'redis' | 'migrations';
@@ -61,6 +62,30 @@ export async function readExpectedMigrationNames(
     .sort();
 }
 
+/**
+ * At startup: say so when the database has a migration this image does not know, so a
+ * newer Helprr already updated it. Helprr starts all the same and /api/ready only
+ * answers 503, so nothing else names the reason.
+ */
+export async function warnIfDatabaseIsNewer(): Promise<void> {
+  const [expectedNames, records] = await Promise.all([readExpectedMigrationNames(), readMigrationRecords()]);
+  const known = new Set(expectedNames);
+  if (records.every((record) => record.rolled_back_at !== null || known.has(record.migration_name))) return;
+  console.warn(
+    '[Helprr] A newer Helprr has already updated this database. This older version may not work properly with it, '
+    + 'and /api/ready will not report ready. Use the newer version again (HELPRR_VERSION in .env), '
+    + `or restore the backup made before that update: ${BACKUP_GUIDE_URL}`,
+  );
+}
+
+async function readMigrationRecords(): Promise<MigrationRecord[]> {
+  const { prisma } = await import('@/lib/db');
+  return prisma.$queryRaw<MigrationRecord[]>`
+    SELECT migration_name, finished_at, rolled_back_at
+    FROM "_prisma_migrations"
+  `;
+}
+
 async function checkDatabase(): Promise<void> {
   // Keep the Prisma client behind the request boundary so importing the route
   // during `next build` does not initialize a database connection.
@@ -76,14 +101,7 @@ async function checkRedis(): Promise<void> {
 }
 
 async function checkMigrations(): Promise<void> {
-  const [{ prisma }, expectedNames] = await Promise.all([
-    import('@/lib/db'),
-    readExpectedMigrationNames(),
-  ]);
-  const records = await prisma.$queryRaw<MigrationRecord[]>`
-    SELECT migration_name, finished_at, rolled_back_at
-    FROM "_prisma_migrations"
-  `;
+  const [records, expectedNames] = await Promise.all([readMigrationRecords(), readExpectedMigrationNames()]);
   if (!isMigrationHistoryCurrent(expectedNames, records)) {
     throw new Error('Database migration history is not current');
   }

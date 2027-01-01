@@ -9,6 +9,8 @@ import { JellyfinClient } from '@/lib/jellyfin-client';
 import { TmdbClient } from '@/lib/tmdb-client';
 import { SeerrClient } from '@/lib/seerr-client';
 import { getConnectionHeaders } from '@/lib/service-connection-secrets';
+import { isKeyRefusal, rememberKeyAnswer } from '@/lib/key-answers';
+import { expectServiceVersion, NotServiceApiError } from '@/lib/service-response';
 import { verifyTwitchAppToken } from '@/lib/twitch/helix';
 import { youtubeReachable } from '@/lib/youtube/api';
 
@@ -27,7 +29,9 @@ export const SERVICE_LABELS: Record<ServiceType, string> = {
 };
 
 // Reachability probe for a single connection — the lightest call per service
-// type that confirms it's up and authenticated. Throws on failure. Used by both
+// type that confirms it's up and authenticated. Throws on failure, also when a
+// web page answers in a self-hosted app's place (a proxy's error or login page
+// comes with HTTP 200), which every poll of that app then fails on. Used by both
 // the /api/services/health board and the polling reachability watcher.
 async function checkConnection(connection: ServiceConnection): Promise<void> {
   switch (connection.type) {
@@ -35,42 +39,42 @@ async function checkConnection(connection: ServiceConnection): Promise<void> {
       const baseUrl = connection.url?.replace(/\/+$/, '');
       if (!baseUrl) throw new ConfigurationError('Sonarr URL is not configured');
       const client = new SonarrClient(baseUrl, connection.apiKey, getConnectionHeaders(connection));
-      await client.getSystemStatus();
+      expectServiceVersion((await client.getSystemStatus())?.version);
       return;
     }
     case 'RADARR': {
       const baseUrl = connection.url?.replace(/\/+$/, '');
       if (!baseUrl) throw new ConfigurationError('Radarr URL is not configured');
       const client = new RadarrClient(baseUrl, connection.apiKey, getConnectionHeaders(connection));
-      await client.getSystemStatus();
+      expectServiceVersion((await client.getSystemStatus())?.version);
       return;
     }
     case 'LIDARR': {
       const baseUrl = connection.url?.replace(/\/+$/, '');
       if (!baseUrl) throw new ConfigurationError('Lidarr URL is not configured');
       const client = new LidarrClient(baseUrl, connection.apiKey, getConnectionHeaders(connection));
-      await client.getSystemStatus();
+      expectServiceVersion((await client.getSystemStatus())?.version);
       return;
     }
     case 'QBITTORRENT': {
       const baseUrl = connection.url?.replace(/\/+$/, '');
       if (!baseUrl) throw new ConfigurationError('qBittorrent URL is not configured');
       // The instance's shared client (its session), not a new one per probe.
-      await qbittorrentClientFor(connection).getVersion();
+      expectServiceVersion(await qbittorrentClientFor(connection).getVersion());
       return;
     }
     case 'PROWLARR': {
       const baseUrl = connection.url?.replace(/\/+$/, '');
       if (!baseUrl) throw new ConfigurationError('Prowlarr URL is not configured');
       const client = new ProwlarrClient(baseUrl, connection.apiKey, getConnectionHeaders(connection));
-      await client.getSystemStatus();
+      expectServiceVersion((await client.getSystemStatus())?.version);
       return;
     }
     case 'JELLYFIN': {
       const baseUrl = connection.url?.replace(/\/+$/, '');
       if (!baseUrl) throw new ConfigurationError('Jellyfin URL is not configured');
       const client = new JellyfinClient(baseUrl, connection.apiKey, connection.username || '', getConnectionHeaders(connection));
-      await client.getSystemInfo();
+      expectServiceVersion((await client.getSystemInfo())?.Version);
       return;
     }
     case 'TMDB': {
@@ -92,7 +96,7 @@ async function checkConnection(connection: ServiceConnection): Promise<void> {
       const baseUrl = connection.url?.replace(/\/+$/, '');
       if (!baseUrl) throw new ConfigurationError('Seerr URL is not configured');
       const client = new SeerrClient(baseUrl, connection.apiKey, getConnectionHeaders(connection));
-      await client.verify();
+      if (typeof (await client.verify())?.id !== 'number') throw new NotServiceApiError();
       return;
     }
     case 'TWITCH': {
@@ -120,10 +124,19 @@ async function checkConnection(connection: ServiceConnection): Promise<void> {
 export async function probeServiceHealth(
   connection: ServiceConnection,
 ): Promise<{ ok: boolean; error?: string }> {
+  const asked = { ...connection, headers: getConnectionHeaders(connection) };
   try {
     await checkConnection(connection);
+    // TMDB can answer from the cache and qBittorrent from an old session, which says
+    // nothing about the key now.
+    const heardAt = connection.type === 'TMDB' ? null
+      : connection.type === 'QBITTORRENT' ? qbittorrentClientFor(connection).signedInAt
+      : Date.now();
+    if (heardAt) rememberKeyAnswer(asked, 'accepted', heardAt);
     return { ok: true };
   } catch (err) {
+    // Any other failure says nothing about the key.
+    if (isKeyRefusal(connection.type, err)) rememberKeyAnswer(asked, 'refused');
     return { ok: false, error: err instanceof Error ? err.message : String(err) };
   }
 }

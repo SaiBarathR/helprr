@@ -20,6 +20,7 @@ vi.mock('@/lib/arr-instances', () => ({
   listConnections: async () => [...mocks.rows.values()],
 }));
 
+import { lastKeyAnswer, rememberKeyAnswer } from '@/lib/key-answers';
 import { probeServiceHealth } from '@/lib/service-health';
 import { getQBittorrentClient } from '@/lib/service-helpers';
 
@@ -118,5 +119,21 @@ describe('qBittorrent session reuse', () => {
     }
     expect(logins).toEqual(['main', 'seedbox']);
     expect(new Set(seen).size).toBe(2);
+  });
+
+  it('does not take an old session for a password qBittorrent has refused since', async () => {
+    const row = connection({ apiKey: 'changed in qBittorrent' });
+    await probeServiceHealth(row);
+    const asked = { ...row, headers: {} };
+    expect(lastKeyAnswer(asked)).toBe('accepted');
+    // What the connection Test hears: it signs in anew.
+    rememberKeyAnswer(asked, 'refused', Date.now() + 1);
+    expect(await probeServiceHealth(row)).toEqual({ ok: true });
+    expect(lastKeyAnswer(asked)).toBe('refused');
+    // The password works again, and the next sign-in shows it.
+    sessions.clear();
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await probeServiceHealth(row);
+    expect(lastKeyAnswer(asked)).toBe('accepted');
   });
 });
