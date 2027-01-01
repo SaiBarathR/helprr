@@ -32,6 +32,9 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
+      # A slow disk (an SD card, a busy NAS) needs a minute or more to create or
+      # recover the database; without this `up` gives up after 25 s and Helprr never starts.
+      start_period: 180s
 
   helprr-redis:
     image: redis:8-alpine
@@ -69,6 +72,7 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
+      start_period: 180s
 
   # Makes the secrets that .env does not set (docker/init-secrets.sh), once, on the
   # helprr-secrets volume, with a copy for each reader; then exits. A value set in
