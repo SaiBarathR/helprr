@@ -144,8 +144,8 @@ export function SeerrRequestModal({
     enabled: open,
   });
   const seasonsQuery = useQuery({
-    queryKey: ['seerr', 'tv', tmdbId],
-    queryFn: jsonFetcher<{ seasons: SeerrSeasonInfo[] }>(`/api/seerr/tv/${tmdbId}`),
+    queryKey: ['seerr', 'tv', tmdbId, is4k],
+    queryFn: jsonFetcher<{ seasons: SeerrSeasonInfo[] }>(`/api/seerr/tv/${tmdbId}${is4k ? '?is4k=true' : ''}`),
     enabled: open && isTv,
   });
   const usersQuery = useQuery({
