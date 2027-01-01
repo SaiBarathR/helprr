@@ -76,6 +76,7 @@ import { WatchlistAddDialog } from '@/components/watchlist/watchlist-add-dialog'
 import { useWatchlistEntry, WatchlistSavedDialog } from '@/components/watchlist/watchlist-saved';
 import { ScheduledAlertDialog } from '@/components/scheduled-alerts/scheduled-alert-dialog';
 import { useCan, useMe } from '@/components/permission-provider';
+import { useSourceChipLabel } from '@/components/use-instance-labels';
 import {
   hasWatchLookupIdentity,
   useWatchLookup,
@@ -163,6 +164,7 @@ export default function MovieDetailPage() {
   const showBackdropHero = !!tmdbData?.backdropPath
     || (tmdbConfigured && tmdbQuery.isLoading && tmdbQuery.failureCount === 0);
 
+  const sourceChipLabel = useSourceChipLabel();
   const canEditMonitoring = useCan('movies.editMonitoring');
   const canEditTags = useCan('movies.editTags');
   const canChangePath = useCan('movies.changePath');
@@ -1096,7 +1098,7 @@ export default function MovieDetailPage() {
           <DrawerHeader>
             <DrawerTitle>Delete {movie.title}?</DrawerTitle>
             <DrawerDescription>
-              This removes the movie from Radarr. Optionally delete the files on disk too. This
+              This removes the movie from {sourceChipLabel({ source: 'radarr', instanceId: instance ?? movie.instanceId })}. Optionally delete the files on disk too. This
               action cannot be undone.
             </DrawerDescription>
           </DrawerHeader>

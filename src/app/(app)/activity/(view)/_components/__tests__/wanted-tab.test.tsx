@@ -267,3 +267,14 @@ describe('WantedTab', () => {
     });
   });
 });
+
+it('says that an instance did not answer, also when nothing else is missing', async () => {
+  for (const records of [RECORDS, []]) {
+    fetchMock.mockImplementation(async (url: string) => (url === '/api/instances'
+      ? Response.json(INSTANCES)
+      : Response.json({ records, totalRecords: records.length, partial: true })));
+    const { unmount } = renderTab();
+    expect(await screen.findByText('Some instances could not be reached; their entries are missing.')).toBeTruthy();
+    unmount();
+  }
+});

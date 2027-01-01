@@ -274,8 +274,13 @@ export interface ExportedScheduledAlert {
   externalId: string;
   mediaType: string;
   // ServiceConnection id snapshot — install-local; import keeps it only when a
-  // connection with that id still exists, else null (resolver falls back).
+  // connection with that id still exists, else finds the one of the same type and name.
   instanceId: string | null;
+  // Absent in older exports.
+  instanceType?: string | null;
+  instanceLabel?: string | null;
+  /** The app had several instances, so the title's id says nothing without the right one. */
+  oneOfSeveral?: boolean;
   title: string;
   subtitle: string | null;
   posterUrl: string | null;

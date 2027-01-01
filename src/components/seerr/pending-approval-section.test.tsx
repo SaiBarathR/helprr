@@ -126,6 +126,17 @@ describe('PendingApprovalSection opened from a notification', () => {
   });
 });
 
+describe('PendingApprovalSection 4K requests', () => {
+  it('tells a request for the 4K version apart from one for the normal version', async () => {
+    mocks.me = { role: 'admin', tmdbConfigured: true, capabilities: {} };
+    const results = [rows[0], { ...rows[0], id: 'p3', is4k: true }];
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ results, pageInfo: { results: 2 } })));
+    renderSection();
+    expect(await screen.findByText('4K · Movie')).toBeTruthy();
+    expect(screen.getByText('Movie')).toBeTruthy();
+  });
+});
+
 describe('PendingApprovalSection Open in Helprr', () => {
   it('lets an approver open a pending title on its Discover page', async () => {
     mocks.me = { role: 'admin', tmdbConfigured: true, capabilities: {} };

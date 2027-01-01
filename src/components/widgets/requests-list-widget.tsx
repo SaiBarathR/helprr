@@ -42,6 +42,7 @@ import {
 import {
   SEERR_MEDIA_STATUS,
   SEERR_REQUEST_STATUS,
+  requestedMediaStatus,
   type EnrichedSeerrRequest,
   type SeerrMediaType,
   type SeerrRequestFilter,
@@ -580,7 +581,7 @@ export function RequestsListWidget({
       >
         {visibleItems.map((req) => {
           const reqBadge = requestStatusBadge(Number(req.status));
-          const mediaBadge = mediaStatusBadge(Number(req.media?.status ?? 0));
+          const mediaBadge = mediaStatusBadge(requestedMediaStatus(req));
           const title = req.enriched.title ?? `TMDB ${req.media?.tmdbId ?? req.id}`;
           const year = req.enriched.year;
           const poster = req.enriched.posterUrl;
@@ -596,9 +597,10 @@ export function RequestsListWidget({
             : canOpenTitlePage && req.media?.tmdbId
               ? `/discover/${req.type === 'tv' ? 'tv' : 'movie'}/${req.media.tmdbId}`
               : null;
+          const jellyfinId = req.is4k ? req.media?.jellyfinMediaId4k : req.media?.jellyfinMediaId;
           const jellyfinHref =
-            jellyfinExternal && req.media?.jellyfinMediaId
-              ? `${jellyfinExternal}/web/index.html#!/details?id=${req.media.jellyfinMediaId}`
+            jellyfinExternal && jellyfinId
+              ? `${jellyfinExternal}/web/index.html#!/details?id=${jellyfinId}`
               : null;
           const seerrHref =
             seerrExternal && req.media?.tmdbId
@@ -719,6 +721,7 @@ export function RequestsListWidget({
                 </div>
                 {/* Badges wrap onto extra lines on compact cells instead of clipping. */}
                 <div className="flex min-w-0 items-center gap-1.5 overflow-hidden text-[10px] text-muted-foreground @max-[219px]/cell:flex-wrap">
+                  {req.is4k ? <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 font-medium">4K</span> : null}
                   <span className={cn('shrink-0 whitespace-nowrap rounded px-1.5 py-0.5 font-medium', reqBadge.className)}>
                     {reqBadge.label}
                   </span>

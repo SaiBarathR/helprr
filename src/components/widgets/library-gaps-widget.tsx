@@ -10,6 +10,7 @@ import { noGapsAnswered } from '@/lib/library-gaps';
 import type { LibraryGapItem, LibraryGapSectionId, LibraryGapsResponse } from '@/types';
 import { COUNT_META, COUNT_ORDER } from '@/components/insights/library-gaps-card';
 import { InsightsWidgetFrame } from './insights-widget-frame';
+import { MissingInstancesNote } from '@/components/missing-instances-note';
 import { useWidgetFilter } from './use-widget-filter';
 import {
   Eyebrow,
@@ -54,7 +55,7 @@ export function LibraryGapsWidget({ refreshInterval, editMode = false }: WidgetP
       fetchFn={fetchLibraryGaps}
       cacheKey="library-gaps-items"
       isEmpty={(data) =>
-        !data || !data.sections.some((s) => s.available && s.items.length > 0)
+        !data || !data.partial && !data.sections.some((s) => s.available && s.items.length > 0)
       }
       emptyMessage="No gaps — your library is complete."
     >
@@ -96,10 +97,13 @@ export function LibraryGapsWidget({ refreshInterval, editMode = false }: WidgetP
               ))}
             </div>
 
+            <MissingInstancesNote show={data.partial} />
             {shown.length === 0 ? (
-              <div style={{ fontSize: 11, color: HPR.fgSubtle, padding: '6px 0' }}>
-                Nothing in this section.
-              </div>
+              !data.partial && (
+                <div style={{ fontSize: 11, color: HPR.fgSubtle, padding: '6px 0' }}>
+                  Nothing in this section.
+                </div>
+              )
             ) : (
               shown.map((section) => (
                 <div key={section.id} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>

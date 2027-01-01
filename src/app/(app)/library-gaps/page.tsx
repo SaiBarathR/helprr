@@ -33,6 +33,8 @@ import type {
 } from '@/types';
 import { searchUnits } from '@/lib/library-gaps';
 import { QuickContextMenu, type ContextAction } from '@/components/ui/quick-context-menu';
+import { MissingInstancesNote } from '@/components/missing-instances-note';
+import { useSeveralInstanceLabels } from '@/components/use-instance-labels';
 import { PageTitle } from '@/components/layout/page-title';
 
 const SECTION_META: Record<LibraryGapSectionId, { title: string; icon: LucideIcon; service: string }> = {
@@ -72,6 +74,7 @@ function GapCard({
 }) {
   const [searching, setSearching] = useState(false);
   const canSearch = useCan('activity.manage');
+  const instanceLabel = useSeveralInstanceLabels()?.get(item.instanceId ?? '');
   const selectable = canSearch && item.search.kind !== 'none';
   const FallbackIcon = item.search.kind === 'movie' || item.tmdbId ? Film : Tv;
 
@@ -191,6 +194,7 @@ function GapCard({
       <div className="absolute bottom-0 left-0 right-0 p-2">
         <p className="line-clamp-2 text-xs font-medium leading-tight text-white">{item.title}</p>
         {meta && <p className="mt-1 line-clamp-1 text-[10px] text-white/80">{meta}</p>}
+        {instanceLabel && <p className="line-clamp-1 text-[10px] text-white/80">{instanceLabel}</p>}
       </div>
     </div>
   );
@@ -434,7 +438,7 @@ export default function LibraryGapsPage() {
     );
   }
 
-  const allComplete = data.sections.every((s) => s.available && s.count === 0);
+  const allComplete = !data.partial && data.sections.every((s) => s.available && s.count === 0);
 
   if (allComplete) {
     return (
@@ -470,6 +474,8 @@ export default function LibraryGapsPage() {
           ))}
         </div>
       </div>
+
+      <MissingInstancesNote show={data.partial} />
 
       {/* Not allComplete (an unavailable service keeps that false) yet nothing
           selectable — every connected service reports zero gaps. */}

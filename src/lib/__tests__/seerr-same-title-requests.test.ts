@@ -103,6 +103,12 @@ describe('approving a request', () => {
     expect(mocks.notify.mock.calls[1][0].body).toBe("ben's request for The Matrix was approved");
   });
 
+  it('says so when the request was for 4K', async () => {
+    wait('anna', { is4k: true });
+    await approveFirst();
+    expect(mocks.notify.mock.calls[0][0].body).toBe("anna's request for The Matrix in 4K was approved");
+  });
+
   it('leaves another title, the 4K one and a series with the same number waiting', async () => {
     wait('anna');
     wait('other', { tmdbId: 604 });

@@ -20,7 +20,15 @@ export class TmdbNotConfiguredError extends ConfigurationError {
   }
 }
 
-/** What a page says then. Only an admin can open the settings. */
+/** An instance id that is not (or no longer) connected here. Retrying cannot help: its routes answer 404. */
+export class InstanceNotFoundError extends Error {
+  constructor(type: string, instanceId: string) {
+    super(`No ${type} instance found for id "${instanceId}".`);
+    this.name = 'InstanceNotFoundError';
+  }
+}
+
+/** What a page says when TMDB has no connection. Only an admin can open the settings. */
 export function tmdbMissingMessage(isAdmin: boolean): string {
   return isAdmin ? 'TMDB is not connected. Add it in Settings.' : 'TMDB is not connected. Ask an admin to add it.';
 }

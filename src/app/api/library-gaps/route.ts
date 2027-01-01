@@ -115,6 +115,7 @@ function classifySeasons(series: SonarrSeries[] | null, instanceId: string) {
       const single = missingSeasons.length === 1 ? missingSeasons[0] : null;
       missing.push({
         key: `seasons-${instanceId}-${show.id}`,
+        instanceId,
         title: show.title,
         subtitle: single
           ? `Season ${single.seasonNumber} · ${episodeTotal} ep${episodeTotal === 1 ? '' : 's'}`
@@ -146,6 +147,7 @@ function classifySeasons(series: SonarrSeries[] | null, instanceId: string) {
       ) {
         upcoming.push({
           key: `upcoming-${instanceId}-${show.id}-${newest.seasonNumber}`,
+          instanceId,
           title: show.title,
           subtitle: `Season ${newest.seasonNumber}`,
           date: show.nextAiring,
@@ -166,9 +168,9 @@ function classifySeasons(series: SonarrSeries[] | null, instanceId: string) {
 // place the route already pulls every instance's full movie list.
 async function buildCollectionGaps(
   radarrInstances: RadarrInstance[]
-): Promise<{ section: LibraryGapSection; movieStats: { owned: number; total: number } }> {
+): Promise<{ section: LibraryGapSection; movieStats: { owned: number; total: number }; partial: boolean }> {
   const noMovies = { owned: 0, total: 0 };
-  if (radarrInstances.length === 0) return { section: emptySection('collectionGaps', false), movieStats: noMovies }; // Radarr not connected
+  if (radarrInstances.length === 0) return { section: emptySection('collectionGaps', false), movieStats: noMovies, partial: false }; // Radarr not connected
 
   // Pull collections + movies from every instance. "In library" is the union of all
   // reachable instances' movies, so a film owned in any instance isn't a gap. One bad
@@ -185,7 +187,7 @@ async function buildCollectionGaps(
 
   // Every configured instance failed both fetches → surface an error state.
   if (perInstance.every((p) => p.collections === null && p.movies === null)) {
-    return { section: emptySection('collectionGaps', false, true), movieStats: noMovies };
+    return { section: emptySection('collectionGaps', false, true), movieStats: noMovies, partial: true };
   }
 
   // librarySet: every owned tmdbId (monitored or not) so an owned film is never a "gap".
@@ -235,7 +237,7 @@ async function buildCollectionGaps(
     }
   }
 
-  return { section: toSection('collectionGaps', items, true), movieStats };
+  return { section: toSection('collectionGaps', items, true), movieStats, partial: perInstance.some((p) => !p.collections || !p.movies) };
 }
 
 /**
@@ -255,9 +257,9 @@ async function buildOverdue(
   sonarrInstances: SonarrInstance[],
   radarrInstances: RadarrInstance[],
   missingSeasonKeys: Set<string>
-): Promise<{ overdue: LibraryGapSection; notReleased: LibraryGapSection }> {
+): Promise<{ overdue: LibraryGapSection; notReleased: LibraryGapSection; partial: boolean }> {
   if (sonarrInstances.length === 0 && radarrInstances.length === 0) {
-    return { overdue: emptySection('overdue', false), notReleased: emptySection('notReleased', false) }; // neither connected
+    return { overdue: emptySection('overdue', false), notReleased: emptySection('notReleased', false), partial: false }; // neither connected
   }
 
   const [sonarrResults, radarrResults] = await Promise.all([
@@ -280,7 +282,7 @@ async function buildOverdue(
   const anyReturned =
     sonarrResults.some((r) => r.missing !== null) || radarrResults.some((r) => r.missing !== null);
   if (!anyReturned) {
-    return { overdue: emptySection('overdue', false, true), notReleased: emptySection('notReleased', false, true) };
+    return { overdue: emptySection('overdue', false, true), notReleased: emptySection('notReleased', false, true), partial: true };
   }
 
   const now = Date.now();
@@ -317,6 +319,7 @@ async function buildOverdue(
         .at(-1);
       overdueSonarr.push({
         key: `overdue-series-${instanceId}-${seriesId}`,
+        instanceId,
         title: single
           ? `${first.series?.title ?? 'Unknown'} — S${pad(single.seasonNumber)}E${pad(single.episodeNumber)}`
           : first.series?.title ?? 'Unknown',
@@ -339,6 +342,7 @@ async function buildOverdue(
         .at(0); // soonest upcoming air date
       notReleasedSonarr.push({
         key: `notreleased-series-${instanceId}-${seriesId}`,
+        instanceId,
         title: single
           ? `${first.series?.title ?? 'Unknown'} — S${pad(single.seasonNumber)}E${pad(single.episodeNumber)}`
           : first.series?.title ?? 'Unknown',
@@ -363,6 +367,7 @@ async function buildOverdue(
       if (released) {
         overdueRadarr.push({
           key: `overdue-movie-${instanceId}-${movie.id}`,
+          instanceId,
           title: movie.title,
           subtitle: movie.year ? String(movie.year) : undefined,
           date: movie.digitalRelease || movie.physicalRelease || movie.inCinemas || movie.added,
@@ -381,6 +386,7 @@ async function buildOverdue(
           .at(0);
         notReleasedRadarr.push({
           key: `notreleased-movie-${instanceId}-${movie.id}`,
+          instanceId,
           title: movie.title,
           subtitle: movie.year ? String(movie.year) : undefined,
           date: upcomingDate,
@@ -398,6 +404,7 @@ async function buildOverdue(
   return {
     overdue: toSection('overdue', interleave(overdueSonarr, overdueRadarr), true),
     notReleased: toSection('notReleased', interleave(notReleasedSonarr, notReleasedRadarr), true),
+    partial: [...sonarrResults, ...radarrResults].some((r) => r.missing === null),
   };
 }
 
@@ -516,7 +523,7 @@ async function getHandler(): Promise<NextResponse> {
     const sonarrAvailable = sonarrInstances.length > 0 && sonarrAnyOk;
     const sonarrError = sonarrInstances.length > 0 && !sonarrAnyOk;
 
-    const [{ section: collectionGaps, movieStats }, { overdue, notReleased }, music] = await Promise.all([
+    const [{ section: collectionGaps, movieStats, partial: collectionsPartial }, { overdue, notReleased, partial: overduePartial }, music] = await Promise.all([
       buildCollectionGaps(radarrInstances),
       buildOverdue(sonarrInstances, radarrInstances, missingKeys),
       buildMusicStats(lidarrInstances),
@@ -536,6 +543,7 @@ async function getHandler(): Promise<NextResponse> {
           }
         : undefined;
 
+    const partial = collectionsPartial || overduePartial || sonarrSeries.some(({ series }) => series === null);
     const response: LibraryGapsResponse = {
       sections: [
         // count = total missing seasons (units), not show-groups — keeps the badge
@@ -547,16 +555,18 @@ async function getHandler(): Promise<NextResponse> {
         notReleased,
       ],
       completeness,
+      ...(partial ? { partial: true as const } : {}),
     };
 
     // Cache only fully-healthy responses so transient failures self-heal on the next load.
-    if (response.sections.every((s) => !s.error) && !music.error) {
+    if (!partial && !music.error) {
       await setCachedLibraryGaps(response);
     }
 
     return NextResponse.json(forViewer(response, canViewMusic), {
       // Not kept by the browser, or Retry would read the failure again.
-      headers: noGapsAnswered(response) ? { 'Cache-Control': 'private, no-store' } : LIBRARY_GAPS_CACHE_HEADERS,
+      headers: noGapsAnswered(response) ? { 'Cache-Control': 'private, no-store' }
+        : partial ? { 'Cache-Control': 'private, no-cache' } : LIBRARY_GAPS_CACHE_HEADERS,
     });
   } catch (error) {
     console.error('Failed to fetch library gaps:', error);

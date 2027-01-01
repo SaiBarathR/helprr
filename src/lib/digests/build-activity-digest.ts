@@ -1,4 +1,5 @@
 import type { NotificationHistory } from '@prisma/client';
+import { notificationSourceLabel } from '@/lib/notification-sources';
 
 export type ActivityDigestPeriod = 'daily' | 'weekly';
 
@@ -16,17 +17,6 @@ interface BuildOptions {
   /** History rows in the digest window, oldest-to-newest is fine — we re-sort. */
   rows: Pick<NotificationHistory, 'eventType' | 'body' | 'metadata' | 'createdAt'>[];
 }
-
-const SOURCE_LABELS: Record<string, string> = {
-  sonarr: 'Sonarr',
-  radarr: 'Radarr',
-  lidarr: 'Lidarr',
-  qbittorrent: 'qBittorrent',
-  jellyfin: 'Jellyfin',
-  seerr: 'Seerr',
-  watchlist: 'Watchlist',
-  cleanup: 'Cleanup',
-};
 
 const HIGHLIGHT_TYPES: ReadonlyArray<string> = [
   // Most user-visible "something good happened" or "something needs attention" rows.
@@ -134,7 +124,7 @@ export function buildActivityDigest(options: BuildOptions): ActivityDigestResult
 
   const sourceSummary = (() => {
     const entries = Object.entries(sourceCounts)
-      .map(([source, count]) => `${count} ${SOURCE_LABELS[source] ?? source}`)
+      .map(([source, count]) => `${count} ${notificationSourceLabel(source)}`)
       .join(', ');
     return entries ? `via ${entries}` : '';
   })();

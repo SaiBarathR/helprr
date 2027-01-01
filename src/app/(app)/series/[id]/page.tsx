@@ -32,6 +32,7 @@ import { ScheduledAlertDialog } from '@/components/scheduled-alerts/scheduled-al
 import { AnimeTrailerRail } from '@/components/anime/anime-trailer-rail';
 import { MediaDownloadProgress } from '@/components/media/media-download-progress';
 import { useCan, useMe } from '@/components/permission-provider';
+import { useSourceChipLabel } from '@/components/use-instance-labels';
 import {
   hasWatchLookupIdentity,
   useWatchLookup,
@@ -68,6 +69,7 @@ export default function SeriesDetailPage() {
   // a monitor change on the season or episode view reflects here and vice-versa.
   // Without Series access the page can only say so: the series' own request
   // is the one that answers, and the reads beside it would only add more 403s.
+  const sourceChipLabel = useSourceChipLabel();
   const canViewSeries = useCan('series.view');
   const seriesQuery = useQuery({
     queryKey: queryKeys.detail('sonarr', seriesId, instance),
@@ -613,7 +615,7 @@ export default function SeriesDetailPage() {
       <SeriesMonitorDrawer title={series.title} seriesMonitored={series.monitored} actions={actions} />
 
       {/* Delete confirmation drawer */}
-      <SeriesDeleteDrawer title={series.title} open={showDelete} onOpenChange={setShowDelete} actions={actions} />
+      <SeriesDeleteDrawer title={series.title} appLabel={sourceChipLabel({ source: 'sonarr', instanceId: instance ?? series.instanceId })} open={showDelete} onOpenChange={setShowDelete} actions={actions} />
 
       <RenamePreviewDialog
         open={showRenamePreview}

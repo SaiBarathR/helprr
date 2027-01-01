@@ -3,7 +3,7 @@ import { prisma } from '@/lib/db';
 import { getSeerrClient } from '@/lib/service-helpers';
 import { ConfigurationError } from '@/lib/config-error';
 import { getDefaultConnection } from '@/lib/arr-instances';
-import { SEERR_MEDIA_STATUS, SEERR_REQUEST_STATUS } from '@/types/seerr';
+import { SEERR_MEDIA_STATUS, SEERR_REQUEST_STATUS, requestedMediaStatus } from '@/types/seerr';
 import { getCachedSeerrMediaDetail, formatSeerrMediaLabel } from '@/lib/seerr-helpers';
 import { logger } from '@/lib/logger';
 import { noteJobFailure } from '@/lib/polling-job-report';
@@ -52,8 +52,10 @@ export async function pollSeerr() {
   // sync) does not announce the same request again.
   // `outsideWindow` marks one kept only for that, after newer requests pushed it
   // out of the window: if it comes back, it is not announced again either.
-  type Snapshot = { id: number; reqStatus: number; mediaStatus: number; availableSeen?: true; outsideWindow?: true };
-  const prevSnapshots: Snapshot[] = Array.isArray(state.lastQueueIds)
+  // `is4k` marks a 4K request. One without it was saved with the normal version's
+  // status, which says nothing about the 4K one: it starts from today's status.
+  type Snapshot = { id: number; reqStatus: number; mediaStatus: number; is4k?: true; availableSeen?: true; outsideWindow?: true };
+  const savedSnapshots: Snapshot[] = Array.isArray(state.lastQueueIds)
     ? (state.lastQueueIds as unknown as Snapshot[]).filter(
         (s) =>
           s &&
@@ -63,6 +65,11 @@ export async function pollSeerr() {
           typeof (s as Snapshot).mediaStatus === 'number'
       )
     : [];
+  const requests4k = new Map(requests.filter((r) => r.is4k).map((r) => [r.id, r]));
+  const prevSnapshots = savedSnapshots.map((s): Snapshot => {
+    const request = s.is4k ? undefined : requests4k.get(s.id);
+    return request ? { id: s.id, reqStatus: s.reqStatus, mediaStatus: requestedMediaStatus(request), is4k: true } : s;
+  });
   const prevMap = new Map(prevSnapshots.filter((s) => !s.outsideWindow).map((s) => [s.id, s]));
   // Null until the first poll is saved: an empty list means Seerr had no requests then.
   const firstRun = state.lastQueueIds === null;
@@ -119,7 +126,7 @@ export async function pollSeerr() {
 
   for (const req of requests) {
     const reqStatus = Number(req.status);
-    const mediaStatus = Number(req.media?.status ?? 0);
+    const mediaStatus = requestedMediaStatus(req);
     const isNew = !prevMap.has(req.id) && !firstRun && req.id > lastMaxId;
     // Approved in Helprr: known since then, so only what happened to it afterwards is news.
     const prev = prevMap.get(req.id) ?? (isNew && (await wasApprovedHere(req.id))
@@ -236,12 +243,13 @@ export async function pollSeerr() {
   }
 
   const nextSnapshots: Snapshot[] = requests.map((r) => {
-    const mediaStatus = Number(r.media?.status ?? 0);
+    const mediaStatus = requestedMediaStatus(r);
     const availableSeen = mediaStatus === SEERR_MEDIA_STATUS.AVAILABLE || availableBefore.has(r.id);
     return {
       id: r.id,
       reqStatus: Number(r.status),
       mediaStatus,
+      ...(r.is4k ? { is4k: true as const } : {}),
       ...(availableSeen ? { availableSeen: true as const } : {}),
     };
   });

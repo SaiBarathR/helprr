@@ -15,7 +15,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Calendar } from '@/components/ui/calendar';
+import { Calendar, pickRange } from '@/components/ui/calendar';
 import type { DateRange } from 'react-day-picker';
 import {
   Loader2,
@@ -154,9 +154,10 @@ export function HistoryTab() {
           <Calendar
             mode="range"
             selected={dateRange}
-            onSelect={(range) => {
-              if (range) setDateRange(range);
-              if (range?.to) setCalendarOpen(false);
+            onSelect={(_, day) => {
+              const { finished, ...range } = pickRange(dateRange, day);
+              setDateRange(range);
+              if (finished) setCalendarOpen(false);
             }}
             disabled={{ after: new Date() }}
             numberOfMonths={1}
