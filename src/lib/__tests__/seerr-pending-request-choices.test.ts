@@ -457,6 +457,18 @@ describe('an approver who is no admin', () => {
       expect(edited).toHaveLength(3);
     });
 
+    it('a language profile of a server that is gone only where there is none to choose instead', async () => {
+      const had = { serverId: 9, profileId: 8, rootFolder: '/tv', languageProfileId: 7 };
+      seerr['/request/40'] = { id: 40, type: 'tv', is4k: false, status: 1, ...had };
+      const moved = { mediaType: 'tv', serverId: 0, profileId: 8, rootFolder: '/tv', tags: [] };
+      expect((await act({ ...moved, languageProfileId: 7 })).status).toBe(400);
+      expect((await act({ ...moved, languageProfileId: 3 })).status).toBe(200);
+      // Sonarr 4: the sheet has no field for it and sends none.
+      seerr['/service/sonarr/0'] = options([8], ['/tv']);
+      expect((await act(moved)).status).toBe(200);
+      expect(edited.map((request) => request.languageProfileId)).toEqual([3, undefined]);
+    });
+
     it("leaves an admin's own choices to Seerr", async () => {
       expect((await asAdmin(() => act({ serverId: 9, rootFolder: '/admin' }))).status).toBe(200);
       expect(edited).toEqual([expect.objectContaining({ serverId: 9, rootFolder: '/admin' })]);
