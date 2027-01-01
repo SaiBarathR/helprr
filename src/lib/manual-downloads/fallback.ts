@@ -2,6 +2,7 @@ import { Prisma, type ManualDownload, type ManualDownloadFile, type ManualDownlo
 import axios from 'axios';
 import { prisma } from '@/lib/db';
 import { resolveConnection } from '@/lib/arr-instances';
+import { withoutAddress } from '@/lib/connection-hints';
 import { findQBittorrentsWithTorrent } from '@/lib/service-helpers';
 import type { QBittorrentClient } from '@/lib/qbittorrent-client';
 import { runWithOperationAudit, systemAuditActor, type AuditActor } from '@/lib/file-audit';
@@ -78,7 +79,7 @@ const CHECKING = new Set(['checkingDL', 'checkingUP', 'checkingResumeData', 'mov
 export const SETTLING_STATES = new Set(['moving', 'checkingUP', 'checkingDL', 'checkingResumeData', 'metaDL', 'forcedMetaDL']);
 const appOf = (service: ManualDownloadService | string) => (service === 'RADARR' ? 'Radarr' : 'Sonarr');
 /** An error's text as kept on the workflow: upstream text can quote credentials. */
-const errorText = (error: unknown) => redactUpstreamText(error instanceof Error ? error.message : String(error));
+const errorText = (error: unknown) => redactUpstreamText(withoutAddress(error instanceof Error ? error.message : String(error)));
 const isLost = (error: unknown) => error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025';
 
 type FolderListings = Map<string, ReturnType<RadarrClient['listFolder']>>;

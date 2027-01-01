@@ -2,6 +2,7 @@ import { Prisma, type ManualDownload, type ManualDownloadStatus } from '@prisma/
 import axios from 'axios';
 import { prisma } from '@/lib/db';
 import { resolveConnection } from '@/lib/arr-instances';
+import { withoutAddress } from '@/lib/connection-hints';
 import { runWithOperationAudit, type AuditActor } from '@/lib/file-audit';
 import { invalidateTaggedLibrary } from '@/lib/cache/tagged-library';
 import type { RadarrClient } from '@/lib/radarr-client';
@@ -62,9 +63,9 @@ function possibleGrabFailures(source: PreflightInput['source'], app: string): st
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** An error's text as kept on the workflow: upstream text can quote credentials. */
+/** An error's text as kept on the workflow: upstream text can quote credentials and the app's address. */
 function errorText(error: unknown): string {
-  return redactUpstreamText(error instanceof Error ? error.message : String(error));
+  return redactUpstreamText(withoutAddress(error instanceof Error ? error.message : String(error)));
 }
 
 export async function withEvents(id: string): Promise<ManualDownloadWithEvents> {
