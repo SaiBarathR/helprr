@@ -363,6 +363,9 @@ describe('setup-env.sh checks against stub programs', () => {
     }));
     expect(result.status).toBe(0);
     expect(result.stdout.includes('the helprr-secrets volume exists')).toBe(warns);
+    // Both kinds of earlier install: one with its own .env, and one without.
+    expect(result.stdout.includes('If you still have its old .env, put that back')).toBe(warns);
+    expect(result.stdout.includes('If it ran without one, delete the POSTGRES_PASSWORD')).toBe(warns);
   });
 
   it('says when Docker Compose does not run', () => {
