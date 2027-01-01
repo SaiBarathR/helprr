@@ -1,5 +1,5 @@
 import type { ServiceConnection, ServiceType } from '@prisma/client';
-import { ConfigurationError } from '@/lib/config-error';
+import { ConfigurationError, InstanceNotFoundError } from '@/lib/config-error';
 import { prisma } from '@/lib/db';
 
 export type ArrServiceType = 'SONARR' | 'RADARR' | 'LIDARR';
@@ -83,7 +83,7 @@ export async function resolveConnection(type: ServiceType, instanceId?: string |
     const memoized = memoGet<ServiceConnection>(key);
     const conn = memoized ?? (await prisma.serviceConnection.findUnique({ where: { id: instanceId } }));
     if (!conn || conn.type !== type) {
-      throw new Error(`No ${type} instance found for id "${instanceId}".`);
+      throw new InstanceNotFoundError(type, instanceId);
     }
     if (!memoized) memoSet(key, conn);
     return conn;

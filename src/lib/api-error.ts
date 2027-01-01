@@ -1,6 +1,6 @@
 import { isAxiosError } from 'axios';
 import { NextResponse } from 'next/server';
-import { ConfigurationError, TmdbNotConfiguredError } from '@/lib/config-error';
+import { ConfigurationError, InstanceNotFoundError, TmdbNotConfiguredError } from '@/lib/config-error';
 import { JellyfinNotConnectedError, JellyfinNotLinkedError } from '@/lib/service-helpers';
 import { invalidateJellyfinToken } from '@/lib/jellyfin-token';
 
@@ -16,6 +16,11 @@ export function upstreamErrorResponse(error: unknown, fallback: string): NextRes
 
   if (isAxiosError(error) && error.response?.status === 404) {
     return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  }
+
+  // A link or a saved reminder can outlive the instance it names.
+  if (error instanceof InstanceNotFoundError) {
+    return NextResponse.json({ error: 'This instance is no longer connected' }, { status: 404 });
   }
 
   // Intentional, user-facing configuration guidance — contains no upstream
