@@ -93,7 +93,9 @@ take this release's scripts before you update (see **For admins**).
   default install and is in no backup. `update.sh` says which image runs after the update.
 - The support bundle downloads like the other files, with the share sheet on an iPhone.
 - **An action tapped while offline fails at once** with a message. Before, it could wait
-  silently and be sent when the connection came back, even a confirmed delete.
+  silently and be sent when the connection came back, even a confirmed delete. One that
+  never gets an answer now fails after six minutes instead of staying busy, and asks you to
+  check before you try again.
 - A change to someone's permissions shows in their open app when they come back to it,
   without a reload.
 
@@ -270,6 +272,10 @@ take this release's scripts before you update (see **For admins**).
 - **Approving a request also approves the other members' waiting requests for the same
   title.** One for a title that Seerr already approved can be approved too, and a series
   request is no longer called approved when Seerr took no season from it.
+- **After scrolling fast through a big library, the posters on screen load first**, not those
+  you already passed.
+- The app no longer stays blank when you open it on a connection that never answers. It shows
+  its saved copy after three seconds.
 - A slow or missing poster no longer covers the requests waiting for approval. Approving one
   twice, or approving and declining it at the same moment, no longer does both.
 - A title added through Seerr shows in the library as soon as its download is seen.
@@ -382,6 +388,7 @@ VoiceOver on an iPhone.
 - Stored passwords and keys shorter than 24 characters are fully masked in Settings; before,
   the first and last four characters showed.
 - What one member's browser can write to the server's logs is limited.
+- A sign-out made without a connection is completed when Helprr can be reached again.
 - axios is updated to 1.23.0 (CVE-2026-139876) and es-toolkit, which the charts use, to
   1.54.0 (CVE-2026-144776).
 - The arm64 image takes Alpine's fixed BusyBox too (1.37.0-r35 or newer, CVE-2026-38754
@@ -412,7 +419,13 @@ VoiceOver on an iPhone.
   newer version has already changed the database. If the update is cut off and Helprr keeps
   restarting, its log links to
   [what to do](https://saibarathr.github.io/helprr/maintain/update/#if-an-update-is-cut-off).
-- The Compose file and environment variables are unchanged since 1.19.1.
+- **The Compose file gives the database and Redis up to three minutes to start.** On a slow
+  disk, such as an SD card, `docker compose up -d` could give up with "helprr-db is unhealthy"
+  and never start Helprr. Nothing else in it changed, and your old file still works. With the
+  new one, the next `docker compose up -d` makes those two containers again; their data
+  stays. The environment variables are unchanged.
+- [Start here](https://saibarathr.github.io/helprr/start-here/) says how small a machine can
+  be: 2 processor cores and 2 GB of memory are enough for Helprr, its database and Redis.
 - **A page left open during this update may show saved data for a minute**, on Calendar until
   you touch it. Reload it.
 - **You may see more "Download Failed" alerts than before**, because they now arrive. Each
