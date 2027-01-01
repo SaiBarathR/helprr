@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   results: [] as unknown[],
   total: null as number | null,
   pendingApproval: false,
+  sheet: vi.fn(),
 }));
 
 vi.mock('@/components/permission-provider', async (importOriginal) => ({
@@ -39,7 +40,7 @@ vi.mock('@/components/seerr/pending-approval-section', async () => {
     },
   };
 });
-vi.mock('@/components/seerr/seerr-request-modal', () => ({ SeerrRequestModal: () => null }));
+vi.mock('@/components/seerr/seerr-request-modal', () => ({ SeerrRequestModal: (props: unknown) => { mocks.sheet(props); return null; } }));
 vi.mock('@/components/ui/app-link', () => ({ default: ({ children, ...props }: { children: ReactNode }) => <a {...props}>{children}</a> }));
 vi.mock('@/components/media/fade-in-image', () => ({ FadeInImage: () => null }));
 
@@ -229,5 +230,15 @@ describe('RequestsListWidget Open in Helprr', () => {
     render(<RequestsListWidget refreshInterval={0} unbounded />);
     expect(await openHrefs('Whalefall')).toEqual([]);
     expect(await openHrefs('Tenzing')).toEqual([]);
+  });
+});
+
+describe('RequestsListWidget approve and edit sheet', () => {
+  it('opens with the options of the request’s own server', async () => {
+    mocks.me = { role: 'admin', tmdbConfigured: true, capabilities: {} };
+    mocks.results = [request({ id: 7, type: 'movie', is4k: true, serverId: 3 }, 'Kept in 4K')];
+    render(<RequestsListWidget refreshInterval={0} unbounded />);
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Approve Kept in 4K' }));
+    expect(mocks.sheet).toHaveBeenLastCalledWith(expect.objectContaining({ mode: 'approve', requestId: 7, is4k: true, initialServerId: 3 }));
   });
 });

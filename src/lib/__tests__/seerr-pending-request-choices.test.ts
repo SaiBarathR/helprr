@@ -431,6 +431,25 @@ describe('an approver who is no admin', () => {
       expect(edited).toHaveLength(2);
     });
 
+    it('what the request has already, though Seerr no longer offers it', async () => {
+      const had = { serverId: 2, profileId: 7, rootFolder: '/old', tags: [5] };
+      seerr['/request/40'] = { id: 40, type: 'movie', is4k: false, status: 1, ...had };
+      expect((await act(had)).status).toBe(200);
+      expect((await act({ ...had, profileId: 4, tags: [] })).status).toBe(200);
+      expect(edited).toHaveLength(2);
+    });
+
+    it("what the request's own server offers, not the default one", async () => {
+      seerr['/request/40'] = { id: 40, type: 'movie', is4k: false, status: 1, serverId: 2, rootFolder: '/old' };
+      expect((await act({ rootFolder: '/movies' })).status).toBe(400);
+      expect((await act({ rootFolder: '/kids' })).status).toBe(200);
+      // Its folder there is no folder of the server it moves to.
+      expect((await act({ serverId: 0 })).status).toBe(400);
+      expect((await act({ serverId: 0, rootFolder: '/old' })).status).toBe(400);
+      expect((await act({ serverId: 0, rootFolder: '/movies' })).status).toBe(200);
+      expect(edited).toHaveLength(2);
+    });
+
     it("leaves an admin's own choices to Seerr", async () => {
       expect((await asAdmin(() => act({ serverId: 9, rootFolder: '/admin' }))).status).toBe(200);
       expect(edited).toEqual([expect.objectContaining({ serverId: 9, rootFolder: '/admin' })]);

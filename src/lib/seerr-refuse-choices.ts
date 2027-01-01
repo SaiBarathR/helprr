@@ -17,15 +17,28 @@ export async function refuseUnoffered(mediaType: 'movie' | 'tv', is4k: boolean, 
 
 /**
  * The same for a request already in Seerr. An approver who is no admin chooses only
- * among what Seerr offers; what kind of request it is, Seerr says, not the page.
+ * among what Seerr offers. What the request has already is no choice of theirs, so it
+ * stays, except on another server, where it means something else. What kind of request
+ * it is and its server, Seerr says, not the page.
  */
 export async function refuseUnofferedEdit(
   user: { role: string },
   client: SeerrClient,
   requestId: number,
-  choices: SeerrChoices,
+  sent: SeerrChoices,
 ): Promise<NextResponse | null> {
   if (user.role === 'admin') return null;
-  const { type, is4k } = await client.getRequest(requestId);
-  return refuseUnoffered(type, is4k === true, choices);
+  const stored = await client.getRequest(requestId);
+  const serverId = sent.serverId ?? stored.serverId;
+  const moved = stored.serverId != null && serverId !== stored.serverId;
+  const check = <T,>(value: T | undefined | null, kept: T | undefined | null) => (moved ? value ?? kept : value === kept ? null : value);
+  const choices = {
+    profileId: check(sent.profileId, stored.profileId),
+    rootFolder: check(sent.rootFolder, stored.rootFolder),
+    languageProfileId: check(sent.languageProfileId, stored.languageProfileId),
+    tags: moved ? sent.tags ?? stored.tags : sent.tags?.filter((tag) => !stored.tags?.includes(tag)),
+  };
+  const changed = serverId !== stored.serverId || choices.profileId != null || !!choices.rootFolder
+    || choices.languageProfileId != null || !!choices.tags?.length;
+  return changed ? refuseUnoffered(stored.type, stored.is4k === true, { serverId, ...choices }) : null;
 }

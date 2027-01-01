@@ -49,8 +49,9 @@ interface SeerrRequestModalProps {
   initialSeasons?: number[];
   initialProfileId?: number | null;
   initialRootFolder?: string | null;
-  /** 'approve-pending' only: a member can have sent these two past the sheet. */
+  /** The request's own server, whose options are shown. */
   initialServerId?: number | null;
+  /** 'approve-pending' only: a member can have sent it past the sheet. */
   initialLanguageProfileId?: number | null;
   initialTags?: number[];
   initialRequestedById?: number | null;
