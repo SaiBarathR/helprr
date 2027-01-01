@@ -2,7 +2,6 @@ import { Prisma, type ManualDownload, type ManualDownloadStatus } from '@prisma/
 import axios from 'axios';
 import { prisma } from '@/lib/db';
 import { resolveConnection } from '@/lib/arr-instances';
-import { withoutAddress } from '@/lib/connection-hints';
 import { runWithOperationAudit, type AuditActor } from '@/lib/file-audit';
 import { invalidateTaggedLibrary } from '@/lib/cache/tagged-library';
 import type { RadarrClient } from '@/lib/radarr-client';
@@ -11,7 +10,7 @@ import type { ArrReleasePushInput, HistoryItem } from '@/types';
 import { addTitlePayload, arrClientFor, preflightManualDownload, resolveArrCallbackOrigin, TERMINAL_STATUSES, type PreflightInput, type PreflightResult } from './preflight';
 import { offerTorrentToArr, withdrawTorrentLink } from './torrent-link';
 import { titleInUse } from './title-use';
-import { redactUpstreamText } from './redact';
+import { redactUpstreamText, upstreamErrorText } from './redact';
 
 /**
  * Sending a manual download to Sonarr/Radarr (the default, Arr-managed mode):
@@ -62,11 +61,6 @@ function possibleGrabFailures(source: PreflightInput['source'], app: string): st
 }
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
-/** An error's text as kept on the workflow: upstream text can quote credentials and the app's address. */
-function errorText(error: unknown): string {
-  return redactUpstreamText(withoutAddress(error instanceof Error ? error.message : String(error)));
-}
 
 export async function withEvents(id: string): Promise<ManualDownloadWithEvents> {
   return prisma.manualDownload.findUniqueOrThrow({
@@ -188,7 +182,7 @@ export async function sendManualDownload(
   try {
     client = arrClientFor(input.service, await resolveConnection(input.service, instance.id));
   } catch (error) {
-    await moveTo(id, 'FAILED', `${instance.label} could not be reached: ${errorText(error)}`);
+    await moveTo(id, 'FAILED', `${instance.label} could not be reached: ${upstreamErrorText(error)}`);
     return withEvents(id);
   }
   const run = new SendRun(id, input, plan, client, actor, instance.id);
@@ -265,10 +259,10 @@ class SendRun {
     } catch (error) {
       if (this.sent) {
         // Not FAILED: the status worker keeps checking Arr's queue for it.
-        await moveTo(this.id, 'BLOCKED', `Sent to ${this.plan.instance!.label}, but Helprr could not confirm that ${this.app} grabbed it: ${errorText(error)}. ${this.plan.target!.title} stays in ${this.plan.instance!.label}; Helprr keeps checking its queue, and you can cancel this download here.`);
+        await moveTo(this.id, 'BLOCKED', `Sent to ${this.plan.instance!.label}, but Helprr could not confirm that ${this.app} grabbed it: ${upstreamErrorText(error)}. ${this.plan.target!.title} stays in ${this.plan.instance!.label}; Helprr keeps checking its queue, and you can cancel this download here.`);
         return;
       }
-      await this.failAndUndo(`${this.app} did not answer as expected: ${errorText(error)}`);
+      await this.failAndUndo(`${this.app} did not answer as expected: ${upstreamErrorText(error)}`);
     }
   }
 
@@ -315,7 +309,7 @@ class SendRun {
       // The answer was lost, perhaps while Arr adds it: the title it was not there before is this workflow's.
       const added = await this.addedMeanwhile();
       if (!added) {
-        throw new Error(`${errorText(error)}. If ${this.plan.target!.title} shows up in ${this.plan.instance!.label} later, it was added for this download; remove it there if you do not want it`);
+        throw new Error(`${upstreamErrorText(error)}. If ${this.plan.target!.title} shows up in ${this.plan.instance!.label} later, it was added for this download; remove it there if you do not want it`);
       }
       this.arrItemId = added;
       this.createdArrItem = true;
@@ -421,7 +415,7 @@ class SendRun {
     if (grabs.length === 0 && pushError) {
       // Arr answered with an error and wrote no grab: it did not take the release.
       if (arrRefused(pushError)) {
-        await this.failAndUndo(`${this.app} did not answer as expected: ${errorText(pushError)}`);
+        await this.failAndUndo(`${this.app} did not answer as expected: ${upstreamErrorText(pushError)}`);
         return;
       }
       throw pushError;
@@ -491,7 +485,7 @@ class SendRun {
           void invalidateTaggedLibrary(this.input.service === 'RADARR' ? 'radarr' : 'sonarr', this.instanceId).catch(() => {});
         }
       } catch (error) {
-        note += ` ${this.plan.target!.title} could not be removed again (${errorText(error)}); remove it in ${this.app} if you do not want it.`;
+        note += ` ${this.plan.target!.title} could not be removed again (${upstreamErrorText(error)}); remove it in ${this.app} if you do not want it.`;
       }
     }
     // A removed title has no page to open (as after a cancel that removed it).

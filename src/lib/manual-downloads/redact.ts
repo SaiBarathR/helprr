@@ -1,3 +1,4 @@
+import { withoutAddress } from '@/lib/connection-hints';
 import { redact } from '@/lib/logger';
 
 /**
@@ -16,4 +17,9 @@ export function redactUpstreamText(text: string): string {
     .replace(/((?:[?&;]|%26)(?:tr|ws|xs|as)(?:\.\d+)?(?:=|%3d))[^&;\s"'<>]+/gi, '$1[REDACTED]')
     .replace(/([?&](?:passkey|authkey|torrent_pass|pid|key|secret|sig|signature|apikey)=)[^&\s"'<>]+/gi, '$1[REDACTED]')
     .replace(/(\/\/[^/\s:@]+:)[^@\s/]+@/g, '$1[REDACTED]@');
+}
+
+/** An error's text as kept on a download: without credentials, and without the app's address, as members read it. */
+export function upstreamErrorText(error: unknown): string {
+  return redactUpstreamText(withoutAddress(error instanceof Error ? error.message : String(error)));
 }
