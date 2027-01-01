@@ -56,6 +56,7 @@ case " $* " in
   *" run --rm --no-deps -T --entrypoint tar helprr-init "*) tar -cf - -C "\$(dirname "\$DOCKER_LOG")" docker-compose.yml ;;
   *" ps -q helprr "*) printf 'cid123\\n' ;;
   " inspect -f {{.RestartCount}} cid123 ") printf '0\\n' ;;
+  " inspect -f {{.Config.Image}} cid123 ") printf 'ghcr.io/saibarathr/helprr:1.2.3\\n' ;;
   " inspect -f "*)
     polls=$(cat "$POLLS" 2>/dev/null || echo 0)
     polls=$((polls + 1))
@@ -104,6 +105,8 @@ describe('update.sh', () => {
     expect(result.status).toBe(0);
     expect(result.stdout).toContain(`Created and validated PostgreSQL backup: ${path.join(root, 'backups/stable/helprr-pre-upgrade-20260714-120000.dump')}`);
     expect(result.stdout).toContain('Helprr is healthy and ready: {"status":"ready"}');
+    // A version left pinned in .env keeps the old release, so the image is named.
+    expect(result.stdout).toContain('It runs ghcr.io/saibarathr/helprr:1.2.3 (HELPRR_VERSION in .env');
     const steps = result.log.split('\n').filter(Boolean).map((line) => {
       if (line.includes('pg_dump')) return 'dump';
       if (line.includes('pg_restore --list')) return 'validate';
@@ -119,7 +122,7 @@ describe('update.sh', () => {
     });
     // backup.sh asks for the services (to save generated secrets) and records the backup
     // time; update.sh asks for the services before and after the app.
-    expect(steps).toEqual(['dump', 'validate', 'services', 'record', 'pull', 'services', 'up', 'ps', 'inspect', 'inspect', 'sleep', 'inspect', 'sleep', 'inspect', 'ready', 'services']);
+    expect(steps).toEqual(['dump', 'validate', 'services', 'record', 'pull', 'services', 'up', 'ps', 'inspect', 'inspect', 'sleep', 'inspect', 'sleep', 'inspect', 'ready', 'inspect', 'services']);
     // Plain `docker compose` in the install directory, so overrides apply as they do by hand.
     expect(result.log).toMatch(/^compose pull helprr$/m);
     expect(result.log).toMatch(/^compose up -d --no-build --no-deps helprr$/m);
