@@ -11,10 +11,11 @@ in a browser, or add it to your phone's home screen to get push notifications.
 - A computer that stays on, with Docker Engine and the Compose plugin: Docker Compose
   2.18 or newer (`docker compose version`; current releases are 5.x), on a Docker Engine
   release Docker still supports.
-- For Helprr with its database and Redis: 2 processor cores and 2 GB of memory to be
-  comfortable. 1 core and 1 GB, on a disk as slow as a good SD card, is the smallest we
-  tested that still works well, with 3,000 films, 260 series and 600 torrents. 8 GB of
-  disk space, so an update fits beside the version you run; more for backups.
+- For Helprr with its database and Redis: 2 processor cores and 2 GB of memory. With
+  1 core and 1 GB, pages still open in a second or two with 3,000 films, 260 series and
+  600 torrents, but there is no memory to spare: several large jobs at the same moment can
+  use it up. 8 GB of disk space, so an update fits beside the version you run; more for
+  backups.
 - At least one of Sonarr, Radarr, Lidarr, qBittorrent, Prowlarr, Jellyfin or Seerr.
   Helprr finds them on your network, or you type their address and API key.
 - For push notifications on an iPhone: iOS 16.4 or later (Helprr supports the latest
