@@ -59,9 +59,15 @@ after only its folder was deleted: Docker keeps the database. Put the old `.env`
 or, if you started without a `.env` and added one later, take that line out. Then run
 `docker compose up -d`.
 
-If the old `.env` is gone, you can still keep your data. In the Helprr folder (if that is
-gone too, do steps 1 and 2 of [Step by step](/helprr/install/manual/) first), start
-Helprr and give the database the password that is in `.env` now:
+If the log says that `DATABASE_URL` contains an example password, `.env` still has the
+passwords of an early release's example file. Put new values in `.env` for every variable the
+log names, then run the commands below.
+
+If the old `.env` is gone, you can still keep your data. If the Helprr folder is gone too, do
+steps 1 and 2 of [Step by step](/helprr/install/manual/) first.
+
+In both cases, run this in the Helprr folder. It starts Helprr and gives the database the
+password that is in `.env` now:
 
 ```bash
 docker compose up -d
@@ -71,7 +77,7 @@ SQL
 docker compose restart helprr
 ```
 
-Accounts, settings and history are kept. The old session secret is lost, so everyone signs
+Accounts, settings and history are kept. With a new `JWT_SECRET` everyone signs
 in again, and stored sign-ins (Jellyfin and AniList links, notification channel secrets,
 two-step sign-in) must be set up again. An account with two-step sign-in on needs one of
 its [recovery codes](/helprr/people/#two-step-sign-in) to get in.

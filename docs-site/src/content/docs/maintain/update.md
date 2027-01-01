@@ -106,7 +106,8 @@ docker compose up -d
 To stay on an exact version instead of a channel, set `HELPRR_VERSION` in
 `.env` (for example `HELPRR_VERSION=1.0.0`) and re-run `./scripts/update.sh` (or the
 Docker commands above) to move between versions. Downgrading across releases is not supported once a
-newer version has applied its migrations — restore the matching backup instead.
+newer version has applied its migrations — restore the matching backup instead. Without it,
+the older version starts but never reports ready; releases after 1.19.1 say why in their log.
 
 ## If an update is cut off
 

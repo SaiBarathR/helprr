@@ -173,6 +173,9 @@ take this release's scripts before you update (see **For admins**).
   Seerr. Approvers no longer get "New Request" for one they just approved, and the notices
   about an approved or declined request name the member who asked.
 - A health alert gives every problem some room, so a long one no longer hides the others.
+- **An app that answers with a web page**, such as a proxy's error or login page, is now
+  reported as unreachable instead of counting as fine.
+- The digest and a notice's details name their source in words.
 - **Health Restored** is sent only for a problem you were warned about.
 - A deleted notification is not sent again while its event is still due.
 - Pushes about two apps, instances or groups no longer replace each other on the device,
@@ -236,6 +239,12 @@ take this release's scripts before you update (see **For admins**).
 - **Edit forms keep what you changed** when a movie or artist refreshes behind them, for
   example when you come back to the app. The series form no longer saves old values over
   newer ones. The watchlist and alert dialogs, and Manage tags, keep unsaved changes too.
+- **With several Sonarrs, Radarrs or Lidarrs**, the delete dialogs, Library Gaps, Leaving
+  soon and the Blocklist say which one a title is in. A link to a title in an app you removed
+  says it was not found.
+- **Queue, Needs import, Missing, Cutoff, Calendar and Library Gaps say when an app could not
+  be reached**, instead of looking as if it had nothing.
+- Date range calendars stay open until both days are picked.
 - Quick taps on season or album monitoring no longer undo each other or show an old state,
   and a season change Sonarr refused says so.
 - "Finale" is no longer shown on specials or, in most cases, on running seasons.
@@ -269,6 +278,7 @@ take this release's scripts before you update (see **For admins**).
 - A page that failed to load part of the app reloads itself once instead of staying stuck.
 - The in-library tick no longer covers the rating on dashboard posters.
 - An open page refreshes itself soon after Helprr restarts, and Try again works on Calendar.
+- **4K requests are told apart from normal ones** in lists, notices and status.
 - Approving or editing a 4K request, or one on a second server, from the requests list shows
   that server's options and keeps the request on it.
 - The choices made while approving or editing a request are checked the same way as in a new
@@ -326,7 +336,9 @@ VoiceOver on an iPhone.
   tokens, notification channels and dashboard layouts also hold when many are made at once.
 - Members no longer see pages, buttons, settings or a default page they can't use, and
   messages no longer send them to settings they can't open.
-- **Importing another Helprr's settings** keeps a working Twitch token and settings.
+- **Importing another Helprr's settings** keeps a working Twitch token and settings, no longer
+  adds a renamed app twice, and keeps reminders with the right Sonarr, Radarr or Lidarr. Two
+  shared dashboard layouts with the same name both arrive.
 - "Download my data" includes the time format, date format and calendar choice.
 - Unsaved low-space alerts ask before you leave. Return saves a Twitch tool version, and a
   refused one doesn't stay in the field.
@@ -383,11 +395,12 @@ VoiceOver on an iPhone.
 - **Keep a copy of `.env` with your backups.** Without the `JWT_SECRET` in it, a restore
   signs everyone out and loses stored sign-ins. The
   [backup guide](https://saibarathr.github.io/helprr/maintain/backup/) says what to keep. If
-  Helprr can't start because of its database, its log now links to what to do. Helprr
-  also warns, in the log and on **Settings → Service status**, when `JWT_SECRET` is not the
+  Helprr can't start because of its database, its log now links to what to do,
+  also when `.env` still has the example passwords of an early release. Helprr also warns, in the log and on **Settings → Service status**, when `JWT_SECRET` is not the
   one its stored sign-ins were saved with.
 - **The database changes add four columns** and take a moment. Going back to 1.19.1 means
-  restoring the backup made before the update. If the update is cut off and Helprr keeps
+  restoring the backup made before the update. From this version on, the log says so when a
+  newer version has already changed the database. If the update is cut off and Helprr keeps
   restarting, its log links to
   [what to do](https://saibarathr.github.io/helprr/maintain/update/#if-an-update-is-cut-off).
 - The Compose file and environment variables are unchanged since 1.19.1.
