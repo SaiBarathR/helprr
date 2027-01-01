@@ -130,6 +130,6 @@ describe('docker-entrypoint.sh and a failed migration', () => {
     expect(result.status).toBe(1);
     expect(result.stdout).toBe('');
     expect(result.stderr).toContain('P3009');
-    expect(result.stderr).toContain('/maintain/update/#if-an-update-is-cut-off');
+    expect(result.stderr).toContain('/troubleshooting/#helprr-restarts-again-and-again-after-an-update');
   });
 });

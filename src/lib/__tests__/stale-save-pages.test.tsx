@@ -2,7 +2,7 @@
 import type { ReactNode } from 'react';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -13,12 +13,14 @@ vi.mock('@/app/(app)/cleanup/_components/use-scope-options', () => ({
   useScopeOptions: () => ({ categories: [], tags: [], trackerDomains: [], loading: false }),
 }));
 
+import { DownloadCleanerTab } from '@/app/(app)/cleanup/_components/download-cleaner-tab';
 import { LibraryCleanupTab } from '@/app/(app)/cleanup/_components/library-cleanup-tab';
 import { QueueCleanerTab } from '@/app/(app)/cleanup/_components/queue-cleaner-tab';
 import TwitchRules from '@/app/(app)/settings/twitch/rules/page';
 import YoutubeRules from '@/app/(app)/settings/youtube/rules/page';
 import { DiskLowSpaceAlerts } from '@/components/settings/disk-low-space-alerts';
 import { DEFAULT_LIBRARY_CLEANUP_SETTINGS } from '@/lib/library-cleanup/config';
+import { refreshAfterReconnect } from '@/lib/reconnect-queries';
 import { YOUTUBE_BUILT_IN_POLICY } from '@/lib/youtube/policy';
 import { toast } from 'sonner';
 
@@ -26,6 +28,10 @@ const queueConfig = {
   enabled: true, intervalMinutes: 5, ignoredDownloads: [], processNoContentId: false, downloadingMetadataMaxStrikes: 0, removeUnknownPrivacyMetadata: false,
   failedImport: { maxStrikes: 0, ignorePrivate: false, deletePrivate: false, skipIfNotFoundInClient: true, patternMode: 'exclude', patterns: [], changeCategory: false },
   reSearchAfterRemoval: true, autoRunMode: 'disabled', includeSonarr: true, includeRadarr: true, includeLidarr: true,
+};
+const downloadConfig = {
+  enabled: true, intervalMinutes: 5, ignoredDownloads: [], autoRemoveImportedEnabled: false, autoRemoveImportedCategories: [],
+  autoRemoveImportedDeleteFiles: false, autoRemoveImportedPrivacyType: 'both', autoRunMode: 'disabled',
 };
 const rules = { policy: { conditions: { titleInclude: ['a'] } }, typePolicies: { UPLOAD: { notify: true } } };
 const threshold = { diskId: 'd1', label: 'media', path: '/media', minFreeGb: 10, enabled: true };
@@ -36,7 +42,8 @@ let refuse: boolean;
 let client: QueryClient;
 
 const show = (page: ReactNode) => {
-  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  // refetchOnReconnect as in the app: only its own refresh reads again.
+  client = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnReconnect: false } } });
   render(<QueryClientProvider client={client}>{page}</QueryClientProvider>);
 };
 const retype = async (label: string, value: string) => {
@@ -54,6 +61,8 @@ beforeEach(() => {
     '/api/cleanup/queue/config': queueConfig,
     '/api/cleanup/queue/stall-rules': [],
     '/api/cleanup/queue/slow-rules': [],
+    '/api/cleanup/download/config': downloadConfig,
+    '/api/cleanup/download/seeding-rules': [],
     '/api/cleanup/library/config': DEFAULT_LIBRARY_CLEANUP_SETTINGS,
     '/api/leaving-soon': { items: [] },
     '/api/settings/disk-thresholds': { thresholds: [threshold], disks: [{ diskId: 'd1', label: 'media', path: '/media', freeSpace: 5e11, totalSpace: 1e12 }] },
@@ -86,6 +95,51 @@ describe('a save names what the page was opened with, and a refused one keeps wh
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Changed', expect.objectContaining({ action: expect.anything() })));
     expect(sent.at(-1)!.loaded).toEqual(loaded);
     expect(field.value).toBe(value);
+  });
+});
+
+// Settings changed elsewhere while the connection was away.
+describe.each([
+  ['Queue Cleaner', <QueueCleanerTab key="q" />, 'Run every, in minutes', '/api/cleanup/queue/config', (n: number) => ({ ...queueConfig, intervalMinutes: n })],
+  ['Download Cleaner', <DownloadCleanerTab key="d" />, 'Run every, in minutes', '/api/cleanup/download/config', (n: number) => ({ ...downloadConfig, intervalMinutes: n })],
+  ['Library cleanup', <LibraryCleanupTab key="l" />, 'Countdown', '/api/cleanup/library/config', (n: number) => ({ ...DEFAULT_LIBRARY_CLEANUP_SETTINGS, countdownDays: n })],
+])('%s after a reconnect', (_name, page, label, url, withNumber) => {
+  // React Query tells the page a moment after a read is done.
+  const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+  const refresh = () => client.invalidateQueries({ queryKey: ['cleanup'] });
+  const reconnect = async (stored: number) => {
+    answers[url] = withNumber(stored);
+    await act(() => refreshAfterReconnect(client, '/cleanup', new AbortController().signal));
+    await settle();
+  };
+
+  it('shows the current settings, but not over unsaved changes until asked', async () => {
+    show(page);
+    const field = await screen.findByLabelText(label) as HTMLInputElement;
+    await reconnect(20);
+    expect(field.value).toBe('20');
+    await retype(label, '30');
+    await reconnect(25);
+    expect(field.value).toBe('30');
+    await act(refresh);
+    await settle();
+    expect(field.value).toBe('25');
+  });
+
+  it('keeps changes made while a read waited for the connection', async () => {
+    show(page);
+    await screen.findByLabelText(label);
+    onlineManager.setOnline(false);
+    try {
+      await act(async () => { void refresh(); });
+      const field = await retype(label, '30');
+      answers[url] = withNumber(25);
+      act(() => onlineManager.setOnline(true));
+      await settle();
+      expect(field.value).toBe('30');
+    } finally {
+      onlineManager.setOnline(true);
+    }
   });
 });
 

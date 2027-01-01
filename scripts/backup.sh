@@ -201,6 +201,13 @@ if compose config --services 2>/dev/null | grep -qx helprr-init; then
   printf 'Saved the generated secrets: %s\n' "$secrets_file"
 fi
 
+# A JWT_SECRET in .env (setup-env.sh writes one) is on no volume, so it is not in the
+# backup; a new machine without it cannot read the tokens in the dump.
+if [ "$mode" = stable ] && grep -q "^JWT_SECRET=[\"']\{0,1\}[^\"']" "$env_file" 2>/dev/null; then
+  printf 'Keep a copy of .env with your backups too: its JWT_SECRET is not in them, and without it\n'
+  printf 'a restore on another machine cannot read stored sign-ins, tokens and two-step codes.\n'
+fi
+
 # Record the time of this backup so Settings → Backup & Restore can show it. Best
 # effort: a database whose Helprr release predates the column (update.sh backs up
 # before it pulls the new release) or that has no settings row yet is left as it is,

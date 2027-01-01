@@ -136,13 +136,16 @@ function RuleFields({ rule, onChange, label }: { rule: LibraryRule; onChange: (r
 
 export function LibraryCleanupTab({ onDirtyChange }: { onDirtyChange?: (dirty: boolean) => void }) {
   const queryClient = useQueryClient();
-  const configQuery = useQuery({
-    queryKey: CONFIG_KEY,
-    queryFn: async () => jsonOk<LibraryCleanupSettings>(await fetch('/api/cleanup/library/config')),
-  });
   const [draft, setDraft] = useState<LibraryCleanupSettings | null>(null);
   const [importExclusion, setImportExclusion] = useState(false);
   const [seededFrom, setSeededFrom] = useState<LibraryCleanupSettings | undefined>(undefined);
+  const dirty = Boolean(draft && seededFrom && JSON.stringify(draft) !== JSON.stringify(seededFrom));
+  const configQuery = useQuery({
+    queryKey: CONFIG_KEY,
+    queryFn: async () => jsonOk<LibraryCleanupSettings>(await fetch('/api/cleanup/library/config')),
+    // A reconnect refetch would replace unsaved changes with the saved settings.
+    meta: { refetchOnReconnect: !dirty },
+  });
   // Re-seed the form whenever the saved settings change (first load, save, refresh).
   if (configQuery.data && configQuery.data !== seededFrom) {
     setSeededFrom(configQuery.data);
@@ -150,8 +153,11 @@ export function LibraryCleanupTab({ onDirtyChange }: { onDirtyChange?: (dirty: b
     setImportExclusion(configQuery.data.importListExclusion);
   }
   const [saving, setSaving] = useState(false);
-  const dirty = Boolean(draft && configQuery.data && JSON.stringify(draft) !== JSON.stringify(configQuery.data));
   useEffect(() => { onDirtyChange?.(dirty); }, [dirty, onDirtyChange]);
+  // A read already on its way, or waiting for the connection, may not replace unsaved changes.
+  useEffect(() => {
+    if (dirty) void queryClient.cancelQueries({ queryKey: CONFIG_KEY });
+  }, [dirty, queryClient]);
 
   const [previewType, setPreviewType] = useState<LibraryMediaType>('movie');
   const [preview, setPreview] = useState<PreviewResponse | null>(null);

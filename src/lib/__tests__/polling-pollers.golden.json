@@ -25,6 +25,29 @@
    }
   },
   {
+   "notify": {
+    "eventType": "importFailed",
+    "title": "Main · Manual Import Required",
+    "body": "Main.Release.11 — No files found are eligible for import",
+    "metadata": {
+     "source": "sonarr",
+     "instanceId": "i1",
+     "instanceLabel": "Main",
+     "id": 11,
+     "seriesId": 7,
+     "seasonNumber": 1,
+     "episodeId": 81,
+     "qualityName": "WEBDL-1080p",
+     "tags": [
+      "kids"
+     ],
+     "redirect": "/activity?tab=failed&source=sonarr",
+     "state": "importPending"
+    },
+    "url": "/activity?tab=failed&source=sonarr"
+   }
+  },
+  {
    "pollingState.update": {
     "where": {
      "serviceConnectionId": "i2"
@@ -65,29 +88,6 @@
      ],
      "lastHealthHash": "unwarned:df5b4ecc7b649c7c88b37f476dc607f3"
     }
-   }
-  },
-  {
-   "notify": {
-    "eventType": "importFailed",
-    "title": "Main · Manual Import Required",
-    "body": "Main.Release.11 — No files found are eligible for import",
-    "metadata": {
-     "source": "sonarr",
-     "instanceId": "i1",
-     "instanceLabel": "Main",
-     "id": 11,
-     "seriesId": 7,
-     "seasonNumber": 1,
-     "episodeId": 81,
-     "qualityName": "WEBDL-1080p",
-     "tags": [
-      "kids"
-     ],
-     "redirect": "/activity?tab=failed&source=sonarr",
-     "state": "importPending"
-    },
-    "url": "/activity?tab=failed&source=sonarr"
    }
   },
   {
@@ -243,6 +243,27 @@
    }
   },
   {
+   "notify": {
+    "eventType": "importFailed",
+    "title": "Main · Movie Manual Import Required",
+    "body": "Main.Release.11 — No files found are eligible for import",
+    "metadata": {
+     "source": "radarr",
+     "instanceId": "i1",
+     "instanceLabel": "Main",
+     "id": 11,
+     "movieId": 51,
+     "qualityName": "WEBDL-1080p",
+     "tags": [
+      "kids"
+     ],
+     "redirect": "/activity?tab=failed&source=radarr",
+     "state": "importPending"
+    },
+    "url": "/activity?tab=failed&source=radarr"
+   }
+  },
+  {
    "pollingState.update": {
     "where": {
      "serviceConnectionId": "i2"
@@ -283,27 +304,6 @@
      ],
      "lastHealthHash": "unwarned:df5b4ecc7b649c7c88b37f476dc607f3"
     }
-   }
-  },
-  {
-   "notify": {
-    "eventType": "importFailed",
-    "title": "Main · Movie Manual Import Required",
-    "body": "Main.Release.11 — No files found are eligible for import",
-    "metadata": {
-     "source": "radarr",
-     "instanceId": "i1",
-     "instanceLabel": "Main",
-     "id": 11,
-     "movieId": 51,
-     "qualityName": "WEBDL-1080p",
-     "tags": [
-      "kids"
-     ],
-     "redirect": "/activity?tab=failed&source=radarr",
-     "state": "importPending"
-    },
-    "url": "/activity?tab=failed&source=radarr"
    }
   },
   {
@@ -453,6 +453,28 @@
    }
   },
   {
+   "notify": {
+    "eventType": "importFailed",
+    "title": "Main · Album Manual Import Required",
+    "body": "Main.Release.11 — No files found are eligible for import",
+    "metadata": {
+     "source": "lidarr",
+     "instanceId": "i1",
+     "instanceLabel": "Main",
+     "id": 11,
+     "artistId": 9,
+     "albumId": 101,
+     "qualityName": "WEBDL-1080p",
+     "tags": [
+      "jazz"
+     ],
+     "redirect": "/activity?tab=failed&source=lidarr",
+     "state": "importPending"
+    },
+    "url": "/activity?tab=failed&source=lidarr"
+   }
+  },
+  {
    "pollingState.update": {
     "where": {
      "serviceConnectionId": "i2"
@@ -493,28 +515,6 @@
      ],
      "lastHealthHash": "unwarned:df5b4ecc7b649c7c88b37f476dc607f3"
     }
-   }
-  },
-  {
-   "notify": {
-    "eventType": "importFailed",
-    "title": "Main · Album Manual Import Required",
-    "body": "Main.Release.11 — No files found are eligible for import",
-    "metadata": {
-     "source": "lidarr",
-     "instanceId": "i1",
-     "instanceLabel": "Main",
-     "id": 11,
-     "artistId": 9,
-     "albumId": 101,
-     "qualityName": "WEBDL-1080p",
-     "tags": [
-      "jazz"
-     ],
-     "redirect": "/activity?tab=failed&source=lidarr",
-     "state": "importPending"
-    },
-    "url": "/activity?tab=failed&source=lidarr"
    }
   },
   {
