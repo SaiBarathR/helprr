@@ -112,7 +112,8 @@ like any other notification, but it still shows in Notifications.
 
 With **Timing** set to **Daily digest**, the day's releases come together at the hour you
 choose. If Helprr, Sonarr, Radarr or Lidarr was down at that hour, what was missed goes out
-later the same day.
+later the same day. If you choose it after that hour, today's digest goes out at the next
+check.
 
 If a device stops getting notifications, turn them off and on again in **Settings →
 Notifications**. **Settings → Notifications → Devices** lists only your own devices,

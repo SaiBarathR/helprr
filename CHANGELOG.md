@@ -173,7 +173,8 @@ take this release's scripts before you update (see **For admins**).
 - Pushes about two apps, instances or groups no longer replace each other on the device,
   and devices are no longer removed after about a day without internet on the server.
 - The daily "Upcoming" digest goes out later the same day when Helprr or an app was down at
-  its hour.
+  its hour, and the same day when you choose it after that hour.
+- Quiet hours say that nothing is muted when From and Until are the same hour.
 - "Request Available" is not repeated for an older request that comes back among the newest
   50. The first request on an empty Seerr is announced. Low-disk alerts and imports are no
   longer sometimes sent twice.
@@ -257,7 +258,7 @@ take this release's scripts before you update (see **For admins**).
 - A page that failed to load part of the app reloads itself once instead of staying stuck.
 - The in-library tick no longer covers the rating on dashboard posters.
 - An open page refreshes itself soon after Helprr restarts, and Try again works on Calendar.
-- Approving a 4K request shows the 4K server's options.
+- Approving a member's 4K request that waits in Helprr shows the 4K server's options.
 - "1 album", "1 track", "1 episode", "1 movie" and "1 vote" are no longer plural.
 
 **Sign-in and connections**
