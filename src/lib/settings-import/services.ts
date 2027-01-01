@@ -49,21 +49,22 @@ export async function applyServiceConnectionInTxn(
   // their label is cosmetic.
   const isMulti = isMultiInstanceType(conn.type);
   const rawLabel = typeof conn.label === 'string' ? conn.label.trim() : '';
-  const label = isMulti
+  let label = isMulti
     ? (rawLabel || (isArrType(conn.type) ? conn.type : findServiceByType(conn.type)?.label || conn.type))
     : (rawLabel || findServiceByType(conn.type)?.label || conn.type);
 
   let existing = isMulti
     ? await tx.serviceConnection.findFirst({ where: { type: conn.type, label } })
     : await tx.serviceConnection.findFirst({ where: { type: conn.type } });
-  // The one qBittorrent of an older install was named "QBITTORRENT" or
-  // "qBittorrent" depending on its age, so a file's name may not match this
-  // install's: the connection at the same address is the same qBittorrent.
-  // A second row for it would be polled twice and leave every torrent "in two
-  // qBittorrents", which the cleaners skip.
-  if (!existing && conn.type === 'QBITTORRENT') {
+  // Renamed since the export (or an older install's "QBITTORRENT", now
+  // "qBittorrent"): the connection at the same address is the same app. A
+  // second row for it would be polled twice and list everything it holds twice,
+  // and the cleaners skip torrents that are "in two qBittorrents".
+  if (!existing && isMulti) {
     const sameType = await tx.serviceConnection.findMany({ where: { type: conn.type } });
     existing = sameType.find((row) => normalizeServiceUrl(row.url) === url) ?? null;
+    // A file without names (before there could be several) has none to give it.
+    if (existing && !rawLabel) label = existing.label;
   }
   // Stored secrets and token state belong to the address they were saved for:
   // a file that moves a connection must bring its own key, as an edit must.
