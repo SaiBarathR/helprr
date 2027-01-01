@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireUserCapability } from '@/lib/auth';
 import { withApiLogging } from '@/lib/api-logger';
+import { cleanupAnswerFor } from '@/lib/cleanup/shown-errors';
 import { runQueueCleanerCycle } from '@/lib/cleanup/queue-cleaner';
 import { runQueueCleanerExclusive } from '@/lib/cleanup/scheduler';
 import { consumeCleanupPreview, InvalidCleanupPreviewError } from '@/lib/cleanup/preview-store';
@@ -59,7 +60,7 @@ async function postHandler(req: NextRequest) {
         previewId: preview.previewId,
       });
     });
-    return NextResponse.json(serializeResult(result));
+    return NextResponse.json(cleanupAnswerFor(auth.user, serializeResult(result)));
   } catch (error) {
     if (error instanceof InvalidCleanupPreviewError) {
       return NextResponse.json({ error: error.message, code: 'PREVIEW_INVALID' }, { status: 409 });

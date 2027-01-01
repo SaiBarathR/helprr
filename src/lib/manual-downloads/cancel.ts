@@ -10,7 +10,7 @@ import type { SonarrClient } from '@/lib/sonarr-client';
 import { arrClientFor, SENDING_STATUSES, TERMINAL_STATUSES } from './preflight';
 import { titleInUse } from './title-use';
 import { claimFallback, fallbackTorrentHome, releaseClaim, type FallbackClaim } from './fallback';
-import { redactUpstreamText } from './redact';
+import { upstreamErrorText } from './redact';
 
 /**
  * Cancelling a manual download. Arr owns the download, so cancelling removes
@@ -65,7 +65,7 @@ export async function cancelManualDownload(download: ManualDownload, options: Ca
     return await cancelSteps(download, options, actor, claim);
   } catch (error) {
     // Back as it was, so it can be cancelled again.
-    await releaseClaim(claim, download.status, `Cancelling did not finish: ${redactUpstreamText(error instanceof Error ? error.message : String(error))}`, { lastError: download.lastError }).catch(() => false);
+    await releaseClaim(claim, download.status, `Cancelling did not finish: ${upstreamErrorText(error)}`, { lastError: download.lastError }).catch(() => false);
     throw error;
   }
 }

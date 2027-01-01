@@ -20,7 +20,7 @@ import {
 } from './preflight';
 import { moveTo, withEvents, type ManualDownloadWithEvents } from './send';
 import { applyMapping, arrPathCandidates, joinPath, qbittorrentHostInArr, samePath, splitPath, type ArrPathCandidate } from './path-mapping';
-import { redactUpstreamText } from './redact';
+import { upstreamErrorText } from './redact';
 
 /**
  * The advanced fallback (QBIT_REVIEWED): the user picks the torrent's files
@@ -77,8 +77,6 @@ const CHECKING = new Set(['checkingDL', 'checkingUP', 'checkingResumeData', 'mov
 /** qBittorrent states in which the files are not settled on disk yet. */
 export const SETTLING_STATES = new Set(['moving', 'checkingUP', 'checkingDL', 'checkingResumeData', 'metaDL', 'forcedMetaDL']);
 const appOf = (service: ManualDownloadService | string) => (service === 'RADARR' ? 'Radarr' : 'Sonarr');
-/** An error's text as kept on the workflow: upstream text can quote credentials. */
-const errorText = (error: unknown) => redactUpstreamText(error instanceof Error ? error.message : String(error));
 const isLost = (error: unknown) => error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025';
 
 type FolderListings = Map<string, ReturnType<RadarrClient['listFolder']>>;
@@ -349,7 +347,7 @@ export async function startFallbackDownload(
       void invalidateTaggedLibrary(input.service === 'RADARR' ? 'radarr' : 'sonarr', instance.id).catch(() => {});
     }
   } catch (error) {
-    await moveTo(id, 'FAILED', `${app} did not add ${target.title}: ${errorText(error)}`);
+    await moveTo(id, 'FAILED', `${app} did not add ${target.title}: ${upstreamErrorText(error)}`);
     return withEvents(id);
   }
 
@@ -366,7 +364,7 @@ export async function startFallbackDownload(
     await qbit.setFilePriority(hash, chosen, 1);
     await qbit.resumeTorrent(hash);
   } catch (error) {
-    await moveTo(id, 'BLOCKED', `qBittorrent did not start the download: ${errorText(error)}. Start it in qBittorrent, or cancel this download.`);
+    await moveTo(id, 'BLOCKED', `qBittorrent did not start the download: ${upstreamErrorText(error)}. Start it in qBittorrent, or cancel this download.`);
     return withEvents(id);
   }
   const count = torrent.files.filter((file) => file.selected).length;
@@ -844,7 +842,7 @@ async function submitAttempt(
         .filter((episode) => targetEpisodeIds.includes(episode.id))
         .map((episode) => [String(episode.id), episode.episodeFileId ?? 0]));
   } catch (error) {
-    return fail(`${app} did not answer: ${errorText(error)}. Import again.`);
+    return fail(`${app} did not answer: ${upstreamErrorText(error)}. Import again.`);
   }
 
   const sentAt = new Date();
@@ -885,11 +883,11 @@ async function submitAttempt(
     const taken = await findImportCommand(client, files.map((file) => file.path), sentAt).catch(() => null);
     if (taken) command = taken;
     // Arr's own 4xx: it did not take it. A gateway's 5xx in front of Arr says nothing about that.
-    else if (axios.isAxiosError(error) && error.response && error.response.status < 500) return fail(`${app} did not take the import: ${errorText(error)}. Import again.`);
+    else if (axios.isAxiosError(error) && error.response && error.response.status < 500) return fail(`${app} did not take the import: ${upstreamErrorText(error)}. Import again.`);
     else {
       // No answer, and no command to be seen (yet): never sent again on a guess. The
       // attempt stays kept, and the status worker settles it once the claim expires.
-      await underClaim(claim, { events: { create: { status: 'IMPORT_PENDING', message: `${app} did not answer the import (${errorText(error)}). Helprr checks in about ten minutes whether it took it.` } } });
+      await underClaim(claim, { events: { create: { status: 'IMPORT_PENDING', message: `${app} did not answer the import (${upstreamErrorText(error)}). Helprr checks in about ten minutes whether it took it.` } } });
       return null;
     }
   }

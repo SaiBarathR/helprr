@@ -25,6 +25,8 @@ const mocks = vi.hoisted(() => {
     initVapid: event('vapid'),
     seedInitialLayouts: vi.fn(async () => void events.push('layouts')),
     startCleanupJobs: vi.fn(async () => void events.push('cleanup')),
+    getSettings: vi.fn(),
+    checkStoredSecrets: vi.fn(),
   };
 });
 
@@ -53,16 +55,11 @@ vi.mock('@/lib/polling-service', () => ({
   pollingService: { start: mocks.pollingStart },
 }));
 vi.mock('@/lib/app-settings', () => ({
-  getOrCreateAppSettings: vi.fn(async () => ({
-    pollingIntervalSecs: 30,
-    timeZone: 'UTC',
-    logLevel: 'info',
-    logMaxFileMb: 50,
-    logRetentionDays: 30,
-    logEnabled: true,
-    logFailedRequestBodies: false,
-    logFailedResponseBodies: false,
-  })),
+  getOrCreateAppSettings: mocks.getSettings,
+}));
+vi.mock('@/lib/generated-secrets', () => ({
+  checkGeneratedSecretsAtStartup: vi.fn(async () => {}),
+  checkStoredSecretsAtStartup: mocks.checkStoredSecrets,
 }));
 vi.mock('@/lib/api-logger', () => ({ configureApiLogging: mocks.configureApiLogging }));
 vi.mock('@/lib/timezone', () => ({ setAppTimeZone: mocks.setAppTimeZone }));
@@ -78,6 +75,17 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.events.length = 0;
   process.env.NEXT_RUNTIME = 'nodejs';
+  mocks.checkStoredSecrets.mockResolvedValue(undefined);
+  mocks.getSettings.mockResolvedValue({
+    pollingIntervalSecs: 30,
+    timeZone: 'UTC',
+    logLevel: 'info',
+    logMaxFileMb: 50,
+    logRetentionDays: 30,
+    logEnabled: true,
+    logFailedRequestBodies: false,
+    logFailedResponseBodies: false,
+  });
 });
 
 afterAll(() => {
@@ -107,6 +115,26 @@ describe('server startup ordering', () => {
     }
     expect(mocks.pollingStart).toHaveBeenCalledWith(30_000);
     expect(mocks.startCleanupJobs).toHaveBeenCalledOnce();
+  });
+
+  it('never waits for the stored-secrets check', async () => {
+    mocks.checkStoredSecrets.mockReturnValue(new Promise(() => {}));
+    await register();
+    await vi.waitFor(() => expect(mocks.checkStoredSecrets).toHaveBeenCalledOnce());
+  });
+
+  it('leaves the stored-secrets check until the database answers', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      mocks.getSettings.mockRejectedValueOnce(new Error('database away'));
+      await register();
+      expect(mocks.checkStoredSecrets).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(5_000);
+      await vi.waitFor(() => expect(mocks.checkStoredSecrets).toHaveBeenCalledOnce());
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('gives route responses their length back, which films need in Safari', async () => {
