@@ -233,9 +233,9 @@ describe('approving a request for a title Seerr already has', () => {
 
   it('does not say approved for a season that still waits in Seerr, or failed there', async () => {
     create = noSeasons;
-    for (const status of [1, 4]) {
+    for (const [status, season] of [[1, 3], [4, 3], [1, 4], [4, 4]]) {
       mocks.rows = [];
-      title = show({ status: 4, seasons: [{ seasonNumber: 1, status: 5 }, { seasonNumber: 2, status: 3 }], requests: [request(status, [2])] });
+      title = show({ status: 4, seasons: [{ seasonNumber: 1, status: 5 }, { seasonNumber: 2, status: season }], requests: [request(status, [2])] });
       wait('anna', series([1, 2]));
       const res = await approveFirst();
       expect(res.status).toBe(409);

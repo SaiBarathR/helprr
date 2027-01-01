@@ -104,7 +104,7 @@ export function CancelManualDownloadDialog({ open, onOpenChange, download, busy,
             </p>
           )}
           {/* The app forgets the cancel together with the title; the torrent is still in its category. */}
-          {!fallback && !choices.removeFromClient && choices.removeTitle && (
+          {!fallback && !choices.removeFromClient && choices.removeTitle && arrDeletes.deletes.length === 0 && (
             <p className="text-xs text-muted-foreground">
               Once the title is gone, {app} can pick this torrent up again.
             </p>

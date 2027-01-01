@@ -107,6 +107,17 @@ describe('CancelManualDownloadDialog', () => {
     expect(note()).toBeNull();
   });
 
+  it('does not say so when the app deletes the blocklisted torrent itself', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => Response.json(url.startsWith('/api/radarr/downloadclient')
+      ? [{ id: 2, name: 'qBittorrent', removeCompletedDownloads: true, removeFailedDownloads: true }]
+      : { names: [], complete: true })));
+    open(vi.fn(), { createdArrItem: true });
+    await userEvent.click(screen.getByRole('checkbox', { name: /Delete the torrent and its data/ }));
+    await userEvent.click(screen.getByRole('checkbox', { name: /Blocklist this release/ }));
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Radarr deletes it'));
+    expect(screen.queryByText(/pick this torrent up again/)).toBeNull();
+  });
+
   it("does not say so for a torrent of Helprr's own, which the app never had", async () => {
     vi.stubGlobal('fetch', vi.fn(async () => Response.json({ names: [], complete: true })));
     open(vi.fn(), { mode: 'QBIT_REVIEWED', createdArrItem: true });

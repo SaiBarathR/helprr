@@ -87,9 +87,8 @@ export async function approvedInSeerr(
   const has = (status: SeerrMediaStatus | undefined, requestStatuses: SeerrRequestStatus[]) =>
     requestStatuses.includes(SEERR_REQUEST_STATUS.APPROVED)
     || status === SEERR_MEDIA_STATUS.AVAILABLE
-    || status === SEERR_MEDIA_STATUS.PARTIALLY_AVAILABLE
-    // Without a request it was added in the app itself. A failed request leaves this status behind.
-    || (status === SEERR_MEDIA_STATUS.PROCESSING
+    // Under way without a request: it was added in the app itself. A failed request leaves "processing" behind.
+    || ((status === SEERR_MEDIA_STATUS.PROCESSING || status === SEERR_MEDIA_STATUS.PARTIALLY_AVAILABLE)
       && !requestStatuses.some((s) => s === SEERR_REQUEST_STATUS.PENDING_APPROVAL || s === SEERR_REQUEST_STATUS.FAILED));
 
   const title = { mediaType, tmdbId, is4k };
