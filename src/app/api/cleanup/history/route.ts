@@ -3,6 +3,7 @@ import { CleanupAction, type Prisma } from '@prisma/client';
 import { prisma } from '@/lib/db';
 import { requireUserAnyCapability, requireUserCapability } from '@/lib/auth';
 import { withApiLogging } from '@/lib/api-logger';
+import { cleanupAnswerFor } from '@/lib/cleanup/shown-errors';
 import { parsePageParams } from '@/lib/pagination';
 import { recordRecordsDeleted } from '@/lib/security-audit';
 
@@ -114,7 +115,7 @@ async function getHandler(req: NextRequest) {
     page,
     pageSize,
     total,
-    records: rows.map(serialize),
+    records: cleanupAnswerFor(auth.user, rows.map(serialize)),
   });
 }
 

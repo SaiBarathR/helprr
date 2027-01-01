@@ -54,6 +54,8 @@ vi.mock('@/lib/db', () => {
 import { POST as park } from '@/app/api/seerr/requests/route';
 import { POST as approve } from '@/app/api/seerr/pending-requests/[id]/approve/route';
 import { DELETE as decline } from '@/app/api/seerr/pending-requests/[id]/route';
+import { POST as approveInSeerr } from '@/app/api/seerr/requests/[id]/approve/route';
+import { PUT as editInSeerr } from '@/app/api/seerr/requests/[id]/route';
 import { GET as serviceOptions } from '@/app/api/seerr/service/[service]/route';
 
 // A Seerr with an HD and a 4K Radarr, a second HD one, and one Sonarr.
@@ -68,6 +70,7 @@ const options = (profiles: number[], folders: string[], tags: number[] = []) => 
 });
 let seerr: Record<string, unknown>;
 let created: Array<Record<string, unknown>>;
+let edited: Array<Record<string, unknown>>;
 let createdStatus = 2;
 let asked: string[];
 let server: Server;
@@ -78,8 +81,9 @@ beforeAll(async () => {
     let text = '';
     for await (const chunk of req) text += chunk;
     if (req.method === 'POST' && path === '/request') created.push(JSON.parse(text));
+    else if (req.method === 'PUT') edited.push(JSON.parse(text));
     else asked.push(path);
-    const answer = req.method === 'POST' ? { id: 50, status: createdStatus } : seerr[path];
+    const answer = req.method !== 'GET' ? { id: 50, status: createdStatus } : seerr[path];
     res.writeHead(answer ? 200 : 500, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify(answer ?? { message: 'Unable to reach Radarr' }));
   });
@@ -91,6 +95,7 @@ afterAll(() => { server.close(); });
 beforeEach(() => {
   rows.length = 0;
   created = [];
+  edited = [];
   asked = [];
   mocks.notify.mockClear();
   seerr = {
@@ -124,6 +129,17 @@ const waiting = (choices: Record<string, unknown>) => {
   });
 };
 
+const admin = { id: 'admin-1', role: 'admin', template: 'admin', permissions: {}, seerrUserId: '1', displayName: 'Boss' };
+const asAdmin = async (act: () => Promise<Response>) => {
+  const before = mocks.user;
+  mocks.user = admin;
+  try {
+    return await act();
+  } finally {
+    mocks.user = before;
+  }
+};
+
 describe('what a member chose for a request, on its way to Seerr', () => {
   it('never carries a made-up folder to Seerr', async () => {
     await post({ rootFolder: '/etc/made-up' });
@@ -134,7 +150,6 @@ describe('what a member chose for a request, on its way to Seerr', () => {
 
 // An admin's list holds everyone's notices, so "Your request" would read as the admin's own.
 describe('the answer a member gets', () => {
-  const admin = { id: 'admin-1', role: 'admin', template: 'admin', permissions: {}, seerrUserId: '1', displayName: 'Boss' };
   const bodies = () => mocks.notify.mock.calls.map(([event]) => [event.body, event.userIds]);
   it.each([
     ['approved', () => approveRow()],
@@ -330,7 +345,7 @@ describe('approving a waiting request', () => {
 
   it("leaves the admin's own values to Seerr, without asking for its options", async () => {
     waiting({ profileId: 6 });
-    expect((await approveRow({ serverId: 5, profileId: 77, rootFolder: '/admin', tags: [55] })).status).toBe(200);
+    expect((await asAdmin(() => approveRow({ serverId: 5, profileId: 77, rootFolder: '/admin', tags: [55] }))).status).toBe(200);
     expect(created).toEqual([expect.objectContaining({ serverId: 5, profileId: 77, rootFolder: '/admin', tags: [55] })]);
     expect(asked).toEqual([]);
   });
@@ -369,5 +384,82 @@ describe("GET /api/seerr/service, the sheets' options", () => {
     expect(await load({ 'requests.create': false, 'requests.approve': true }, '?serverId=2')).toEqual({ status: 200, serverId: 2 });
     expect(await load({ 'requests.approve': true }, '?serverId=1')).toEqual({ status: 200, serverId: 0 });
     expect(await load({ 'requests.approve': true }, '?serverId=1&is4k=true')).toEqual({ status: 200, serverId: 1 });
+  });
+});
+
+describe('an approver who is no admin', () => {
+  const send = (handler: typeof editInSeerr) => (body: Record<string, unknown>) => handler(
+    new NextRequest('http://localhost/api/seerr/requests/40', { method: 'POST', body: JSON.stringify({ mediaType: 'movie', ...body }) }),
+    { params: Promise.resolve({ id: '40' }) },
+  );
+  const ways = [['approves it with', send(approveInSeerr)], ['edits it to', send(editInSeerr)]] as const;
+  const unoffered = [
+    ['folder', { rootFolder: '/etc/made-up' }, 'root folder'],
+    ['server', { serverId: 9, profileId: 4 }, 'server'],
+    ['tag', { tags: [1, 99] }, 'tag'],
+  ] as const;
+
+  it.each(unoffered)('approves no waiting request with a %s of their own that Seerr does not offer', async (_what, choices, named) => {
+    waiting({ serverId: 0, profileId: 6, tags: [1] });
+    const res = await approveRow(choices);
+    expect(created).toEqual([]);
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toContain(`the ${named} chosen`);
+    expect(rows).toHaveLength(1);
+
+    expect((await asAdmin(() => approveRow({ profileId: null, tags: null, ...choices }))).status).toBe(200);
+  });
+
+  describe.each(ways)('on a request already in Seerr, %s', (_way, act) => {
+    beforeEach(() => { seerr['/request/40'] = { id: 40, type: 'movie', is4k: false, status: 1 }; });
+
+    it.each(unoffered)('no %s Seerr does not offer', async (_what, choices, named) => {
+      const res = await act(choices);
+      expect(edited).toEqual([]);
+      expect(res.status).toBe(400);
+      expect((await res.json()).error).toBe(`Seerr does not offer the chosen ${named}. Choose again.`);
+      expect(asked).not.toContain('/request/40/approve');
+    });
+
+    it('what Seerr offers, for the kind of request Seerr says it is', async () => {
+      expect((await act({ serverId: 0, profileId: 6, rootFolder: '/movies-kids', tags: [1] })).status).toBe(200);
+      expect(edited).toHaveLength(1);
+      seerr['/request/40'] = { id: 40, type: 'movie', is4k: true, status: 1 };
+      expect((await act({ rootFolder: '/movies' })).status).toBe(400);
+      expect((await act({ mediaType: 'tv', rootFolder: '/tv' })).status).toBe(400);
+      expect((await act({ rootFolder: '/movies-4k' })).status).toBe(200);
+      expect(edited).toHaveLength(2);
+    });
+
+    it('what the request has already, though Seerr no longer offers it', async () => {
+      const had = { serverId: 2, profileId: 7, rootFolder: '/old', tags: [5] };
+      seerr['/request/40'] = { id: 40, type: 'movie', is4k: false, status: 1, ...had };
+      expect((await act(had)).status).toBe(200);
+      expect((await act({ ...had, profileId: 4, tags: [] })).status).toBe(200);
+      expect(edited).toHaveLength(2);
+    });
+
+    it("what the request's own server offers, not the default one", async () => {
+      seerr['/request/40'] = { id: 40, type: 'movie', is4k: false, status: 1, serverId: 2, rootFolder: '/old' };
+      expect((await act({ rootFolder: '/movies' })).status).toBe(400);
+      expect((await act({ rootFolder: '/kids' })).status).toBe(200);
+      // Its folder there is no folder of the server it moves to.
+      expect((await act({ serverId: 0 })).status).toBe(400);
+      expect((await act({ serverId: 0, rootFolder: '/old' })).status).toBe(400);
+      expect((await act({ serverId: 0, rootFolder: '/movies' })).status).toBe(200);
+      expect(edited).toHaveLength(2);
+
+      // Nor when Seerr stored no server for it.
+      seerr['/request/40'] = { id: 40, type: 'movie', is4k: false, status: 1, serverId: null, profileId: 6, rootFolder: '/movies-kids' };
+      expect((await act({ serverId: 2 })).status).toBe(400);
+      expect((await act({ serverId: 2, profileId: 6, rootFolder: '/movies-kids' })).status).toBe(400);
+      expect((await act({ serverId: 0, profileId: 6, rootFolder: '/movies-kids' })).status).toBe(200);
+      expect(edited).toHaveLength(3);
+    });
+
+    it("leaves an admin's own choices to Seerr", async () => {
+      expect((await asAdmin(() => act({ serverId: 9, rootFolder: '/admin' }))).status).toBe(200);
+      expect(edited).toEqual([expect.objectContaining({ serverId: 9, rootFolder: '/admin' })]);
+    });
   });
 });

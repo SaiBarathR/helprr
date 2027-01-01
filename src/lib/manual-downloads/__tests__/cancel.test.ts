@@ -277,6 +277,7 @@ describe('cancelling a manual download', () => {
         { id: 'md1', at: expect.any(Date) }, 'NEEDS_MAPPING', expect.stringMatching(/^Cancelling did not finish: .*refused$/), { lastError: 'Confirm what the files are.' },
       );
       expect(String(mocks.release.mock.calls[0][2])).not.toContain('hunter2');
+      expect(String(mocks.release.mock.calls[0][2])).not.toContain('qbit:8080');
     });
   });
 });

@@ -7,13 +7,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
  * saving a connection with a mistyped key sent the user to the sign-in page.
  */
 
-const mocks = vi.hoisted(() => ({ auth: vi.fn(), upstream: vi.fn(), findFirst: vi.fn() }));
+const mocks = vi.hoisted(() => ({ auth: vi.fn(), upstream: vi.fn(), findFirst: vi.fn(), create: vi.fn() }));
 const upstreamError = (status: number) => Object.assign(new Error(`Request failed with status code ${status}`), { response: { status } });
 
 vi.mock('@/lib/auth', () => ({ requireUserCapability: mocks.auth }));
 vi.mock('@/lib/api-logger', () => ({ withApiLogging: (fn: unknown) => fn }));
 vi.mock('@/lib/db', () => ({
-  prisma: { serviceConnection: { findFirst: mocks.findFirst, findUnique: vi.fn(), update: vi.fn(), create: vi.fn() } },
+  prisma: { serviceConnection: { findFirst: mocks.findFirst, findUnique: vi.fn(), update: vi.fn(), create: mocks.create } },
 }));
 vi.mock('@/lib/sonarr-client', () => ({ SonarrClient: class { getSystemStatus = mocks.upstream; } }));
 vi.mock('@/lib/radarr-client', () => ({ RadarrClient: class {} }));
@@ -23,7 +23,7 @@ vi.mock('@/lib/qbittorrent-client', () => {
   class QBittorrentLoginError extends Error {}
   return { QBittorrentLoginError, QBittorrentClient: class { getVersion = mocks.upstream; } };
 });
-vi.mock('@/lib/tmdb-client', () => ({ TmdbClient: class {} }));
+vi.mock('@/lib/tmdb-client', () => ({ TmdbClient: class { testAddress = mocks.upstream; } }));
 vi.mock('@/lib/seerr-client', () => ({ SeerrClient: class {} }));
 vi.mock('@/lib/jellyfin-client', () => ({
   JellyfinClient: class {
@@ -90,6 +90,25 @@ describe('a key the service turns down', () => {
     const res = await post(saveConnection, '/api/services', { type: 'JELLYFIN', url: 'http://jellyfin.lan:8096', apiKey: 'mistyped' });
     expect(res.status).toBe(400);
     expect(await res.json()).toEqual({ error: 'Invalid Jellyfin API key or Jellyfin rejected token auth' });
+  });
+
+  it('does not save a key TMDB refused', async () => {
+    mocks.upstream.mockRejectedValue(upstreamError(401));
+    const res = await post(saveConnection, '/api/services', { type: 'TMDB', url: 'https://api.themoviedb.org/3', apiKey: 'mistyped' });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'TMDB refused this API key, so it was not saved' });
+    expect(mocks.create).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['cannot be reached', Object.assign(new Error('getaddrinfo EAI_AGAIN'), { code: 'EAI_AGAIN' })],
+    ['is down', upstreamError(503)],
+  ])('still saves a TMDB key while TMDB %s', async (_why, error) => {
+    mocks.upstream.mockRejectedValue(error);
+    mocks.create.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => ({ id: 'c1', ...data }));
+    const res = await post(saveConnection, '/api/services', { type: 'TMDB', url: 'https://api.themoviedb.org/3', apiKey: 'typed' });
+    expect(res.status).toBe(200);
+    expect(mocks.create).toHaveBeenCalledOnce();
   });
 
   it.each([

@@ -816,6 +816,8 @@ export function RequestsListWidget({
           tmdbId={modal.req.media?.tmdbId ?? 0}
           title={modal.req.enriched.title ?? ''}
           requestId={modal.req.id}
+          is4k={modal.req.is4k}
+          initialServerId={modal.req.serverId}
           initialSeasons={modal.req.seasons?.map((s) => s.seasonNumber)}
           initialProfileId={modal.req.profileId ?? null}
           initialRootFolder={modal.req.rootFolder ?? null}

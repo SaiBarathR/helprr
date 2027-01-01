@@ -80,20 +80,23 @@ async function postHandler(
   // The stored choices are the member's, and may be older than the check they now
   // pass when a request is parked, or Seerr may have changed since. One that Seerr
   // does not offer is never sent, also not when the body repeats it; the row stays
-  // for the admin to choose again. What the admin chose instead is theirs.
+  // for the admin to choose again. What an admin chose instead is theirs; an approver
+  // who is no admin gets everything checked, as when a member makes a request.
+  const isAdmin = auth.user.role === 'admin';
   const fromMember = {
-    profileId: profileId === pending.profileId ? profileId : undefined,
-    rootFolder: rootFolder === pending.rootFolder ? rootFolder : undefined,
-    languageProfileId: languageProfileId === pending.languageProfileId ? languageProfileId : undefined,
-    tags: tags?.filter((tag) => storedTags?.includes(tag)),
+    profileId: !isAdmin || profileId === pending.profileId ? profileId : undefined,
+    rootFolder: !isAdmin || rootFolder === pending.rootFolder ? rootFolder : undefined,
+    languageProfileId: !isAdmin || languageProfileId === pending.languageProfileId ? languageProfileId : undefined,
+    tags: isAdmin ? tags?.filter((tag) => storedTags?.includes(tag)) : tags,
   };
-  const anyFromMember = serverId === pending.serverId || fromMember.profileId !== undefined
+  const serverFromMember = !isAdmin || serverId === pending.serverId;
+  const anyFromMember = serverFromMember || fromMember.profileId !== undefined
     || fromMember.rootFolder !== undefined || fromMember.languageProfileId !== undefined || !!fromMember.tags?.length;
   if (anyFromMember) {
     const refused = await findUnofferedChoices(mediaType, pending.is4k, { serverId, ...fromMember });
     if (!refused) return NextResponse.json({ error: CHOICES_UNCHECKED }, { status: 503 });
     // A server the admin chose is not the member's, only what goes with it is.
-    const refusedNames = choiceNames(serverId === pending.serverId ? refused : { ...refused, serverId: null });
+    const refusedNames = choiceNames(serverFromMember ? refused : { ...refused, serverId: null });
     if (refusedNames) {
       return NextResponse.json(
         { error: `Seerr does not offer the ${refusedNames} chosen for this request. Choose again to approve it.` },

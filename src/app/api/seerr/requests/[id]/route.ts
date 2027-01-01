@@ -4,6 +4,7 @@ import { requireUserCapability } from '@/lib/auth';
 import { withApiLogging } from '@/lib/api-logger';
 import { upstreamErrorResponse } from '@/lib/api-error';
 import { ownSeerrRequest, seerrRequestFor } from '@/lib/seerr-own-request';
+import { refuseUnofferedEdit } from '@/lib/seerr-refuse-choices';
 
 function parseId(raw: string): number | null {
   if (!/^\d+$/.test(raw)) return null;
@@ -101,15 +102,20 @@ async function putHandler(
       return NextResponse.json({ error: "mediaType must be 'movie' or 'tv'" }, { status: 400 });
     }
 
-    const client = await getSeerrClient();
-    const updated = await client.updateRequest(id, {
-      mediaType,
-      seasons: parseSeasons(body.seasons),
+    const choices = {
       serverId: typeof body.serverId === 'number' ? body.serverId : undefined,
       profileId: typeof body.profileId === 'number' ? body.profileId : undefined,
       rootFolder: typeof body.rootFolder === 'string' && body.rootFolder ? body.rootFolder : undefined,
       languageProfileId: typeof body.languageProfileId === 'number' ? body.languageProfileId : undefined,
       tags: parseTags(body.tags),
+    };
+    const client = await getSeerrClient();
+    const refused = await refuseUnofferedEdit(auth.user, client, id, choices);
+    if (refused) return refused;
+    const updated = await client.updateRequest(id, {
+      mediaType,
+      seasons: parseSeasons(body.seasons),
+      ...choices,
       userId: typeof body.requestAs === 'number' && body.requestAs > 0 ? body.requestAs : undefined,
     });
     return NextResponse.json(seerrRequestFor(auth.user, updated));

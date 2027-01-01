@@ -343,6 +343,9 @@ describe('sending a film to Radarr', () => {
 
     expect(download.status).toBe('FAILED');
     expect(download.lastError).not.toContain('shows up');
+    // Members can read it; the address is for those who manage the connections.
+    expect(download.lastError).toContain('ECONNREFUSED');
+    expect(download.lastError).not.toContain('127.0.0.1');
     expect(mocks.client.lookupMovie).not.toHaveBeenCalled();
   });
 

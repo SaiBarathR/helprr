@@ -327,10 +327,11 @@ export default function ServiceStatusPage() {
             {secrets.lostSecret && (
               <div className="grouped-row items-start bg-amber-500/[0.06]" role="alert">
                 <div className="min-w-0 flex-1 text-xs text-amber-300 light:text-amber-700">
-                  The session secret is newer than some accounts, so the one before it was lost (the
-                  helprr-secrets volume was removed or replaced, or JWT_SECRET is no longer in .env). Stored
-                  service sign-ins cannot be read and everyone had to sign in again. To undo this, restore the
-                  volume from a backup, or put the old JWT_SECRET back in .env.
+                  The session secret is not the one this data was made with. The old one was lost or changed
+                  (the helprr-secrets volume was removed or replaced, or JWT_SECRET in .env is different or
+                  missing). Stored service sign-ins cannot be read and everyone had to sign in again. To undo
+                  this, put the old JWT_SECRET back in .env. If Helprr made the old one, leave JWT_SECRET out
+                  of .env and restore the volume from a backup.
                 </div>
               </div>
             )}

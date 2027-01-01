@@ -9,9 +9,9 @@ import { withApiLogging } from '@/lib/api-logger';
 import { logger } from '@/lib/logger';
 import { tmdbImageUrl } from '@/lib/discover';
 import { getLibraryLookups } from '@/lib/watchlist-library-lookup';
-import { CHOICES_UNCHECKED, findUnofferedChoices, getCachedSeerrMediaDetail, withVersion } from '@/lib/seerr-helpers';
+import { getCachedSeerrMediaDetail, withVersion } from '@/lib/seerr-helpers';
 import { ownSeerrRequest } from '@/lib/seerr-own-request';
-import { choiceNames, type SeerrChoices } from '@/lib/seerr-choices';
+import { refuseUnoffered } from '@/lib/seerr-refuse-choices';
 import { parseInt32, parseSkipTake } from '@/lib/pagination';
 import type {
   EnrichedSeerrRequest,
@@ -246,18 +246,6 @@ async function noteRequestForRecommendations(
   } catch (err) {
     logger.warn('Request not recorded for recommendations', { err }, { scope: 'api/seerr/requests' });
   }
-}
-
-/** The answer to a member's request with an option Seerr does not offer, or cannot confirm; null when all are fine. */
-async function refuseUnoffered(mediaType: 'movie' | 'tv', is4k: boolean, choices: SeerrChoices): Promise<NextResponse | null> {
-  const refused = await findUnofferedChoices(mediaType, is4k, choices);
-  if (!refused) return NextResponse.json({ error: CHOICES_UNCHECKED }, { status: 503 });
-  const refusedNames = choiceNames(refused);
-  if (!refusedNames) return null;
-  return NextResponse.json(
-    { error: `Seerr does not offer the chosen ${refusedNames}. Choose again.` },
-    { status: 400 }
-  );
 }
 
 async function postHandler(request: NextRequest): Promise<NextResponse> {
