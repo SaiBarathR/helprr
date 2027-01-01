@@ -124,7 +124,9 @@ export function connectionFailure(error: unknown, url: string, context: HintCont
 export function withoutAddress(message: string): string {
   return message
     .replace(/\b(E(?!RROR\b)[A-Z][A-Z_]+) [^\s,;]+( - Local \([^)]*\))?/g, '$1')
-    .replace(/(does not match certificate's altnames).*/, '$1');
+    .replace(/(does not match certificate's altnames).*/, '$1')
+    // A refused redirect names both addresses (redirect-guard.ts).
+    .replace(/(?: (?:from|to))? ?\bhttps?:\/\/[^\s,;()"']+?(?=:?(?:[\s,;()"']|$))/g, '');
 }
 
 let gatewayCheck: { at: number; resolves: Promise<boolean> } | null = null;

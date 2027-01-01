@@ -106,6 +106,7 @@ vi.mock('../send', () => ({
 vi.mock('../preflight', async (importOriginal) => ({ ...(await importOriginal<typeof import('../preflight')>()), arrClientFor: () => mocks.arr }));
 
 import { AxiosError, AxiosHeaders } from 'axios';
+import { prisma } from '@/lib/db';
 import { checkFallback, fallbackImportProof, importFallback, settleDownloaded, startFallbackDownload } from '../fallback';
 
 const HASH = '382CC016FF22946008ECDDCB0DDA820F42B0CD5A';
@@ -668,11 +669,14 @@ describe("importing the user's decisions", () => {
   });
 
   it('never offers to import again when Arr did not answer and its commands cannot be read', async () => {
-    mocks.arr.submitManualImport.mockRejectedValue(new AxiosError('timeout of 30000ms exceeded', 'ECONNABORTED'));
+    mocks.arr.submitManualImport.mockRejectedValue(new AxiosError('connect ETIMEDOUT 10.0.0.5:7878', 'ETIMEDOUT'));
     mocks.arr.getCommands.mockRejectedValue(new AxiosError('timeout of 30000ms exceeded', 'ECONNABORTED'));
     await importFallback(scanned('RADARR'), mocks.arr as never, [{ fileId: 'f0', decision: 'IMPORT' }], actor);
     expect(mocks.rows.get('md1')).toEqual(expect.objectContaining({ status: 'IMPORT_PENDING', importSentAt: expect.any(Date) }));
     expect(mocks.moves.map((move) => move.status)).toEqual(['IMPORT_PENDING']);
+    expect(prisma.manualDownload.update).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ events: { create: { status: 'IMPORT_PENDING', message: expect.stringContaining('did not answer the import (connect ETIMEDOUT)') } } }),
+    }));
 
     // Once the claim expires, the status worker settles it from Arr's history.
     const sent = mocks.rows.get('md1')!.importSentAt as Date;
