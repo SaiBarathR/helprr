@@ -130,6 +130,9 @@ Off by default. In **Settings → YouTube**, choose whose watching counts and tu
 You can change the days globally or per channel.
 
 - Watching is the only thing that clears a video. An unwatched video never clears.
+- **A video under 5 minutes counts as watched after about 5% of it**, because Jellyfin does it
+  that way: a 2-minute video after about 6 seconds. So a short video you only opened can be
+  deleted too. Set it to **Keep forever**, or mark it unwatched, to keep it.
 - A video you download again stays until it is watched again, even if Jellyfin still shows it
   as watched.
 - **Keep forever** always wins, and the Library shows **Clears 4 Nov** so it is never a
@@ -137,7 +140,8 @@ You can change the days globally or per channel.
 - Anything in doubt stops the sweep and shows why in Settings: Jellyfin down, the viewer
   gone, or the connection changed.
 - At most 20 files clear in a sweep and 50 in a day. Going over pauses cleanup and sends
-  a notification, so a bad rule cannot empty the library.
+  a notification to people who can change the YouTube settings, so a bad rule cannot empty
+  the library.
 - Jellyfin's played flag is the only signal, so jumping to the end counts as watched. So does
   **Mark as watched** on the YouTube pages, and the days then start from that moment. Marking
   several videos tells you first if that lets this rule delete any of them. Videos marked
@@ -169,8 +173,11 @@ YouTube can sign an account out, and using one with yt-dlp is against its terms.
 
 Helprr keeps only YouTube and Google cookies, stores them encrypted and never shows them
 again. They are used only for a video that needs them, and every other video runs
-without them. If the account stops working, those downloads stop at once and a
-notification asks for a new export, because repeated failed logins could harm it.
+without them. If the account stops working, those downloads stop at once and people who can
+change the YouTube settings are asked for a new export, because repeated failed logins could
+harm it. **Not
+confirmed yet** in Settings means the last video that needed the account failed for another
+reason, so Helprr can't tell yet whether the account works.
 
 ## When something goes wrong
 
@@ -188,7 +195,8 @@ notification asks for a new export, because repeated failed logins could harm it
 
 If downloads broke after a yt-dlp update, go to **Settings → YouTube → Tool version** and
 type the version that worked, such as `2026.12.12`. Helprr installs it once no download is
-running. If it cannot, it keeps the version it has and says so there.
+running. If it cannot, it keeps the version it has, says so there and in
+**YouTube → Queue**, and tries again every half hour.
 
 A pinned version stays until you clear the field. Until then the **Update** button and
 automatic updates do not change YouTube's yt-dlp. When you clear it, Helprr keeps the

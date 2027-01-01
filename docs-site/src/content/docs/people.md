@@ -14,11 +14,12 @@ Each person gets their own account in **Settings → Users**. Helprr has two tem
 For each person you can switch single permissions on or off on top of their template.
 Anything not given is refused, including permissions added in later versions.
 
-Downloads, history, calendar entries, random picks and notifications follow the library
-they belong to: without **View series**, **View movies** or **View music** a person sees
-and hears nothing from Sonarr, Radarr or Lidarr. Renaming files and **Organize** need the
-title's **Manage files** permission, and for music the **Manage music files**
-permission. Polling, refresh intervals, Region and the server time zone in
+Downloads, history, calendar entries, random picks, recommendations and notifications follow
+the library they belong to: without **View series**, **View movies** or **View music** a
+person sees and hears nothing there from Sonarr, Radarr or Lidarr. Discover, Anime and
+requests still say whether a title is already in the library. Renaming files
+and **Organize** need **Manage movie files**, **Manage episode files** or **Manage music files**.
+Polling, refresh intervals, Region and the server time zone in
 **Settings → Preferences** are shown only to admins. The Jellyfin connection's default user
 and custom headers are admin-only too, like its address and key.
 **Search Prowlarr indexers** lets a member search from Prowlarr's **Search** tab (it needs
@@ -27,6 +28,11 @@ Radarr still needs **Manage Prowlarr**, which includes searching.
 **Logging settings** also lets a member delete all log files, and **Storage / cache**
 lets them clear the cleanup history. Only an admin can turn failed request and response
 bodies on or off in **Settings → Logging**, because those bodies can hold other people's data.
+
+If another admin changed the same person's permissions after you opened the page, Helprr
+refuses your change and shows the current permissions; tap the switch again if you still
+want it. Other settings pages that save a whole form, such as the cleaners, say so too and
+keep what you typed. **Load current** then shows the newer settings in its place.
 
 Giving someone admin asks you to confirm it is you: adding an admin, making someone
 admin, setting another admin's password or Jellyfin account, and making a reset or invite
@@ -128,6 +134,9 @@ itself either, because Helprr re-creates it on every start while `APP_PASSWORD` 
 Admins see one group per person, newest sign-in first, with this device at the top of
 their own list. A sign-in lasts at most 30 days, and ends sooner if the device does not
 use Helprr for 14 days; push notifications keep arriving either way.
+When a sign-in has ended, the next thing you do in Helprr opens the sign-in page, and signing
+in brings you back to the page you were on. If you had typed something, the page stays open
+with a **Sign in** button, so you can copy it first.
 Changing someone's password in **Settings → Users** signs them out everywhere, including
 an admin changing their own. Changing your own password in **Settings → Account** signs
 out your other devices and keeps this one signed in. The

@@ -20,14 +20,20 @@ curl -fsSL -o scripts/setup-env.sh "$HELPRR_ASSET_BASE/setup-env.sh"
 curl -fsSL -o scripts/backup.sh "$HELPRR_ASSET_BASE/backup.sh"
 curl -fsSL -o scripts/update.sh "$HELPRR_ASSET_BASE/update.sh"
 chmod 700 scripts/setup-env.sh scripts/backup.sh scripts/update.sh
-# Set HELPRR_VERSION=X.Y.Z in .env after reviewing the release notes.
+```
+
+Read the release notes and set `HELPRR_VERSION=X.Y.Z` in `.env`. If an older version
+stays there, the update keeps that version. Then:
+
+```bash
 ./scripts/update.sh
 ```
 
 `update.sh` first runs `backup.sh` and stops if the backup or its validation fails,
 so nothing is pulled or restarted without a validated backup. It then pulls the image
 and replaces the Helprr app container, waits up to five minutes for it to report
-healthy, and checks `/api/ready` from inside the container. With the Twitch or YouTube
+healthy, checks `/api/ready` from inside the container, and names the image that now runs.
+With the Twitch or YouTube
 worker turned on, the worker follows; a download it was running starts again on the new
 one. The dump path it prints is the restore point if you need to roll back. `--keep N` is
 passed to `backup.sh`.
@@ -100,7 +106,8 @@ docker compose up -d
 To stay on an exact version instead of a channel, set `HELPRR_VERSION` in
 `.env` (for example `HELPRR_VERSION=1.0.0`) and re-run `./scripts/update.sh` (or the
 Docker commands above) to move between versions. Downgrading across releases is not supported once a
-newer version has applied its migrations — restore the matching backup instead.
+newer version has applied its migrations — restore the matching backup instead. Without it,
+the older version starts but never reports ready; releases after 1.19.1 say why in their log.
 
 ## If an update is cut off
 

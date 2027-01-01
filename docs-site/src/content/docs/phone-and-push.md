@@ -53,9 +53,10 @@ and their all-clear, a service going down or coming back, and security alerts.
 A Sonarr, Radarr or Lidarr **Health Warning** opens that instance's health in
 **Settings → Service status**: each check's type, message and a link to the app's
 own help. Tap an instance's row there to see it any time. When all of the
-warnings of Sonarr, Radarr or Prowlarr have cleared and stayed clear for 2 minutes,
+warnings of Sonarr, Radarr, Lidarr or Prowlarr have cleared and stayed clear for 2 minutes,
 **Health Restored** follows; a warning that clears and comes back within those 2
-minutes sends nothing. Each device can turn it
+minutes sends nothing, and neither does the end of a problem that was already there when
+you connected the app, as you got no warning for it. Each device can turn it
 off in **Settings → Notifications → Sonarr / Radarr**; a device from before starts with
 the choice it had for **Health Warning**.
 
@@ -108,6 +109,11 @@ Films and albums are released on a day, not at a time. With **Settings → Notif
 at the start of that day in each person's time zone. With the default 60 minutes, the
 notification comes at about 23:00 the evening before. During quiet hours it isn't sent,
 like any other notification, but it still shows in Notifications.
+
+With **Timing** set to **Daily digest**, the day's releases come together at the hour you
+choose. If Helprr, Sonarr, Radarr or Lidarr was down at that hour, what was missed goes out
+later the same day. If you choose it after that hour, today's digest goes out at the next
+check.
 
 If a device stops getting notifications, turn them off and on again in **Settings →
 Notifications**. **Settings → Notifications → Devices** lists only your own devices,

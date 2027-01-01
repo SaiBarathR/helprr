@@ -21,7 +21,9 @@ Then it:
    reach the machine at (a VM, or a machine on several networks), use the machine's own
    address on your network, with the same port.
 
-It never installs Docker and never overwrites an existing install.
+It never installs Docker and never overwrites an existing install. If Docker still has the
+data of an earlier Helprr whose folder was removed, it stops and says how to keep or delete
+that data.
 
 ## Read it first
 
@@ -43,7 +45,7 @@ they do not protect against a compromised release.
 | --- | --- |
 | `--dir DIR` | Install folder (default `./helprr`) |
 | `--port PORT` | Port to open Helprr on (default 3050) |
-| `--tz ZONE` | IANA timezone, such as `Europe/Berlin` (default: this computer's) |
+| `--tz ZONE` | IANA timezone, such as `Europe/Berlin` (default: this computer's). The installer stops if this computer doesn't know the name |
 | `--version X.Y.Z` | A specific release (default: the latest) |
 | `--no-start` | Set everything up, but do not start Helprr |
 | `--admin-password` | Create the admin from a generated `APP_PASSWORD`, instead of in the browser |

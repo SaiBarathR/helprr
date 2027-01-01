@@ -42,7 +42,8 @@ which limits it changes:
   on, the alternative ones. Helprr keeps a copy of your own alternative limits and puts
   them back when the rule ends or the alternative limits are switched off.
 
-When a rule ends, the limits it set go back: the regular ones to unlimited, the
+When a rule ends, also while Helprr is down, the limits it set go back (then at the next
+start): the regular ones to unlimited, the
 alternative ones to yours (new values you set while the rule held them count as yours).
 
 ## Adding links and exporting .torrent files
@@ -64,7 +65,9 @@ inactive seeding time, and what happens when a torrent reaches one: stop it, rem
 remove it with its files, or super seed). Everyone who sees torrents can read them; only
 admins can change them, since they apply to every torrent. Choosing to remove torrents asks
 first, and so does turning on or lowering a limit while torrents are removed at a limit
-(those already past it go at once). While queueing is off the queue buttons on a torrent stay off.
+(those already past it go at once). From qBittorrent 5.2, a torrent or its category can have
+its own choice of what happens, set in qBittorrent; Helprr leaves it as it is. While queueing is off the
+queue buttons on a torrent stay off.
 
 Admins also get **Torrents → Settings → Log**: qBittorrent's own messages, newest first,
 filtered by level, with **Load more** for older ones. It shows what qBittorrent keeps

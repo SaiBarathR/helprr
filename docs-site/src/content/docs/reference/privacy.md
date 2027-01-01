@@ -26,6 +26,12 @@ bundled. Every outbound request is one of these:
 - **Artwork.** The server fetches most posters and backdrops from TMDB, TheTVDB,
   fanart.tv, TVmaze, AniList, and Lidarr's image host, plus any host in
   `EXTRA_ALLOWED_IMAGE_HOSTS`, and serves them through its own image proxy.
+- **Twitch and YouTube**, only if you connect them. The server asks Twitch
+  (`api.twitch.tv`, `id.twitch.tv`) and YouTube (`www.googleapis.com`) for the channels
+  and videos you follow, and fetches their artwork. The worker downloads the videos from
+  Twitch and YouTube, and its download tools (yt-dlp and TwitchDownloader) from GitHub.
+- **Torrent links.** When someone adds a torrent by its `http://` or `https://` address,
+  the server fetches the file from there.
 - **Push notifications.** Notifications go through the push service of each
   subscribed browser (Apple, Google, Mozilla, or Microsoft), encrypted as Web Push
   requires.

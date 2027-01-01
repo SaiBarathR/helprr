@@ -46,7 +46,8 @@ an Intel GPU. It is off until you configure it, and needs a separate worker cont
 Auto-download is **off** by default: nothing downloads until you pick a video or
 turn on the switch and write rules. Sub-only VODs and 1440p need your browser's
 `auth-token` cookie, which grants full access to your Twitch account; changing your
-password or signing out everywhere revokes it, and logging out does not.
+password or signing out everywhere revokes it, and logging out does not. When the token
+stops working, people who can change the Twitch settings get a notification.
 
 A streamer's rule belongs to the streamer, not to whoever set it: while anyone is still
 subscribed, it keeps downloading. Unsubscribing tells you that someone else still is (an
@@ -68,6 +69,15 @@ which only change Helprr. You get the same two if your account is not linked to 
 not change what is watched, or cannot open that Jellyfin library. Marking a video watched starts the days of the "after it is
 watched" cleanup rule, from that moment. If that applies to your selection, Helprr says so
 before it marks them.
+
+Jellyfin counts a video under 5 minutes as watched after about 5% of it, so a short video you
+only opened can also show up when you preview that rule under **Settings → Twitch →
+Retention**. Set it to **Keep forever**, or mark it unwatched, to keep it.
+
+If yt-dlp or TwitchDownloader cannot be installed, Twitch keeps using the version it has,
+**Twitch → Queue** names the one that failed, and the worker tries again every half hour.
+YouTube downloads go on either way. To stay on a version, or go back to one, type it under
+**Settings → Twitch → Tool versions**; clear the field to follow updates again.
 
 ## What counts as new
 
