@@ -4,6 +4,7 @@ import { requireUserCapability } from '@/lib/auth';
 import { withApiLogging } from '@/lib/api-logger';
 import { upstreamErrorResponse } from '@/lib/api-error';
 import { seerrRequestFor } from '@/lib/seerr-own-request';
+import { refuseUnofferedEdit } from '@/lib/seerr-refuse-choices';
 
 function parseTags(value: unknown): number[] | undefined {
   if (!Array.isArray(value)) return undefined;
@@ -56,14 +57,19 @@ async function postHandler(
     const client = await getSeerrClient();
 
     if (hasOverrides && (mediaType === 'movie' || mediaType === 'tv')) {
-      await client.updateRequest(id, {
-        mediaType,
-        seasons: parseSeasons(body.seasons),
+      const choices = {
         serverId: typeof body.serverId === 'number' ? body.serverId : undefined,
         profileId: typeof body.profileId === 'number' ? body.profileId : undefined,
         rootFolder: typeof body.rootFolder === 'string' && body.rootFolder ? body.rootFolder : undefined,
         languageProfileId: typeof body.languageProfileId === 'number' ? body.languageProfileId : undefined,
         tags: parseTags(body.tags),
+      };
+      const refused = await refuseUnofferedEdit(auth.user, client, id, choices);
+      if (refused) return refused;
+      await client.updateRequest(id, {
+        mediaType,
+        seasons: parseSeasons(body.seasons),
+        ...choices,
         userId: typeof body.requestAs === 'number' && body.requestAs > 0 ? body.requestAs : undefined,
       });
     }
