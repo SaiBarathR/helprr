@@ -92,6 +92,8 @@ done
 ready=$(docker compose exec -T helprr wget -qO- http://127.0.0.1:3050/api/ready) ||
   fail 'Helprr is healthy but /api/ready did not report ready. See: docker compose logs helprr'
 printf 'Helprr is healthy and ready: %s\n' "$ready"
+# An exact HELPRR_VERSION left in .env keeps the old release, and everything above still succeeds.
+printf 'It runs %s (HELPRR_VERSION in .env chooses the version).\n' "$(docker inspect -f '{{.Config.Image}}' "$container")"
 
 # Only with the twitch or youtube profile. It starts after the app, which owns the
 # migrations it waits for; a job it was running is requeued, not lost.

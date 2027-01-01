@@ -43,6 +43,7 @@ vi.mock('@/lib/cache/badge-counts', () => ({
 vi.mock('@/lib/cache/tagged-library', () => ({
   getCachedTaggedLibrary: vi.fn(),
   invalidateTaggedLibrary: mocks.invalidateLibrary,
+  invalidateLibraryWithout: vi.fn(),
 }));
 
 vi.mock('@/lib/notification-service', () => ({

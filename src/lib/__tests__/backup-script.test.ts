@@ -111,6 +111,20 @@ afterEach(() => {
 });
 
 describe('backup.sh', () => {
+  it('says to keep .env too when it holds the session secret, without showing it', () => {
+    const { root, fakeBin } = createFixture();
+    expect(runBackup(root, fakeBin).stdout).not.toContain('Keep a copy of .env');
+    rmSync(path.join(root, 'backups'), { recursive: true });
+    writeFileSync(path.join(root, '.env'), 'JWT_SECRET=""\n');
+    expect(runBackup(root, fakeBin).stdout).not.toContain('Keep a copy of .env');
+    rmSync(path.join(root, 'backups'), { recursive: true });
+    writeFileSync(path.join(root, '.env'), 'JWT_SECRET=session-secret\n');
+    const { status, stdout } = runBackup(root, fakeBin);
+    expect(status).toBe(0);
+    expect(stdout).toContain('Keep a copy of .env with your backups too: its JWT_SECRET is not in them');
+    expect(stdout).not.toContain('session-secret');
+  });
+
   it('creates and verifies a private stable backup without exposing env secrets', () => {
     const { root, fakeBin, dockerLog } = createFixture();
     const result = runBackup(root, fakeBin);

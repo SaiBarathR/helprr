@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   records: [] as unknown[],
   state: {} as Record<string, unknown>,
   sent: [] as Array<{ eventType: string; body: string }>,
+  lookedFor: [] as unknown[],
 }));
 
 vi.mock('@/lib/db', () => ({
@@ -33,7 +34,10 @@ vi.mock('@/lib/activity-queue', () => ({
   fetchAllQueueRecords: vi.fn(async () => ({ totalRecords: mocks.records.length, records: mocks.records })),
 }));
 vi.mock('@/lib/cache/badge-counts', () => ({ writeBadgeSlice: vi.fn() }));
-vi.mock('@/lib/cache/tagged-library', () => ({ invalidateTaggedLibrary: vi.fn() }));
+vi.mock('@/lib/cache/tagged-library', () => ({
+  invalidateTaggedLibrary: vi.fn(),
+  invalidateLibraryWithout: async (...args: unknown[]) => { mocks.lookedFor.push(args); },
+}));
 vi.mock('@/lib/logger', () => ({ logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 vi.mock('./watchlist-available', () => ({ notifyWatchlistArrivals: vi.fn(), seriesArrivals: () => [], movieArrivals: () => [] }));
 vi.mock('./watching-episodes', () => ({ notifyWatchingEpisodes: vi.fn() }));
@@ -61,7 +65,7 @@ describe.each([
   ['pollSonarr', pollSonarr],
   ['pollRadarr', pollRadarr],
   ['pollLidarr', pollLidarr],
-] as const)('%s: a queue that is empty for a moment', (_name, pollService) => {
+] as const)('%s: a queue that is empty for a moment', (name, pollService) => {
   async function poll(minute: number, records: unknown[]) {
     vi.setSystemTime(START + minute * 60_000);
     mocks.records = records;
@@ -119,5 +123,15 @@ describe.each([
     await poll(0, [item(1), item(2)]);
     await poll(1, [item(2)]);
     expect(await poll(2, [item(1), item(2)])).toEqual(['grabbed:Release.1']);
+  });
+
+  it('looks for the title of a new download in the cached library, once', async () => {
+    const title = { seriesId: 7, movieId: 7, artistId: 7 };
+    const app = name.slice('poll'.length).toLowerCase();
+    mocks.lookedFor = [];
+    await poll(0, [item(1, title), item(2), { ...held, ...title }]);
+    await poll(1, [item(1, title), item(2)]);
+    await poll(2, [item(1, title), item(3, title)]);
+    expect(mocks.lookedFor).toEqual([[app, 'i1', [7]], [app, 'i1', []], [app, 'i1', [7]]]);
   });
 });

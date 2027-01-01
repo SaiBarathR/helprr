@@ -60,6 +60,8 @@ const goodDocker = [
   'esac',
 ].join('\n');
 
+const dockerWith = (volume: string) => goodDocker.replace('  *)', `  "volume inspect ${volume}") echo ok ;;\n  *)`);
+
 function install(args: string[], options: { docker?: string; extraStubs?: Record<string, string>; releaseDir?: string; env?: Record<string, string> } = {}) {
   const work = tempDir('helprr-install-');
   const bin = stubs({ docker: options.docker ?? goodDocker, ...(options.extraStubs ?? {}) });
@@ -120,6 +122,35 @@ describe('install.sh', () => {
     expect(result.status).toBe(1);
     expect(result.stderr).toContain('Helprr is already installed in ./helprr. To update it: cd "./helprr" && ./scripts/update.sh.');
     expect(readFileSync(path.join(work, 'helprr', '.env'), 'utf8')).toBe('OWNER\n');
+  });
+
+  // Removing only the folder leaves the database, which a new .env's password cannot open.
+
+  it.each([
+    ['./helprr', 'helprr'],
+    ['./My_Helprr.2', 'my_helprr2'],
+  ])('stops before making anything when Docker still has the database of an earlier %s', (dir, project) => {
+    const { status, stderr, work } = install(['--dir', dir, '--no-start'], { docker: dockerWith(`${project}_helprr-db-data`) });
+    expect(status).toBe(1);
+    expect(stderr).toContain(`the volume ${project}_helprr-db-data`);
+    expect(stderr).toContain(`docker compose -p ${project} down -v`);
+    expect(existsSync(path.join(work, dir))).toBe(false);
+  });
+
+  it('names the folder of a Helprr that is still installed, and never offers to delete its data', () => {
+    const live = tempDir('helprr-live-');
+    writeFileSync(path.join(live, 'docker-compose.yml'), 'services: {}\n');
+    const docker = dockerWith('helprr_helprr-db-data').replace('  *)', `  "container inspect "*) echo "${live}" ;;\n  *)`);
+    const { status, stderr } = install(['--no-start'], { docker });
+    expect(status).toBe(1);
+    expect(stderr).toContain(`Helprr is already installed in ${live}. To update it: cd "${live}"`);
+    expect(stderr).not.toContain('down -v');
+  });
+
+  it('goes on, without a word about old passwords, when only the shared secrets volume is left', () => {
+    const { status, stdout } = install(['--no-start'], { docker: dockerWith('helprr-secrets') });
+    expect(status).toBe(0);
+    expect(stdout).not.toContain('Helprr has run on this computer before');
   });
 
   it.each([
@@ -208,6 +239,27 @@ describe('install.sh, the paths a terminal or a real start would take', () => {
     });
   const pathWith = (bin: string) => ({ ...process.env, PATH: `${bin}:${process.env.PATH ?? ''}` });
   const setsid = spawnSync('/bin/sh', ['-c', 'command -v setsid'], { encoding: 'utf8' }).stdout.trim();
+
+  it.each([
+    ['ghcr.io/saibarathr/helprr:stable', true],
+    ['example/other-app', false],
+  ])('offers to start over in a folder that runs %s: %s', (image, offered) => {
+    const work = tempDir('helprr-install-');
+    writeFileSync(path.join(work, 'docker-compose.yml'), `services: { app: { image: ${image} } }\n`);
+    const { status, stderr } = run(['--yes', '--no-start', '--dir', '.', '--asset-base', `file://${release()}`], pathWith(stubs({ docker: goodDocker })), work);
+    expect(status).toBe(1);
+    expect(stderr.includes('down -v')).toBe(offered);
+  });
+
+  it('looks for the database under COMPOSE_PROJECT_NAME, and is not misled by CDPATH', () => {
+    const work = tempDir('helprr-install-');
+    mkdirSync(path.join(work, 'helprr'));
+    const args = ['--yes', '--no-start', '--dir', 'helprr', '--asset-base', `file://${release()}`];
+    const named = run(args, { ...pathWith(stubs({ docker: dockerWith('media_helprr-db-data') })), COMPOSE_PROJECT_NAME: 'media' }, work);
+    expect(named.stderr).toContain('the volume media_helprr-db-data');
+    const cdpath = run(args, { ...pathWith(stubs({ docker: dockerWith('helprr_helprr-db-data') })), CDPATH: work }, work);
+    expect(cdpath.stderr).toContain('the volume helprr_helprr-db-data');
+  });
 
   it.skipIf(!setsid)('uses the defaults when there is no terminal and no --yes', () => {
     const work = tempDir('helprr-install-');

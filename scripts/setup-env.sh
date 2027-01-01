@@ -252,12 +252,16 @@ elif compose_version=$(docker compose version --short 2>/dev/null); then
 else
   printf 'Note: "docker compose" did not run. Install the Docker Compose plugin (2.18 or newer).\n'
 fi
-# An earlier start without .env keeps its passwords in helprr-secrets; new ones here
-# would not match the database it made.
+# The database an earlier start made keeps the password it was made with: the one in that
+# install's .env, or in helprr-secrets when it had none. The new ones here would not match.
 if [ "$mode" = stable ] && command -v docker >/dev/null 2>&1 && docker volume inspect helprr-secrets >/dev/null 2>&1; then
-  printf 'Note: Helprr has run on this computer before (the helprr-secrets volume exists). If it ran\n'
-  printf '      without .env, its database expects the passwords in that volume: delete the\n'
-  printf '      POSTGRES_PASSWORD, REDIS_PASSWORD and JWT_SECRET lines from %s before starting.\n' "$target_name"
+  printf 'Note: Helprr has run on this computer before (the helprr-secrets volume exists), and\n'
+  printf '      its database may not accept the new password in %s. Before starting:\n' "$target_name"
+  printf '      - If you still have its old %s, put that back instead of this one.\n' "$target_name"
+  printf '      - If it ran without one, delete the POSTGRES_PASSWORD, REDIS_PASSWORD and\n'
+  printf '        JWT_SECRET lines from %s.\n' "$target_name"
+  printf '      - To start over, delete everything it saved, backups made in Helprr included,\n'
+  printf '        with: docker compose down -v\n'
 fi
 # Whether something listens on this TCP port: a Mac's netstat lists listeners only with
 # -an (its -l means something else); elsewhere ss.

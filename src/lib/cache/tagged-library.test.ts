@@ -106,6 +106,65 @@ describe('shared fills and invalidation', () => {
   });
 });
 
+describe('invalidateLibraryWithout', () => {
+  // Redis, by scope and seed, as the real cache keeps it.
+  const storage = new Map<string, unknown>();
+  let upstream: Array<{ id: number }>;
+  const fetchOne = vi.fn(async () => upstream);
+  const instances = [{ connection: { id: 'r1', label: 'One' }, client: {} }];
+  beforeEach(() => {
+    storage.clear();
+    upstream = [{ id: 1 }];
+    mocks.getCachedJson.mockImplementation(async (scope, seed) => storage.get(`${scope}:${seed}`) ?? null);
+    mocks.setCachedJson.mockImplementation(async (scope, seed, value) => { storage.set(`${scope}:${seed}`, value); });
+  });
+  const library = () => getCachedTaggedLibrary({ scope: 'radarr', cacheKeySeed: 'all', getInstances: async () => instances, fetchOne });
+  /** The ids the Movies page gets. */
+  const page = async () => {
+    const { getCachedTaggedLibraryJsonResponse } = await import('./tagged-library');
+    const { response } = await getCachedTaggedLibraryJsonResponse({ headers: new Headers() }, {}, {
+      scope: 'radarr', cacheKeySeed: 'all', projectionKey: 'list',
+      buildPayload: async () => { const { items } = await library(); return { payload: items, itemCount: items.length }; },
+    });
+    return ((await response.json()) as Array<{ id: number }>).map((item) => item.id);
+  };
+
+  it('shows a title added elsewhere at once, and keeps the cache for one it knows', async () => {
+    const { invalidateLibraryWithout } = await import('./tagged-library');
+    expect(await page()).toEqual([1]);
+    upstream = [{ id: 1 }, { id: 2 }];
+    await invalidateLibraryWithout('radarr', 'r1', []);
+    await invalidateLibraryWithout('radarr', 'r1', [1]);
+    expect(await page()).toEqual([1]);
+    await invalidateLibraryWithout('radarr', 'r1', [1, 2]);
+    expect(await page()).toEqual([1, 2]);
+    // Known now: the next download of it reads nothing again.
+    fetchOne.mockClear();
+    await invalidateLibraryWithout('radarr', 'r1', [2]);
+    await page();
+    expect(fetchOne).not.toHaveBeenCalled();
+  });
+
+  it('looks at the list the page gets too, which can be older than the library behind it', async () => {
+    const { invalidateLibraryWithout } = await import('./tagged-library');
+    await page();
+    upstream = [{ id: 1 }, { id: 2 }];
+    for (const key of storage.keys()) if (key.startsWith('radarr:')) storage.delete(key);
+    await library();
+    expect(await page()).toEqual([1]);
+    await invalidateLibraryWithout('radarr', 'r1', [2]);
+    expect(await page()).toEqual([1, 2]);
+  });
+
+  it('does not take the same number on another instance for the title', async () => {
+    const { invalidateLibraryWithout } = await import('./tagged-library');
+    await page();
+    upstream = [{ id: 1 }, { id: 2 }];
+    await invalidateLibraryWithout('radarr', 'r2', [1]);
+    expect(await page()).toEqual([1, 2]);
+  });
+});
+
 describe('collections invalidation', () => {
   it('makes the next collections read miss after a Radarr write', async () => {
     const { invalidateTaggedLibrary } = await import('./tagged-library');

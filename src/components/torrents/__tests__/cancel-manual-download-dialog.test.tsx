@@ -14,9 +14,9 @@ const download = {
   id: 'd1', service: 'RADARR', instanceId: 'rad-1', mode: 'ARR', infoHash: 'A'.repeat(40), arrItemTitle: 'Film', instanceLabel: 'Radarr', releaseTitle: 'Film.2024',
   downloadClientName: 'qBittorrent', createdArrItem: false, arrItemId: 1,
 } as unknown as ManualDownloadView;
-const open = (onConfirm = vi.fn()) => render(
+const open = (onConfirm = vi.fn(), changes: Partial<ManualDownloadView> = {}) => render(
   <QueryClientProvider client={new QueryClient()}>
-    <CancelManualDownloadDialog open onOpenChange={() => {}} download={download} busy={false} onConfirm={onConfirm} />
+    <CancelManualDownloadDialog open onOpenChange={() => {}} download={{ ...download, ...changes }} busy={false} onConfirm={onConfirm} />
   </QueryClientProvider>,
 );
 afterEach(() => { mocks.canDelete = true; vi.unstubAllGlobals(); });
@@ -90,5 +90,38 @@ describe('CancelManualDownloadDialog', () => {
     vi.stubGlobal('fetch', fetchMock);
     open();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it.each([['RADARR', 'Radarr'], ['SONARR', 'Sonarr']] as const)('says that %s can pick the torrent up again, only when the torrent stays and the title goes', async (service, app) => {
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ names: [], complete: true })));
+    open(vi.fn(), { service, createdArrItem: true });
+    const note = () => screen.queryByText(`Once the title is gone, ${app} can pick this torrent up again.`);
+    const torrent = screen.getByRole('checkbox', { name: /Delete the torrent and its data/ });
+    const title = screen.getByRole('checkbox', { name: /^Remove Film from/ });
+    expect(note()).toBeNull();
+    await userEvent.click(torrent);
+    expect(note()).not.toBeNull();
+    await userEvent.click(title);
+    expect(note()).toBeNull();
+    await userEvent.click(torrent);
+    expect(note()).toBeNull();
+  });
+
+  it('does not say so when the app deletes the blocklisted torrent itself', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => Response.json(url.startsWith('/api/radarr/downloadclient')
+      ? [{ id: 2, name: 'qBittorrent', removeCompletedDownloads: true, removeFailedDownloads: true }]
+      : { names: [], complete: true })));
+    open(vi.fn(), { createdArrItem: true });
+    await userEvent.click(screen.getByRole('checkbox', { name: /Delete the torrent and its data/ }));
+    await userEvent.click(screen.getByRole('checkbox', { name: /Blocklist this release/ }));
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Radarr deletes it'));
+    expect(screen.queryByText(/pick this torrent up again/)).toBeNull();
+  });
+
+  it("does not say so for a torrent of Helprr's own, which the app never had", async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ names: [], complete: true })));
+    open(vi.fn(), { mode: 'QBIT_REVIEWED', createdArrItem: true });
+    await userEvent.click(screen.getByRole('checkbox', { name: /Delete the torrent and its data/ }));
+    expect(screen.queryByText(/pick this torrent up again/)).toBeNull();
   });
 });
