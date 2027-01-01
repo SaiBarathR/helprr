@@ -54,6 +54,7 @@ import { POST as approveRequest } from '@/app/api/seerr/pending-requests/[id]/ap
 import { POST as saveAnilist } from '@/app/api/services/anilist/authorize/route';
 import { POST as saveTwitch } from '@/app/api/services/twitch/route';
 import { POST as saveYoutube } from '@/app/api/services/youtube/route';
+import { DELETE as deleteUser } from '@/app/api/users/[id]/route';
 import { POST as addToWatchlist } from '@/app/api/watchlist/route';
 import { addManualEntry, removeManualEntry, setPrimaryEntry } from '@/lib/anilist-series-mapping';
 import { MAX_API_TOKENS } from '@/lib/api-tokens';
@@ -80,6 +81,7 @@ describe.skipIf(!enabled)('writes that arrive at the same moment', () => {
   let user: User;
   let server: Server;
   let seerrStatus = 201;
+  let seerrDelay = 50;
   let sentToSeerr = 0;
   /** Seerr takes the title once, as the real one does. */
   let takesOnce = false;
@@ -106,7 +108,7 @@ describe.skipIf(!enabled)('writes that arrive at the same moment', () => {
       setTimeout(() => {
         res.writeHead(seerrStatus, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify(seerrStatus < 400 ? { id: sentToSeerr, status: 2, media: {} } : { message: 'No' }));
-      }, 50);
+      }, seerrDelay);
     });
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     mocks.seerrUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -120,6 +122,7 @@ describe.skipIf(!enabled)('writes that arrive at the same moment', () => {
     mocks.session = await db.session.create({ data: { userId: user.id } });
     mocks.notify.mockReset().mockImplementation(async (event) => event);
     seerrStatus = 201;
+    seerrDelay = 50;
     sentToSeerr = 0;
     takesOnce = false;
   });
@@ -357,6 +360,17 @@ describe.skipIf(!enabled)('writes that arrive at the same moment', () => {
       }
     });
   });
+
+  it('deletes a member whose request Seerr is slow to take', async () => {
+    const member = await db.user.create({ data: { username: 'parallel-leaving', displayName: 'M' } });
+    const { id } = await db.pendingRequest.create({ data: { userId: member.id, mediaType: 'movie', tmdbId: 5, title: 'T' } });
+    seerrDelay = 6_000;
+    const approving = approveRequest(request({}), withId(id));
+    await vi.waitFor(() => expect(sentToSeerr).toBe(1), { interval: 2 });
+    expect((await deleteUser(request(undefined, 'DELETE'), withId(member.id))).status).toBe(200);
+    expect((await approving).status).toBe(200);
+    expect(await db.user.count({ where: { id: member.id } })).toBe(0);
+  }, 15_000);
 
   it('sends the other reminders when an alert is deleted while its own goes out', async () => {
     const remind = async (name: string, minutesAgo: number) => {

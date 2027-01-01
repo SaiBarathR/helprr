@@ -11,6 +11,17 @@ export async function lockActiveAdminGuard(tx: Prisma.TransactionClient): Promis
 }
 
 /**
+ * For the transaction around deleteUserUnlessLastAdmin: an approval holds the member's
+ * request until Seerr has answered, 40 seconds at most, and the delete waits for that.
+ */
+export const USER_DELETION_TIMEOUT = { timeout: 45_000 };
+
+/** Waits for an approval under way. Taken first, so the wait holds no lock others need. */
+export async function lockRequestsOf(tx: Prisma.TransactionClient, userId: string): Promise<void> {
+  await tx.$executeRaw`SELECT 1 FROM "PendingRequest" WHERE "userId" = ${userId} FOR UPDATE`;
+}
+
+/**
  * Delete one user inside the caller's transaction, unless they are the last
  * active admin. Returns false (and deletes nothing) for the last active admin.
  * The admin count is re-checked under the guard lock in the same transaction

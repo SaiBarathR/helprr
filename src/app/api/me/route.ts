@@ -17,7 +17,7 @@ import {
 import { boundedBodyErrorResponse, readBoundedJson } from '@/lib/server/bounded-body';
 import { isHttpsRequest } from '@/lib/request-utils';
 import { recordFailedSignIn, recordSecurityEvent } from '@/lib/security-audit';
-import { deleteUserUnlessLastAdmin, lockActiveAdminGuard } from '@/lib/user-deletion';
+import { deleteUserUnlessLastAdmin, lockActiveAdminGuard, lockRequestsOf, USER_DELETION_TIMEOUT } from '@/lib/user-deletion';
 import { BOOTSTRAP_ADMIN_ID } from '@/lib/bootstrap-admin';
 import { JellyfinClient } from '@/lib/jellyfin-client';
 import { getJellyfinClientContext } from '@/lib/service-helpers';
@@ -232,6 +232,7 @@ async function deleteHandler(request: NextRequest): Promise<NextResponse> {
 
   try {
     const result = await prisma.$transaction(async (tx) => {
+      await lockRequestsOf(tx, user.id);
       // The admin guard lock before the user row, the order Settings -> Users takes them.
       if (user.role === 'admin') await lockActiveAdminGuard(tx);
       // Lock the row, and only if it is still the account just confirmed, as
@@ -252,7 +253,7 @@ async function deleteHandler(request: NextRequest): Promise<NextResponse> {
       });
       if (locked.count === 0) return 'changed' as const;
       return (await deleteUserUnlessLastAdmin(tx, user)) ? 'deleted' as const : 'last-admin' as const;
-    });
+    }, USER_DELETION_TIMEOUT);
     if (result === 'changed') {
       return NextResponse.json({ error: ACCOUNT_CHANGED }, { status: 409 });
     }
