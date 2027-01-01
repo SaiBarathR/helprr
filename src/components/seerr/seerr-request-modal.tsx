@@ -388,7 +388,7 @@ export function SeerrRequestModal({
   const heading = (
     <>
       {TITLES[mode](mediaType)}
-      <span className="block text-base font-normal text-muted-foreground">{title}</span>
+      <span className="block text-base font-normal text-muted-foreground">{title}{is4k ? ' · 4K' : ''}</span>
     </>
   );
   const body = loading ? (

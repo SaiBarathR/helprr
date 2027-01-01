@@ -17,7 +17,7 @@ import { fetchFullQueue } from '@/lib/cleanup/queue-pagination';
 import { loadAnilistIdsBySeries } from '@/lib/anilist-series-mapping';
 import { watchlistItemMatches } from '@/lib/polling/watchlist-available';
 import { getCachedSeerrMediaDetail } from '@/lib/seerr-helpers';
-import { SEERR_MEDIA_STATUS, SEERR_REQUEST_STATUS, type SeerrRequest } from '@/types/seerr';
+import { SEERR_MEDIA_STATUS, SEERR_REQUEST_STATUS, requestedMediaStatus, type SeerrRequest } from '@/types/seerr';
 import type { JellyfinItem, JellyfinItemsResponse } from '@/types/jellyfin';
 import type { MediaImage, QueueResponse, RadarrMovie, SonarrSeries } from '@/types';
 import type { LibraryMediaType } from './config';
@@ -423,7 +423,7 @@ async function readRequests(mediaType: LibraryMediaType, warnings: string[], tit
     // Declined and completed requests are finished, and so is an approved one Seerr
     // shows fully available (in the quality asked for). One waiting for approval is
     // always open. A partly available series stays open: someone is still waiting.
-    const available = (request.is4k ? request.media.status4k : request.media.status) === SEERR_MEDIA_STATUS.AVAILABLE;
+    const available = requestedMediaStatus(request) === SEERR_MEDIA_STATUS.AVAILABLE;
     const finished = request.status === SEERR_REQUEST_STATUS.DECLINED
       || request.status === SEERR_REQUEST_STATUS.COMPLETED
       || (request.status !== SEERR_REQUEST_STATUS.PENDING_APPROVAL && available);

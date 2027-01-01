@@ -88,6 +88,18 @@ function formatSeasonList(seasons: SeerrRequest['seasons']): string | null {
  * unavailable so notifications still fire on outage.
  */
 export function formatSeerrMediaLabel(
+  req: Pick<SeerrRequest, 'type' | 'seasons' | 'is4k'>,
+  detail: SeerrMediaDetail | null | undefined
+): string {
+  return withVersion(mediaLabel(req, detail), req.is4k);
+}
+
+/** Someone can ask for a title in both versions, so a notice names the 4K one. */
+export function withVersion(label: string, is4k: boolean): string {
+  return is4k ? `${label} in 4K` : label;
+}
+
+function mediaLabel(
   req: Pick<SeerrRequest, 'type' | 'seasons'>,
   detail: SeerrMediaDetail | null | undefined
 ): string {

@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { EnrichedSeerrRequest } from '@/types/seerr';
+import { SEERR_MEDIA_STATUS, type EnrichedSeerrRequest, type SeerrMediaInfo } from '@/types/seerr';
 
 const mocks = vi.hoisted(() => ({
   me: null as { role: string; tmdbConfigured: boolean; seerrConfigured?: boolean; capabilities: Record<string, boolean> } | null,
@@ -110,6 +110,22 @@ describe('RequestsListWidget empty results', () => {
     render(<RequestsListWidget refreshInterval={0} filter="pending" unbounded={unbounded} />);
     expect(screen.getByText('No pending requests')).toBeTruthy();
     expect(screen.queryByText(/Seerr/)).toBeNull();
+  });
+});
+
+describe('RequestsListWidget 4K requests', () => {
+  it('are marked, and show how far the 4K version is', () => {
+    const media = { status: SEERR_MEDIA_STATUS.AVAILABLE, status4k: SEERR_MEDIA_STATUS.PROCESSING } as SeerrMediaInfo;
+    mocks.results = [
+      request({ id: 8, type: 'movie', is4k: false, status: 2, media }, 'Normal version'),
+      request({ id: 9, type: 'movie', is4k: true, status: 2, media }, 'Other version'),
+    ];
+    render(<RequestsListWidget refreshInterval={0} unbounded />);
+    const row = (title: string) => within(screen.getByText(title).closest('div.border') as HTMLElement);
+    expect(row('Normal version').queryByText('4K')).toBeNull();
+    expect(row('Normal version').getByText('Available')).toBeTruthy();
+    expect(row('Other version').getByText('4K')).toBeTruthy();
+    expect(row('Other version').queryByText('Available')).toBeNull();
   });
 });
 

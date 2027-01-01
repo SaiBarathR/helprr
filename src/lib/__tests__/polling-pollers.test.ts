@@ -489,6 +489,27 @@ describe('pollers on fixed fixtures (golden)', () => {
     expect(await poll([], [request])).toEqual(['requestCreated']);
   });
 
+  it("pollSeerr: a 4K request is available when Seerr has it in 4K, whatever the normal version's status", async () => {
+    seerrFixture();
+    const poll = async (lastQueueIds: unknown, status: number, status4k: number) => {
+      mocks.states.set('se1', { serviceConnectionId: 'se1', lastQueueIds });
+      mocks.out.length = 0;
+      (mocks.seerr as { listRequests: unknown }).listRequests = vi.fn(async () => ({ results: [
+        { id: 1, status: 2, type: 'movie', is4k: true, media: { status, status4k, tmdbId: 9 }, requestedBy: { id: 7, displayName: 'Mia' } },
+      ] }));
+      const out = await run('pollSeerr');
+      const update = out.find((o) => 'pollingState.update' in (o as object)) as { 'pollingState.update': { data: { lastQueueIds: unknown } } };
+      return { bodies: notified(out).map((n) => n.body), saved: update['pollingState.update'].data.lastQueueIds };
+    };
+    const first = await poll([{ id: 1, reqStatus: 2, mediaStatus: 3, is4k: true }], 5, 3);
+    expect(first.bodies).toEqual([]);
+    expect((await poll(first.saved, 5, 5)).bodies).toEqual(['Film 9 (2024) in 4K is now available (requested by Mia)']);
+    // Saved by an older Helprr with the normal version's status: an old request is no news after the update.
+    expect((await poll([{ id: 1, reqStatus: 2, mediaStatus: 1 }], 1, 5)).bodies).toEqual([]);
+    const later = await poll([{ id: 1, reqStatus: 2, mediaStatus: 5, availableSeen: true }], 5, 3);
+    expect((await poll(later.saved, 5, 5)).bodies).toHaveLength(1);
+  });
+
   it('pollSeerr: a request approved in Helprr, which its approvers were told about, is not announced again', async () => {
     seerrFixture();
     const request = (id: number, status = 2) => ({ id, status, type: 'movie', media: { status: 3, tmdbId: 9 }, requestedBy: { id: 7, displayName: 'Mia' } });

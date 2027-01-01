@@ -9,7 +9,7 @@ import { withApiLogging } from '@/lib/api-logger';
 import { logger } from '@/lib/logger';
 import { tmdbImageUrl } from '@/lib/discover';
 import { getLibraryLookups } from '@/lib/watchlist-library-lookup';
-import { CHOICES_UNCHECKED, findUnofferedChoices, getCachedSeerrMediaDetail } from '@/lib/seerr-helpers';
+import { CHOICES_UNCHECKED, findUnofferedChoices, getCachedSeerrMediaDetail, withVersion } from '@/lib/seerr-helpers';
 import { ownSeerrRequest } from '@/lib/seerr-own-request';
 import { choiceNames, type SeerrChoices } from '@/lib/seerr-choices';
 import { parseInt32, parseSkipTake } from '@/lib/pagination';
@@ -388,7 +388,7 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
     await notifyEvent({
       eventType: 'requestCreated',
       title: 'New request to approve',
-      body: `${auth.user.displayName} requested ${title ?? (mediaType === 'tv' ? 'a series' : 'a movie')}`,
+      body: `${auth.user.displayName} requested ${withVersion(title ?? (mediaType === 'tv' ? 'a series' : 'a movie'), is4k)}`,
       // Deep-link to the pending item so a notification tap (the iOS path, where
       // action buttons aren't shown) opens the approve sheet directly.
       url: `/requests?focus=${parked.id}`,
