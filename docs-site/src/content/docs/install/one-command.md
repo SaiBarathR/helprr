@@ -21,7 +21,9 @@ Then it:
    reach the machine at (a VM, or a machine on several networks), use the machine's own
    address on your network, with the same port.
 
-It never installs Docker and never overwrites an existing install.
+It never installs Docker and never overwrites an existing install. If Docker still has the
+data of an earlier Helprr whose folder was removed, it stops and says how to keep or delete
+that data.
 
 ## Read it first
 

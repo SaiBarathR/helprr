@@ -17,7 +17,9 @@ waiting in Seerr, for people who may approve. A member can have 50 requests wait
 waits. They can choose only a server, quality profile, folder and tags that Seerr offers. When
 you approve, the sheet marks a choice that is gone: pick another profile or folder, or
 Seerr's default, and remove the tag. A request for a server that is gone goes to the default
-one.
+one. Approving also approves other members' waiting requests for the same title; for a series,
+only those whose seasons are all covered. Seerr keeps the request under the first member, so
+only that member hears later that the title is available.
 
 Once Seerr is connected, **Settings → Instances** lists the Sonarr and Radarr it sends
 requests to, ready to add.

@@ -32,7 +32,8 @@ stays there, the update keeps that version. Then:
 `update.sh` first runs `backup.sh` and stops if the backup or its validation fails,
 so nothing is pulled or restarted without a validated backup. It then pulls the image
 and replaces the Helprr app container, waits up to five minutes for it to report
-healthy, and checks `/api/ready` from inside the container. With the Twitch or YouTube
+healthy, checks `/api/ready` from inside the container, and names the image that now runs.
+With the Twitch or YouTube
 worker turned on, the worker follows; a download it was running starts again on the new
 one. The dump path it prints is the restore point if you need to roll back. `--keep N` is
 passed to `backup.sh`.

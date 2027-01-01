@@ -43,7 +43,9 @@ take this release's scripts before you update (see **For admins**).
 
 - **The sign-in page of a new install says why no admin was made** when Helprr refuses
   `APP_PASSWORD`, for example because it is too short, and what to do.
-- The installer stops at a mistyped timezone and says so.
+- The installer stops at a mistyped timezone and says so. It also stops when Docker still
+  has the data of an earlier Helprr, and says how to keep or delete it. Before, installing
+  again after removing only the folder left Helprr restarting for ever.
 
 ### Changed
 
@@ -86,6 +88,8 @@ take this release's scripts before you update (see **For admins**).
   people who can change those settings.
 - Sign-in limits count checks as they start, and invite links are checked first.
 - **Seen** is shown on the thumbnail in the Twitch and YouTube Library.
+- **`backup.sh` reminds you to keep a copy of `.env`**, which holds the session secret of a
+  default install and is in no backup. `update.sh` says which image runs after the update.
 - The support bundle downloads like the other files, with the share sheet on an iPhone.
 - **An action tapped while offline fails at once** with a message. Before, it could wait
   silently and be sent when the connection came back, even a confirmed delete.
@@ -193,8 +197,8 @@ take this release's scripts before you update (see **For admins**).
 - **Clearing Max ratio or Max seed time in a seeding rule saved 0**, which means "remove at
   once". An empty field now goes back to its last number, and `-1` (off) can be typed. If
   you ever cleared one of these fields, check your rules: see **For admins**.
-- **Cleanup keeps unsaved changes** when you open another of its tabs, and Back or a reload
-  asks first. Its totals include what Library cleanup deleted, a list that couldn't be
+- **Cleanup keeps unsaved changes** when you open another of its tabs or the connection comes
+  back, and Back or a reload asks first. Its totals include what Library cleanup deleted, a list that couldn't be
   loaded says so with Retry, and deleting filtered history says how many records go. The
   "24h" filter is now called Today, which is what it showed.
 - A scheduled Queue or Download Cleaner run is no longer lost when a preview is open at that
@@ -252,8 +256,14 @@ take this release's scripts before you update (see **For admins**).
 - Rare failed calls to an app that was just closing an idle connection are gone.
 - Calendar, Insights and the anime schedule open without an error when the server's day is
   not your device's. The schedule, the Jellyfin charts and New & Hot follow your date format.
+- **Approving a request also approves the other members' waiting requests for the same
+  title.** One for a title that Seerr already approved can be approved too, and a series
+  request is no longer called approved when Seerr took no season from it.
 - A slow or missing poster no longer covers the requests waiting for approval. Approving one
   twice, or approving and declining it at the same moment, no longer does both.
+- A title added through Seerr shows in the library as soon as its download is seen.
+- Cancelling a linked download but keeping its torrent says that Sonarr, Radarr or Lidarr can
+  pick it up again once the title is removed.
 - Prowlarr's failed count includes failed sign-ins, and its history repeats no rows.
 - A page that failed to load part of the app reloads itself once instead of staying stuck.
 - The in-library tick no longer covers the rating on dashboard posters.
@@ -365,6 +375,11 @@ VoiceOver on an iPhone.
 - **Open your seeding rules once** (Cleanup → Download) if you ever cleared **Max ratio** or
   **Max seed time** there, and look at the numbers: 0 removes torrents at once, `-1` turns
   the check off. The update does not change numbers that are already saved.
+- **Keep a copy of `.env` with your backups.** Without the `JWT_SECRET` in it, a restore
+  signs everyone out and loses stored sign-ins. The
+  [backup guide](https://saibarathr.github.io/helprr/maintain/backup/) says what to keep. If
+  Helprr can't start because of its database, its log now links to what to do, and Service
+  status explains a lost `JWT_SECRET`.
 - **The database changes add four columns** and take a moment. Going back to 1.19.1 means
   restoring the backup made before the update. If the update is cut off and Helprr keeps
   restarting, its log links to
