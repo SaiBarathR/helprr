@@ -6,6 +6,7 @@ vi.mock('@/lib/hooks/use-external-urls', () => ({ invalidateExternalUrls: vi.fn(
 vi.mock('@/lib/client-cache', () => ({
   broadcastAuthenticationBoundary: vi.fn(),
   clearUserScopedBrowserCaches: vi.fn(async () => {}),
+  forgetPendingSignOut: vi.fn(),
   requestSessionLogout: vi.fn(),
 }));
 

@@ -1,10 +1,13 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   broadcastAuthenticationBoundary,
   clearUserScopedBrowserCaches,
   endSessionInThisBrowser,
+  finishPendingSignOut,
+  forgetPendingSignOut,
   markUserScopedCachesInUse,
   requestSessionLogout,
+  signOutPending,
   subscribeToAuthenticationBoundaries,
   subscribeToSessionEnd,
   userScopedCachesMayBeInUse,
@@ -232,6 +235,70 @@ describe('client authentication cache boundaries', () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('connection reset')));
 
     await expect(requestSessionLogout()).resolves.toBe('indeterminate');
+  });
+
+  describe('a sign-out the server may not have heard', () => {
+    beforeEach(() => {
+      const kept = new Map<string, string>();
+      vi.stubGlobal('window', { localStorage: {
+        getItem: (key: string) => kept.get(key) ?? null,
+        setItem: (key: string, value: string) => kept.set(key, value),
+        removeItem: (key: string) => kept.delete(key),
+      } });
+    });
+
+    it('is remembered, tried again once, and forgotten when the server confirms it', async () => {
+      const send = vi.fn().mockRejectedValueOnce(new TypeError('Failed to fetch'));
+      vi.stubGlobal('fetch', send);
+      await requestSessionLogout();
+      expect(signOutPending()).toBe(true);
+
+      send.mockResolvedValue(new Response(null, { status: 200 }));
+      await Promise.all([finishPendingSignOut(), finishPendingSignOut()]);
+      expect(send).toHaveBeenCalledTimes(2);
+      expect(signOutPending()).toBe(false);
+      await finishPendingSignOut();
+      expect(send).toHaveBeenCalledTimes(2);
+    });
+
+    it.each([
+      ['the connection is still down', () => Promise.reject(new TypeError('Failed to fetch'))],
+      ['the server could not end it', async () => new Response(null, { status: 500 })],
+    ])('stays remembered while %s', async (_what, answer) => {
+      vi.stubGlobal('fetch', vi.fn().mockRejectedValueOnce(new TypeError('Failed to fetch')).mockImplementation(answer));
+      await requestSessionLogout();
+      await finishPendingSignOut();
+      expect(signOutPending()).toBe(true);
+    });
+
+    it('stays forgotten when another tab signs in while a retry hangs', async () => {
+      vi.useFakeTimers();
+      vi.stubGlobal('fetch', vi.fn().mockRejectedValueOnce(new TypeError('Failed to fetch')).mockReturnValue(new Promise(() => {})));
+      await requestSessionLogout();
+      const retry = finishPendingSignOut();
+      forgetPendingSignOut();
+      await vi.advanceTimersByTimeAsync(5_000);
+      await retry;
+      expect(signOutPending()).toBe(false);
+    });
+
+    it('is forgotten when the server has no such session any more', async () => {
+      vi.stubGlobal('fetch', vi.fn().mockRejectedValueOnce(new TypeError('Failed to fetch')).mockResolvedValue(
+        new Response(null, { status: 401, headers: { 'x-helprr-session-ended': '1' } }),
+      ));
+      await requestSessionLogout();
+      await finishPendingSignOut();
+      expect(signOutPending()).toBe(false);
+    });
+
+    it('is dropped by a new sign-in, and never set by a sign-out the server refused', async () => {
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(new Response(null, { status: 500 })).mockRejectedValue(new TypeError('Failed to fetch')));
+      await requestSessionLogout();
+      expect(signOutPending()).toBe(false);
+      await requestSessionLogout();
+      forgetPendingSignOut();
+      expect(signOutPending()).toBe(false);
+    });
   });
 
   it('falls back when BroadcastChannel cannot be constructed', () => {

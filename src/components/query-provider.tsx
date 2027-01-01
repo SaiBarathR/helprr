@@ -9,6 +9,7 @@ import { dismissSessionEndedMessage, getQueryClient, holdLoginRedirect, watchFor
 import {
   clearUserScopedBrowserCaches,
   markUserScopedCachesInUse,
+  signOutPending,
   subscribeToAuthenticationBoundaries,
   subscribeToSessionEnd,
 } from '@/lib/client-cache';
@@ -111,6 +112,8 @@ export function QueryProvider({ children }: { children: React.ReactNode }) {
     };
     const unsubscribeOtherTabs = subscribeToAuthenticationBoundaries(() => begin('reload'));
     const unsubscribeThisTab = subscribeToSessionEnd(() => begin('login'));
+    // Signed out here without a connection, and the session outlived it: Login ends it.
+    if (signOutPending()) begin('login');
     return () => {
       unsubscribeOtherTabs();
       unsubscribeThisTab();
