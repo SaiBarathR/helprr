@@ -30,7 +30,7 @@ export async function refuseUnofferedEdit(
   if (user.role === 'admin') return null;
   const stored = await client.getRequest(requestId);
   const serverId = sent.serverId ?? stored.serverId;
-  const moved = stored.serverId != null && serverId !== stored.serverId;
+  const moved = serverId != null && serverId !== stored.serverId;
   const check = <T,>(value: T | undefined | null, kept: T | undefined | null) => (moved ? value ?? kept : value === kept ? null : value);
   const choices = {
     profileId: check(sent.profileId, stored.profileId),
@@ -38,7 +38,7 @@ export async function refuseUnofferedEdit(
     languageProfileId: check(sent.languageProfileId, stored.languageProfileId),
     tags: moved ? sent.tags ?? stored.tags : sent.tags?.filter((tag) => !stored.tags?.includes(tag)),
   };
-  const changed = serverId !== stored.serverId || choices.profileId != null || !!choices.rootFolder
+  const changed = moved || choices.profileId != null || !!choices.rootFolder
     || choices.languageProfileId != null || !!choices.tags?.length;
   return changed ? refuseUnoffered(stored.type, stored.is4k === true, { serverId, ...choices }) : null;
 }

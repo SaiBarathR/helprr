@@ -77,7 +77,6 @@ const CHECKING = new Set(['checkingDL', 'checkingUP', 'checkingResumeData', 'mov
 /** qBittorrent states in which the files are not settled on disk yet. */
 export const SETTLING_STATES = new Set(['moving', 'checkingUP', 'checkingDL', 'checkingResumeData', 'metaDL', 'forcedMetaDL']);
 const appOf = (service: ManualDownloadService | string) => (service === 'RADARR' ? 'Radarr' : 'Sonarr');
-/** An error's text as kept on the workflow: upstream text can quote credentials. */
 const isLost = (error: unknown) => error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025';
 
 type FolderListings = Map<string, ReturnType<RadarrClient['listFolder']>>;

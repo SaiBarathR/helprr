@@ -448,6 +448,13 @@ describe('an approver who is no admin', () => {
       expect((await act({ serverId: 0, rootFolder: '/old' })).status).toBe(400);
       expect((await act({ serverId: 0, rootFolder: '/movies' })).status).toBe(200);
       expect(edited).toHaveLength(2);
+
+      // Nor when Seerr stored no server for it.
+      seerr['/request/40'] = { id: 40, type: 'movie', is4k: false, status: 1, serverId: null, profileId: 6, rootFolder: '/movies-kids' };
+      expect((await act({ serverId: 2 })).status).toBe(400);
+      expect((await act({ serverId: 2, profileId: 6, rootFolder: '/movies-kids' })).status).toBe(400);
+      expect((await act({ serverId: 0, profileId: 6, rootFolder: '/movies-kids' })).status).toBe(200);
+      expect(edited).toHaveLength(3);
     });
 
     it("leaves an admin's own choices to Seerr", async () => {
